@@ -160,6 +160,17 @@ class SettingsFacade(
     suspend fun updateHistoryVisible(visible: Boolean) = updateSettings { it.copy(historyVisible = visible) }
 
     @Throws(NativeFailure::class, CancellationException::class)
+    suspend fun updatePredictionsEnabled(enabled: Boolean) = updateSettings { it.copy(predictionsEnabled = enabled) }
+
+    @Throws(NativeFailure::class, CancellationException::class)
+    suspend fun updatePredictionLearningEnabled(enabled: Boolean) =
+        updateSettings { it.copy(predictionLearningEnabled = enabled) }
+
+    @Throws(NativeFailure::class, CancellationException::class)
+    suspend fun updateSymbolAssistedPredictionsEnabled(enabled: Boolean) =
+        updateSettings { it.copy(symbolAssistedPredictionsEnabled = enabled) }
+
+    @Throws(NativeFailure::class, CancellationException::class)
     suspend fun updateFeatureUsageReportingEnabled(enabled: Boolean) {
         updateSettings { it.copy(featureUsageReportingEnabled = enabled) }
         nativeCall { featureUsageReporter.setEnabled(enabled) }

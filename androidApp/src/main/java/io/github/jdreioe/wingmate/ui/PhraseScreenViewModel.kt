@@ -116,10 +116,12 @@ internal sealed interface PhraseScreenAction {
     data class InsertPrediction(val text: String) : PhraseScreenAction
     /** Tell the other person in a phone call that they're talking to a speech device user (#438). */
     data object IntroduceInCall : PhraseScreenAction
+    data object UndoAbbreviationExpansion : PhraseScreenAction
 }
 
 internal sealed interface PhraseScreenEvent {
     data class Deleted(val deletionId: Long) : PhraseScreenEvent
+    data class AbbreviationExpanded(val shortcut: String) : PhraseScreenEvent
     data object ContentUnavailable : PhraseScreenEvent
 }
 
@@ -141,6 +143,7 @@ internal interface PhraseScreenOperations {
     suspend fun voice(): Voice?
     suspend fun requiresUnlock(): Boolean
     fun predictions(text: String): Flow<PredictionResult>
+    suspend fun abbreviations(): List<AbbreviationEntry> = emptyList()
     fun report(name: String, vararg properties: Pair<String, String>)
     fun isPowerSaving(): Boolean = false
 }
@@ -156,6 +159,7 @@ internal class DefaultPhraseScreenOperations(
     private val voices: VoiceUseCase,
     private val editingAccess: EditingAccessController?,
     private val prediction: TextPredictionService?,
+    private val abbreviationsRepo: AbbreviationRepository? = null,
     private val reporter: FeatureUsageReporter,
     private val powerSavingState: PowerSavingState? = null,
 ) : PhraseScreenOperations {
@@ -191,6 +195,9 @@ internal class DefaultPhraseScreenOperations(
     override suspend fun voice() = withContext(Dispatchers.IO) { voices.selected() }
     override suspend fun requiresUnlock() = editingAccess?.requiresUnlock() == true
     override fun predictions(text: String) = prediction?.predictions(text, 5, 4) ?: flowOf(PredictionResult())
+    override suspend fun abbreviations() = withContext(Dispatchers.IO) {
+        runCatching { abbreviationsRepo?.getAll().orEmpty() }.getOrDefault(emptyList())
+    }
     override fun report(name: String, vararg properties: Pair<String, String>) { reporter.reportEvent(name, *properties) }
     override fun isPowerSaving(): Boolean = powerSavingState?.isPowerSaving?.value == true
 }
@@ -234,6 +241,9 @@ internal class PhraseScreenViewModel(
     private var voiceJob: Job? = null
     private var categoryJob: Job? = null
     private var phraseJob: Job? = null
+    private var abbreviationsJob: Job? = null
+    private var cachedAbbreviations: List<AbbreviationEntry> = emptyList()
+    private var lastAbbreviationExpansion: AbbreviationExpansionResult? = null
 
     init {
         viewModelScope.launch {
@@ -246,6 +256,10 @@ internal class PhraseScreenViewModel(
                 if (previous.gridColumns != settings.gridColumns || state.value.template == null) loadTemplate()
                 if (previous.historyVisible != settings.historyVisible ||
                     previous.likelyNextPageEnabled != settings.likelyNextPageEnabled) loadHistory(clearCurrent = true)
+                if (previous.predictionsEnabled != settings.predictionsEnabled ||
+                    previous.symbolAssistedPredictionsEnabled != settings.symbolAssistedPredictionsEnabled) {
+                    predict(state.value.input.text)
+                }
                 loadVoice()
             }
         }
@@ -279,6 +293,7 @@ internal class PhraseScreenViewModel(
         loadPhrases()
         loadCategories()
         loadHistory()
+        loadAbbreviations()
     }
 
     fun onAction(action: PhraseScreenAction) {
@@ -315,7 +330,10 @@ internal class PhraseScreenViewModel(
                     savedState["pendingDialog"] = null
                     setDialog(previousDialog)
                     loadVoice()
-                    if (refreshHistory) loadHistory(clearCurrent = true)
+                    if (refreshHistory) {
+                        loadHistory(clearCurrent = true)
+                        loadAbbreviations()
+                    }
                 }
             }
             PhraseScreenAction.Unlocked -> {
@@ -399,7 +417,14 @@ internal class PhraseScreenViewModel(
             }
             is PhraseScreenAction.InsertPrediction -> {
                 val result = TextEditingPolicy.insert(state.value.input.text, state.value.input.selection.start, action.text)
-                editInput(TextFieldValue(result.text, TextRange(result.cursor)))
+                editInput(TextFieldValue(result.text, TextRange(result.cursor)), allowAbbreviation = false)
+            }
+            PhraseScreenAction.UndoAbbreviationExpansion -> {
+                val last = lastAbbreviationExpansion
+                lastAbbreviationExpansion = null
+                if (last != null && state.value.input.text == last.text) {
+                    editInput(TextFieldValue(last.originalText, TextRange(last.originalCursor)), allowAbbreviation = false)
+                }
             }
             PhraseScreenAction.IntroduceInCall -> {
                 // Spoken on its own, like a single Button, so the Message and History stay untouched.
@@ -410,12 +435,36 @@ internal class PhraseScreenViewModel(
         }
     }
 
-    private fun editInput(value: TextFieldValue) {
+    private fun editInput(value: TextFieldValue, allowAbbreviation: Boolean = true) {
+        val previousText = state.value.input.text
+        val effectiveValue = if (
+            allowAbbreviation &&
+            cachedAbbreviations.isNotEmpty() &&
+            value.selection.collapsed &&
+            value.text.length == previousText.length + 1
+        ) {
+            val expanded = TextEditingPolicy.expandAbbreviationOnBoundary(
+                text = value.text,
+                cursor = value.selection.start,
+                abbreviations = cachedAbbreviations,
+            )
+            if (expanded != null) {
+                lastAbbreviationExpansion = expanded
+                eventChannel.trySend(PhraseScreenEvent.AbbreviationExpanded(expanded.shortcut))
+                TextFieldValue(expanded.text, TextRange(expanded.cursor))
+            } else {
+                lastAbbreviationExpansion = null
+                value
+            }
+        } else {
+            if (value.text != previousText) lastAbbreviationExpansion = null
+            value
+        }
         selectionRestored = true
-        operations.communicate(Message.fromTextDiff(operations.communication.value.activeMessage.displayText, value.text, state.value.mathMode))
-        savedState["cursor"] = value.selection.start
-        savedState["cursorEnd"] = value.selection.end
-        _state.update { it.copy(input = value) }
+        operations.communicate(Message.fromTextDiff(operations.communication.value.activeMessage.displayText, effectiveValue.text, state.value.mathMode))
+        savedState["cursor"] = effectiveValue.selection.start
+        savedState["cursorEnd"] = effectiveValue.selection.end
+        _state.update { it.copy(input = effectiveValue) }
     }
 
     private fun activatePhrase(phrase: Phrase, source: String? = null) {
@@ -648,10 +697,19 @@ internal class PhraseScreenViewModel(
         }
     }
 
+    private fun loadAbbreviations() {
+        abbreviationsJob?.cancel()
+        abbreviationsJob = viewModelScope.launch {
+            try { cachedAbbreviations = operations.abbreviations() }
+            catch (cancelled: CancellationException) { throw cancelled }
+            catch (_: Exception) { /* Abbreviations remain optional. */ }
+        }
+    }
+
     private fun predict(text: String) {
         predictionJob?.cancel()
         _state.update { it.copy(predictions = PredictionResult()) }
-        if (text.isBlank()) return
+        if (!state.value.settings.predictionsEnabled || text.isBlank()) return
         predictionJob = viewModelScope.launch {
             delay(PowerSavingPolicy.predictionDebounceMillis(operations.isPowerSaving()))
             try { operations.predictions(text).collect { predictions -> _state.update { it.copy(predictions = predictions) } } }

@@ -237,11 +237,13 @@ interface BoardSpeechCache {
 }
 
 /**
- * Prediction result containing word and letter suggestions.
+ * Prediction result containing word and letter suggestions, plus optional local symbol URLs
+ * keyed by the suggested word when symbol-assisted predictions are enabled.
  */
 data class PredictionResult(
     val words: List<String> = emptyList(),
-    val letters: List<Char> = emptyList()
+    val letters: List<Char> = emptyList(),
+    val wordSymbols: Map<String, String> = emptyMap(),
 )
 
 /** Local predictions that update when the language or learned vocabulary changes. */

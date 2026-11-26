@@ -275,6 +275,12 @@ private fun BackupSettingsGroup(
 internal fun PrivacySection(
     historyVisible: Boolean,
     onHistoryVisibleChange: (Boolean) -> Unit,
+    predictionsEnabled: Boolean,
+    onPredictionsEnabledChange: (Boolean) -> Unit,
+    predictionLearningEnabled: Boolean,
+    onPredictionLearningChange: (Boolean) -> Unit,
+    symbolAssistedPredictionsEnabled: Boolean,
+    onSymbolAssistedPredictionsChange: (Boolean) -> Unit,
     likelyNextPageEnabled: Boolean,
     onLikelyNextPageChange: (Boolean) -> Unit,
     boardSets: List<ObfBoardSet>,
@@ -284,6 +290,31 @@ internal fun PrivacySection(
     featureUsageReportingEnabled: Boolean,
     onFeatureReportingChange: (Boolean) -> Unit
 ) {
+    SettingsGroup(title = stringResource(R.string.ui_settings_predictions_group)) {
+        SettingsSwitch(
+            checked = predictionsEnabled,
+            onCheckedChange = onPredictionsEnabledChange,
+            title = stringResource(R.string.ui_settings_predictions_enabled_title),
+            description = stringResource(R.string.ui_settings_predictions_enabled_desc)
+        )
+        SettingsGroupDivider()
+        SettingsSwitch(
+            checked = predictionLearningEnabled,
+            onCheckedChange = onPredictionLearningChange,
+            title = stringResource(R.string.ui_settings_prediction_learning_title),
+            description = stringResource(R.string.ui_settings_prediction_learning_desc)
+        )
+        if (predictionsEnabled) {
+            SettingsGroupDivider()
+            SettingsSwitch(
+                checked = symbolAssistedPredictionsEnabled,
+                onCheckedChange = onSymbolAssistedPredictionsChange,
+                title = stringResource(R.string.ui_settings_prediction_symbols_title),
+                description = stringResource(R.string.ui_settings_prediction_symbols_desc)
+            )
+        }
+    }
+
     SettingsGroup(title = stringResource(R.string.ui_settings_privacy_local_data_title)) {
         SettingsSwitch(
             checked = historyVisible,

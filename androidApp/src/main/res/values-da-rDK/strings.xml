@@ -1000,4 +1000,23 @@
     <string name="ui_settings_sensitive_symbols_title">Vis tegninger af nøgenhed og sex</string>
     <string name="ui_settings_sensitive_symbols_desc">De er skjult i symbolsøgningen, medmindre du slår det til. De kan hjælpe, når nogen har brug for at tale om krop, helbred eller forhold. Tegninger om overgreb kan altid findes, så alle kan fortælle, hvad der er sket dem.</string>
     <string name="symbol_search_turned_off">Symbolsøgning er slået fra i Indstillinger under Forældrekontrol.</string>
+
+    <!-- Word predictions and abbreviations (#410) -->
+    <string name="ui_settings_predictions_group">Ordforslag</string>
+    <string name="ui_settings_predictions_enabled_title">Vis ordforslag</string>
+    <string name="ui_settings_predictions_enabled_desc">Foreslå næste ord og bogstaver, mens du skriver.</string>
+    <string name="ui_settings_prediction_learning_title">Lær af oplæste beskeder</string>
+    <string name="ui_settings_prediction_learning_desc">Tilpas ordforslag ud fra det, du siger, uafhængigt af om Historik vises.</string>
+    <string name="ui_settings_prediction_symbols_title">Vis symboler på ordforslag</string>
+    <string name="ui_settings_prediction_symbols_desc">Vis tilknyttede symboler fra dine fraser og skærme over foreslåede ord.</string>
+    <string name="abbreviations_title">Forkortelser</string>
+    <string name="abbreviations_description">Udvid korte genveje til hele sætninger, når du skriver mellemrum eller tegnsætning.</string>
+    <string name="abbreviations_add">Tilføj forkortelse</string>
+    <string name="abbreviations_empty">Ingen forkortelser endnu. Tilføj f.eks. tak → Tusind tak for hjælpen.</string>
+    <string name="abbreviations_shortcut_label">Genvej</string>
+    <string name="abbreviations_shortcut_placeholder">f.eks. mvh</string>
+    <string name="abbreviations_expansion_label">Udvider til</string>
+    <string name="abbreviations_expansion_placeholder">f.eks. Med venlig hilsen</string>
+    <string name="abbreviations_shortcut_hint">Ét ord uden mellemrum. Skriv genvejen efterfulgt af mellemrum for at udvide.</string>
+    <string name="abbreviation_expanded_notice">Udvidet “%1$s”</string>
 </resources>

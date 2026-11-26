@@ -15,6 +15,8 @@ import io.github.jdreioe.wingmate.application.FeatureUsageReporter
 import io.github.jdreioe.wingmate.application.SettingsStateManager
 import io.github.jdreioe.wingmate.application.SettingsUseCase
 import io.github.jdreioe.wingmate.application.VoiceUseCase
+import io.github.jdreioe.wingmate.domain.AbbreviationEntry
+import io.github.jdreioe.wingmate.domain.AbbreviationRepository
 import io.github.jdreioe.wingmate.domain.ConfigRepository
 import io.github.jdreioe.wingmate.domain.PronunciationDictionaryRepository
 import io.github.jdreioe.wingmate.domain.PronunciationEntry
@@ -55,6 +57,7 @@ internal enum class SettingsTab { Speech, Display, Accessibility, Sync, Privacy,
 internal sealed interface SettingsRoute {
     data object Home : SettingsRoute
     data object PronunciationDictionary : SettingsRoute
+    data object Abbreviations : SettingsRoute
     data class Category(val tab: SettingsTab) : SettingsRoute
     data object VoiceSelection : SettingsRoute
     /** "Hear your voice" for the voice just picked on [VoiceSelection]; Back returns there. */
@@ -94,6 +97,7 @@ internal data class SettingsUiState(
     val arasaacDownloadFailed: Boolean = false,
     val arasaacFailedCount: Int = 0,
     val dictionaryEntries: List<PronunciationEntry> = emptyList(),
+    val abbreviations: List<AbbreviationEntry> = emptyList(),
     val editingAccessDialog: EditingAccessDialogMode? = null,
     val backupWorking: Boolean = false,
     val backupStatus: SettingsMessage? = null,
@@ -110,6 +114,7 @@ internal sealed interface SettingsAction {
 
     data class CategorySelected(val tab: SettingsTab) : SettingsAction
     data object PronunciationOpened : SettingsAction
+    data object AbbreviationsOpened : SettingsAction
     data object VoiceSelectionOpened : SettingsAction
     data object VoiceChosen : SettingsAction
     data object VoiceTestDone : SettingsAction
@@ -169,9 +174,14 @@ internal sealed interface SettingsAction {
     data object PointerEmphasisScaleChangeFinished : SettingsAction
 
     data class HistoryVisibleChanged(val checked: Boolean) : SettingsAction
+    data class PredictionsEnabledChanged(val checked: Boolean) : SettingsAction
+    data class PredictionLearningChanged(val checked: Boolean) : SettingsAction
+    data class SymbolAssistedPredictionsChanged(val checked: Boolean) : SettingsAction
     data class LikelyNextPageChanged(val checked: Boolean) : SettingsAction
     data class SymbolSearchEnabledChanged(val checked: Boolean) : SettingsAction
     data class ShowSensitiveSymbolsChanged(val checked: Boolean) : SettingsAction
+    data class AbbreviationAdded(val shortcut: String, val expansion: String) : SettingsAction
+    data class AbbreviationDeleted(val shortcut: String) : SettingsAction
     data class BoardSetSentenceCachingChanged(val boardSetId: String, val enabled: Boolean) : SettingsAction
     data class UsageLoggingChanged(val checked: Boolean) : SettingsAction
     data class FeatureReportingChanged(val checked: Boolean) : SettingsAction
@@ -238,6 +248,9 @@ internal interface SettingsOperations {
     suspend fun dictionaryEntries(): List<PronunciationEntry>
     suspend fun addDictionaryEntry(entry: PronunciationEntry)
     suspend fun deleteDictionaryEntry(word: String)
+    suspend fun abbreviations(): List<AbbreviationEntry> = emptyList()
+    suspend fun addAbbreviation(entry: AbbreviationEntry) = Unit
+    suspend fun deleteAbbreviation(shortcut: String) = Unit
     suspend fun speakPronunciation(word: String, phoneme: String, alphabet: String)
     suspend fun guessPronunciation(word: String, languageTag: String): String?
 
@@ -261,6 +274,7 @@ internal class DefaultSettingsOperations(
     private val voiceUseCase: VoiceUseCase?,
     private val speechService: SpeechService?,
     private val pronunciationRepo: PronunciationDictionaryRepository?,
+    private val abbreviationRepo: AbbreviationRepository? = null,
     private val featureUsageReporter: FeatureUsageReporter?,
     private val arasaacDownloader: ArasaacSymbolDownloadService?,
     private val backupManager: CompleteBackupManager?,
@@ -328,6 +342,17 @@ internal class DefaultSettingsOperations(
         repo.delete(word)
     }
 
+    override suspend fun abbreviations(): List<AbbreviationEntry> =
+        runCatching { abbreviationRepo?.getAll().orEmpty() }.getOrDefault(emptyList())
+
+    override suspend fun addAbbreviation(entry: AbbreviationEntry) {
+        abbreviationRepo?.add(entry)
+    }
+
+    override suspend fun deleteAbbreviation(shortcut: String) {
+        abbreviationRepo?.delete(shortcut)
+    }
+
     override suspend fun speakPronunciation(word: String, phoneme: String, alphabet: String) {
         val service = speechService ?: return
         val voice = runCatching { voiceUseCase?.selected() }.getOrNull()
@@ -390,6 +415,7 @@ internal class SettingsViewModel(
         ?.let { stored ->
             when {
                 stored == ROUTE_DICTIONARY -> SettingsRoute.PronunciationDictionary
+                stored == ROUTE_ABBREVIATIONS -> SettingsRoute.Abbreviations
                 stored.startsWith(ROUTE_CATEGORY_PREFIX) -> stored
                     .removePrefix(ROUTE_CATEGORY_PREFIX)
                     .let { name -> SettingsTab.entries.firstOrNull { it.name == name } }
@@ -429,6 +455,7 @@ internal class SettingsViewModel(
 
             is SettingsAction.CategorySelected -> selectCategory(action.tab)
             SettingsAction.PronunciationOpened -> openDictionary()
+            SettingsAction.AbbreviationsOpened -> openAbbreviations()
             SettingsAction.VoiceSelectionOpened -> openSubPage(
                 SettingsRoute.VoiceSelection, "voice_selection"
             )
@@ -587,6 +614,15 @@ internal class SettingsViewModel(
             is SettingsAction.HistoryVisibleChanged -> persist {
                 it.copy(historyVisible = action.checked)
             }
+            is SettingsAction.PredictionsEnabledChanged -> persist {
+                it.copy(predictionsEnabled = action.checked)
+            }
+            is SettingsAction.PredictionLearningChanged -> persist {
+                it.copy(predictionLearningEnabled = action.checked)
+            }
+            is SettingsAction.SymbolAssistedPredictionsChanged -> persist {
+                it.copy(symbolAssistedPredictionsEnabled = action.checked)
+            }
             is SettingsAction.LikelyNextPageChanged -> persist {
                 it.copy(likelyNextPageEnabled = action.checked)
             }
@@ -596,6 +632,10 @@ internal class SettingsViewModel(
             is SettingsAction.ShowSensitiveSymbolsChanged -> persistWhenUnlocked {
                 it.copy(showSensitiveSymbols = action.checked)
             }
+            is SettingsAction.AbbreviationAdded -> addAbbreviationEntry(
+                AbbreviationEntry(action.shortcut, action.expansion)
+            )
+            is SettingsAction.AbbreviationDeleted -> deleteAbbreviationEntry(action.shortcut)
             is SettingsAction.BoardSetSentenceCachingChanged ->
                 setSentenceCaching(action.boardSetId, action.enabled)
             is SettingsAction.UsageLoggingChanged -> persist {
@@ -973,6 +1013,27 @@ internal class SettingsViewModel(
         }
     }
 
+    private fun openAbbreviations() {
+        setRoute(SettingsRoute.Abbreviations)
+        viewModelScope.launch {
+            _state.update { it.copy(abbreviations = operations.abbreviations()) }
+        }
+    }
+
+    private fun addAbbreviationEntry(entry: AbbreviationEntry) {
+        viewModelScope.launch {
+            operations.addAbbreviation(entry)
+            _state.update { it.copy(abbreviations = operations.abbreviations()) }
+        }
+    }
+
+    private fun deleteAbbreviationEntry(shortcut: String) {
+        viewModelScope.launch {
+            operations.deleteAbbreviation(shortcut)
+            _state.update { it.copy(abbreviations = operations.abbreviations()) }
+        }
+    }
+
     private fun showEditingAccessDialog(mode: EditingAccessDialogMode) {
         _state.update { it.copy(editingAccessDialog = mode) }
     }
@@ -989,7 +1050,9 @@ internal class SettingsViewModel(
     private fun backTargetOf(route: SettingsRoute): SettingsRoute = when (route) {
         SettingsRoute.Home -> SettingsRoute.Home
         is SettingsRoute.Category -> SettingsRoute.Home
-        SettingsRoute.PronunciationDictionary -> SettingsRoute.Home
+        SettingsRoute.PronunciationDictionary,
+        SettingsRoute.Abbreviations,
+        -> SettingsRoute.Home
         SettingsRoute.VoiceTest -> SettingsRoute.VoiceSelection
         SettingsRoute.VoiceSelection,
         SettingsRoute.LanguageSelection,
@@ -1011,6 +1074,7 @@ internal class SettingsViewModel(
     private fun serializeRoute(route: SettingsRoute): String = when (route) {
         SettingsRoute.Home -> ""
         SettingsRoute.PronunciationDictionary -> ROUTE_DICTIONARY
+        SettingsRoute.Abbreviations -> ROUTE_ABBREVIATIONS
         is SettingsRoute.Category -> ROUTE_CATEGORY_PREFIX + route.tab.name
         // Speech sub-pages are transient views of the Speech category.
         else -> ROUTE_CATEGORY_PREFIX + SettingsTab.Speech.name
@@ -1020,5 +1084,6 @@ internal class SettingsViewModel(
         const val ROUTE_KEY = "settings.route"
         const val ROUTE_CATEGORY_PREFIX = "category:"
         const val ROUTE_DICTIONARY = "pronunciation_dictionary"
+        const val ROUTE_ABBREVIATIONS = "abbreviations"
     }
 }

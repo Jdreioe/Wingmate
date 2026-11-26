@@ -972,3 +972,20 @@
 "settings.parental.sensitive_symbols" = "Zeichnungen von Nacktheit und Sex zeigen";
 "settings.parental.sensitive_symbols.footer" = "In der Symbolsuche ausgeblendet, bis du dies einschaltest. Sie können helfen, wenn jemand über Körper, Gesundheit oder Beziehungen sprechen muss. Zeichnungen zu Missbrauch sind immer auffindbar, damit alle erzählen können, was ihnen passiert ist.";
 "phrase.symbol.error.turned_off" = "Die Symbolsuche ist in den Einstellungen unter Kindersicherung ausgeschaltet.";
+
+/* Word predictions and abbreviations (#410) */
+"settings.predictions.title" = "Wortvorschläge";
+"settings.predictions.enabled" = "Wortvorschläge anzeigen";
+"settings.predictions.learning" = "Aus gesprochenen Nachrichten lernen";
+"settings.predictions.symbols" = "Symbole bei Wortvorschlägen anzeigen";
+"settings.predictions.footer" = "Lernen passt lokale Vorschläge an das Gesprochene an, unabhängig davon, ob der Verlauf angezeigt wird.";
+"settings.category.abbreviations.subtitle" = "Kurze Tastenkürzel zu Sätzen erweitern";
+"abbreviations.title" = "Abkürzungen";
+"abbreviations.description" = "Erweitert kurze Kürzel zu ganzen Sätzen, wenn du ein Leerzeichen oder Satzzeichen eingibst.";
+"abbreviations.add" = "Abkürzung hinzufügen";
+"abbreviations.empty" = "Noch keine Abkürzungen. Füge z. B. lg → Liebe Grüße hinzu.";
+"abbreviations.shortcut_placeholder" = "Kürzel (z. B. lg)";
+"abbreviations.expansion_placeholder" = "Erweitert zu (z. B. Liebe Grüße)";
+"abbreviations.expanded_notice" = "„%@“ erweitert";
+"abbreviations.error.load_failed" = "Die Abkürzungen konnten nicht geladen werden. Bitte erneut versuchen.";
+"abbreviations.error.save_failed" = "Die Änderung der Abkürzung konnte nicht gespeichert werden. Bitte erneut versuchen.";

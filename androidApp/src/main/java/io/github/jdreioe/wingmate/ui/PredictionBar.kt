@@ -1,7 +1,6 @@
 package io.github.jdreioe.wingmate.ui
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -11,19 +10,23 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import io.github.jdreioe.wingmate.domain.PredictionResult
-import androidx.compose.ui.res.stringResource
-
+import coil3.compose.AsyncImage
 import com.hojmoseit.wingmate.R
+import io.github.jdreioe.wingmate.domain.PredictionResult
+
 /**
  * A horizontal bar showing word and letter predictions.
- * Word predictions are shown as chips, letter predictions as small character buttons.
+ * Word predictions appear as chips (with an optional symbol above the word when
+ * symbol-assisted predictions are enabled); letter predictions appear as compact buttons.
  */
 @Composable
 fun PredictionBar(
@@ -36,7 +39,7 @@ fun PredictionBar(
     if (predictions.words.isEmpty() && predictions.letters.isEmpty()) {
         return
     }
-    
+
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -45,27 +48,57 @@ fun PredictionBar(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Word predictions as chips
         predictions.words.forEach { word ->
-            SuggestionChip(
-                onClick = { onWordSelected(word) },
-                label = {
-                    Text(
-                        text = word,
-                        style = MaterialTheme.typography.bodyMedium.copy(
-                            fontSize = MaterialTheme.typography.bodyMedium.fontSize * fontSizeScale
+            val symbolUrl = predictions.wordSymbols[word]
+            if (symbolUrl != null) {
+                Surface(
+                    modifier = Modifier
+                        .defaultMinSize(minHeight = 48.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable(role = Role.Button) { onWordSelected(word) },
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                    ) {
+                        AsyncImage(
+                            model = symbolUrl,
+                            contentDescription = null,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.size(28.dp),
                         )
+                        Text(
+                            text = word,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = MaterialTheme.typography.bodyMedium.fontSize * fontSizeScale
+                            )
+                        )
+                    }
+                }
+            } else {
+                SuggestionChip(
+                    onClick = { onWordSelected(word) },
+                    label = {
+                        Text(
+                            text = word,
+                            style = MaterialTheme.typography.bodyMedium.copy(
+                                fontSize = MaterialTheme.typography.bodyMedium.fontSize * fontSizeScale
+                            )
+                        )
+                    },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = SuggestionChipDefaults.suggestionChipColors(
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        labelColor = MaterialTheme.colorScheme.onSecondaryContainer
                     )
-                },
-                shape = RoundedCornerShape(16.dp),
-                colors = SuggestionChipDefaults.suggestionChipColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    labelColor = MaterialTheme.colorScheme.onSecondaryContainer
                 )
-            )
+            }
         }
-        
-        // Separator if both words and letters are present
+
         if (predictions.words.isNotEmpty() && predictions.letters.isNotEmpty()) {
             Spacer(modifier = Modifier.width(8.dp))
             VerticalDivider(
@@ -76,8 +109,7 @@ fun PredictionBar(
             )
             Spacer(modifier = Modifier.width(8.dp))
         }
-        
-        // Letter predictions as small buttons
+
         predictions.letters.forEach { letter ->
             val insertionLabel = stringResource(R.string.prediction_insert_letter, letter.toString())
             Surface(

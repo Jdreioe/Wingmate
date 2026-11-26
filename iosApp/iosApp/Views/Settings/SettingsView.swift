@@ -11,6 +11,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
     case parental
     case general
     case pronunciation
+    case abbreviations
     case about
 
     var id: String { rawValue }
@@ -25,6 +26,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         case .parental: "settings.category.parental"
         case .general: "settings.category.general"
         case .pronunciation: "pronunciation.title"
+        case .abbreviations: "abbreviations.title"
         case .about: "settings.category.about"
         }
     }
@@ -43,6 +45,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         case .parental: "settings.category.parental.subtitle"
         case .general: "settings.category.general.subtitle"
         case .pronunciation: "settings.category.pronunciation.subtitle"
+        case .abbreviations: "settings.category.abbreviations.subtitle"
         case .about: "settings.category.about.subtitle"
         }
     }
@@ -57,6 +60,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         case .parental: "figure.and.child.holdinghands"
         case .general: "gearshape"
         case .pronunciation: "character.book.closed"
+        case .abbreviations: "text.badge.plus"
         case .about: "info.circle"
         }
     }
@@ -71,6 +75,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         case .parental: .teal
         case .general: .green
         case .pronunciation: .purple
+        case .abbreviations: .teal
         case .about: .gray
         }
     }
@@ -84,10 +89,14 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         case .display: keywords = "display layout symbols labels grid columns size scaling contrast"
         case .accessibility: keywords = "accessibility scanning dwell hold feedback sound logging"
         case .sync: keywords = "sync icloud google drive onedrive folder remote screens backup cloud"
-        case .privacy: keywords = "privacy history cache analytics reporting logging data"
+        case .privacy: keywords = "privacy history cache analytics reporting logging data predictions learning symbols"
+        case .general: keywords = "general startup screens keyboard setup"
+        case .pronunciation: keywords = "pronunciation dictionary phoneme ipa words"
+        case .privacy: keywords = "privacy history cache analytics reporting logging data predictions learning symbols"
         case .parental: keywords = "parental controls parents child kids family school teacher editing code pin lock restrict symbol search nudity sex"
         case .general: keywords = "general power battery low power saving oled startup screens keyboard setup"
         case .pronunciation: keywords = "pronunciation dictionary phoneme ipa words"
+        case .abbreviations: keywords = "abbreviations shortcuts expansion typing text"
         case .about: keywords = "about version support help contact email credits licence license privacy policy arasaac"
         }
         return title.contains(query) || keywords.contains(query)
@@ -220,6 +229,8 @@ struct SettingsView: View {
             GeneralSettingsView(model: model, settings: model.settings, onRestartSetup: onRestartSetup)
         case .pronunciation:
             PronunciationDictionaryView(model: model.pronunciationDictionary)
+        case .abbreviations:
+            AbbreviationsView(model: model.abbreviations)
         case .about:
             AboutSettingsView()
         }

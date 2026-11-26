@@ -975,3 +975,20 @@
 "settings.parental.sensitive_symbols" = "Vis tegninger af nøgenhed og sex";
 "settings.parental.sensitive_symbols.footer" = "De er skjult i symbolsøgningen, medmindre du slår det til. De kan hjælpe, når nogen har brug for at tale om krop, helbred eller forhold. Tegninger om overgreb kan altid findes, så alle kan fortælle, hvad der er sket dem.";
 "phrase.symbol.error.turned_off" = "Symbolsøgning er slået fra i Indstillinger under Forældrekontrol.";
+
+/* Word predictions and abbreviations (#410) */
+"settings.predictions.title" = "Ordforslag";
+"settings.predictions.enabled" = "Vis ordforslag";
+"settings.predictions.learning" = "Lær af oplæste beskeder";
+"settings.predictions.symbols" = "Vis symboler på ordforslag";
+"settings.predictions.footer" = "Indlæring tilpasser lokale ordforslag ud fra det, du siger, uafhængigt af om Historik vises.";
+"settings.category.abbreviations.subtitle" = "Udvid korte genveje til sætninger";
+"abbreviations.title" = "Forkortelser";
+"abbreviations.description" = "Udvid korte genveje til hele sætninger, når du skriver mellemrum eller tegnsætning.";
+"abbreviations.add" = "Tilføj forkortelse";
+"abbreviations.empty" = "Ingen forkortelser endnu. Tilføj f.eks. mvh → Med venlig hilsen.";
+"abbreviations.shortcut_placeholder" = "Genvej (f.eks. mvh)";
+"abbreviations.expansion_placeholder" = "Udvider til (f.eks. Med venlig hilsen)";
+"abbreviations.expanded_notice" = "Udvidet “%@”";
+"abbreviations.error.load_failed" = "Forkortelserne kunne ikke indlæses. Prøv igen.";
+"abbreviations.error.save_failed" = "Ændringen af forkortelsen kunne ikke gemmes. Prøv igen.";

@@ -17,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.automirrored.filled.ShortText
 import androidx.compose.material.icons.filled.Accessibility
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.FamilyRestroom
@@ -58,7 +59,8 @@ private data class SettingsCategoryItem(
     val iconContainerColor: Color,
     val iconColor: Color,
     val keywords: List<String> = emptyList(),
-    val openPronunciation: Boolean = false
+    val openPronunciation: Boolean = false,
+    val openAbbreviations: Boolean = false,
 ) {
     fun matches(query: String): Boolean {
         if (query.isEmpty()) return true
@@ -72,10 +74,12 @@ private data class SettingsCategoryItem(
 internal fun SettingsHomePage(
     onSelectCategory: (SettingsTab) -> Unit,
     onOpenPronunciation: () -> Unit,
+    onOpenAbbreviations: () -> Unit = {},
     modifier: Modifier = Modifier,
     /** On a two-pane layout, the category open beside the list. */
     selectedTab: SettingsTab? = null,
     pronunciationSelected: Boolean = false,
+    abbreviationsSelected: Boolean = false,
 ) {
     var query by remember { mutableStateOf("") }
     val speechTitle = stringResource(R.string.ui_settings_speech_title)
@@ -163,7 +167,8 @@ internal fun SettingsHomePage(
                 stringResource(R.string.ui_settings_feature_reporting_desc),
                 stringResource(R.string.ui_settings_usage_logging_title),
                 stringResource(R.string.ui_settings_usage_logging_desc),
-                "history", "cache", "privacy", "analytics", "logging", "data"
+                "history", "cache", "privacy", "analytics", "logging", "data",
+                "prediction", "predictions", "learning", "symbols"
             )
         ),
         SettingsCategoryItem(
@@ -224,6 +229,20 @@ internal fun SettingsHomePage(
             stringResource(R.string.dictionary_word_label),
             stringResource(R.string.dictionary_phoneme_label),
             stringResource(R.string.dictionary_add_entry_title)
+        )
+    )
+    val abbreviationsItem = SettingsCategoryItem(
+        tab = null,
+        title = stringResource(R.string.abbreviations_title),
+        subtitle = stringResource(R.string.abbreviations_description),
+        icon = Icons.AutoMirrored.Filled.ShortText,
+        iconContainerColor = Color(0xFF80CBC4),
+        iconColor = Color(0xFF004D40),
+        openAbbreviations = true,
+        keywords = listOf(
+            "abbreviations", "shortcuts", "expansion", "typing", "text",
+            stringResource(R.string.abbreviations_shortcut_label),
+            stringResource(R.string.abbreviations_expansion_label),
         )
     )
 
@@ -493,20 +512,21 @@ internal fun SettingsHomePage(
             iconColor = Color(0xFF1D4E18),
             keywords = listOf("welcome", "onboarding")
         ),
-        pronunciationItem
+        pronunciationItem,
+        abbreviationsItem,
     )
 
     val normalizedQuery = query.trim().lowercase()
     val showingSearch = normalizedQuery.isNotEmpty()
     val results = if (!showingSearch) {
-        categories + pronunciationItem
+        categories + pronunciationItem + abbreviationsItem
     } else {
         val matchedCategories = categories.filter { it.matches(normalizedQuery) }
         val matchedSubs = subSettings.filter { it.matches(normalizedQuery) }
         // Prefer specific sub-settings; keep matching categories that have no matching child title.
         val coveredTabs = matchedSubs.mapNotNull { it.tab }.toSet()
         val uncoveredCategories = matchedCategories.filter { it.tab !in coveredTabs }
-        (matchedSubs + uncoveredCategories).distinctBy { "${it.tab}-${it.title}-${it.openPronunciation}" }
+        (matchedSubs + uncoveredCategories).distinctBy { "${it.tab}-${it.title}-${it.openPronunciation}-${it.openAbbreviations}" }
     }
 
     Column(
@@ -549,10 +569,15 @@ internal fun SettingsHomePage(
                 results.forEachIndexed { index, item ->
                     SettingsCategoryRow(
                         item = item,
-                        selected = !showingSearch && if (item.openPronunciation) pronunciationSelected else item.tab == selectedTab,
+                        selected = !showingSearch && when {
+                            item.openPronunciation -> pronunciationSelected
+                            item.openAbbreviations -> abbreviationsSelected
+                            else -> item.tab == selectedTab
+                        },
                         onClick = {
                             when {
                                 item.openPronunciation -> onOpenPronunciation()
+                                item.openAbbreviations -> onOpenAbbreviations()
                                 item.tab != null -> onSelectCategory(item.tab)
                             }
                         }

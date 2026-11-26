@@ -88,6 +88,14 @@ internal class AndroidSqlOpenHelper(
             );
         """.trimIndent())
 
+        // Abbreviations (single-row JSON list)
+        db.execSQL("""
+            CREATE TABLE IF NOT EXISTS abbreviations (
+                id INTEGER PRIMARY KEY CHECK (id = 1),
+                data TEXT
+            );
+        """.trimIndent())
+
         // Said texts
         db.execSQL("""
             CREATE TABLE IF NOT EXISTS said_texts (

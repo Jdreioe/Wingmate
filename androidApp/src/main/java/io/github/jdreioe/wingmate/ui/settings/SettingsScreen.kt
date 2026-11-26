@@ -72,6 +72,7 @@ import io.github.jdreioe.wingmate.application.FeatureUsageReporter
 import io.github.jdreioe.wingmate.application.SettingsStateManager
 import io.github.jdreioe.wingmate.application.SettingsUseCase
 import io.github.jdreioe.wingmate.application.VoiceUseCase
+import io.github.jdreioe.wingmate.domain.AbbreviationRepository
 import io.github.jdreioe.wingmate.domain.ConfigRepository
 import io.github.jdreioe.wingmate.domain.PronunciationDictionaryRepository
 import io.github.jdreioe.wingmate.domain.Settings
@@ -97,6 +98,7 @@ fun SettingsScreen(
     val featureUsageReporter = remember(koin) { koin.getOrNull<FeatureUsageReporter>() }
     val boardSetUseCase = remember(koin) { koin.getOrNull<BoardSetUseCase>() }
     val pronunciationRepo = remember(koin) { koin.getOrNull<PronunciationDictionaryRepository>() }
+    val abbreviationRepo = remember(koin) { koin.getOrNull<AbbreviationRepository>() }
     val speechService = remember(koin) { koin.getOrNull<SpeechService>() }
     val voiceUseCase = remember(koin) { koin.getOrNull<VoiceUseCase>() }
     val imageCacher = remember(koin) { koin.getOrNull<ImageCacher>() }
@@ -116,6 +118,7 @@ fun SettingsScreen(
         voiceUseCase,
         speechService,
         pronunciationRepo,
+        abbreviationRepo,
         featureUsageReporter,
         arasaacDownloader,
         backupManager,
@@ -131,6 +134,7 @@ fun SettingsScreen(
             voiceUseCase = voiceUseCase,
             speechService = speechService,
             pronunciationRepo = pronunciationRepo,
+            abbreviationRepo = abbreviationRepo,
             featureUsageReporter = featureUsageReporter,
             arasaacDownloader = arasaacDownloader,
             backupManager = backupManager,
@@ -220,7 +224,7 @@ internal fun SettingsContent(
     val onBack = {
         val route = state.route
         val topLevel = route == SettingsRoute.Home || route is SettingsRoute.Category ||
-            route == SettingsRoute.PronunciationDictionary
+            route == SettingsRoute.PronunciationDictionary || route == SettingsRoute.Abbreviations
         onAction(if (twoPane && topLevel) SettingsAction.CloseClicked else SettingsAction.BackClicked)
     }
     BackHandler(enabled = true, onBack = onBack)
@@ -390,7 +394,9 @@ private fun SettingsTwoPane(
     val detailRoute = state.route.takeUnless { it == SettingsRoute.Home } ?: SettingsRoute.Category(SettingsTab.Speech)
     val selectedTab = when (detailRoute) {
         is SettingsRoute.Category -> detailRoute.tab
-        SettingsRoute.PronunciationDictionary -> null
+        SettingsRoute.PronunciationDictionary,
+        SettingsRoute.Abbreviations,
+        -> null
         // The voice, language and provider pages belong to Speech.
         else -> SettingsTab.Speech
     }
@@ -398,8 +404,10 @@ private fun SettingsTwoPane(
         SettingsHomePage(
             onSelectCategory = { onAction(SettingsAction.CategorySelected(it)) },
             onOpenPronunciation = { onAction(SettingsAction.PronunciationOpened) },
+            onOpenAbbreviations = { onAction(SettingsAction.AbbreviationsOpened) },
             selectedTab = selectedTab,
             pronunciationSelected = detailRoute == SettingsRoute.PronunciationDictionary,
+            abbreviationsSelected = detailRoute == SettingsRoute.Abbreviations,
             modifier = Modifier.width(380.dp).fillMaxHeight(),
         )
         Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
@@ -427,6 +435,7 @@ private fun SettingsTwoPane(
 private fun settingsRouteTitle(route: SettingsRoute): String = when (route) {
     SettingsRoute.Home -> stringResource(R.string.ui_settings_title)
     SettingsRoute.PronunciationDictionary -> stringResource(R.string.dictionary_title)
+    SettingsRoute.Abbreviations -> stringResource(R.string.abbreviations_title)
     is SettingsRoute.Category -> settingsCategoryTitle(route.tab)
     SettingsRoute.VoiceSelection -> stringResource(R.string.voice_select_title)
     SettingsRoute.VoiceTest -> stringResource(R.string.welcome_test_title)
@@ -463,9 +472,18 @@ private fun SettingsRouteContent(
             onBack = { onAction(SettingsAction.BackClicked) },
             modifier = modifier
         )
+        SettingsRoute.Abbreviations -> AbbreviationsScreen(
+            entries = state.abbreviations,
+            onAddEntry = { shortcut, expansion ->
+                onAction(SettingsAction.AbbreviationAdded(shortcut, expansion))
+            },
+            onDeleteEntry = { entry -> onAction(SettingsAction.AbbreviationDeleted(entry.shortcut)) },
+            modifier = modifier,
+        )
         SettingsRoute.Home -> SettingsHomePage(
             onSelectCategory = { onAction(SettingsAction.CategorySelected(it)) },
             onOpenPronunciation = { onAction(SettingsAction.PronunciationOpened) },
+            onOpenAbbreviations = { onAction(SettingsAction.AbbreviationsOpened) },
             modifier = modifier
         )
         SettingsRoute.VoiceSelection -> VoiceSelectionPage(
@@ -652,6 +670,18 @@ private fun CategoryContent(
                 historyVisible = settings.historyVisible,
                 onHistoryVisibleChange = { checked ->
                     onAction(SettingsAction.HistoryVisibleChanged(checked))
+                },
+                predictionsEnabled = settings.predictionsEnabled,
+                onPredictionsEnabledChange = { checked ->
+                    onAction(SettingsAction.PredictionsEnabledChanged(checked))
+                },
+                predictionLearningEnabled = settings.predictionLearningEnabled,
+                onPredictionLearningChange = { checked ->
+                    onAction(SettingsAction.PredictionLearningChanged(checked))
+                },
+                symbolAssistedPredictionsEnabled = settings.symbolAssistedPredictionsEnabled,
+                onSymbolAssistedPredictionsChange = { checked ->
+                    onAction(SettingsAction.SymbolAssistedPredictionsChanged(checked))
                 },
                 likelyNextPageEnabled = settings.likelyNextPageEnabled,
                 onLikelyNextPageChange = { checked ->

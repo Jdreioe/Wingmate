@@ -7,7 +7,8 @@ final class CommunicationModelTests: XCTestCase {
     private func makeModel(
         service: FakeCommunicationService = FakeCommunicationService(),
         settings: AppSettingsModel? = nil,
-        speech: SpeechSettingsModel? = nil
+        speech: SpeechSettingsModel? = nil,
+        abbreviations: [Shared.AbbreviationEntry] = []
     ) -> CommunicationModel {
         let settingsModel = settings ?? AppSettingsModel(service: StubAppSettingsService())
         let speechModel = speech ?? SpeechSettingsModel(
@@ -18,6 +19,7 @@ final class CommunicationModelTests: XCTestCase {
             service: service,
             settings: settingsModel,
             speech: speechModel,
+            abbreviations: { abbreviations },
             removeFileAtPath: { _ in }
         )
     }
@@ -53,6 +55,43 @@ final class CommunicationModelTests: XCTestCase {
         service.emitSession(FakeCommunicationService.makeSessionState(text: "Saved", isLoaded: true))
         model.onInputChanged("Saved!")
         XCTAssertEqual(service.editedTexts, ["Saved!"])
+    }
+
+    func testTypingAnAbbreviationExpandsItAndUndoPutsItBack() {
+        let service = FakeCommunicationService()
+        let model = makeModel(
+            service: service,
+            abbreviations: [Shared.AbbreviationEntry(shortcut: "ty", expansion: "Thank you")]
+        )
+        model.startObserving()
+        service.emitSession(FakeCommunicationService.makeSessionState(text: "ty", isLoaded: true))
+
+        model.inputSelectionRange = NSRange(location: 3, length: 0)
+        model.onInputChanged("ty ")
+        XCTAssertEqual(model.input, "Thank you ")
+        XCTAssertEqual(model.inputSelectionRange, NSRange(location: 10, length: 0))
+        XCTAssertEqual(model.lastAbbreviationExpansion?.shortcut, "ty")
+
+        model.undoAbbreviationExpansion()
+        XCTAssertEqual(model.input, "ty ")
+        XCTAssertEqual(model.inputSelectionRange, NSRange(location: 3, length: 0))
+        XCTAssertNil(model.lastAbbreviationExpansion)
+    }
+
+    func testEditingAfterAnExpansionRemovesItsUndo() {
+        let service = FakeCommunicationService()
+        let model = makeModel(
+            service: service,
+            abbreviations: [Shared.AbbreviationEntry(shortcut: "ty", expansion: "Thank you")]
+        )
+        model.startObserving()
+        service.emitSession(FakeCommunicationService.makeSessionState(text: "ty", isLoaded: true))
+        model.inputSelectionRange = NSRange(location: 3, length: 0)
+        model.onInputChanged("ty ")
+        XCTAssertNotNil(model.lastAbbreviationExpansion)
+
+        model.clearMessage()
+        XCTAssertNil(model.lastAbbreviationExpansion)
     }
 
     func testLoadTypingTraySetsFailureOnErrorAndClearsOnRetry() async {
@@ -292,6 +331,9 @@ private final class FakeCommunicationService: CommunicationService {
 private final class StubAppSettingsService: AppSettingsService {
     func loadSnapshot(fallbackUseSystemTts: Bool) async throws -> AppSettingsSnapshot { AppSettingsSnapshot() }
     func updateLikelyNextPageEnabled(_ enabled: Bool) async throws {}
+    func updatePredictionsEnabled(_ enabled: Bool) async throws {}
+    func updatePredictionLearningEnabled(_ enabled: Bool) async throws {}
+    func updateSymbolAssistedPredictionsEnabled(_ enabled: Bool) async throws {}
     func updateSymbolSearchEnabled(_ enabled: Bool) async throws {}
     func updateShowSensitiveSymbols(_ enabled: Bool) async throws {}
     func updateSelectOnTouchDown(_ enabled: Bool) async throws {}

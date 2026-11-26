@@ -1000,4 +1000,23 @@
     <string name="ui_settings_sensitive_symbols_title">Show drawings of nudity and sex</string>
     <string name="ui_settings_sensitive_symbols_desc">Hidden in symbol search unless you turn this on. They can help when someone needs to talk about their body, health or relationships. Drawings about abuse can always be found, so anyone can tell what has happened to them.</string>
     <string name="symbol_search_turned_off">Symbol search is turned off in Settings, under Parental controls.</string>
+
+    <!-- Word predictions and abbreviations (#410) -->
+    <string name="ui_settings_predictions_group">Word predictions</string>
+    <string name="ui_settings_predictions_enabled_title">Show word predictions</string>
+    <string name="ui_settings_predictions_enabled_desc">Suggest next words and letters while typing with a hardware keyboard or on-screen controls.</string>
+    <string name="ui_settings_prediction_learning_title">Learn from spoken Messages</string>
+    <string name="ui_settings_prediction_learning_desc">Adapt predictions from what you say, separate from whether History is shown.</string>
+    <string name="ui_settings_prediction_symbols_title">Show symbols on word predictions</string>
+    <string name="ui_settings_prediction_symbols_desc">Display matching symbols from your Phrases and Screens above predicted words.</string>
+    <string name="abbreviations_title">Abbreviations</string>
+    <string name="abbreviations_description">Expand short shortcuts into full phrases when you type a space or punctuation.</string>
+    <string name="abbreviations_add">Add abbreviation</string>
+    <string name="abbreviations_empty">No abbreviations yet. Add shortcuts such as ty → Thank you.</string>
+    <string name="abbreviations_shortcut_label">Shortcut</string>
+    <string name="abbreviations_shortcut_placeholder">e.g. ty</string>
+    <string name="abbreviations_expansion_label">Expands to</string>
+    <string name="abbreviations_expansion_placeholder">e.g. Thank you</string>
+    <string name="abbreviations_shortcut_hint">Single word with no spaces. Type the shortcut followed by a space to expand it.</string>
+    <string name="abbreviation_expanded_notice">Expanded “%1$s”</string>
 </resources>

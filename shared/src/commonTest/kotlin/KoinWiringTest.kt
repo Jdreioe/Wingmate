@@ -1,3 +1,4 @@
+import io.github.jdreioe.wingmate.application.AbbreviationFacade
 import io.github.jdreioe.wingmate.application.BackupFacade
 import io.github.jdreioe.wingmate.application.BackupManager
 import io.github.jdreioe.wingmate.application.BackupSharingFacade
@@ -95,6 +96,7 @@ class KoinWiringTest {
             assertNotNull(koin.get<TypingScreenFacade>())
             assertNotNull(koin.get<PredictionFacade>())
             assertNotNull(koin.get<PronunciationFacade>())
+            assertNotNull(koin.get<AbbreviationFacade>())
             assertNotNull(koin.get<SymbolSearchFacade>())
         } finally {
             application.close()

@@ -54,6 +54,9 @@ struct AppSettingsSnapshot: Equatable {
     var featureUsageReportingEnabled: Bool = false
     var historyVisible: Bool = true
     var likelyNextPageEnabled: Bool = false
+    var predictionsEnabled: Bool = true
+    var predictionLearningEnabled: Bool = true
+    var symbolAssistedPredictionsEnabled: Bool = false
     var symbolSearchEnabled: Bool = true
     var showSensitiveSymbols: Bool = false
     var userName: String = ""
@@ -65,6 +68,9 @@ struct AppSettingsSnapshot: Equatable {
 protocol AppSettingsService {
     func loadSnapshot(fallbackUseSystemTts: Bool) async throws -> AppSettingsSnapshot
     func updateLikelyNextPageEnabled(_ enabled: Bool) async throws
+    func updatePredictionsEnabled(_ enabled: Bool) async throws
+    func updatePredictionLearningEnabled(_ enabled: Bool) async throws
+    func updateSymbolAssistedPredictionsEnabled(_ enabled: Bool) async throws
     func updateSymbolSearchEnabled(_ enabled: Bool) async throws
     func updateShowSensitiveSymbols(_ enabled: Bool) async throws
     func updateSelectOnTouchDown(_ enabled: Bool) async throws
@@ -164,6 +170,9 @@ struct SharedAppSettingsService: AppSettingsService {
             featureUsageReportingEnabled: settings.featureUsageReportingEnabled,
             historyVisible: settings.historyVisible,
             likelyNextPageEnabled: settings.likelyNextPageEnabled,
+            predictionsEnabled: settings.predictionsEnabled,
+            predictionLearningEnabled: settings.predictionLearningEnabled,
+            symbolAssistedPredictionsEnabled: settings.symbolAssistedPredictionsEnabled,
             symbolSearchEnabled: settings.symbolSearchEnabled,
             showSensitiveSymbols: settings.showSensitiveSymbols,
             userName: settings.userName,
@@ -172,6 +181,9 @@ struct SharedAppSettingsService: AppSettingsService {
     }
 
     func updateLikelyNextPageEnabled(_ enabled: Bool) async throws { try await resolveFacade().updateLikelyNextPageEnabled(enabled: enabled) }
+    func updatePredictionsEnabled(_ enabled: Bool) async throws { try await resolveFacade().updatePredictionsEnabled(enabled: enabled) }
+    func updatePredictionLearningEnabled(_ enabled: Bool) async throws { try await resolveFacade().updatePredictionLearningEnabled(enabled: enabled) }
+    func updateSymbolAssistedPredictionsEnabled(_ enabled: Bool) async throws { try await resolveFacade().updateSymbolAssistedPredictionsEnabled(enabled: enabled) }
     func updateSymbolSearchEnabled(_ enabled: Bool) async throws { try await resolveFacade().updateSymbolSearchEnabled(enabled: enabled) }
     func updateShowSensitiveSymbols(_ enabled: Bool) async throws { try await resolveFacade().updateShowSensitiveSymbols(enabled: enabled) }
     func updateSelectOnTouchDown(_ enabled: Bool) async throws { try await resolveFacade().updateSelectOnTouchDown(enabled: enabled) }
@@ -282,6 +294,9 @@ final class AppSettingsModel: ObservableObject {
     @Published private(set) var featureUsageReportingEnabled: Bool = false
     @Published private(set) var historyVisible: Bool = true
     @Published private(set) var likelyNextPageEnabled: Bool = false
+    @Published private(set) var predictionsEnabled: Bool = true
+    @Published private(set) var predictionLearningEnabled: Bool = true
+    @Published private(set) var symbolAssistedPredictionsEnabled: Bool = false
     @Published private(set) var symbolSearchEnabled: Bool = true
     @Published private(set) var showSensitiveSymbols: Bool = false
     @Published private(set) var startupUsesScreens: Bool = false
@@ -411,6 +426,9 @@ final class AppSettingsModel: ObservableObject {
         featureUsageReportingEnabled = snapshot.featureUsageReportingEnabled
         historyVisible = snapshot.historyVisible
         likelyNextPageEnabled = snapshot.likelyNextPageEnabled
+        predictionsEnabled = snapshot.predictionsEnabled
+        predictionLearningEnabled = snapshot.predictionLearningEnabled
+        symbolAssistedPredictionsEnabled = snapshot.symbolAssistedPredictionsEnabled
         symbolSearchEnabled = snapshot.symbolSearchEnabled
         showSensitiveSymbols = snapshot.showSensitiveSymbols
         selectOnTouchDown = snapshot.selectOnTouchDown
@@ -441,6 +459,33 @@ final class AppSettingsModel: ObservableObject {
             afterSave: onChanged
         ) { service in
             try await service.updateLikelyNextPageEnabled(enabled)
+        }
+    }
+
+    @discardableResult
+    func setPredictionsEnabled(_ enabled: Bool) -> Task<Bool, Never> {
+        let previous = predictionsEnabled
+        predictionsEnabled = enabled
+        return persistSetting(key: "predictionsEnabled", rollback: { self.predictionsEnabled = previous }) {
+            try await $0.updatePredictionsEnabled(enabled)
+        }
+    }
+
+    @discardableResult
+    func setPredictionLearningEnabled(_ enabled: Bool) -> Task<Bool, Never> {
+        let previous = predictionLearningEnabled
+        predictionLearningEnabled = enabled
+        return persistSetting(key: "predictionLearningEnabled", rollback: { self.predictionLearningEnabled = previous }) {
+            try await $0.updatePredictionLearningEnabled(enabled)
+        }
+    }
+
+    @discardableResult
+    func setSymbolAssistedPredictionsEnabled(_ enabled: Bool) -> Task<Bool, Never> {
+        let previous = symbolAssistedPredictionsEnabled
+        symbolAssistedPredictionsEnabled = enabled
+        return persistSetting(key: "symbolAssistedPredictionsEnabled", rollback: { self.symbolAssistedPredictionsEnabled = previous }) {
+            try await $0.updateSymbolAssistedPredictionsEnabled(enabled)
         }
     }
 

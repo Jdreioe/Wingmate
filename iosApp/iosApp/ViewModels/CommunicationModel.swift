@@ -261,15 +261,16 @@ final class CommunicationModel: ObservableObject {
     @Published private(set) var likelyNextPhrases: [Shared.Phrase] = []
     @Published private(set) var historyLoadFailed: Bool = false
 
-    #if DEBUG
-    @Published private(set) var predictions: Shared.PredictionResult = Shared.PredictionResult(words: [], letters: [])
+    @Published private(set) var predictions: Shared.PredictionResult = Shared.PredictionResult(words: [], letters: [], wordSymbols: [:])
+    /// The latest abbreviation expansion, for one-tap Undo; cleared once the text changes again.
+    @Published private(set) var lastAbbreviationExpansion: Shared.AbbreviationExpansionResult?
     private var predictionJob: Task<Void, Never>?
     private var predictionSubscription: (any CancellableSubscription)?
-    #endif
 
     private let service: any CommunicationService
     private let settings: AppSettingsModel
     private let speech: SpeechSettingsModel
+    private let abbreviations: () -> [Shared.AbbreviationEntry]
     private let isInScreensMode: () -> Bool
     private let activeScreenContext: () -> (
         screenId: String,
@@ -293,6 +294,7 @@ final class CommunicationModel: ObservableObject {
         service: any CommunicationService = SharedCommunicationService(),
         settings: AppSettingsModel,
         speech: SpeechSettingsModel,
+        abbreviations: @escaping () -> [Shared.AbbreviationEntry] = { [] },
         isInScreensMode: @escaping () -> Bool = { false },
         activeScreenContext: @escaping () -> (
             screenId: String,
@@ -310,6 +312,7 @@ final class CommunicationModel: ObservableObject {
         self.service = service
         self.settings = settings
         self.speech = speech
+        self.abbreviations = abbreviations
         self.isInScreensMode = isInScreensMode
         self.activeScreenContext = activeScreenContext
         self.removeFileAtPath = removeFileAtPath
@@ -322,10 +325,8 @@ final class CommunicationModel: ObservableObject {
         typingTrayTask?.cancel()
         pendingPhraseUndoTask?.cancel()
         buttonLooksTasks.values.forEach { $0.cancel() }
-        #if DEBUG
         predictionJob?.cancel()
         predictionSubscription?.cancel()
-        #endif
     }
 
     func cancelPendingTasks() {
@@ -337,12 +338,10 @@ final class CommunicationModel: ObservableObject {
         pendingPhraseUndoTask = nil
         buttonLooksTasks.values.forEach { $0.cancel() }
         buttonLooksTasks.removeAll()
-        #if DEBUG
         predictionJob?.cancel()
         predictionJob = nil
         predictionSubscription?.cancel()
         predictionSubscription = nil
-        #endif
     }
 
     func startObserving() {
@@ -377,6 +376,7 @@ final class CommunicationModel: ObservableObject {
         let text = state.activeMessage.displayText
         let textChanged = input != text
         if textChanged { input = text }
+        if let expansion = lastAbbreviationExpansion, expansion.text != text { lastAbbreviationExpansion = nil }
         inputSelectionRange = clampedSelectionRange(inputSelectionRange, maxLength: (text as NSString).length)
         let secondary = speech.secondaryLanguage
         let ranges = state.activeMessage.languageSpans
@@ -410,9 +410,32 @@ final class CommunicationModel: ObservableObject {
         applySessionState(service.currentSessionState())
     }
 
+    /// Applies the Message field's new text, expanding an abbreviation when the character
+    /// just typed ends one.
     func onInputChanged(_ newValue: String) {
         guard newValue != input else { return }
+        // The text view records the cursor before it reports its text.
+        if (newValue as NSString).length == (input as NSString).length + 1,
+           let expansion = TextEditingPolicy.shared.expandAbbreviationOnBoundary(
+               text: newValue,
+               cursor: Int32(inputSelectionRange.location),
+               abbreviations: abbreviations()
+           ) {
+            editMessage { service.editText(expansion.text) }
+            guard input == expansion.text else { return }
+            inputSelectionRange = NSRange(location: Int(expansion.cursor), length: 0)
+            lastAbbreviationExpansion = expansion
+            return
+        }
         editMessage { service.editText(newValue) }
+    }
+
+    /// Puts the typed abbreviation back.
+    func undoAbbreviationExpansion() {
+        guard let expansion = lastAbbreviationExpansion else { return }
+        lastAbbreviationExpansion = nil
+        editMessage { service.editText(expansion.originalText) }
+        inputSelectionRange = NSRange(location: Int(expansion.originalCursor), length: 0)
     }
 
     func loadTypingTray() async {
@@ -915,13 +938,12 @@ final class CommunicationModel: ObservableObject {
     // MARK: - Predictions
 
     func refreshPredictions(for text: String) {
-        #if DEBUG
         predictionJob?.cancel()
         predictionSubscription?.cancel()
         predictionSubscription = nil
-        if isInScreensMode() || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        if !settings.predictionsEnabled || isInScreensMode() || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             if !(predictions.words.isEmpty && predictions.letters.isEmpty) {
-                predictions = Shared.PredictionResult(words: [], letters: [])
+                predictions = Shared.PredictionResult(words: [], letters: [], wordSymbols: [:])
             }
             return
         }
@@ -944,17 +966,15 @@ final class CommunicationModel: ObservableObject {
                 self.predictions = update.predictions
             }
         }
-        #endif
     }
 
-    #if DEBUG
     func applyWordPrediction(_ word: String) {
         let result = TextEditingPolicy.shared.completeWord(
             text: input,
             cursor: Int32(inputSelectionRange.location),
             suggestion: word
         )
-        onInputChanged(result.text)
+        editMessage { service.editText(result.text) }
         inputSelectionRange = NSRange(location: Int(result.cursor), length: 0)
     }
 
@@ -964,10 +984,9 @@ final class CommunicationModel: ObservableObject {
             cursor: Int32(inputSelectionRange.location),
             value: char
         )
-        onInputChanged(result.text)
+        editMessage { service.editText(result.text) }
         inputSelectionRange = NSRange(location: Int(result.cursor), length: 0)
     }
-    #endif
 
     // MARK: - Symbol search
 

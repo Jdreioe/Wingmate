@@ -207,6 +207,12 @@ data class Settings(
     // Controls whether cached speech history is exposed in the UI. Recording and
     // local cache reuse continue when this is false.
     val historyVisible: Boolean = true,
+    // Word and letter predictions in Typing (#410).
+    val predictionsEnabled: Boolean = true,
+    // Local prediction learning from spoken Messages, independent of History visibility.
+    val predictionLearningEnabled: Boolean = true,
+    // Show matching vocabulary symbols above word predictions when available locally.
+    val symbolAssistedPredictionsEnabled: Boolean = false,
     // Experiment (#213): a Typing Screen Page of Messages likely to follow the last
     // one, derived from History in memory. Shown only while History is visible.
     val likelyNextPageEnabled: Boolean = false,

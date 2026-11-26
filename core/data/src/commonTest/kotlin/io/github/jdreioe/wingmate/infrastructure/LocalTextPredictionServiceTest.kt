@@ -145,6 +145,62 @@ class LocalTextPredictionServiceTest {
         }
     }
 
+    @Test
+    fun predictionLearningToggleExcludesHistoryIndependentlyOfHistoryVisibility() = runBlocking {
+        withServiceScope { scope ->
+            val learning = MutableStateFlow(true)
+            val history = History(mutableListOf(SaidText(saidText = "pineapple", visibleInHistory = true)))
+            val service = LocalTextPredictionService(
+                languages = MutableStateFlow("en"),
+                historyRepository = history,
+                loadDictionary = { listOf("hello" to 100) },
+                scope = scope,
+                learningEnabled = learning,
+            )
+            assertTrue("pineapple" in service.predictions("pin").first { it.words.isNotEmpty() }.words)
+
+            learning.value = false
+            val withoutLearning = service.predictions("").first { "hello" in it.words && "pineapple" !in it.words }
+            assertFalse("pineapple" in withoutLearning.words)
+        }
+    }
+
+    @Test
+    fun symbolAssistedPredictionsAttachLocalVocabularySymbolsWhenEnabled() = runBlocking {
+        withServiceScope { scope ->
+            val symbolsEnabled = MutableStateFlow(true)
+            val service = LocalTextPredictionService(
+                languages = MutableStateFlow("en"),
+                historyRepository = History(),
+                loadDictionary = { listOf("water" to 100) },
+                scope = scope,
+                symbolAssisted = symbolsEnabled,
+                loadSymbolVocabulary = { mapOf("water" to "https://symbols.test/water.png") },
+            )
+            val result = service.predictions("wa").first { it.words.isNotEmpty() }
+            assertEquals("https://symbols.test/water.png", result.wordSymbols["water"])
+
+            symbolsEnabled.value = false
+            val disabled = service.predictions("wa").first { it.words.isNotEmpty() && it.wordSymbols.isEmpty() }
+            assertTrue(disabled.wordSymbols.isEmpty())
+        }
+    }
+
+    @Test
+    fun offlineSeedCorpusProvidesNextWordPredictionsWithoutNetwork() = runBlocking {
+        withServiceScope { scope ->
+            val service = LocalTextPredictionService(
+                languages = MutableStateFlow("da-DK"),
+                historyRepository = History(),
+                loadDictionary = { error("offline") },
+                scope = scope,
+                loadSeedCorpus = OfflineLanguageSeedCorpus::sentencesFor,
+            )
+            val result = service.predictions("Jeg vil ").first { it.words.isNotEmpty() }
+            assertTrue("gerne" in result.words)
+        }
+    }
+
     private suspend fun withServiceScope(block: suspend CoroutineScope.(CoroutineScope) -> Unit) =
         withTimeout(5_000) {
             coroutineScope {

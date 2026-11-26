@@ -141,6 +141,12 @@ I Skrivning kan du både skrive fri tekst og trykke på gemte fraser – ord ell
 
 Siderne i Skrivning styres automatisk af dine fraser og kategorier og kan ikke omarrangeres eller slettes. Vil du selv designe sider og layouts, bruger du **Skærme**.
 
+### Ordforslag og forkortelser
+
+- Skriver du med et fysisk tastatur, viser Wingmate forslag til næste ord og bogstav over tekstfeltet. Tryk på et forslag for at indsætte det. Skærmtastaturet har sine egne forslag.
+- Under **Indstillinger → Privatliv → Ordforslag** kan du slå forslagene fra, vælge om de skal lære af det, du får læst op, og vise symboler på dem. Forslagene laves på enheden og virker uden internet.
+- Med **Forkortelser** på forsiden af **Indstillinger** kan du lade en kort genvej stå for en hel sætning. Skriv for eksempel `mvh` og et mellemrum for at få »Med venlig hilsen«. Tryk på **Fortryd**, hvis du ville skrive selve genvejen.
+
 ### Gem en frase
 
 Tryk på feltet med plusset (**Tilføj** nederst blandt dine fraser; VoiceOver kalder det **Ny frase**). (Det runde plus sidst i kategorirækken opretter en ny kategori.)

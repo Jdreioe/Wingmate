@@ -11,16 +11,25 @@ struct PredictionBar: View {
     var alwaysReserveSpace: Bool = false
 
     @Environment(\.isPowerSavingMode) private var isPowerSavingMode
-    
-    // HIG-style constants
-    private let barHeight: CGFloat = 44 // Standard input accessory height
     private let blurStyle: UIBlurEffect.Style = .systemChromeMaterial
-    
+
+    private var displayedWords: [String] {
+        Array(result.words.prefix(3))
+    }
+
+    private var hasSymbols: Bool {
+        displayedWords.contains { result.wordSymbols[$0] != nil }
+    }
+
+    private var barHeight: CGFloat {
+        hasSymbols ? 60 : 44
+    }
+
     private var isEmpty: Bool {
         result.words.isEmpty && result.letters.isEmpty
     }
-    
-var body: some View {
+
+    var body: some View {
         if !alwaysReserveSpace && isEmpty {
             EmptyView()
         } else {
@@ -38,25 +47,28 @@ var body: some View {
                     }
 
                     HStack(spacing: 0) {
-                        if !result.words.isEmpty {
-                            // Word candidates (centered, typically 3)
-                            let words = result.words.prefix(3)
-                            ForEach(Array(words.enumerated()), id: \.element) { index, word in
+                        if !displayedWords.isEmpty {
+                            ForEach(Array(displayedWords.enumerated()), id: \.element) { index, word in
                                 if index > 0 {
                                     Divider()
                                         .padding(.vertical, 8)
                                 }
 
                                 Button(action: { onWordSelected(word) }) {
-                                    Text(word)
-                                        .font(.system(size: 17 * fontSizeScale))
-                                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                                        .contentShape(Rectangle()) // Make entire area tappable
+                                    VStack(spacing: 2) {
+                                        if let symbolUrl = result.wordSymbols[word] {
+                                            PredictionSymbolThumbnail(urlString: symbolUrl)
+                                        }
+                                        Text(word)
+                                            .font(.system(size: (hasSymbols ? 14 : 17) * fontSizeScale))
+                                            .lineLimit(1)
+                                    }
+                                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                                    .contentShape(Rectangle())
                                 }
                                 .foregroundStyle(Color.primary)
                             }
                         } else if !result.letters.isEmpty {
-                            // If no words, show letter predictions in a horizontal scroll
                             let letters = result.letters.map { String(describing: $0) }
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: 12) {
@@ -82,6 +94,36 @@ var body: some View {
     }
 }
 
+private struct PredictionSymbolThumbnail: View {
+    let urlString: String
+
+    var body: some View {
+        if let localImage = loadLocalImage() {
+            Image(uiImage: localImage)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 24, height: 24)
+        } else if let url = URL(string: urlString), url.scheme == "http" || url.scheme == "https" {
+            AsyncImage(url: url) { image in
+                image.resizable().scaledToFit()
+            } placeholder: {
+                Color.clear
+            }
+            .frame(width: 24, height: 24)
+        }
+    }
+
+    private func loadLocalImage() -> UIImage? {
+        if urlString.hasPrefix("file://"), let url = URL(string: urlString) {
+            return UIImage(contentsOfFile: url.path)
+        }
+        if urlString.hasPrefix("/") {
+            return UIImage(contentsOfFile: urlString)
+        }
+        return nil
+    }
+}
+
 // Helper for UIVisualEffectView
 struct VisualEffectView: UIViewRepresentable {
     var effect: UIVisualEffect?
@@ -94,5 +136,3 @@ struct VisualEffectView: UIViewRepresentable {
         uiView.effect = effect
     }
 }
-
-

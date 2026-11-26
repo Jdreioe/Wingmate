@@ -2,6 +2,7 @@ package io.github.jdreioe.wingmate.di
 
 import com.arkivanov.mvikotlin.core.store.StoreFactory
 import com.arkivanov.mvikotlin.main.store.DefaultStoreFactory
+import io.github.jdreioe.wingmate.application.AbbreviationFacade
 import io.github.jdreioe.wingmate.application.BackupFacade
 import io.github.jdreioe.wingmate.application.BackupManager
 import io.github.jdreioe.wingmate.application.BackupMediaAccess
@@ -43,6 +44,7 @@ import io.github.jdreioe.wingmate.application.usecase.DeletePhraseUseCase
 import io.github.jdreioe.wingmate.application.usecase.GetPhrasesAndCategoriesUseCase
 import io.github.jdreioe.wingmate.application.usecase.UpdatePhraseUseCase
 import io.github.jdreioe.wingmate.domain.AacLogger
+import io.github.jdreioe.wingmate.domain.AbbreviationRepository
 import io.github.jdreioe.wingmate.domain.AzureVoiceCatalogPort
 import io.github.jdreioe.wingmate.domain.BoardRepository
 import io.github.jdreioe.wingmate.domain.BoardSetRepository
@@ -73,6 +75,7 @@ import io.github.jdreioe.wingmate.infrastructure.DictionaryLoader
 import io.github.jdreioe.wingmate.infrastructure.ElevenLabsVoiceCatalog
 import io.github.jdreioe.wingmate.infrastructure.GoogleApiRequestHeaders
 import io.github.jdreioe.wingmate.infrastructure.GoogleVoiceCatalog
+import io.github.jdreioe.wingmate.infrastructure.InMemoryAbbreviationRepository
 import io.github.jdreioe.wingmate.infrastructure.InMemoryBoardRepository
 import io.github.jdreioe.wingmate.infrastructure.InMemoryBoardSetRepository
 import io.github.jdreioe.wingmate.infrastructure.InMemoryCommunicationSessionDataSource
@@ -88,6 +91,7 @@ import io.github.jdreioe.wingmate.infrastructure.LocalTextPredictionService
 import io.github.jdreioe.wingmate.infrastructure.NoGoogleApiRequestHeaders
 import io.github.jdreioe.wingmate.infrastructure.NoopSpeechService
 import io.github.jdreioe.wingmate.infrastructure.ObfParser
+import io.github.jdreioe.wingmate.infrastructure.OfflineLanguageSeedCorpus
 import io.github.jdreioe.wingmate.infrastructure.RealAacLogger
 import io.github.jdreioe.wingmate.infrastructure.SymbolSearchClient
 import io.github.jdreioe.wingmate.platform.FilePicker
@@ -142,6 +146,7 @@ internal val coreDefaultsModule: Module = module {
     singleOf(::InMemoryConfigRepository) { bind<ConfigRepository>() }
     singleOf(::InMemoryCommunicationSessionDataSource) { bind<CommunicationSessionDataSource>() }
     singleOf(::InMemoryPronunciationDictionaryRepository) { bind<PronunciationDictionaryRepository>() }
+    singleOf(::InMemoryAbbreviationRepository) { bind<AbbreviationRepository>() }
     singleOf(::InMemoryBoardRepository) { bind<BoardRepository>() }
     singleOf(::InMemoryBoardSetRepository) { bind<BoardSetRepository>() }
     singleOf(::InMemorySecureEditingCredentialStorage) { bind<SecureEditingCredentialStorage>() }
@@ -184,13 +189,44 @@ internal val typingModule: Module = module {
         CoroutineScope(SupervisorJob() + Dispatchers.Default)
     }
     single<TextPredictionService> {
+        val settingsFlow = get<SettingsStateManager>().settings
+        val phraseRepo = get<PhraseRepository>()
+        val boardRepo = get<BoardRepository>()
+        val fileStorage = getOrNull<FileStorage>()
         LocalTextPredictionService(
-            languages = get<SettingsStateManager>().settings.map { it.primaryLanguage },
+            languages = settingsFlow.map { it.primaryLanguage },
             historyRepository = get(),
             loadDictionary = get<DictionaryLoader>()::loadDictionary,
             scope = get(named("predictionScope")),
+            learningEnabled = settingsFlow.map { it.predictionLearningEnabled },
+            symbolAssisted = settingsFlow.map { it.symbolAssistedPredictionsEnabled },
+            loadSymbolVocabulary = {
+                buildMap {
+                    // Index single-word Screen Buttons first, then saved Phrases (which take precedence).
+                    runCatching { boardRepo.listBoards() }.getOrDefault(emptyList()).forEach { board ->
+                        val imagesById = board.images.associateBy { it.id }
+                        board.buttons.forEach { button ->
+                            val word = button.label?.trim()?.lowercase()?.takeIf { it.isNotEmpty() && it.none(Char::isWhitespace) }
+                                ?: return@forEach
+                            val image = button.imageId?.let(imagesById::get)
+                            // The downloaded file first, so symbols also show offline.
+                            val url = image?.path?.takeIf(String::isNotBlank)?.let { fileStorage?.urlFor(it) }
+                                ?: image?.url?.takeIf(String::isNotBlank)
+                            if (url != null && word !in this) put(word, url)
+                        }
+                    }
+                    runCatching { phraseRepo.getAll() }.getOrDefault(emptyList()).forEach { phrase ->
+                        val word = phrase.text.trim().lowercase().takeIf { it.isNotEmpty() && it.none(Char::isWhitespace) }
+                            ?: return@forEach
+                        val url = phrase.imageUrl?.takeIf(String::isNotBlank)
+                        if (url != null) put(word, url)
+                    }
+                }
+            },
+            loadSeedCorpus = OfflineLanguageSeedCorpus::sentencesFor,
         )
     }
+    singleOf(::AbbreviationFacade)
     singleOf(::PhraseUseCase)
     singleOf(::CategoryUseCase)
     singleOf(::AddPhraseUseCase)
@@ -383,6 +419,7 @@ internal val backupModule: Module = module {
             configRepository = get(),
             filePicker = getOrNull(),
             mediaAccess = get(),
+            abbreviationRepository = get(),
         )
     }
     single<BackupManager> { get<CompleteBackupManager>() }

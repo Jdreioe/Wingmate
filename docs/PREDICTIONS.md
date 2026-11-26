@@ -1,39 +1,47 @@
 # Local predictions
 
-Android's Typing and Screens workspaces and the iOS prediction bridge use one
-`LocalTextPredictionService` per application process. Typing's existing debug-build restriction remains.
+Android and iOS Typing and Screens workspaces share one `LocalTextPredictionService`
+per application process. Predictions are enabled in release builds and controlled by
+Settings → Privacy → Word predictions (`predictionsEnabled`).
 
 Callers observe `TextPredictionService.predictions(text, maxWords, maxLetters)`.
 The first observation starts loading. All observers share that work, and closing
 one screen does not cancel loading for another. Changing the input cancels the
-old observation; changing the primary language cancels the old model load.
-Observers receive empty suggestions while a replacement loads and new results
-when it is ready, without requiring another keystroke.
+old observation; changing the primary language, prediction-learning setting, or
+symbol-assisted setting cancels the old model load. Observers receive empty
+suggestions while a replacement loads and new results when it is ready, without
+requiring another keystroke.
 
-The service combines the language dictionary with visible, persisted History.
-Dictionary downloads are cached by the existing loader and have a 15-second
-loading budget. A failed dictionary load falls back to local History; a failed
-History read still allows dictionary predictions. `refresh()` retries loading
-and replaces the model from current data, so removed History is not retained.
-Successful speech, History import, and backup restoration trigger this refresh.
-Prediction loading and rebuilding run outside the speech queue. Unspoken phrase
-insertion and saving a Phrase do not train the model.
+## Language packs, learning, and symbols
 
-The n-gram engine ranks candidate words using the previous two words, the
-previous word, and vocabulary frequency. Both suggestion rows share these
-scores. Letters are ranked by adding the scores of candidates sharing the next
-letter, before limiting the visible word suggestions. After a space this gives
-initial letters for likely next words. When no known word completes the input,
-letter n-grams provide a fallback for unfamiliar words.
+- **Offline language seed corpora:** Built-in conversational seed corpora for English,
+  Danish, and German (`OfflineLanguageSeedCorpus`) provide immediate offline bigram and
+  trigram next-word predictions even before any History exists or when the remote AOSP
+  wordlist cannot be reached.
+- **Dictionary:** Cached/downloadable AOSP wordlists (`DictionaryLoader`, 15-second
+  budget) extend vocabulary coverage when available.
+- **Separated learning toggle:** Local prediction learning
+  (`predictionLearningEnabled`, on by default) is separate from History visibility (`historyVisible`).
+  Turning learning off immediately rebuilds the model without spoken History.
+- **Symbol-assisted predictions:** When `symbolAssistedPredictionsEnabled` is enabled,
+  matching symbols from the Communicator's local Phrases and Screen Buttons are
+  attached to word suggestions (`PredictionResult.wordSymbols`) and rendered above the
+  word chip on both Android and iOS.
+- **Abbreviation expansion:** Communicator-defined shortcuts (`AbbreviationEntry`,
+  managed in Settings → Abbreviations and included in `.wingmate-backup`) expand on
+  word boundaries (space, newline, punctuation) with single-tap Undo.
 
-This is still a dictionary-and-History model. It does not include a pretrained
-sentence corpus, neural inference, or a new prediction-learning setting. The
-existing distinction between History and opt-in prediction learning described
-in `CONTEXT.md` is not fully implemented by the current settings model.
+The n-gram engine ranks candidate words using the previous two words, the previous
+word, and vocabulary frequency. Both suggestion rows share these scores. Letters are
+ranked by adding the scores of candidates sharing the next letter, before limiting the
+visible word suggestions. After a space this gives initial letters for likely next
+words. When no known word completes the input, letter n-grams provide a fallback for
+unfamiliar words.
 
 Focused checks:
 
 ```sh
+./gradlew :core:domain:jvmTest --tests '*AbbreviationExpansionTest' --console=plain
 ./gradlew :core:data:jvmTest --tests '*PredictionServiceTest' --console=plain
 ./gradlew :feature:communication:presentation:jvmTest --tests '*QueuedCommunicationSessionTest' --console=plain
 ```

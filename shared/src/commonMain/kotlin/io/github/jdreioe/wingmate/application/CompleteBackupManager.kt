@@ -1,5 +1,7 @@
 package io.github.jdreioe.wingmate.application
 
+import io.github.jdreioe.wingmate.domain.AbbreviationEntry
+import io.github.jdreioe.wingmate.domain.AbbreviationRepository
 import io.github.jdreioe.wingmate.domain.BoardRepository
 import io.github.jdreioe.wingmate.domain.BoardSetRepository
 import io.github.jdreioe.wingmate.domain.CategoryItem
@@ -69,6 +71,7 @@ data class WingmateBackupPayload(
     val selectedVoice: Voice?,
     val history: List<SaidText>,
     val dictionary: List<PronunciationEntry>,
+    val abbreviations: List<AbbreviationEntry> = emptyList(),
     val communicationSession: CommunicationSessionSnapshot = CommunicationSessionSnapshot(),
     /** Read-only compatibility with legacy backups. Credentials are never exported or restored. */
     val azureSpeechConfig: SpeechServiceConfig? = null
@@ -125,7 +128,8 @@ class CompleteBackupManager(
     private val dictionaryRepository: PronunciationDictionaryRepository,
     private val configRepository: ConfigRepository,
     private val filePicker: FilePicker?,
-    private val mediaAccess: BackupMediaAccess
+    private val mediaAccess: BackupMediaAccess,
+    private val abbreviationRepository: AbbreviationRepository? = null,
 ) : BackupManager {
     private val json = Json { encodeDefaults = true; ignoreUnknownKeys = true; prettyPrint = true }
     private val restoreMutex = Mutex()
@@ -321,6 +325,7 @@ class CompleteBackupManager(
         selectedVoice = voiceRepository.getSelected(),
         history = saidTextRepository.list(),
         dictionary = dictionaryRepository.getAll(),
+        abbreviations = abbreviationRepository?.getAll().orEmpty(),
         communicationSession = communicationSessionDataSource.load().valueOrThrow(),
         azureSpeechConfig = null
     )
@@ -331,6 +336,7 @@ class CompleteBackupManager(
         phraseRepository.getAll().forEach { phraseRepository.delete(it.id) }
         saidTextRepository.deleteAll()
         dictionaryRepository.clear()
+        abbreviationRepository?.clear()
 
         boardRepository.saveBoards(payload.boards)
         payload.boardSets.forEach { boardSetRepository.saveBoardSet(it) }
@@ -343,6 +349,7 @@ class CompleteBackupManager(
         payload.selectedVoice?.let { voiceRepository.saveSelected(it) }
         saidTextRepository.addAll(payload.history)
         payload.dictionary.forEach { dictionaryRepository.add(it) }
+        payload.abbreviations.forEach { abbreviationRepository?.add(it) }
         communicationSessionDataSource.save(payload.communicationSession).valueOrThrow()
     }
 

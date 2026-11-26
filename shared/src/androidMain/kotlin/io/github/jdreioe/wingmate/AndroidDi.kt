@@ -1,6 +1,7 @@
 package io.github.jdreioe.wingmate
 
 import android.content.Context
+import io.github.jdreioe.wingmate.domain.AbbreviationRepository
 import io.github.jdreioe.wingmate.domain.BoardRepository
 import io.github.jdreioe.wingmate.domain.BoardSetRepository
 import io.github.jdreioe.wingmate.domain.ConfigRepository
@@ -30,6 +31,7 @@ import io.github.jdreioe.wingmate.infrastructure.AndroidPhraseRecordingService
 import io.github.jdreioe.wingmate.infrastructure.AndroidSqlConfigRepository
 import io.github.jdreioe.wingmate.infrastructure.AndroidPreferencesCommunicationSessionDataSource
 import io.github.jdreioe.wingmate.infrastructure.AndroidSqlPhraseRepository
+import io.github.jdreioe.wingmate.infrastructure.AndroidSqlAbbreviationRepository
 import io.github.jdreioe.wingmate.infrastructure.AndroidSqlPronunciationDictionaryRepository
 import io.github.jdreioe.wingmate.infrastructure.AndroidSqlVoiceRepository
 import io.github.jdreioe.wingmate.infrastructure.AndroidSqlSettingsRepository
@@ -96,6 +98,7 @@ fun androidModule(
     singleOf(::AndroidSqlVoiceRepository) { bind<VoiceRepository>() }
     singleOf(::AndroidSqlSettingsRepository) { bind<SettingsRepository>() }
     singleOf(::AndroidSqlPronunciationDictionaryRepository) { bind<PronunciationDictionaryRepository>() }
+    singleOf(::AndroidSqlAbbreviationRepository) { bind<AbbreviationRepository>() }
     singleOf(::AndroidSqlSaidTextRepository) { bind<SaidTextRepository>() }
     singleOf(::AndroidBoardRepository) { bind<BoardRepository>() }
     singleOf(::AndroidBoardSetRepository) { bind<BoardSetRepository>() }

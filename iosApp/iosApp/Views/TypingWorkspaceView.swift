@@ -203,9 +203,11 @@ struct TypingWorkspaceView: View {
                 likelyNextRow
             }
             rowsAboveBar
-            #if DEBUG
+            if let expanded = model.communication.lastAbbreviationExpansion {
+                abbreviationUndoBanner(expanded)
+            }
             // Only for a hardware keyboard; the on-screen one brings its own suggestions.
-            if messageFocused && !onScreenKeyboard {
+            if model.settings.predictionsEnabled && messageFocused && !onScreenKeyboard {
                 PredictionBar(
                     result: model.communication.predictions,
                     onWordSelected: { model.communication.applyWordPrediction($0) },
@@ -213,7 +215,6 @@ struct TypingWorkspaceView: View {
                     fontSizeScale: 1.0
                 )
             }
-            #endif
             TypingMessageBar(
                 model: model,
                 messageFocused: $messageFocused,
@@ -263,8 +264,10 @@ struct TypingWorkspaceView: View {
                     if let held = model.communication.heldMessageText {
                         HeldMessageRow(model: model, heldText: held)
                     }
-                    #if DEBUG
-                    if messageFocused && !onScreenKeyboard {
+                    if let expanded = model.communication.lastAbbreviationExpansion {
+                        abbreviationUndoBanner(expanded)
+                    }
+                    if model.settings.predictionsEnabled && messageFocused && !onScreenKeyboard {
                         PredictionBar(
                             result: model.communication.predictions,
                             onWordSelected: { model.communication.applyWordPrediction($0) },
@@ -272,7 +275,6 @@ struct TypingWorkspaceView: View {
                             fontSizeScale: 1.0
                         )
                     }
-                    #endif
                     Spacer(minLength: 0)
                 }
             } secondary: {
@@ -308,8 +310,10 @@ struct TypingWorkspaceView: View {
             if onScreenKeyboard && model.communication.likelyNextAvailable {
                 likelyNextRow
             }
-            #if DEBUG
-            if messageFocused && !onScreenKeyboard {
+            if let expanded = model.communication.lastAbbreviationExpansion {
+                abbreviationUndoBanner(expanded)
+            }
+            if model.settings.predictionsEnabled && messageFocused && !onScreenKeyboard {
                 PredictionBar(
                     result: model.communication.predictions,
                     onWordSelected: { model.communication.applyWordPrediction($0) },
@@ -317,10 +321,27 @@ struct TypingWorkspaceView: View {
                     fontSizeScale: 1.0
                 )
             }
-            #endif
             wideTypingScreenSurface(showActionStrip: false)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+    }
+
+    @ViewBuilder
+    private func abbreviationUndoBanner(_ expanded: Shared.AbbreviationExpansionResult) -> some View {
+        HStack(spacing: 12) {
+            Text(String(format: NSLocalizedString("abbreviations.expanded_notice", comment: ""), expanded.shortcut))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+            Spacer()
+            Button("action.undo") {
+                model.communication.undoAbbreviationExpansion()
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 6)
+        .background(Color(.secondarySystemBackground), in: RoundedRectangle(cornerRadius: 10))
     }
 
     private func wideMessageInput(height: CGFloat) -> some View {

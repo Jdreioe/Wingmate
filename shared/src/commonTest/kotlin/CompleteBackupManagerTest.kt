@@ -8,6 +8,7 @@ import io.github.jdreioe.wingmate.domain.CommunicationSessionSnapshot
 import io.github.jdreioe.wingmate.domain.CommunicationStorageResult
 import io.github.jdreioe.wingmate.domain.Message
 import io.github.jdreioe.wingmate.domain.MessagePart
+import io.github.jdreioe.wingmate.domain.AbbreviationEntry
 import io.github.jdreioe.wingmate.domain.PronunciationEntry
 import io.github.jdreioe.wingmate.domain.Settings
 import io.github.jdreioe.wingmate.domain.SpeechServiceConfig
@@ -28,6 +29,7 @@ import io.github.jdreioe.wingmate.infrastructure.InMemoryBoardSetRepository
 import io.github.jdreioe.wingmate.infrastructure.InMemoryConfigRepository
 import io.github.jdreioe.wingmate.infrastructure.InMemoryCommunicationSessionDataSource
 import io.github.jdreioe.wingmate.infrastructure.InMemoryPhraseRepository
+import io.github.jdreioe.wingmate.infrastructure.InMemoryAbbreviationRepository
 import io.github.jdreioe.wingmate.infrastructure.InMemoryPronunciationDictionaryRepository
 import io.github.jdreioe.wingmate.infrastructure.InMemorySaidTextRepository
 import io.github.jdreioe.wingmate.infrastructure.InMemorySettingsRepository
@@ -109,6 +111,7 @@ class CompleteBackupManagerTest {
         )
         source.phrases.add(Phrase("phrase", "Need water", createdAt = 1, recordingPath = "/recordings/hello.m4a"))
         source.dictionary.add(PronunciationEntry("AAC", "A A C"))
+        source.abbreviations.add(AbbreviationEntry("ty", "Thank you"))
         source.communication.save(
             CommunicationSessionSnapshot(
                 activeMessage = Message(
@@ -140,6 +143,7 @@ class CompleteBackupManagerTest {
         assertEquals("#123456", target.boards.getBoard("board")?.backgroundColor)
         assertEquals(listOf("Need water"), target.phrases.getAll().map { it.text })
         assertEquals(listOf("AAC"), target.dictionary.getAll().map { it.word })
+        assertEquals(listOf(AbbreviationEntry("ty", "Thank you")), target.abbreviations.getAll())
         assertEquals("audio-content", restoringMedia.restored.single().second.decodeToString())
         assertContains(target.phrases.getAll().single().recordingPath.orEmpty(), "restored/")
         val restoredSession = target.communication.load()
@@ -311,11 +315,12 @@ class CompleteBackupManagerTest {
         val voices = InMemoryVoiceRepository()
         val history = InMemorySaidTextRepository()
         val communication = InMemoryCommunicationSessionDataSource()
+        val abbreviations = InMemoryAbbreviationRepository()
         val dictionary = InMemoryPronunciationDictionaryRepository()
         val config = InMemoryConfigRepository()
 
         fun manager(filePicker: FilePicker?, media: BackupMediaAccess) = CompleteBackupManager(
-            boards, sets, phrases, settings, voices, history, communication, dictionary, config, filePicker, media
+            boards, sets, phrases, settings, voices, history, communication, dictionary, config, filePicker, media, abbreviations
         )
     }
 

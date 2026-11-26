@@ -3,6 +3,7 @@ package io.github.jdreioe.wingmate
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.darwin.Darwin
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.github.jdreioe.wingmate.domain.AbbreviationRepository
 import io.github.jdreioe.wingmate.domain.BoardRepository
 import io.github.jdreioe.wingmate.domain.BoardSetRepository
 import io.github.jdreioe.wingmate.domain.CommunicationSessionDataSource
@@ -30,6 +31,7 @@ import io.github.jdreioe.wingmate.infrastructure.GoogleApiRequestHeaders
 import io.github.jdreioe.wingmate.infrastructure.IosGoogleApiRequestHeaders
 import io.github.jdreioe.wingmate.infrastructure.IosFileStorage
 import io.github.jdreioe.wingmate.infrastructure.IosPhraseRepository
+import io.github.jdreioe.wingmate.infrastructure.IosAbbreviationRepository
 import io.github.jdreioe.wingmate.infrastructure.IosPronunciationDictionaryRepository
 import io.github.jdreioe.wingmate.infrastructure.IosSaidTextRepository
 import io.github.jdreioe.wingmate.infrastructure.IosSettingsRepository
@@ -38,6 +40,7 @@ import io.github.jdreioe.wingmate.infrastructure.IosSpeechService
 import io.github.jdreioe.wingmate.infrastructure.IosVoiceRepository
 import io.github.jdreioe.wingmate.infrastructure.IosSecureEditingCredentialStorage
 import io.github.jdreioe.wingmate.application.SecureEditingCredentialStorage
+import io.github.jdreioe.wingmate.application.AbbreviationFacade
 import io.github.jdreioe.wingmate.application.BackupMediaAccess
 import io.github.jdreioe.wingmate.application.BackupSharingFacade
 import io.github.jdreioe.wingmate.application.SpeechFacade
@@ -126,8 +129,9 @@ private fun iosModule(
         // Share service
         singleOf(::IosShareService) { bind<ShareService>() }
 
-        // Pronunciation dictionary (persisted)
+        // Pronunciation dictionary and abbreviations (persisted)
         singleOf(::IosPronunciationDictionaryRepository) { bind<PronunciationDictionaryRepository>() }
+        singleOf(::IosAbbreviationRepository) { bind<AbbreviationRepository>() }
         singleOf(::IosFileStorage) { bind<FileStorage>() }
         single<SecureEditingCredentialStorage> { IosSecureEditingCredentialStorage() }
         single<RemoteScreenCredentialStorage> {
@@ -203,5 +207,6 @@ class IosDiBridge {
     fun typingScreenFacade(): TypingScreenFacade = KoinPlatform.getKoin().get()
     fun predictionFacade(): PredictionFacade = KoinPlatform.getKoin().get()
     fun pronunciationFacade(): PronunciationFacade = KoinPlatform.getKoin().get()
+    fun abbreviationFacade(): AbbreviationFacade = KoinPlatform.getKoin().get()
     fun symbolSearchFacade(): SymbolSearchFacade = KoinPlatform.getKoin().get()
 }

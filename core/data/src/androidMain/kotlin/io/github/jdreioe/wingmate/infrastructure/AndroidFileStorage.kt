@@ -38,6 +38,9 @@ class AndroidFileStorage(private val context: Context) : FileStorage {
         if (file.exists()) file.readBytes() else null
     }
 
+    override fun urlFor(fileName: String): String? =
+        resolve(fileName).takeIf(File::exists)?.let { "file://${it.absolutePath}" }
+
     override suspend fun exists(fileName: String): Boolean = withContext(Dispatchers.IO) {
         resolve(fileName).exists()
     }

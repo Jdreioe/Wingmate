@@ -13,6 +13,7 @@ import io.github.jdreioe.wingmate.domain.MessagePart
 import io.github.jdreioe.wingmate.domain.CommunicationSessionState
 import io.github.jdreioe.wingmate.domain.MessagePartSource
 import io.github.jdreioe.wingmate.domain.Phrase
+import io.github.jdreioe.wingmate.domain.AbbreviationEntry
 import io.github.jdreioe.wingmate.domain.PredictionResult
 import io.github.jdreioe.wingmate.domain.SaidText
 import io.github.jdreioe.wingmate.domain.Settings
@@ -43,6 +44,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -185,6 +187,34 @@ class PhraseScreenViewModelTest {
 
         assertTrue(operations.message.startsWith("I want water"))
         assertEquals(operations.message, viewModel.state.value.input.text)
+    }
+
+    @Test
+    fun `typing an abbreviation expands it and Undo puts it back`() = runTest {
+        val operations = operations().apply { abbreviationItems = listOf(AbbreviationEntry("ty", "Thank you")) }
+        val viewModel = PhraseScreenViewModel(SavedStateHandle(), operations)
+        advanceUntilIdle()
+        viewModel.type("ty")
+        viewModel.type("ty ")
+
+        assertEquals("Thank you ", operations.message)
+        assertEquals("Thank you ", viewModel.state.value.input.text)
+
+        viewModel.onAction(PhraseScreenAction.UndoAbbreviationExpansion)
+        assertEquals("ty ", operations.message)
+    }
+
+    @Test
+    fun `turning predictions off stops them`() = runTest {
+        val operations = operations().apply {
+            predictionSource = { flowOf(PredictionResult(words = listOf("water"))) }
+            settings.value = settings.value.copy(predictionsEnabled = false)
+        }
+        val viewModel = PhraseScreenViewModel(SavedStateHandle(), operations)
+        viewModel.type("wa")
+        advanceUntilIdle()
+
+        assertEquals(PredictionResult(), viewModel.state.value.predictions)
     }
 
     // --- Category navigation, loading, and recreation ---
@@ -682,6 +712,8 @@ class PhraseScreenViewModelTest {
             return locked
         }
 
+        var abbreviationItems = emptyList<AbbreviationEntry>()
+        override suspend fun abbreviations(): List<AbbreviationEntry> = abbreviationItems
         override fun predictions(text: String) = predictionSource(text)
         val reported = mutableListOf<Pair<String, Map<String, String>>>()
         override fun report(name: String, vararg properties: Pair<String, String>) {

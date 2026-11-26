@@ -559,6 +559,9 @@ private final class FakeScreensEditingAccessService: EditingAccessService {
 private final class StubScreensAppSettingsService: AppSettingsService {
     func loadSnapshot(fallbackUseSystemTts: Bool) async throws -> AppSettingsSnapshot { AppSettingsSnapshot() }
     func updateLikelyNextPageEnabled(_ enabled: Bool) async throws {}
+    func updatePredictionsEnabled(_ enabled: Bool) async throws {}
+    func updatePredictionLearningEnabled(_ enabled: Bool) async throws {}
+    func updateSymbolAssistedPredictionsEnabled(_ enabled: Bool) async throws {}
     func updateSymbolSearchEnabled(_ enabled: Bool) async throws {}
     func updateShowSensitiveSymbols(_ enabled: Bool) async throws {}
     func updateSelectOnTouchDown(_ enabled: Bool) async throws {}
@@ -738,7 +741,7 @@ private final class FakeScreensService: ScreensService {
         predictionObserver?(
             Shared.PredictionUpdate(
                 status: .success,
-                predictions: Shared.PredictionResult(words: words, letters: [])
+                predictions: Shared.PredictionResult(words: words, letters: [], wordSymbols: [:])
             )
         )
     }

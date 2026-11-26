@@ -973,3 +973,20 @@
 "settings.parental.sensitive_symbols" = "Show drawings of nudity and sex";
 "settings.parental.sensitive_symbols.footer" = "Hidden in symbol search unless you turn this on. They can help when someone needs to talk about their body, health or relationships. Drawings about abuse can always be found, so anyone can tell what has happened to them.";
 "phrase.symbol.error.turned_off" = "Symbol search is turned off in Settings, under Parental controls.";
+
+/* Word predictions and abbreviations (#410) */
+"settings.predictions.title" = "Word predictions";
+"settings.predictions.enabled" = "Show word predictions";
+"settings.predictions.learning" = "Learn from spoken Messages";
+"settings.predictions.symbols" = "Show symbols on word predictions";
+"settings.predictions.footer" = "Learning adapts local predictions from what you say, separate from whether History is shown.";
+"settings.category.abbreviations.subtitle" = "Expand short typing shortcuts into phrases";
+"abbreviations.title" = "Abbreviations";
+"abbreviations.description" = "Expand short shortcuts into full phrases when you type a space or punctuation.";
+"abbreviations.add" = "Add abbreviation";
+"abbreviations.empty" = "No abbreviations yet. Add shortcuts such as ty → Thank you.";
+"abbreviations.shortcut_placeholder" = "Shortcut (e.g. ty)";
+"abbreviations.expansion_placeholder" = "Expands to (e.g. Thank you)";
+"abbreviations.expanded_notice" = "Expanded “%@”";
+"abbreviations.error.load_failed" = "Could not load the abbreviations. Try again.";
+"abbreviations.error.save_failed" = "Could not save the abbreviation change. Try again.";

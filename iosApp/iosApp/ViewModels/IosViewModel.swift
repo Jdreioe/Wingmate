@@ -17,6 +17,7 @@ final class IosViewModel: ObservableObject {
 
     // Feature-scoped observable models (#187)
     let pronunciationDictionary = PronunciationDictionaryModel()
+    let abbreviations = AbbreviationsModel()
     let editingAccess = EditingAccessModel()
     let backup = BackupModel()
     let speech = SpeechSettingsModel()
@@ -26,6 +27,7 @@ final class IosViewModel: ObservableObject {
     private(set) lazy var communication: CommunicationModel = CommunicationModel(
         settings: settings,
         speech: speech,
+        abbreviations: { [weak self] in self?.abbreviations.entries ?? [] },
         isInScreensMode: { [weak self] in self?.boardModeEnabled ?? false },
         activeScreenContext: { [weak self] in
             guard let self else { return ("", nil, false, [], { _ in true }) }
@@ -155,6 +157,7 @@ final class IosViewModel: ObservableObject {
                 SystemTtsManager.shared.warmUpVoices()
             }
             self.speech.refreshVoiceAndLanguages()
+            await self.abbreviations.load()
             await self.speech.refreshLanguagePreferences()
             await self.communication.loadHistory()
             await self.speech.refreshAllProviderConfigurations()
@@ -178,6 +181,7 @@ final class IosViewModel: ObservableObject {
     func reloadAfterBackupRestore() async throws {
         try await communication.reloadAfterBackupRestore()
         await refreshSettings()
+        await abbreviations.load()
         await speech.refreshAllProviderConfigurations()
         _ = await speech.refreshVoiceAndLanguages().value
         await screens.loadBoardSets()

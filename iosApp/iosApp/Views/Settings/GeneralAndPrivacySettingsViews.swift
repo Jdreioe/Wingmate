@@ -118,6 +118,30 @@ struct PrivacySettingsView: View {
             }
 
             Section {
+                Toggle("settings.predictions.enabled", isOn: Binding(
+                    get: { settings.predictionsEnabled },
+                    set: { enabled in
+                        settings.setPredictionsEnabled(enabled)
+                        model.communication.refreshPredictions(for: model.communication.input)
+                    }
+                ))
+                Toggle("settings.predictions.learning", isOn: Binding(
+                    get: { settings.predictionLearningEnabled },
+                    set: { settings.setPredictionLearningEnabled($0) }
+                ))
+                if settings.predictionsEnabled {
+                    Toggle("settings.predictions.symbols", isOn: Binding(
+                        get: { settings.symbolAssistedPredictionsEnabled },
+                        set: { settings.setSymbolAssistedPredictionsEnabled($0) }
+                    ))
+                }
+            } header: {
+                Text("settings.predictions.title")
+            } footer: {
+                Text("settings.predictions.footer")
+            }
+
+            Section {
                 Toggle("settings.privacy.show_history", isOn: Binding(
                     get: { settings.historyVisible },
                     set: { visible in

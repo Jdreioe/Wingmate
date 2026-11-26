@@ -11,11 +11,13 @@ and hidden state. Communicators can reorder Phrases and Categories, hold a
 Message while composing another, review speech History, and copy or share text
 and generated audio where the platform provides a share action.
 
-Android and iOS contain local word prediction support, but it is currently
-restricted to debug builds in Typing and is not a released Typing capability.
-Prediction Buttons in Screens also use the shared local predictor. Both clients
-observe model updates, including dictionary loading, language changes, and
-persisted History changes. Word and letter suggestions use the same contextual
+Android and iOS provide local word and letter predictions in Typing (configurable
+in Settings) and on Prediction Buttons in Screens through the shared local
+predictor. Both clients include built-in offline conversational seed corpora
+(English, Danish, and German), cached language wordlists, an independent toggle
+for learning from spoken Messages, optional symbol-assisted predictions using
+local Phrases and Screen Buttons, and Communicator-defined abbreviation expansion
+with single-tap Undo. Word and letter suggestions use the same contextual
 ranking; see [Local predictions](PREDICTIONS.md).
 
 ## Screens

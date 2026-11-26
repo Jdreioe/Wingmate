@@ -127,6 +127,12 @@ In Typing you can write free text or tap saved phrases, which are words and sent
 
 Pages in Typing are built automatically from your phrases and categories and cannot be rearranged or deleted. To design custom page layouts, use **Screens**.
 
+### Word predictions and abbreviations
+
+- When you type with a hardware keyboard, Wingmate suggests the next word and letter above the text field. Tap a suggestion to insert it. The on-screen keyboard brings its own suggestions.
+- Under **Settings → Privacy → Word predictions** you can turn the suggestions off, choose whether they learn from what you speak, and show symbols on them. Suggestions are made on the device and work offline.
+- **Abbreviations**, on the front page of **Settings**, lets a short shortcut stand for a whole phrase. Type `ty` and a space, for example, to get "Thank you". Tap **Undo** if you meant to write the shortcut itself.
+
 ### Save a phrase
 
 Tap **Add new phrase** after your last phrase (scroll down if it sits on a new row). You can set:

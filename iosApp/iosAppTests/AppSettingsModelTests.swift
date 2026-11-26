@@ -287,6 +287,9 @@ private final class FakeAppSettingsService: AppSettingsService {
     }
 
     func updateLikelyNextPageEnabled(_ enabled: Bool) async throws { try await record("likelyNext:\(enabled)") }
+    func updatePredictionsEnabled(_ enabled: Bool) async throws { try await record("predictionsEnabled:\(enabled)") }
+    func updatePredictionLearningEnabled(_ enabled: Bool) async throws { try await record("predictionLearningEnabled:\(enabled)") }
+    func updateSymbolAssistedPredictionsEnabled(_ enabled: Bool) async throws { try await record("symbolAssistedPredictionsEnabled:\(enabled)") }
     func updateSymbolSearchEnabled(_ enabled: Bool) async throws { try await record("symbolSearch:\(enabled)") }
     func updateShowSensitiveSymbols(_ enabled: Bool) async throws { try await record("sensitiveSymbols:\(enabled)") }
     func updateSelectOnTouchDown(_ enabled: Bool) async throws { try await record("touchDown:\(enabled)") }

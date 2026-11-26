@@ -19,6 +19,19 @@ data class TextEditResult(
     val cursor: Int,
 )
 
+/**
+ * Result of expanding an abbreviation on a word boundary. Keeps [originalText] and
+ * [originalCursor] so a single-tap Undo can immediately restore the typed shortcut.
+ */
+data class AbbreviationExpansionResult(
+    val text: String,
+    val cursor: Int,
+    val shortcut: String,
+    val expansion: String,
+    val originalText: String,
+    val originalCursor: Int,
+)
+
 /** Shared text-editing rules used by the native Android and iOS presentation layers. */
 object TextEditingPolicy {
     fun normalize(span: TextSpan, textLength: Int): TextSpan {
@@ -131,4 +144,50 @@ object TextEditingPolicy {
         val position = cursor.coerceIn(0, text.length)
         return TextEditResult(text.replaceRange(position, position, value), position + value.length)
     }
+
+    /**
+     * Expands a matching shortcut when the character immediately before [cursor] is a
+     * word-boundary delimiter (space, newline, or sentence punctuation). Returns null when
+     * no abbreviation matches.
+     */
+    fun expandAbbreviationOnBoundary(
+        text: String,
+        cursor: Int,
+        abbreviations: List<AbbreviationEntry>,
+    ): AbbreviationExpansionResult? {
+        if (abbreviations.isEmpty()) return null
+        val position = cursor.coerceIn(0, text.length)
+        if (position < 2) return null
+        val boundaryChar = text[position - 1]
+        if (boundaryChar !in ABBREVIATION_BOUNDARY_CHARS) return null
+
+        val tokenEnd = position - 1
+        var tokenStart = tokenEnd
+        while (tokenStart > 0 && !text[tokenStart - 1].isWhitespace()) {
+            tokenStart--
+        }
+        if (tokenStart >= tokenEnd) return null
+
+        val token = text.substring(tokenStart, tokenEnd)
+        val match = abbreviations.firstOrNull { entry ->
+            val shortcut = entry.shortcut.trim()
+            shortcut.isNotEmpty() && shortcut.equals(token, ignoreCase = true)
+        } ?: return null
+
+        val expansion = match.expansion.trim()
+        if (expansion.isEmpty()) return null
+
+        val updated = text.replaceRange(tokenStart, tokenEnd, expansion)
+        val newCursor = tokenStart + expansion.length + 1
+        return AbbreviationExpansionResult(
+            text = updated,
+            cursor = newCursor,
+            shortcut = token,
+            expansion = expansion,
+            originalText = text,
+            originalCursor = position,
+        )
+    }
+
+    private val ABBREVIATION_BOUNDARY_CHARS = setOf(' ', '\n', '\t', '.', ',', '!', '?', ';', ':')
 }

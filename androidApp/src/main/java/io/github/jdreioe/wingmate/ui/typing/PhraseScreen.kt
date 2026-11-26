@@ -77,6 +77,7 @@ import io.github.jdreioe.wingmate.application.EditingAccessController
 import io.github.jdreioe.wingmate.domain.CommunicationPlaybackStatus
 import io.github.jdreioe.wingmate.domain.Message
 import io.github.jdreioe.wingmate.domain.Phrase
+import io.github.jdreioe.wingmate.domain.AbbreviationRepository
 import io.github.jdreioe.wingmate.domain.TextPredictionService
 import io.github.jdreioe.wingmate.domain.TtsEngine
 import io.github.jdreioe.wingmate.domain.obf.ObfButtonActionEffect
@@ -112,7 +113,8 @@ fun PhraseScreen(
             session = koin.get(), settingsManager = koin.get(),
             typing = koin.get(), category = koin.get(), deletePhraseUseCase = koin.get(), phraseUseCase = koin.get(),
             saidRepository = koin.get(), voices = koin.get(), editingAccess = koin.getOrNull(),
-            prediction = if (BuildConfig.DEBUG) koin.getOrNull<TextPredictionService>() else null,
+            prediction = koin.getOrNull<TextPredictionService>(),
+            abbreviationsRepo = koin.getOrNull<AbbreviationRepository>(),
             reporter = koin.get(),
             powerSavingState = koin.getOrNull(),
         )
@@ -134,7 +136,8 @@ fun PhraseScreen(
     val deleted = stringResource(R.string.phrase_deleted)
     val undo = stringResource(R.string.action_undo)
     val unavailable = stringResource(R.string.typing_screen_content_unavailable)
-    LaunchedEffect(viewModel, deleted, undo, unavailable) {
+    val expandedTemplate = stringResource(R.string.abbreviation_expanded_notice)
+    LaunchedEffect(viewModel, deleted, undo, unavailable, expandedTemplate) {
         viewModel.events.collect { event ->
             when (event) {
                 is PhraseScreenEvent.Deleted -> launch {
@@ -144,6 +147,16 @@ fun PhraseScreen(
                         if (undoRequested) viewModel.onAction(PhraseScreenAction.UndoDelete(event.deletionId))
                     } finally {
                         if (!undoRequested) viewModel.onAction(PhraseScreenAction.ForgetDelete(event.deletionId))
+                    }
+                }
+                is PhraseScreenEvent.AbbreviationExpanded -> launch {
+                    val result = snackbar.showSnackbar(
+                        message = expandedTemplate.format(event.shortcut),
+                        actionLabel = undo,
+                        duration = SnackbarDuration.Short,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) {
+                        viewModel.onAction(PhraseScreenAction.UndoAbbreviationExpansion)
                     }
                 }
                 PhraseScreenEvent.ContentUnavailable -> launch { snackbar.showSnackbar(unavailable) }
@@ -226,7 +239,7 @@ internal fun PhraseScreenContent(
     val secondaryLanguageRanges = ui.secondaryRanges
     val isSpeechPaused = communicationState.playbackStatus == CommunicationPlaybackStatus.Paused
     val predictions = ui.predictions
-    val predictionsEnabled = BuildConfig.DEBUG
+    val predictionsEnabled = settings.predictionsEnabled
     val typingTemplateGraph = ui.template
     val typingTemplateLoadFailed = ui.templateStatus == TypingLoadStatus.Failed
     val categoriesLoadFailed = ui.categoryStatus == TypingLoadStatus.Failed
