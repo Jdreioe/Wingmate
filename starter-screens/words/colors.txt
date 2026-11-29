@@ -20,10 +20,5 @@ shapes | spotted | D | spotted | prikket | gepunktet
 shapes | checkered | D | checkered | ternet | kariert
 shapes | light_color | D | light | lys | hell | light colour
 shapes | dark_color | D | dark | mørk | dunkel | dark colour
-shapes | turquoise | D | turquoise | turkis | türkis
-shapes | gold | D | gold | guld | golden
-shapes | silver | D | silver | sølv | silbern
-shapes | beige | D | beige | beige | beige
-shapes | colorful | D | colorful | farverig | bunt | colourful
 shapes | rainbow_colors | D | rainbow-colored | regnbuefarvet | regenbogenfarben | rainbow
 shapes | color_word | N | color | farve | Farbe | colour

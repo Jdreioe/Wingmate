@@ -117,7 +117,7 @@ birds | stork | N | stork | stork | Storch
 birds | flamingo | N | flamingo | flamingo | Flamingo
 birds | peacock | N | peacock | påfugl | Pfau
 birds | magpie | N | magpie | husskade | Elster
-birds | hawk | N | hawk | høg | Falke
+birds | hawk | N | hawk | høg | Habicht
 birds | heron | N | heron | hejre | Reiher
 birds | nest | N | nest | rede | Nest
 birds | feather | N | feather | fjer | Feder

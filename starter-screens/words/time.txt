@@ -29,12 +29,12 @@ clock | soon
 clock | today
 clock | tomorrow
 clock | yesterday
-clock | clock_time | N | clock | ur | Uhr | clock
+clock | clock_time | N | clock | ur | Wanduhr | clock
 clock | time_word | N | time | tid | Zeit | time
 clock | hour | N | hour | time | Stunde
 clock | minute | N | minute | minut | Minute
 clock | second_time | N | second | sekund | Sekunde | second time
-clock | oclock | N | o'clock | klokken | Uhrzeit | o'clock
+clock | oclock | N | o'clock | klokken | Uhr | o'clock
 clock | half_past | N | half past | halv | halb | half past
 clock | quarter | N | quarter | kvarter | Viertel
 clock | noon | N | noon | middag | Mittag

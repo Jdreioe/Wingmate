@@ -137,7 +137,7 @@ snacks | chips
 snacks | popcorn | N | popcorn | popcorn | Popcorn
 snacks | pretzel | N | pretzel | saltkringle | Brezel
 snacks | crackers | N | crackers | saltkiks | Cracker | cracker
-snacks | nuts | N | nuts | nødder | Nüsse | nut
+snacks | nuts | N | nuts | nødder | Nüsse | nuts
 snacks | peanuts | N | peanuts | jordnødder | Erdnüsse | peanut
 snacks | muffin | N | muffin | muffin | Muffin
 snacks | cupcake | N | cupcake | cupcake | Cupcake

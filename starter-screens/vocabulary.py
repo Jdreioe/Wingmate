@@ -371,6 +371,11 @@ WORDS = {
     "black": (D, "black", "sort", "schwarz"),
     "white": (D, "white", "hvid", "weiß"),
     "gray": (D, "gray", "grå", "grau", "grey"),
+    "turquoise": (D, "turquoise", "turkis", "türkis"),
+    "gold": (D, "gold", "guld", "golden"),
+    "silver": (D, "silver", "sølv", "silbern"),
+    "beige": (D, "beige", "beige", "beige"),
+    "colorful": (D, "colorful", "farverig", "bunt", "colourful"),
     # --- Numbers (label is the digit; see NUMBER_WORDS for what is spoken) ---
     "n0": (D, "0", "0", "0", "zero"),
     "n1": (D, "1", "1", "1", "one"),
