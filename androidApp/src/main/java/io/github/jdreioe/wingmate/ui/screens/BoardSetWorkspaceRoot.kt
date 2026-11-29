@@ -268,6 +268,25 @@ internal fun BoardSetWorkspaceRoot(
             }
         }
     }
+    // Page Buttons draw stored images (imported Screens, starter vocabularies, picked photos)
+    // from these bytes, keyed by storage path; the renderer itself never reads storage.
+    val pageImageBytes by produceState(emptyMap<String, ByteArray>(), activeBoard?.images) {
+        value = withContext(Dispatchers.IO) {
+            activeBoard?.images.orEmpty()
+                .mapNotNull { image -> image.path?.takeIf(String::isNotBlank) }
+                .distinct()
+                .mapNotNull { path ->
+                    try {
+                        fileStorage.loadBytes(path)?.takeIf { it.isNotEmpty() }?.let { path to it }
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null // A missing file leaves that Button with its label only.
+                    }
+                }
+                .toMap()
+        }
+    }
     LaunchedEffect(communicationState.isInitialized, activeGraph?.boardSet?.id, legacySentenceButtons) {
         val graph = activeGraph ?: return@LaunchedEffect
         if (!communicationState.isInitialized || legacySentenceButtons.isEmpty()) return@LaunchedEffect
@@ -738,6 +757,7 @@ internal fun BoardSetWorkspaceRoot(
                 ) {
                     ObfBoardView(
                         board = activeBoard,
+                        extractedImages = pageImageBytes,
                         isEditMode = mode == BoardWorkspaceMode.Edit,
                         isMaskMode = mode == BoardWorkspaceMode.Edit && isMaskMode,
                         showMessageBar = false,
