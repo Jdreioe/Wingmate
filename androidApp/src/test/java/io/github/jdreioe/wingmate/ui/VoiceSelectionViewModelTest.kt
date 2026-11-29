@@ -161,6 +161,38 @@ class VoiceSelectionViewModelTest {
         assertTrue(ready.saveFailed)
         assertEquals(listOf(voice), ready.voices)
     }
+
+    @Test
+    fun `switching engines clears stale voices to Loading before loading the new engine`() = runTest {
+        val azureVoice = Voice(name = "azure-voice", primaryLanguage = "en-US")
+        val googleVoice = Voice(name = "google-voice", primaryLanguage = "en-US")
+        val observedStates = mutableListOf<VoiceSelectionUiState>()
+        lateinit var viewModel: VoiceSelectionViewModel
+        val operations = object : VoiceSelectionOperations by FakeVoiceSelectionOperations(
+            settings = Settings(ttsEngine = TtsEngine.AZURE_USER_RESOURCE),
+            refreshed = listOf(azureVoice),
+        ) {
+            var currentEngine = TtsEngine.AZURE_USER_RESOURCE
+            override suspend fun settings(): Settings = Settings(ttsEngine = currentEngine)
+            override suspend fun refreshCloudVoices(engine: TtsEngine): List<Voice> {
+                observedStates += viewModel.state.value
+                return if (engine == TtsEngine.GOOGLE_CLOUD) listOf(googleVoice) else listOf(azureVoice)
+            }
+            override suspend fun cachedVoices(engine: TtsEngine): List<Voice> = emptyList()
+        }
+        viewModel = VoiceSelectionViewModel(operations)
+        viewModel.onAction(VoiceSelectionAction.Load)
+        assertEquals(TtsEngine.AZURE_USER_RESOURCE, (viewModel.state.value as VoiceSelectionUiState.Ready).engine)
+
+        observedStates.clear()
+        operations.currentEngine = TtsEngine.GOOGLE_CLOUD
+        viewModel.onAction(VoiceSelectionAction.Load)
+
+        assertEquals(listOf(VoiceSelectionUiState.Loading), observedStates)
+        val ready = viewModel.state.value as VoiceSelectionUiState.Ready
+        assertEquals(TtsEngine.GOOGLE_CLOUD, ready.engine)
+        assertEquals(listOf(googleVoice), ready.voices)
+    }
 }
 
 internal class FakeVoiceSelectionOperations(

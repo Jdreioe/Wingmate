@@ -93,11 +93,13 @@ internal fun VoiceSelectionPage(
     modifier: Modifier = Modifier,
     onVoiceSelected: (() -> Unit)? = null,
     engineToSave: TtsEngine? = null,
+    activeEngine: TtsEngine? = null,
 ) {
     val operations = rememberVoiceSelectionOperations()
+    val effectiveKeyEngine = engineToSave ?: activeEngine
     val viewModel: VoiceSelectionViewModel = viewModel(
         // Keyed by engine: a cached view model must not keep another engine.
-        key = "voice-selection-${engineToSave?.name ?: "saved"}",
+        key = "voice-selection-${effectiveKeyEngine?.name ?: "saved"}",
         factory = remember(operations, engineToSave) {
             viewModelFactory { initializer { VoiceSelectionViewModel(operations, engineToSave) } }
         }

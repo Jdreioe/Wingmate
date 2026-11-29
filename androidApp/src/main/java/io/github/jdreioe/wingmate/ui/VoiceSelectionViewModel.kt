@@ -174,13 +174,17 @@ internal class VoiceSelectionViewModel(
         visit++
         while (mutableEvents.tryReceive().isSuccess) Unit
         loadJob?.cancel()
-        if (mutableState.value !is VoiceSelectionUiState.Ready) {
+        val previousReady = mutableState.value as? VoiceSelectionUiState.Ready
+        if (previousReady == null) {
             mutableState.value = VoiceSelectionUiState.Loading
         }
         loadJob = viewModelScope.launch {
             mutableState.value = try {
                 val settings = operations.settings()
                 val engine = engineToSave ?: settings.ttsEngine
+                if (previousReady?.engine != engine) {
+                    mutableState.value = VoiceSelectionUiState.Loading
+                }
                 val voices = if (engine == TtsEngine.SYSTEM) operations.systemVoices() else cloudVoices(engine)
                 VoiceSelectionUiState.Ready(
                     engine = engine,
