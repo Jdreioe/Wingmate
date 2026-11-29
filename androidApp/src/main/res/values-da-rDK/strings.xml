@@ -652,6 +652,8 @@
     <string name="elevenlabs_credits_left">Tilbage: %1$s / %2$s</string>
     <string name="elevenlabs_speech_hours_left">≈ %1$s t. tale</string>
     <string name="elevenlabs_speech_minutes_left">≈ %1$s min. tale</string>
+    <string name="elevenlabs_ahead_of_pace">Foran planen</string>
+    <string name="elevenlabs_on_pace">På plan</string>
     <string name="elevenlabs_usage_resets">Nulstilles %1$s</string>
     <string name="elevenlabs_usage_unavailable">Forbrug utilgængeligt</string>
     <string name="elevenlabs_design">Design stemme</string>

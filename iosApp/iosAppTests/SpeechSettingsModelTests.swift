@@ -236,7 +236,7 @@ final class SpeechSettingsModelTests: XCTestCase {
         let service = FakeSpeechSettingsService()
         service.elevenLabsConfigured = true
         service.elevenLabsUsage = ElevenLabsSubscriptionUsage(
-            creditsUsed: 4, includedCredits: 10, resetAtEpochSeconds: nil
+            creditsUsed: 4, includedCredits: 10, resetAtEpochSeconds: nil, refreshPeriod: nil
         )
         service.clearElevenLabsHandler = { service.elevenLabsConfigured = false }
         let model = SpeechSettingsModel(service: service, defaults: defaults)

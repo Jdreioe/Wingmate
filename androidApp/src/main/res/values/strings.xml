@@ -652,6 +652,8 @@
     <string name="elevenlabs_credits_left">Left: %1$s / %2$s</string>
     <string name="elevenlabs_speech_hours_left">≈ %1$s h of speech</string>
     <string name="elevenlabs_speech_minutes_left">≈ %1$s min of speech</string>
+    <string name="elevenlabs_ahead_of_pace">Ahead of pace</string>
+    <string name="elevenlabs_on_pace">On pace</string>
     <string name="elevenlabs_usage_resets">Resets %1$s</string>
     <string name="elevenlabs_usage_unavailable">Usage unavailable</string>
     <string name="elevenlabs_design">Design voice</string>

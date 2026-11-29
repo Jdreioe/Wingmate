@@ -734,6 +734,8 @@
 "elevenlabs.usage.credits_left" = "Übrig: %1$@ / %2$@";
 "elevenlabs.usage.speech_hours_left" = "≈ %@ Std. Sprechzeit";
 "elevenlabs.usage.speech_minutes_left" = "≈ %@ Min. Sprechzeit";
+"elevenlabs.usage.ahead_of_pace" = "Über Plan";
+"elevenlabs.usage.on_pace" = "Im Plan";
 "elevenlabs.usage.resets" = "Zurücksetzung am %@";
 "elevenlabs.usage.unavailable" = "Nutzung nicht verfügbar";
 "interaction.paused_status" = "Ruhemodus: Verweilauswahl und Auswahltaste sind pausiert";

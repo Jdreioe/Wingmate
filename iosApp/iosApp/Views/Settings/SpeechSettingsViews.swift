@@ -383,6 +383,7 @@ private struct ElevenLabsUsageRow: View {
             case .loaded(let usage):
                 let fraction = usage.includedCredits > 0
                     ? Double(usage.creditsRemaining) / Double(usage.includedCredits) : nil
+                let pace = usagePace(usage)
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(alignment: .firstTextBaseline) {
                         Text(String.localizedStringWithFormat(
@@ -392,12 +393,20 @@ private struct ElevenLabsUsageRow: View {
                         ))
                         Spacer()
                         if let fraction {
-                            Text(fraction.formatted(.percent.precision(.fractionLength(0))))
+                            VStack(alignment: .trailing, spacing: 2) {
+                                Text(fraction.formatted(.percent.precision(.fractionLength(0))))
+                                if let pace {
+                                    let label: LocalizedStringKey = pace.isAhead
+                                        ? "elevenlabs.usage.ahead_of_pace" : "elevenlabs.usage.on_pace"
+                                    Text(label)
+                                        .font(.footnote)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
                         }
                     }
                     if let fraction {
-                        ProgressView(value: min(max(fraction, 0), 1))
-                            .accessibilityHidden(true)
+                        usageBar(remainingFraction: fraction, pace: pace)
                     }
                     estimatedSpeechTime(minutes: usage.estimatedSpeechMinutesRemaining)
                     if let reset = usage.resetAtEpochSeconds {
@@ -413,6 +422,39 @@ private struct ElevenLabsUsageRow: View {
                 .accessibilityElement(children: .combine)
             }
         }
+    }
+
+    private func usagePace(_ usage: ElevenLabsSubscriptionUsage) -> ElevenLabsUsagePace? {
+        guard let reset = usage.resetAtEpochSeconds, let period = usage.refreshPeriod else { return nil }
+        let resetDate = Date(timeIntervalSince1970: Double(reset.int64Value))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        guard let start = calendar.date(byAdding: .month, value: -Int(period.months), to: resetDate),
+              let startSeconds = Int64(exactly: start.timeIntervalSince1970.rounded(.towardZero)) else { return nil }
+        return usage.pace(
+            nowEpochSeconds: Int64(Date().timeIntervalSince1970),
+            periodStartEpochSeconds: startSeconds
+        )
+    }
+
+    private func usageBar(remainingFraction: Double, pace: ElevenLabsUsagePace?) -> some View {
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.primary.opacity(0.12))
+                    .frame(height: 8)
+                Capsule().fill(Color.accentColor)
+                    .frame(width: width * CGFloat(remainingFraction), height: 8)
+                if let pace {
+                    Capsule().fill(Color.primary)
+                        .frame(width: 2, height: 12)
+                        .padding(.leading, max(0, width - 2) * CGFloat(pace.expectedRemainingFraction))
+                }
+            }
+            .frame(height: geometry.size.height)
+        }
+        .frame(height: 12)
+        .accessibilityHidden(true)
     }
 
     private func estimatedSpeechTime(minutes: Double) -> some View {

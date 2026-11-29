@@ -253,13 +253,34 @@ data class ElevenLabsSubscriptionUsage(
     val creditsUsed: Long,
     val includedCredits: Long,
     val resetAtEpochSeconds: Long?,
+    val refreshPeriod: ElevenLabsCreditRefreshPeriod? = null,
 ) {
     val creditsRemaining: Long
         get() = (includedCredits - creditsUsed).coerceAtLeast(0)
 
     val estimatedSpeechMinutesRemaining: Double
         get() = creditsRemaining / ELEVENLABS_CREDITS_PER_SPEECH_MINUTE
+
+    fun pace(nowEpochSeconds: Long, periodStartEpochSeconds: Long): ElevenLabsUsagePace? {
+        val reset = resetAtEpochSeconds ?: return null
+        if (includedCredits <= 0L || nowEpochSeconds !in periodStartEpochSeconds until reset) return null
+
+        val expectedRemaining = (reset - nowEpochSeconds).toDouble() / (reset - periodStartEpochSeconds)
+        val actualUsed = creditsUsed.toDouble() / includedCredits
+        return ElevenLabsUsagePace(
+            expectedRemainingFraction = expectedRemaining,
+            isAhead = actualUsed > 1 - expectedRemaining + ELEVENLABS_PACE_TOLERANCE,
+        )
+    }
 }
+
+enum class ElevenLabsCreditRefreshPeriod(val months: Int) {
+    MONTHLY(1), QUARTERLY(3), SEMIANNUALLY(6), ANNUALLY(12),
+}
+
+data class ElevenLabsUsagePace(val expectedRemainingFraction: Double, val isAhead: Boolean)
+
+private const val ELEVENLABS_PACE_TOLERANCE = 0.05
 
 // 130 words/minute, six characters per word including spaces, and 0.5 credits per Turbo API character.
 private const val ELEVENLABS_CREDITS_PER_SPEECH_MINUTE = 130 * 6 * 0.5

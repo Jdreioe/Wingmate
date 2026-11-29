@@ -14,6 +14,9 @@ Text to Speech permission, so that permission must also be enabled.
 With a saved key, the ElevenLabs section in Speech and language settings shows
 credits left out of the included allowance and the reset date when available.
 The allowance is for the subscription. API keys can have a separate limit.
+When ElevenLabs reports the reset frequency and date, the meter marks the balance
+expected at an even spend. **Ahead of pace** means the share of credits used
+exceeds the elapsed share of the period by more than five percentage points.
 The speech-time estimate assumes 130 words per minute, six characters per word
 including spaces, and 0.5 credits per character for the
 [Turbo API rate](https://elevenlabs.io/pricing?price.billing_cycle=monthly).

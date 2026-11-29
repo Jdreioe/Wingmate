@@ -81,6 +81,13 @@ object ElevenLabsTtsClient {
             creditsUsed = subscription.creditsUsed,
             includedCredits = subscription.includedCredits,
             resetAtEpochSeconds = subscription.resetAtEpochSeconds?.takeIf { it > 0 },
+            refreshPeriod = when (subscription.refreshPeriod) {
+                "monthly_period" -> ElevenLabsCreditRefreshPeriod.MONTHLY
+                "3_month_period" -> ElevenLabsCreditRefreshPeriod.QUARTERLY
+                "6_month_period" -> ElevenLabsCreditRefreshPeriod.SEMIANNUALLY
+                "annual_period" -> ElevenLabsCreditRefreshPeriod.ANNUALLY
+                else -> null
+            },
         )
     }
 
@@ -227,6 +234,7 @@ private data class ElevenLabsSubscriptionDto(
     @SerialName("character_count") val creditsUsed: Long,
     @SerialName("character_limit") val includedCredits: Long,
     @SerialName("next_character_count_reset_unix") val resetAtEpochSeconds: Long? = null,
+    @SerialName("character_refresh_period") val refreshPeriod: String? = null,
 )
 
 @Serializable

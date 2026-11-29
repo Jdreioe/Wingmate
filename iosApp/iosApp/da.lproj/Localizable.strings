@@ -706,6 +706,8 @@
 "elevenlabs.usage.credits_left" = "Tilbage: %1$@ / %2$@";
 "elevenlabs.usage.speech_hours_left" = "≈ %@ t. tale";
 "elevenlabs.usage.speech_minutes_left" = "≈ %@ min. tale";
+"elevenlabs.usage.ahead_of_pace" = "Foran planen";
+"elevenlabs.usage.on_pace" = "På plan";
 "elevenlabs.usage.resets" = "Nulstilles %@";
 "elevenlabs.usage.unavailable" = "Forbrug utilgængeligt";
 "elevenlabs.description" = "Brug stemmer fra din ElevenLabs-konto, herunder personlige stemmekloner. Kræver internet. Tekst sendes til ElevenLabs, og forbrug tæller med i din kontos kvote.";

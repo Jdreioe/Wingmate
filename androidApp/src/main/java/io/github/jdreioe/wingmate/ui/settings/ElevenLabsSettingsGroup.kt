@@ -1,6 +1,8 @@
 package io.github.jdreioe.wingmate.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -16,7 +18,9 @@ import io.github.jdreioe.wingmate.application.SpeechFacade
 import org.koin.compose.koinInject
 import java.text.DateFormat
 import java.text.NumberFormat
+import java.util.Calendar
 import java.util.Date
+import java.util.TimeZone
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -59,6 +63,15 @@ private fun ElevenLabsUsageRow(usageState: ElevenLabsUsageState, onRetry: () -> 
             val locale = LocalConfiguration.current.locales[0]
             val numbers = NumberFormat.getIntegerInstance(locale)
             val usageLabel = stringResource(R.string.elevenlabs_subscription_usage)
+            val pace = usage.refreshPeriod?.let { period ->
+                usage.resetAtEpochSeconds?.let { reset ->
+                    val start = Calendar.getInstance(TimeZone.getTimeZone("UTC")).apply {
+                        timeInMillis = reset * 1000
+                        add(Calendar.MONTH, -period.months)
+                    }
+                    usage.pace(System.currentTimeMillis() / 1000, start.timeInMillis / 1000)
+                }
+            }
             val fraction = if (usage.includedCredits > 0) {
                 usage.creditsRemaining.toDouble() / usage.includedCredits
             } else {
@@ -79,14 +92,42 @@ private fun ElevenLabsUsageRow(usageState: ElevenLabsUsageState, onRetry: () -> 
                         modifier = Modifier.weight(1f),
                     )
                     if (fraction != null) {
-                        Text(NumberFormat.getPercentInstance(locale).format(fraction))
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(NumberFormat.getPercentInstance(locale).format(fraction))
+                            pace?.let {
+                                Text(
+                                    stringResource(
+                                        if (it.isAhead) R.string.elevenlabs_ahead_of_pace else R.string.elevenlabs_on_pace,
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
                     }
                 }
                 if (fraction != null) {
-                    LinearProgressIndicator(
-                        progress = { fraction.coerceIn(0.0, 1.0).toFloat() },
-                        modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
-                    )
+                    BoxWithConstraints(
+                        modifier = Modifier.fillMaxWidth().height(12.dp).clearAndSetSemantics {},
+                        contentAlignment = Alignment.CenterStart,
+                    ) {
+                        Spacer(
+                            Modifier.fillMaxWidth().height(8.dp)
+                                .background(MaterialTheme.colorScheme.surfaceVariant, CircleShape),
+                        )
+                        Spacer(
+                            Modifier.fillMaxWidth(fraction.toFloat()).height(8.dp)
+                                .background(MaterialTheme.colorScheme.primary, CircleShape),
+                        )
+                        pace?.let {
+                            Spacer(
+                                Modifier.offset(x = (maxWidth - 2.dp) * it.expectedRemainingFraction.toFloat())
+                                    .width(2.dp)
+                                    .fillMaxHeight()
+                                    .background(MaterialTheme.colorScheme.onSurface, CircleShape),
+                            )
+                        }
+                    }
                 }
                 val speechMinutes = usage.estimatedSpeechMinutesRemaining
                 val showHours = speechMinutes >= 60
