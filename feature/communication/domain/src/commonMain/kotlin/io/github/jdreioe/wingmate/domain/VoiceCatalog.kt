@@ -17,5 +17,7 @@ interface AzureVoiceCatalogPort : CloudVoiceCatalog
 /** Domain port for Google Cloud TTS voice catalog loading. */
 interface GoogleVoiceCatalogPort : CloudVoiceCatalog
 
-/** Domain port for ElevenLabs voice catalog loading. */
-interface ElevenLabsVoiceCatalogPort : CloudVoiceCatalog
+/** Domain port for reading the saved ElevenLabs account's voices and subscription usage. */
+interface ElevenLabsVoiceCatalogPort : CloudVoiceCatalog {
+    suspend fun loadSubscriptionUsage(): ElevenLabsSubscriptionUsage?
+}

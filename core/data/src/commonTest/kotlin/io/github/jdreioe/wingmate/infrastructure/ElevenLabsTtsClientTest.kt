@@ -40,6 +40,38 @@ class ElevenLabsTtsClientTest {
     }
 
     @Test
+    fun subscriptionUsageReadsThePlanCountsAndOptionalReset() = runBlocking {
+        val responses = listOf(
+            """{"character_count":12000,"character_limit":10000,"next_character_count_reset_unix":1798761600,"tier":"starter"}""",
+            """{"character_count":0,"character_limit":10000,"next_character_count_reset_unix":null}""",
+        ).iterator()
+        val client = HttpClient(MockEngine { request ->
+            assertEquals(HttpMethod.Get, request.method)
+            assertEquals("https://api.elevenlabs.io/v1/user/subscription", request.url.toString())
+            assertEquals("private-key", request.headers["xi-api-key"])
+            respond(responses.next(), headers = headersOf(HttpHeaders.ContentType, "application/json"))
+        }) { followRedirects = false }
+        client.use {
+            assertEquals(ElevenLabsSubscriptionUsage(12000, 10000, 1798761600), ElevenLabsTtsClient.getSubscriptionUsage(it, config))
+            assertEquals(ElevenLabsSubscriptionUsage(0, 10000, null), ElevenLabsTtsClient.getSubscriptionUsage(it, config))
+        }
+    }
+
+    @Test
+    fun refusedSubscriptionRequestKeepsTheProviderBodyPrivate() = runBlocking {
+        val client = HttpClient(MockEngine {
+            respond("private-key", HttpStatusCode.Forbidden)
+        }) { followRedirects = false }
+        client.use {
+            val failure = assertFailsWith<ElevenLabsRequestException> {
+                ElevenLabsTtsClient.getSubscriptionUsage(it, config)
+            }
+            assertEquals(403, failure.statusCode)
+            assertFalse(failure.message.orEmpty().contains("private-key"))
+        }
+    }
+
+    @Test
     fun synthesisUsesSelectedVoiceLanguageAndBoundedSpeedAndReturnsMp3() = runBlocking {
         val client = HttpClient(MockEngine { request ->
             assertEquals("/v1/text-to-speech/clone123", request.url.encodedPath)

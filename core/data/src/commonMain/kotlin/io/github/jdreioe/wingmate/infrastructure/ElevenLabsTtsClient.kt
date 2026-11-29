@@ -59,6 +59,26 @@ object ElevenLabsTtsClient {
         return voices.distinctBy { it.name }
     }
 
+    suspend fun getSubscriptionUsage(
+        client: HttpClient,
+        config: ElevenLabsSpeechConfig,
+    ): ElevenLabsSubscriptionUsage {
+        val apiKey = key(client, config)
+        val response = client.get("$BASE_URL/v1/user/subscription") {
+            header("xi-api-key", apiKey)
+        }
+        if (!response.status.isSuccess()) throw ElevenLabsRequestException(response.status.value)
+        val subscription = json.decodeFromString<ElevenLabsSubscriptionDto>(response.bodyAsText())
+        check(subscription.creditsUsed >= 0 && subscription.includedCredits >= 0) {
+            "Invalid ElevenLabs subscription usage"
+        }
+        return ElevenLabsSubscriptionUsage(
+            creditsUsed = subscription.creditsUsed,
+            includedCredits = subscription.includedCredits,
+            resetAtEpochSeconds = subscription.resetAtEpochSeconds?.takeIf { it > 0 },
+        )
+    }
+
     suspend fun synthesizeSegments(
         client: HttpClient,
         segments: List<SpeechSegment>,
@@ -124,6 +144,13 @@ class ElevenLabsRequestException(val statusCode: Int) : IllegalStateException(
 ) {
     val rejectedCredential: Boolean get() = statusCode == 401 || statusCode == 403
 }
+
+@Serializable
+private data class ElevenLabsSubscriptionDto(
+    @SerialName("character_count") val creditsUsed: Long,
+    @SerialName("character_limit") val includedCredits: Long,
+    @SerialName("next_character_count_reset_unix") val resetAtEpochSeconds: Long? = null,
+)
 
 @Serializable
 private data class ElevenLabsVoicesResponse(

@@ -3,6 +3,7 @@ package io.github.jdreioe.wingmate.application
 import io.github.jdreioe.wingmate.domain.ConfigRepository
 import io.github.jdreioe.wingmate.domain.ElevenLabsSpeechConfig
 import io.github.jdreioe.wingmate.domain.ElevenLabsSpeechConfigStatus
+import io.github.jdreioe.wingmate.domain.ElevenLabsSubscriptionUsage
 import io.github.jdreioe.wingmate.infrastructure.ElevenLabsRequestException
 import io.github.jdreioe.wingmate.domain.GoogleSpeechConfig
 import io.github.jdreioe.wingmate.domain.GoogleSpeechConfigStatus
@@ -189,6 +190,11 @@ class SpeechFacade(
     @Throws(NativeFailure::class, CancellationException::class)
     suspend fun getElevenLabsSpeechConfig(): ElevenLabsSpeechConfigStatus =
         nativeCall { configRepository.getElevenLabsSpeechConfigStatus() }
+
+    /** Reads subscription usage independently of speech credential verification. */
+    @Throws(NativeFailure::class, CancellationException::class)
+    suspend fun loadElevenLabsSubscriptionUsage(): ElevenLabsSubscriptionUsage? =
+        nativeCall(NativeFailureKind.Network) { voiceUseCase.loadElevenLabsSubscriptionUsage() }
 
     /**
      * Securely stores a candidate key only if ElevenLabs accepts it for voice discovery.

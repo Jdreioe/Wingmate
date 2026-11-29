@@ -312,6 +312,7 @@ private final class StubSpeechService: SpeechSettingsService {
     func isAzureConfigured() async throws -> Bool { false }
     func isGoogleConfigured() async throws -> Bool { false }
     func isElevenLabsConfigured() async throws -> Bool { false }
+    func loadElevenLabsSubscriptionUsage() async throws -> ElevenLabsSubscriptionUsage? { nil }
     func saveGoogleApiKey(_ apiKey: String) async throws {}
     func clearGoogleApiKey() async throws {}
     func saveElevenLabsApiKey(_ apiKey: String) async throws {}

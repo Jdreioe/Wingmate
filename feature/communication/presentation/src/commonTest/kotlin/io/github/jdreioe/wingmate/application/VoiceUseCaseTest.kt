@@ -32,6 +32,7 @@ class VoiceUseCaseTest {
             elevenLabs = object : ElevenLabsVoiceCatalogPort {
                 override suspend fun list(): List<Voice> = listOf(elevenLabsVoice)
                 override suspend fun load(): List<Voice> = listOf(elevenLabsVoice)
+                override suspend fun loadSubscriptionUsage() = null
             },
             featureUsageReporter = NoopFeatureUsageReporter(),
         )
