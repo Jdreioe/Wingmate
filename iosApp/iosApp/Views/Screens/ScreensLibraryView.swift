@@ -305,14 +305,14 @@ struct BoardSetLibraryCard: View {
     }
 }
 
-private struct ScreenRemotePreviewBadge {
+struct ScreenRemotePreviewBadge {
     let title: String
     let systemImage: String
     let isAlert: Bool
 }
 
 /// A miniature of a screen's home page. Empty cells stay blank, matching use mode.
-private struct ScreenLibraryPreview: View {
+struct ScreenLibraryPreview: View {
     var preview: ScreenPreview?
     var isLoaded: Bool
     var isLocked: Bool

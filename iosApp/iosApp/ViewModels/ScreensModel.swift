@@ -342,50 +342,67 @@ final class ScreensModel: ObservableObject {
     func loadScreenPreview(rootBoardId: String) async -> ScreenPreview? {
         do {
             guard let board = try await service.getBoard(id: rootBoardId) else { return nil }
-            let rows = max(1, Int(board.grid?.rows ?? 1))
-            let columns = max(1, Int(board.grid?.columns ?? 1))
             let fields = try await service.listBoardFieldItems(boardId: rootBoardId)
             let cells = try await service.listBoardCells(boardId: rootBoardId)
-            struct AnchorCell {
-                var label: String?
-                var imageUrl: String?
-                var color: String?
-                var hidden: Bool
-            }
-            var byAnchor: [String: AnchorCell] = [:]
-            for cell in cells {
-                byAnchor["\(Int(cell.row)):\(Int(cell.col))"] = AnchorCell(
-                    label: cell.label,
-                    imageUrl: cell.imageUrl,
-                    color: cell.resolvedBackgroundColor ?? cell.backgroundColor,
-                    hidden: cell.hidden
-                )
-            }
-            let visible = fields.compactMap { field -> ScreenPreviewCell? in
-                guard let buttonId = field.buttonId, !buttonId.isEmpty,
-                      let cell = byAnchor["\(Int(field.row)):\(Int(field.column))"],
-                      !cell.hidden else { return nil }
-                let label = cell.label?.trimmingCharacters(in: .whitespacesAndNewlines)
-                let image = cell.imageUrl?.trimmingCharacters(in: .whitespacesAndNewlines)
-                return ScreenPreviewCell(
-                    row: Int(field.row),
-                    column: Int(field.column),
-                    rowSpan: max(1, Int(field.rowSpan)),
-                    columnSpan: max(1, Int(field.columnSpan)),
-                    colorHex: cell.color,
-                    label: (label?.isEmpty == false) ? label : nil,
-                    imageUrl: (image?.isEmpty == false) ? image : nil
-                )
-            }
-            return ScreenPreview(
-                rows: rows,
-                columns: columns,
-                backgroundHex: board.backgroundColor,
-                cells: visible
+            return Self.screenPreview(board: board, fields: fields, cells: cells)
+        } catch {
+            return nil
+        }
+    }
+
+    /// A starter vocabulary's Home Page and size before installing, or nil when offline.
+    func loadStarterPreview(cells: Int, languageCode: String) async -> StarterScreenPreviewInfo? {
+        do {
+            let preview = try await service.previewStarterScreen(cells: Int32(cells), languageCode: languageCode)
+            return StarterScreenPreviewInfo(
+                preview: Self.screenPreview(board: preview.board, fields: preview.fields, cells: preview.cells),
+                pageCount: Int(preview.pageCount),
+                wordCount: Int(preview.wordCount)
             )
         } catch {
             return nil
         }
+    }
+
+    /// Reduces a Page to what a thumbnail draws. Hidden Buttons and empty cells stay blank.
+    static func screenPreview(board: Shared.ObfBoard, fields: [Shared.IosBoardFieldItem], cells: [Shared.IosBoardCell]) -> ScreenPreview {
+        struct AnchorCell {
+            var label: String?
+            var imageUrl: String?
+            var color: String?
+            var hidden: Bool
+        }
+        var byAnchor: [String: AnchorCell] = [:]
+        for cell in cells {
+            byAnchor["\(Int(cell.row)):\(Int(cell.col))"] = AnchorCell(
+                label: cell.label,
+                imageUrl: cell.imageUrl,
+                color: cell.resolvedBackgroundColor ?? cell.backgroundColor,
+                hidden: cell.hidden
+            )
+        }
+        let visible = fields.compactMap { field -> ScreenPreviewCell? in
+            guard let buttonId = field.buttonId, !buttonId.isEmpty,
+                  let cell = byAnchor["\(Int(field.row)):\(Int(field.column))"],
+                  !cell.hidden else { return nil }
+            let label = cell.label?.trimmingCharacters(in: .whitespacesAndNewlines)
+            let image = cell.imageUrl?.trimmingCharacters(in: .whitespacesAndNewlines)
+            return ScreenPreviewCell(
+                row: Int(field.row),
+                column: Int(field.column),
+                rowSpan: max(1, Int(field.rowSpan)),
+                columnSpan: max(1, Int(field.columnSpan)),
+                colorHex: cell.color,
+                label: (label?.isEmpty == false) ? label : nil,
+                imageUrl: (image?.isEmpty == false) ? image : nil
+            )
+        }
+        return ScreenPreview(
+            rows: max(1, Int(board.grid?.rows ?? 1)),
+            columns: max(1, Int(board.grid?.columns ?? 1)),
+            backgroundHex: board.backgroundColor,
+            cells: visible
+        )
     }
 
     func previewSpeech(name: String, text: String, paragraphsPerPage: Int) -> [SpeechImportPage] {

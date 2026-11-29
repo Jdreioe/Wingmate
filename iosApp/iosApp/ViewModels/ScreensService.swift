@@ -26,6 +26,8 @@ protocol ScreensService {
     func createKeyboardBoardSet(name: String, preset: String) async throws -> Shared.ObfBoardSet
     /// Downloads a starter vocabulary from GitHub and installs it with its symbols for offline use.
     func installStarterScreen(cells: Int32, languageCode: String) async throws -> Shared.StarterScreenInstallResultInstalled
+    /// Downloads a starter vocabulary's Pages (no symbols saved) and returns its Home Page.
+    func previewStarterScreen(cells: Int32, languageCode: String) async throws -> Shared.IosStarterScreenPreview
     func createBoard(boardSetId: String, name: String, rows: Int32, columns: Int32) async throws -> Shared.ObfBoard
     func createKeyboardBoard(
         boardSetId: String,
@@ -235,6 +237,10 @@ struct SharedScreensService: ScreensService {
 
     func installStarterScreen(cells: Int32, languageCode: String) async throws -> Shared.StarterScreenInstallResultInstalled {
         try await resolveBoards().installStarterScreen(cells: cells, languageCode: languageCode)
+    }
+
+    func previewStarterScreen(cells: Int32, languageCode: String) async throws -> Shared.IosStarterScreenPreview {
+        try await resolveBoards().previewStarterScreen(cells: cells, languageCode: languageCode)
     }
 
     func createBoard(boardSetId: String, name: String, rows: Int32, columns: Int32) async throws -> Shared.ObfBoard {

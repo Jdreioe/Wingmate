@@ -181,6 +181,11 @@ extension SymbolBoardWorkspaceView {
                     } footer: {
                         Text(LocalizedStringKey(createStarterSize == 4 ? "boardset.starter.note_small" : "boardset.starter.note_large"))
                     }
+                    Section {
+                        StarterScreenPreviewSection(cells: createStarterSize, languageCode: createStarterLanguage) { cells, code in
+                            await model.screens.loadStarterPreview(cells: cells, languageCode: code)
+                        }
+                    }
                 }
                 if createBoardsetKind == .blank {
                     Section("boardset.grid") {
@@ -724,5 +729,44 @@ extension SymbolBoardWorkspaceView {
     var linkableBoardIds: [String] {
         guard let set = model.screens.selectedBoardSet else { return [] }
         return set.boardIds.filter { $0 != model.screens.selectedBoardId }
+    }
+}
+
+/// The chosen starter vocabulary's Home Page, downloaded and shown before anything is installed.
+struct StarterScreenPreviewSection: View {
+    var cells: Int
+    var languageCode: String
+    var load: (Int, String) async -> StarterScreenPreviewInfo?
+
+    @State private var info: StarterScreenPreviewInfo?
+    @State private var failed = false
+    @State private var attempt = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let info {
+                ScreenLibraryPreview(preview: info.preview, isLoaded: true, isLocked: false)
+                    .aspectRatio(1, contentMode: .fit)
+                Text(String(format: NSLocalizedString("boardset.starter.preview_summary", comment: ""), info.pageCount, info.wordCount))
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            } else if failed {
+                Text("boardset.starter.preview_failed")
+                    .foregroundStyle(.secondary)
+                Button("common.retry") { attempt += 1 }
+                    .frame(minHeight: 44)
+            } else {
+                ProgressView()
+                    .frame(maxWidth: .infinity, minHeight: 160)
+            }
+        }
+        .task(id: "\(cells)-\(languageCode)-\(attempt)") {
+            info = nil
+            failed = false
+            let loaded = await load(cells, languageCode)
+            guard !Task.isCancelled else { return }
+            info = loaded
+            failed = loaded == nil
+        }
     }
 }

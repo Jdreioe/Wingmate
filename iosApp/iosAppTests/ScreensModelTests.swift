@@ -719,6 +719,9 @@ private final class FakeScreensService: ScreensService {
     }
     var starterDownloadFails = false
     var starterRequests: [String] = []
+    func previewStarterScreen(cells: Int32, languageCode: String) async throws -> Shared.IosStarterScreenPreview {
+        throw URLError(.notConnectedToInternet)
+    }
     func installStarterScreen(cells: Int32, languageCode: String) async throws -> Shared.StarterScreenInstallResultInstalled {
         starterRequests.append("\(cells)-\(languageCode)")
         if starterDownloadFails { throw URLError(.notConnectedToInternet) }

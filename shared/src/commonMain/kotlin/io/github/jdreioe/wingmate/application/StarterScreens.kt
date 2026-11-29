@@ -1,10 +1,15 @@
 package io.github.jdreioe.wingmate.application
 
+import io.github.jdreioe.wingmate.domain.obf.ObfBoard
 import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
 import io.github.jdreioe.wingmate.domain.obf.ObfMediaUrlLoader
+import io.github.jdreioe.wingmate.domain.obf.wordType
 import io.github.jdreioe.wingmate.infrastructure.BoardImportErrorCode
 import io.github.jdreioe.wingmate.infrastructure.BoardImportResult
 import io.github.jdreioe.wingmate.infrastructure.BoardImportService
+import io.github.jdreioe.wingmate.infrastructure.ObfParser
+import io.github.jdreioe.wingmate.platform.FilePicker
+import io.github.jdreioe.wingmate.platform.readEntryBytes
 import kotlin.coroutines.cancellation.CancellationException
 
 /** Grid sizes of the downloadable starter vocabularies. */
@@ -24,6 +29,9 @@ enum class StarterScreenLanguage(val code: String) {
         }
     }
 }
+
+/** What a starter vocabulary looks like before it is installed: its Home Page and its size. */
+data class StarterScreenPreview(val home: ObfBoard, val pageCount: Int, val wordCount: Int)
 
 sealed interface StarterScreenInstallResult {
     /** [missingSymbols] could not be saved on the device and still load from the internet. */
@@ -47,9 +55,37 @@ sealed interface StarterScreenInstallResult {
 class StarterScreenInstaller(
     private val loader: ObfMediaUrlLoader,
     private val importService: BoardImportService,
+    private val filePicker: FilePicker,
+    private val parser: ObfParser,
 ) {
+    /** The last downloaded archive, so installing right after a preview does not download it again. */
+    private var lastDownload: Pair<String, ByteArray>? = null
+
+    /**
+     * Downloads the Screen (Pages only, no symbols) and reads its Home Page without saving
+     * anything. Returns null when it cannot be downloaded or read.
+     */
+    suspend fun preview(size: StarterScreenSize, language: StarterScreenLanguage): StarterScreenPreview? {
+        val bytes = download(downloadUrl(size, language)) ?: return null
+        val archive = filePicker.openArchiveBytes(bytes) ?: return null
+        return try {
+            suspend fun read(path: String) = archive.readEntryBytes(path, MAX_PAGE_BYTES).decodeToString()
+            val manifest = parser.parseManifest(read(MANIFEST)).getOrNull() ?: return null
+            val pages = manifest.paths.boards.values.mapNotNull { path -> parser.parseBoard(read(path)).getOrNull() }
+            val home = parser.parseBoard(read(manifest.root)).getOrNull() ?: return null
+            val words = pages.flatMap { it.buttons }.filter { it.wordType != null }.map { it.vocalization ?: it.label }.toSet()
+            StarterScreenPreview(home, pageCount = pages.size, wordCount = words.size)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: Exception) {
+            null
+        } finally {
+            archive.close()
+        }
+    }
+
     suspend fun install(size: StarterScreenSize, language: StarterScreenLanguage): StarterScreenInstallResult {
-        val archive = loader.load(downloadUrl(size, language)) ?: return StarterScreenInstallResult.DownloadFailed
+        val archive = download(downloadUrl(size, language)) ?: return StarterScreenInstallResult.DownloadFailed
         return when (val result = importService.importBoardSetFromBytesResult(archive)) {
             is BoardImportResult.Success -> StarterScreenInstallResult.Installed(
                 boardSet = result.boardSet,
@@ -60,7 +96,13 @@ class StarterScreenInstaller(
         }
     }
 
+    private suspend fun download(url: String): ByteArray? =
+        lastDownload?.takeIf { it.first == url }?.second
+            ?: loader.load(url)?.also { lastDownload = url to it }
+
     companion object {
+        private const val MANIFEST = "manifest.json"
+        private const val MAX_PAGE_BYTES = 5L * 1024 * 1024
         const val BASE_URL = "https://raw.githubusercontent.com/Jdreioe/Wingmate/main/starter-screens/obz/"
 
         fun downloadUrl(size: StarterScreenSize, language: StarterScreenLanguage): String =
