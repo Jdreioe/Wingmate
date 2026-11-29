@@ -6,7 +6,8 @@ does not distribute a shared key or proxy speech through its own server.
 
 In Welcome or Settings → Speech, choose ElevenLabs and open setup. Create a key
 with Voices read and Text to Speech access in your ElevenLabs account, paste it,
-and choose **Save securely and verify**. Wingmate loads the account voice catalog
+and choose **Save securely and verify**. Enable User read for Usage, Voice
+Generation for Voice Design, and Voices write for cloning. Wingmate loads the account voice catalog
 before switching engines. Failed verification restores the previous key and
 engine. Voice discovery does not spend synthesis credits or verify the key's
 Text to Speech permission, so that permission must also be enabled.
@@ -32,9 +33,9 @@ ElevenLabs, then refresh Wingmate's picker.
 
 In **Speech and language** settings, choose **Design voice** to describe
 a voice, listen to generated previews, and save one to your account. Choose
-**Clone voice** to import one MP3, WAV, or M4A recording up to 10 MB. Wingmate sends
-the recording to ElevenLabs only after you confirm permission and choose to clone
-it. You can find ready voices in the existing picker. If ElevenLabs asks for
+**Clone voice** to record in Wingmate or import an MP3, WAV, or M4A recording up
+to 10 MB. You can play the sample before uploading. Wingmate sends the recording
+to ElevenLabs only after you confirm permission and choose to clone it. You can find ready voices in the existing picker. If ElevenLabs asks for
 verification, complete it in ElevenLabs first. Voice creation requires the
 appropriate account features and API key write access. Preview generation can
 use ElevenLabs credits.

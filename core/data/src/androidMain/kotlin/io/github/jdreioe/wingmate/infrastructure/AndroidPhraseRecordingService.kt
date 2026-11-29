@@ -13,7 +13,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 class AndroidPhraseRecordingService(
-    private val context: Context
+    private val context: Context,
+    private val outputDirectory: File? = null,
 ) : PhraseRecordingService {
 
     private var mediaRecorder: MediaRecorder? = null
@@ -38,8 +39,10 @@ class AndroidPhraseRecordingService(
         }
 
         runCatching {
-            val root = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: context.filesDir
-            val outputDir = File(root, "wingmate/recordings").apply { mkdirs() }
+            val outputDir = (outputDirectory ?: File(
+                context.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: context.filesDir,
+                "wingmate/recordings",
+            )).apply { mkdirs() }
             val fileName = "${sanitizeFilePart(phraseIdHint)}-${System.currentTimeMillis()}.m4a"
             val file = File(outputDir, fileName)
 
@@ -50,14 +53,20 @@ class AndroidPhraseRecordingService(
                 MediaRecorder()
             }
 
-            recorder.setAudioSource(MediaRecorder.AudioSource.MIC)
-            recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-            recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-            recorder.setAudioEncodingBitRate(128_000)
-            recorder.setAudioSamplingRate(44_100)
-            recorder.setOutputFile(file.absolutePath)
-            recorder.prepare()
-            recorder.start()
+            try {
+                recorder.setAudioSource(MediaRecorder.AudioSource.MIC)
+                recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
+                recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
+                recorder.setAudioEncodingBitRate(128_000)
+                recorder.setAudioSamplingRate(44_100)
+                recorder.setOutputFile(file.absolutePath)
+                recorder.prepare()
+                recorder.start()
+            } catch (error: Exception) {
+                runCatching { recorder.release() }
+                file.delete()
+                throw error
+            }
 
             mediaRecorder = recorder
             outputPath = file.absolutePath
@@ -75,11 +84,8 @@ class AndroidPhraseRecordingService(
         mediaRecorder = null
         outputPath = null
 
-        val stopResult = runCatching {
-            recorder.stop()
-            recorder.reset()
-            recorder.release()
-        }
+        val stopResult = runCatching { recorder.stop() }
+        runCatching { recorder.release() }
 
         stopResult.exceptionOrNull()?.let {
             runCatching { if (!filePath.isNullOrBlank()) File(filePath).delete() }
@@ -91,6 +97,7 @@ class AndroidPhraseRecordingService(
         )
         val file = File(finalPath)
         if (!file.exists() || file.length() <= 0L) {
+            file.delete()
             return@withContext Result.failure(IllegalStateException("Recorded audio file is empty."))
         }
 

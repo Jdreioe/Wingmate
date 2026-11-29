@@ -708,7 +708,7 @@
 "elevenlabs.clear" = "Schlüssel entfernen";
 "elevenlabs.description" = "Verwende Stimmen aus deinem ElevenLabs-Konto, einschließlich persönlicher Stimmklone. Internet erforderlich. Text wird an ElevenLabs gesendet und die Nutzung wird auf dein Kontingent angerechnet.";
 "elevenlabs.error" = "Die Anfrage konnte nicht abgeschlossen werden. Prüfe deine Verbindung, die API-Schlüsselberechtigungen und die verfügbaren Stimmen und versuche es erneut.";
-"elevenlabs.help" = "Erstelle in ElevenLabs einen API-Schlüssel mit Lesezugriff auf Stimmen und Zugriff auf Text to Speech und füge ihn hier ein.";
+"elevenlabs.help" = "Erstelle einen Schlüssel mit Lesezugriff auf Voices und Zugriff auf Text to Speech. Aktiviere Lesezugriff auf User für die Nutzungsanzeige, Voice Generation für das Stimmendesign und Schreibzugriff auf Voices zum Klonen.";
 "elevenlabs.key" = "ElevenLabs-API-Schlüssel";
 "elevenlabs.save" = "Sicher speichern und prüfen";
 "elevenlabs.setup" = "ElevenLabs einrichten";
@@ -726,6 +726,7 @@
 "elevenlabs.creation.choose_recording" = "Aufnahme auswählen";
 "elevenlabs.creation.consent" = "Ich darf diese Stimme klonen und die Aufnahme an ElevenLabs senden.";
 "elevenlabs.creation.invalid_recording" = "Wähle eine MP3-, WAV- oder M4A-Datei bis 10 MB.";
+"elevenlabs.creation.recording_failed" = "Die Audioaufnahme ist fehlgeschlagen.";
 "elevenlabs.creation.created" = "Stimme zu ElevenLabs hinzugefügt.";
 "elevenlabs.creation.verify" = "Bestätige die Stimme in ElevenLabs, bevor du sie verwendest.";
 "elevenlabs.creation.open" = "ElevenLabs öffnen";

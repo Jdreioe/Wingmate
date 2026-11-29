@@ -738,6 +738,7 @@
 "elevenlabs.creation.choose_recording" = "Choose recording";
 "elevenlabs.creation.consent" = "I have permission to clone this voice and send this recording to ElevenLabs.";
 "elevenlabs.creation.invalid_recording" = "Choose an MP3, WAV, or M4A up to 10 MB.";
+"elevenlabs.creation.recording_failed" = "Could not record audio.";
 "elevenlabs.creation.created" = "Voice added to ElevenLabs.";
 "elevenlabs.creation.verify" = "Verify this voice in ElevenLabs before using it.";
 "elevenlabs.creation.open" = "Open ElevenLabs";
@@ -752,7 +753,7 @@
 "elevenlabs.usage.resets" = "Resets %@";
 "elevenlabs.usage.unavailable" = "Usage unavailable";
 "elevenlabs.description" = "Use voices from your ElevenLabs account, including personal voice clones. Requires internet. Text is sent to ElevenLabs and usage counts toward your account allowance.";
-"elevenlabs.help" = "Create an API key in ElevenLabs with Voices read and Text to Speech access, then paste it here.";
+"elevenlabs.help" = "Create a key with Voices read and Text to Speech access. For Usage, enable User read. For voice design, enable Voice Generation. For cloning, enable Voices write.";
 "elevenlabs.key" = "ElevenLabs API key";
 "elevenlabs.error" = "Could not complete the request. Check your connection, API key permissions, and available voices, then retry.";
 "elevenlabs.save" = "Save securely and verify";

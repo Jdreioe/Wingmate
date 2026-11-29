@@ -646,7 +646,7 @@
     <string name="elevenlabs_setup">Opsæt ElevenLabs</string>
     <string name="elevenlabs_description">Brug stemmer fra din ElevenLabs-konto, herunder personlige stemmekloner. Kræver internet. Tekst sendes til ElevenLabs, og forbrug tæller med i din kontos kvote.</string>
     <string name="elevenlabs_key">ElevenLabs API-nøgle</string>
-    <string name="elevenlabs_help">Opret en API-nøgle hos ElevenLabs med læseadgang til Voices og adgang til Text to Speech, og indsæt den her.</string>
+    <string name="elevenlabs_help">Opret en nøgle med læseadgang til Voices og adgang til Text to Speech. Giv læseadgang til User for at se forbrug, adgang til Voice Generation for at designe stemmer og skriveadgang til Voices for at klone stemmer.</string>
     <string name="elevenlabs_clear">Fjern nøgle</string>
     <string name="elevenlabs_usage_title">Forbrug</string>
     <string name="elevenlabs_subscription_usage">Abonnementsforbrug</string>
@@ -670,6 +670,7 @@
     <string name="elevenlabs_choose_recording">Vælg optagelse</string>
     <string name="elevenlabs_recording_consent">Jeg har tilladelse til at klone stemmen og sende optagelsen til ElevenLabs.</string>
     <string name="elevenlabs_recording_invalid">Vælg en MP3-, WAV- eller M4A-fil på højst 10 MB.</string>
+    <string name="elevenlabs_microphone_denied">Giv adgang til mikrofonen i Indstillinger for at optage en stemme.</string>
     <string name="elevenlabs_voice_created">Stemmen er tilføjet i ElevenLabs.</string>
     <string name="elevenlabs_verification_needed">Bekræft stemmen i ElevenLabs, før du bruger den.</string>
     <string name="elevenlabs_open">Åbn ElevenLabs</string>

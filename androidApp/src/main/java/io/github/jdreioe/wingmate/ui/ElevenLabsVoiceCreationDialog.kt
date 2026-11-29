@@ -1,6 +1,8 @@
 package io.github.jdreioe.wingmate.ui
 
+import android.Manifest
 import android.content.ContentResolver
+import android.content.pm.PackageManager
 import android.media.MediaDataSource
 import android.media.MediaPlayer
 import android.net.Uri
@@ -24,17 +26,29 @@ import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.hojmoseit.wingmate.R
 import io.github.jdreioe.wingmate.application.NativeFailure
 import io.github.jdreioe.wingmate.application.NativeFailureKind
 import io.github.jdreioe.wingmate.application.SpeechFacade
 import io.github.jdreioe.wingmate.domain.ElevenLabsVoiceCreationLimits
 import io.github.jdreioe.wingmate.domain.ElevenLabsVoicePreview
+import io.github.jdreioe.wingmate.infrastructure.AndroidPhraseRecordingService
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.InputStream
 import kotlin.io.encoding.Base64
 
 internal enum class ElevenLabsVoiceCreation { Design, Clone }
@@ -46,7 +60,14 @@ internal fun ElevenLabsVoiceCreationDialog(
     onClose: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
-    val resolver = LocalContext.current.contentResolver
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val resolver = context.contentResolver
+    val microphone = remember(context) {
+        AndroidPhraseRecordingService(context.applicationContext, File(context.cacheDir, "elevenlabs-recordings"))
+    }
+    val microphoneLock = remember { Mutex() }
+    val recordingName = stringResource(R.string.phrase_recording_label)
     val uriHandler = LocalUriHandler.current
     val design = mode == ElevenLabsVoiceCreation.Design
     var name by remember { mutableStateOf("") }
@@ -60,6 +81,8 @@ internal fun ElevenLabsVoiceCreationDialog(
     var completion by remember { mutableStateOf<VoiceCreationCompletion?>(null) }
     var playing by remember { mutableStateOf<String?>(null) }
     var player by remember { mutableStateOf<MediaPlayer?>(null) }
+    var capturing by remember { mutableStateOf(false) }
+    var captureJob by remember { mutableStateOf<Job?>(null) }
 
     fun stopPreview() {
         player?.release()
@@ -67,7 +90,107 @@ internal fun ElevenLabsVoiceCreationDialog(
         playing = null
     }
 
-    DisposableEffect(Unit) { onDispose { stopPreview() } }
+    fun togglePreview(id: String, base64: String, failureMessage: Int) {
+        val wasPlaying = playing == id
+        stopPreview()
+        if (wasPlaying) return
+        val next = MediaPlayer()
+        try {
+            next.setDataSource(PreviewAudioSource(Base64.decode(base64)))
+            next.setOnPreparedListener { it.start() }
+            next.setOnCompletionListener { stopPreview() }
+            next.setOnErrorListener { _, _, _ ->
+                stopPreview()
+                error = failureMessage
+                true
+            }
+            player = next
+            playing = id
+            next.prepareAsync()
+        } catch (_: Exception) {
+            next.release()
+            player = null
+            playing = null
+            error = failureMessage
+        }
+    }
+
+    fun discardCapture() {
+        captureJob?.cancel()
+        capturing = false
+        CoroutineScope(NonCancellable + Dispatchers.IO).launch {
+            microphoneLock.withLock {
+                if (microphone.isRecording()) {
+                    microphone.stopRecording().getOrNull()?.let { File(it).delete() }
+                }
+            }
+        }
+    }
+
+    DisposableEffect(lifecycle, microphone) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_STOP) {
+                stopPreview()
+                discardCapture()
+            }
+        }
+        lifecycle.addObserver(observer)
+        onDispose {
+            lifecycle.removeObserver(observer)
+            stopPreview()
+            discardCapture()
+        }
+    }
+
+    fun capture(failureMessage: Int, operation: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        error = null
+        captureJob = scope.launch {
+            try {
+                microphoneLock.withLock { operation() }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                error = failureMessage
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun startCapture() {
+        if (!lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+        stopPreview()
+        capture(R.string.phrase_recording_start_failed) {
+            microphone.startRecording("voice-sample").getOrThrow()
+            capturing = true
+        }
+    }
+
+    val requestMicrophone = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) startCapture() else error = R.string.elevenlabs_microphone_denied
+    }
+
+    fun stopCapture() {
+        capture(R.string.phrase_recording_finalize_failed) {
+            capturing = false
+            val sample = withContext(NonCancellable + Dispatchers.IO) {
+                val file = File(microphone.stopRecording().getOrThrow())
+                try {
+                    file.inputStream().use { it.readRecordingBase64() }
+                } finally {
+                    file.delete()
+                }
+            }
+            if (sample == null) {
+                error = R.string.elevenlabs_recording_invalid
+            } else {
+                recording = VoiceRecording(recordingName, "m4a", sample)
+                consent = false
+            }
+        }
+    }
 
     fun request(block: suspend () -> Unit) {
         if (busy) return
@@ -173,29 +296,7 @@ internal fun ElevenLabsVoiceCreationDialog(
                                     IconButton(
                                         enabled = !busy,
                                         onClick = {
-                                            stopPreview()
-                                            if (!isPlaying) {
-                                                val next = MediaPlayer()
-                                                try {
-                                                    val audio = Base64.decode(preview.audioBase64)
-                                                    next.setDataSource(PreviewAudioSource(audio))
-                                                    next.setOnPreparedListener { it.start() }
-                                                    next.setOnCompletionListener { stopPreview() }
-                                                    next.setOnErrorListener { _, _, _ ->
-                                                        stopPreview()
-                                                        error = R.string.voice_preview_failed
-                                                        true
-                                                    }
-                                                    player = next
-                                                    playing = preview.id
-                                                    next.prepareAsync()
-                                                } catch (_: Exception) {
-                                                    next.release()
-                                                    player = null
-                                                    playing = null
-                                                    error = R.string.voice_preview_failed
-                                                }
-                                            }
+                                            togglePreview(preview.id, preview.audioBase64, R.string.voice_preview_failed)
                                         },
                                     ) {
                                         Icon(
@@ -209,11 +310,29 @@ internal fun ElevenLabsVoiceCreationDialog(
                                 }
                             }
                         } else {
+                            OutlinedButton(enabled = !busy, onClick = {
+                                when {
+                                    capturing -> stopCapture()
+                                    ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+                                        PackageManager.PERMISSION_GRANTED -> startCapture()
+                                    else -> requestMicrophone.launch(Manifest.permission.RECORD_AUDIO)
+                                }
+                            }) {
+                                Text(stringResource(if (capturing) R.string.phrase_stop_button else R.string.phrase_record_button))
+                            }
+                            if (capturing) Text(stringResource(R.string.phrase_recording_in_progress))
                             OutlinedButton(
-                                enabled = !busy,
-                                onClick = { pickAudio.launch(arrayOf("audio/*")) },
+                                enabled = !busy && !capturing,
+                                onClick = { stopPreview(); pickAudio.launch(arrayOf("audio/*")) },
                             ) { Text(recording?.name ?: stringResource(R.string.elevenlabs_choose_recording)) }
-                            if (recording != null) {
+                            val sample = recording
+                            if (sample != null && !capturing) {
+                                TextButton(
+                                    enabled = !busy,
+                                    onClick = { togglePreview("recording", sample.base64, R.string.phrase_recording_play_failed) },
+                                ) {
+                                    Text(stringResource(if (playing == "recording") R.string.phrase_stop_button else R.string.phrase_play_button))
+                                }
                                 Row(
                                     Modifier.fillMaxWidth().toggleable(
                                         value = consent,
@@ -250,7 +369,7 @@ internal fun ElevenLabsVoiceCreationDialog(
                 TextButton(onClick = onClose) { Text(stringResource(R.string.common_done)) }
             } else {
                 TextButton(
-                    enabled = !busy && name.isNotBlank() &&
+                    enabled = !busy && !capturing && name.isNotBlank() &&
                         (if (design) selected != null else consent && recording != null),
                     onClick = {
                         stopPreview()
@@ -301,21 +420,22 @@ private fun readVoiceRecording(resolver: ContentResolver, uri: Uri): VoiceRecord
         } ?: return null
         val extension = name.substringAfterLast('.', "").lowercase()
         if (extension !in setOf("mp3", "wav", "m4a")) return null
-        val limit = ElevenLabsVoiceCreationLimits.maxRecordingBytes
-        val bytes = resolver.openInputStream(uri)?.use { input ->
-            val output = ByteArrayOutputStream()
-            val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
-            while (true) {
-                val count = input.read(buffer)
-                if (count < 0) break
-                if (output.size() + count > limit) return null
-                output.write(buffer, 0, count)
-            }
-            output.toByteArray()
-        } ?: return null
-        if (bytes.isEmpty()) return null
-        VoiceRecording(name, extension, Base64.encode(bytes))
+        val base64 = resolver.openInputStream(uri)?.use { it.readRecordingBase64() } ?: return null
+        VoiceRecording(name, extension, base64)
     } catch (_: Exception) {
         null
     }
+}
+
+private fun InputStream.readRecordingBase64(): String? {
+    val limit = ElevenLabsVoiceCreationLimits.maxRecordingBytes
+    val output = ByteArrayOutputStream()
+    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+    while (true) {
+        val count = read(buffer)
+        if (count < 0) break
+        if (count > limit - output.size()) return null
+        output.write(buffer, 0, count)
+    }
+    return if (output.size() > 0) Base64.encode(output.toByteArray()) else null
 }

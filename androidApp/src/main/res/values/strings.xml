@@ -646,7 +646,7 @@
     <string name="elevenlabs_setup">Set up ElevenLabs</string>
     <string name="elevenlabs_description">Use voices from your ElevenLabs account, including personal voice clones. Requires internet. Text is sent to ElevenLabs and usage counts toward your account allowance.</string>
     <string name="elevenlabs_key">ElevenLabs API key</string>
-    <string name="elevenlabs_help">Create an API key in ElevenLabs with Voices read and Text to Speech access, then paste it here.</string>
+    <string name="elevenlabs_help">Create a key with Voices read and Text to Speech access. For Usage, enable User read. For voice design, enable Voice Generation. For cloning, enable Voices write.</string>
     <string name="elevenlabs_clear">Remove key</string>
     <string name="elevenlabs_usage_title">Usage</string>
     <string name="elevenlabs_subscription_usage">Subscription usage</string>
@@ -670,6 +670,7 @@
     <string name="elevenlabs_choose_recording">Choose recording</string>
     <string name="elevenlabs_recording_consent">I have permission to clone this voice and send this recording to ElevenLabs.</string>
     <string name="elevenlabs_recording_invalid">Choose an MP3, WAV, or M4A up to 10 MB.</string>
+    <string name="elevenlabs_microphone_denied">Allow microphone access in Settings to record a voice.</string>
     <string name="elevenlabs_voice_created">Voice added to ElevenLabs.</string>
     <string name="elevenlabs_verification_needed">Verify this voice in ElevenLabs before using it.</string>
     <string name="elevenlabs_open">Open ElevenLabs</string>

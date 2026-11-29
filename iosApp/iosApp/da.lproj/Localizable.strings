@@ -698,6 +698,7 @@
 "elevenlabs.creation.choose_recording" = "Vælg optagelse";
 "elevenlabs.creation.consent" = "Jeg har tilladelse til at klone stemmen og sende optagelsen til ElevenLabs.";
 "elevenlabs.creation.invalid_recording" = "Vælg en MP3-, WAV- eller M4A-fil på højst 10 MB.";
+"elevenlabs.creation.recording_failed" = "Kunne ikke optage lyd.";
 "elevenlabs.creation.created" = "Stemmen er tilføjet i ElevenLabs.";
 "elevenlabs.creation.verify" = "Bekræft stemmen i ElevenLabs, før du bruger den.";
 "elevenlabs.creation.open" = "Åbn ElevenLabs";
@@ -712,7 +713,7 @@
 "elevenlabs.usage.resets" = "Nulstilles %@";
 "elevenlabs.usage.unavailable" = "Forbrug utilgængeligt";
 "elevenlabs.description" = "Brug stemmer fra din ElevenLabs-konto, herunder personlige stemmekloner. Kræver internet. Tekst sendes til ElevenLabs, og forbrug tæller med i din kontos kvote.";
-"elevenlabs.help" = "Opret en API-nøgle hos ElevenLabs med læseadgang til Voices og adgang til Text to Speech, og indsæt den her.";
+"elevenlabs.help" = "Opret en nøgle med læseadgang til Voices og adgang til Text to Speech. Giv læseadgang til User for at se forbrug, adgang til Voice Generation for at designe stemmer og skriveadgang til Voices for at klone stemmer.";
 "elevenlabs.key" = "ElevenLabs API-nøgle";
 "elevenlabs.error" = "Kunne ikke fuldføre anmodningen. Kontrollér forbindelsen, nøglens rettigheder og tilgængelige stemmer, og prøv igen.";
 "elevenlabs.save" = "Gem sikkert og bekræft";

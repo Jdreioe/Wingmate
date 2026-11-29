@@ -20,12 +20,16 @@ enum ElevenLabsVoiceCreation: String, Identifiable {
 struct ElevenLabsVoiceCreationView: View {
     let mode: ElevenLabsVoiceCreation
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.scenePhase) private var scenePhase
     @State private var name = ""
     @State private var description = ""
     @State private var previews: [ElevenLabsVoicePreview] = []
     @State private var selected: String?
     @State private var importing = false
     @State private var recording: Recording?
+    @State private var captureURL: URL?
+    @State private var recorder = AudioRecorder()
+    @State private var isVisible = false
     @State private var consent = false
     @State private var busy = false
     @State private var error: LocalizedStringKey?
@@ -41,7 +45,7 @@ struct ElevenLabsVoiceCreationView: View {
     }
 
     private var canSave: Bool {
-        !busy && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
+        !busy && captureURL == nil && !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty &&
             (mode == .design ? selected != nil : recording != nil && consent)
     }
 
@@ -58,17 +62,7 @@ struct ElevenLabsVoiceCreationView: View {
                     if mode == .design {
                         designFields
                     } else {
-                        Button { importing = true } label: {
-                            if let recording {
-                                Text(recording.name)
-                            } else {
-                                Text("elevenlabs.creation.choose_recording")
-                            }
-                        }
-                        .disabled(busy)
-                        if recording != nil {
-                            Toggle("elevenlabs.creation.consent", isOn: $consent).disabled(busy)
-                        }
+                        recordingFields
                     }
                     if mode == .clone || selected != nil {
                         TextField("elevenlabs.creation.name", text: $name).disabled(busy)
@@ -107,8 +101,109 @@ struct ElevenLabsVoiceCreationView: View {
                 }
             }
             .interactiveDismissDisabled(busy)
-            .onDisappear { playback.stop() }
+            .onAppear { isVisible = true }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .background { discardCapture() }
+            }
+            .onDisappear {
+                isVisible = false
+                playback.stop()
+                discardCapture()
+            }
         }
+    }
+
+    @ViewBuilder
+    private var recordingFields: some View {
+        if let captureURL {
+            Button("common.stop") { finishCapture(at: captureURL) }.disabled(busy)
+            Text("phrase.recording").foregroundStyle(.secondary)
+        } else {
+            Button("phrase.record", action: startCapture).disabled(busy)
+        }
+        Button {
+            playback.stop()
+            importing = true
+        } label: {
+            if let recording {
+                Text(recording.name)
+            } else {
+                Text("elevenlabs.creation.choose_recording")
+            }
+        }
+        .disabled(busy || captureURL != nil)
+        if let recording, captureURL == nil {
+            Button {
+                if playback.playingId == "recording" {
+                    playback.stop()
+                } else if !playback.play(id: "recording", audioBase64: recording.base64) {
+                    error = "elevenlabs.creation.preview_failed"
+                }
+            } label: {
+                if playback.playingId == "recording" {
+                    Text("common.stop")
+                } else {
+                    Text("phrase.play_recording")
+                }
+            }
+            .disabled(busy)
+            Toggle("elevenlabs.creation.consent", isOn: $consent).disabled(busy)
+        }
+    }
+
+    private func startCapture() {
+        playback.stop()
+        run {
+            let granted = await withCheckedContinuation { continuation in
+                AVAudioApplication.requestRecordPermission { continuation.resume(returning: $0) }
+            }
+            guard isVisible, scenePhase != .background else { return }
+            guard granted else {
+                error = "phrase.mic_permission_denied"
+                return
+            }
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent(UUID().uuidString)
+                .appendingPathExtension("m4a")
+            do {
+                captureURL = try await recorder.startRecording(to: url)
+                if !isVisible || scenePhase == .background { discardCapture() }
+            } catch {
+                self.error = "elevenlabs.creation.recording_failed"
+            }
+        }
+    }
+
+    private func finishCapture(at url: URL) {
+        run {
+            defer {
+                captureURL = nil
+                try? FileManager.default.removeItem(at: url)
+            }
+            do {
+                _ = try await recorder.stopRecording()
+                let sample = await Task.detached(priority: .userInitiated) { Self.readRecording(url) }.value
+                guard isVisible else { return }
+                if let sample {
+                    recording = Recording(
+                        name: NSLocalizedString("phrase.recording", comment: ""),
+                        fileExtension: sample.fileExtension,
+                        base64: sample.base64
+                    )
+                    consent = false
+                } else {
+                    error = "elevenlabs.creation.invalid_recording"
+                }
+            } catch {
+                self.error = "elevenlabs.creation.recording_failed"
+            }
+        }
+    }
+
+    private func discardCapture() {
+        recorder.discardRecording()
+        if let captureURL { try? FileManager.default.removeItem(at: captureURL) }
+        captureURL = nil
     }
 
     private var designFields: some View {
@@ -153,7 +248,7 @@ struct ElevenLabsVoiceCreationView: View {
                     Button {
                         if playing {
                             playback.stop()
-                        } else if !playback.play(preview) {
+                        } else if !playback.play(id: preview.id, audioBase64: preview.audioBase64) {
                             error = "elevenlabs.creation.preview_failed"
                         }
                     } label: {
@@ -236,14 +331,14 @@ private final class PreviewPlayback: NSObject, ObservableObject, AVAudioPlayerDe
     @Published private(set) var playingId: String?
     private var player: AVAudioPlayer?
 
-    func play(_ preview: ElevenLabsVoicePreview) -> Bool {
+    func play(id: String, audioBase64: String) -> Bool {
         stop()
-        guard let data = Data(base64Encoded: preview.audioBase64),
+        guard let data = Data(base64Encoded: audioBase64),
               let next = try? AVAudioPlayer(data: data) else { return false }
         AudioSessionHelper.activatePlayback()
         next.delegate = self
         player = next
-        playingId = preview.id
+        playingId = id
         guard next.play() else {
             stop()
             return false
