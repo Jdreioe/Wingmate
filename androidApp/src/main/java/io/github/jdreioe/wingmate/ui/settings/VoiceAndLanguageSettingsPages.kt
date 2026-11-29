@@ -79,6 +79,7 @@ private fun rememberVoiceSelectionOperations(): VoiceSelectionOperations {
             systemVoiceProvider = koin.getOrNull(),
             featureUsageReporter = koin.get(),
             speechService = koin.get(),
+            context = koin.getOrNull(),
         )
     }
 }

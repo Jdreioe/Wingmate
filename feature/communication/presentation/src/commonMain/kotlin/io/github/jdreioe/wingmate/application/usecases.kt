@@ -142,23 +142,23 @@ class VoiceUseCase(
         val list = azure.list()
         // Keep the last working catalog if the refresh comes back empty, and backfill
         // the saved selection with catalog-only metadata (secondary locales, provider).
-        if (list.isNotEmpty()) {
-            repo.saveVoices(list)
-            persistCatalogMetadataForSelected(list)
-        }
+        saveProviderCatalog(VoiceProvider.AZURE, list)
         featureUsageReporter.reportEvent(
             FeatureUsageEvents.VOICE_REFRESHED,
             "count" to list.size.toString()
         )
         // A transient failure yields an empty catalog; keep serving the persisted one
         // so the voice picker doesn't blank out.
-        return cachedVoicesWhenEmpty(list)
+        return cachedVoicesWhenEmpty(list, TtsEngine.AZURE_USER_RESOURCE)
     }
 
-    suspend fun refreshFromElevenLabs(): List<Voice> = cachedVoicesWhenEmpty(saveElevenLabsCatalog(elevenLabs.list())).forTtsEngine(TtsEngine.ELEVENLABS)
+    suspend fun refreshFromElevenLabs(): List<Voice> =
+        cachedVoicesWhenEmpty(saveElevenLabsCatalog(elevenLabs.list()), TtsEngine.ELEVENLABS)
+            .forTtsEngine(TtsEngine.ELEVENLABS)
 
     // Keep the last working catalog if refresh fails.
-    suspend fun refreshFromGoogle(): List<Voice> = cachedVoicesWhenEmpty(saveGoogleCatalog(google.list()))
+    suspend fun refreshFromGoogle(): List<Voice> =
+        cachedVoicesWhenEmpty(saveGoogleCatalog(google.list()), TtsEngine.GOOGLE_CLOUD)
 
     /**
      * Downloads Google's catalog for the saved key without saving it or falling
@@ -169,10 +169,7 @@ class VoiceUseCase(
 
     /** Stores a downloaded Google catalog; an empty one keeps the cached voices. */
     suspend fun saveGoogleCatalog(list: List<Voice>): List<Voice> {
-        if (list.isNotEmpty()) {
-            repo.saveVoices(list)
-            persistCatalogMetadataForSelected(list)
-        }
+        saveProviderCatalog(VoiceProvider.GOOGLE, list)
         featureUsageReporter.reportEvent(
             FeatureUsageEvents.VOICE_REFRESHED,
             "provider" to "google",
@@ -185,10 +182,7 @@ class VoiceUseCase(
 
     /** Stores a downloaded ElevenLabs catalog; an empty one keeps the cached voices. */
     suspend fun saveElevenLabsCatalog(list: List<Voice>): List<Voice> {
-        if (list.isNotEmpty()) {
-            repo.saveVoices(list)
-            persistCatalogMetadataForSelected(list)
-        }
+        saveProviderCatalog(VoiceProvider.ELEVENLABS, list)
         featureUsageReporter.reportEvent(
             FeatureUsageEvents.VOICE_REFRESHED,
             "provider" to "elevenlabs",
@@ -197,8 +191,17 @@ class VoiceUseCase(
         return list
     }
 
-    private suspend fun cachedVoicesWhenEmpty(voices: List<Voice>): List<Voice> =
-        if (voices.isEmpty()) repo.getVoices() else voices
+    private suspend fun saveProviderCatalog(provider: VoiceProvider, list: List<Voice>) {
+        if (list.isEmpty()) return
+        val otherProviders = runCatching { repo.getVoices() }
+            .getOrDefault(emptyList())
+            .filterNot { it.resolvedProvider() == provider }
+        repo.saveVoices((otherProviders + list).distinctBy { it.name })
+        persistCatalogMetadataForSelected(list)
+    }
+
+    private suspend fun cachedVoicesWhenEmpty(voices: List<Voice>, engine: TtsEngine): List<Voice> =
+        if (voices.isEmpty()) repo.getVoices().forTtsEngine(engine) else voices
 
     private suspend fun persistCatalogMetadataForSelected(catalog: List<Voice>) {
         val persisted = repo.getSelected() ?: return

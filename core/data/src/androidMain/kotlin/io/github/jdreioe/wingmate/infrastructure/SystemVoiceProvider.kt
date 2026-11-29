@@ -1,7 +1,6 @@
 package io.github.jdreioe.wingmate.infrastructure
 
 import android.content.Context
-import android.os.SystemClock
 import android.speech.tts.TextToSpeech
 import android.speech.tts.Voice as AndroidVoice
 import io.github.jdreioe.wingmate.domain.Voice
@@ -17,21 +16,24 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.json.Json
 import java.util.Locale
 import kotlin.coroutines.resume
 
 /**
  * Android implementation of system TTS voice provider.
  *
- * Reuses the bootstrap engine for the default TTS provider, queries secondary engines in parallel
- * with bounded timeouts off the main thread, and caches discovered voices with in-flight request
- * coalescing so opening Voice settings or Welcome does not re-bind every TTS service.
+ * Persists discovered voices on disk for 48 hours so cold launches open System voices immediately
+ * without waiting on TTS service bindings, and queries engines in parallel with bounded timeouts
+ * whenever the cache is missing or expired.
  */
 class AndroidSystemVoiceProvider : SystemVoiceProvider {
 
     private val cacheLock = Any()
+    private val json = Json { ignoreUnknownKeys = true }
     private var cachedVoices: List<Voice>? = null
-    private var cachedAtMillis: Long = 0L
+    private var cachedAtEpochMillis: Long = 0L
     private var inFlight: CompletableDeferred<List<Voice>>? = null
     private val warmUpScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -43,7 +45,7 @@ class AndroidSystemVoiceProvider : SystemVoiceProvider {
     override fun warmUp() {
         val needsWarmUp = synchronized(cacheLock) {
             val cached = cachedVoices
-            val isFresh = cached != null && (SystemClock.elapsedRealtime() - cachedAtMillis) < DEFAULT_CACHE_TTL_MS
+            val isFresh = cached != null && isCacheFresh(cachedAtEpochMillis)
             !isFresh && inFlight == null
         }
         if (!needsWarmUp) return
@@ -55,18 +57,26 @@ class AndroidSystemVoiceProvider : SystemVoiceProvider {
     override fun invalidateCache() {
         synchronized(cacheLock) {
             cachedVoices = null
-            cachedAtMillis = 0L
+            cachedAtEpochMillis = 0L
+        }
+        runCatching {
+            getContext()
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .remove(KEY_VOICES_JSON)
+                .remove(KEY_CACHED_AT_EPOCH_MS)
+                .apply()
         }
     }
 
     /**
-     * Get available system TTS voices, serving a fresh cached catalog immediately when available
-     * and coalescing concurrent discovery calls.
+     * Get available system TTS voices, serving a fresh in-memory or disk-cached catalog immediately
+     * (48-hour TTL) and coalescing concurrent discovery calls.
      */
     override suspend fun getSystemVoices(): List<Voice> {
         val existing: Pair<List<Voice>?, CompletableDeferred<List<Voice>>?> = synchronized(cacheLock) {
             val cached = cachedVoices
-            if (cached != null && (SystemClock.elapsedRealtime() - cachedAtMillis) < DEFAULT_CACHE_TTL_MS) {
+            if (cached != null && isCacheFresh(cachedAtEpochMillis)) {
                 cached to null
             } else {
                 val running = inFlight
@@ -84,16 +94,33 @@ class AndroidSystemVoiceProvider : SystemVoiceProvider {
 
         val deferred = synchronized(cacheLock) { inFlight }
         return try {
-            val discovered = discoverSystemVoices()
-            synchronized(cacheLock) {
-                if (discovered.isNotEmpty() && !(discovered.size == 1 && discovered.first().name == "system-default")) {
-                    cachedVoices = discovered
-                    cachedAtMillis = SystemClock.elapsedRealtime()
+            val fromDisk = readFreshDiskCache()
+            val resolved = if (fromDisk != null) {
+                synchronized(cacheLock) {
+                    cachedVoices = fromDisk.first
+                    cachedAtEpochMillis = fromDisk.second
+                    if (inFlight === deferred) inFlight = null
                 }
-                if (inFlight === deferred) inFlight = null
+                fromDisk.first
+            } else {
+                val discovered = discoverSystemVoices()
+                val now = System.currentTimeMillis()
+                val shouldCache = discovered.isNotEmpty() &&
+                    !(discovered.size == 1 && discovered.first().name == "system-default")
+                if (shouldCache) {
+                    writeDiskCache(discovered, now)
+                }
+                synchronized(cacheLock) {
+                    if (shouldCache) {
+                        cachedVoices = discovered
+                        cachedAtEpochMillis = now
+                    }
+                    if (inFlight === deferred) inFlight = null
+                }
+                discovered
             }
-            deferred?.complete(discovered)
-            discovered
+            deferred?.complete(resolved)
+            resolved
         } catch (cancelled: CancellationException) {
             synchronized(cacheLock) {
                 if (inFlight === deferred) inFlight = null
@@ -251,8 +278,40 @@ class AndroidSystemVoiceProvider : SystemVoiceProvider {
         )
     }
 
+    private fun isCacheFresh(cachedAtEpochMs: Long): Boolean {
+        if (cachedAtEpochMs <= 0L) return false
+        val age = System.currentTimeMillis() - cachedAtEpochMs
+        return age in 0 until DEFAULT_CACHE_TTL_MS
+    }
+
+    private suspend fun readFreshDiskCache(): Pair<List<Voice>, Long>? = withContext(Dispatchers.IO) {
+        runCatching {
+            val prefs = getContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val cachedAt = prefs.getLong(KEY_CACHED_AT_EPOCH_MS, 0L)
+            if (!isCacheFresh(cachedAt)) return@runCatching null
+            val encoded = prefs.getString(KEY_VOICES_JSON, null) ?: return@runCatching null
+            val voices = json.decodeFromString(ListSerializer(Voice.serializer()), encoded)
+            if (voices.isEmpty()) null else voices to cachedAt
+        }.getOrNull()
+    }
+
+    private suspend fun writeDiskCache(voices: List<Voice>, cachedAtEpochMs: Long) = withContext(Dispatchers.IO) {
+        runCatching {
+            val encoded = json.encodeToString(ListSerializer(Voice.serializer()), voices)
+            getContext()
+                .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_VOICES_JSON, encoded)
+                .putLong(KEY_CACHED_AT_EPOCH_MS, cachedAtEpochMs)
+                .apply()
+        }
+    }
+
     private companion object {
-        const val DEFAULT_CACHE_TTL_MS = 5L * 60L * 1000L
+        const val PREFS_NAME = "wingmate_system_voices_v1"
+        const val KEY_VOICES_JSON = "voices_json"
+        const val KEY_CACHED_AT_EPOCH_MS = "cached_at_epoch_ms"
+        const val DEFAULT_CACHE_TTL_MS = 48L * 60L * 60L * 1000L
         const val DEFAULT_ENGINE_TIMEOUT_MS = 4_000L
         const val SECONDARY_ENGINE_TIMEOUT_MS = 3_000L
     }

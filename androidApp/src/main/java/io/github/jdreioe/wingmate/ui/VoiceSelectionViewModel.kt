@@ -1,5 +1,6 @@
 package io.github.jdreioe.wingmate.ui
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.jdreioe.wingmate.application.FeatureUsageEvents
@@ -35,6 +36,9 @@ internal interface VoiceSelectionOperations {
     suspend fun systemVoices(): List<Voice>
     suspend fun refreshCloudVoices(engine: TtsEngine): List<Voice>
     suspend fun cachedVoices(engine: TtsEngine): List<Voice>
+    /** True when the persisted cloud catalog for [engine] is still within its freshness TTL. */
+    fun isCloudCatalogFresh(engine: TtsEngine): Boolean = false
+    fun markCloudCatalogRefreshed(engine: TtsEngine) {}
     suspend fun selectedVoice(): Voice?
     suspend fun selectVoice(voice: Voice)
     /** Plays [text] with [voice] on exactly [engine], without History or caching; throws on failure. */
@@ -49,6 +53,7 @@ internal class DefaultVoiceSelectionOperations(
     private val systemVoiceProvider: SystemVoiceProvider?,
     private val featureUsageReporter: FeatureUsageReporter,
     private val speechService: SpeechService,
+    private val context: Context? = null,
 ) : VoiceSelectionOperations {
     override suspend fun settings(): Settings = withContext(Dispatchers.Default) { settingsUseCase.get() }
 
@@ -71,6 +76,31 @@ internal class DefaultVoiceSelectionOperations(
 
     override suspend fun cachedVoices(engine: TtsEngine): List<Voice> =
         withContext(Dispatchers.Default) { voiceUseCase.listForEngine(engine) }
+
+    override fun isCloudCatalogFresh(engine: TtsEngine): Boolean {
+        val prefs = context?.getSharedPreferences(VOICE_CACHE_PREFS, Context.MODE_PRIVATE) ?: return false
+        val refreshedAt = prefs.getLong(engineCacheKey(engine), 0L)
+        if (refreshedAt <= 0L) return false
+        val age = System.currentTimeMillis() - refreshedAt
+        return age in 0 until CLOUD_VOICE_CACHE_TTL_MS
+    }
+
+    override fun markCloudCatalogRefreshed(engine: TtsEngine) {
+        val prefs = context?.getSharedPreferences(VOICE_CACHE_PREFS, Context.MODE_PRIVATE) ?: return
+        prefs.edit().putLong(engineCacheKey(engine), System.currentTimeMillis()).apply()
+    }
+
+    private fun engineCacheKey(engine: TtsEngine): String = when (engine) {
+        TtsEngine.ELEVENLABS -> "refreshed_at_elevenlabs"
+        TtsEngine.GOOGLE_CLOUD -> "refreshed_at_google"
+        TtsEngine.AZURE_USER_RESOURCE, TtsEngine.AZURE_MANAGED -> "refreshed_at_azure"
+        TtsEngine.SYSTEM -> "refreshed_at_system"
+    }
+
+    private companion object {
+        const val VOICE_CACHE_PREFS = "wingmate_voice_catalog_cache_v1"
+        const val CLOUD_VOICE_CACHE_TTL_MS = 48L * 60L * 60L * 1000L
+    }
 
     override suspend fun selectedVoice(): Voice? = withContext(Dispatchers.Default) { voiceUseCase.selected() }
 
@@ -179,30 +209,63 @@ internal class VoiceSelectionViewModel(
             mutableState.value = VoiceSelectionUiState.Loading
         }
         loadJob = viewModelScope.launch {
-            mutableState.value = try {
+            try {
                 val settings = operations.settings()
                 val engine = engineToSave ?: settings.ttsEngine
                 if (previousReady?.engine != engine) {
                     mutableState.value = VoiceSelectionUiState.Loading
                 }
-                val voices = if (engine == TtsEngine.SYSTEM) operations.systemVoices() else cloudVoices(engine)
-                VoiceSelectionUiState.Ready(
-                    engine = engine,
-                    voices = voices,
-                    languages = voices.languages(engine),
-                    selected = operations.selectedVoice(),
-                    preferredLanguage = settings.primaryLanguage,
-                )
+                val selected = operations.selectedVoice()
+                if (engine == TtsEngine.SYSTEM) {
+                    val voices = operations.systemVoices()
+                    mutableState.value = VoiceSelectionUiState.Ready(
+                        engine = engine,
+                        voices = voices,
+                        languages = voices.languages(engine),
+                        selected = selected,
+                        preferredLanguage = settings.primaryLanguage,
+                    )
+                } else {
+                    loadCloudVoices(
+                        engine = engine,
+                        selected = selected,
+                        preferredLanguage = settings.primaryLanguage,
+                    )
+                }
             } catch (failure: CancellationException) {
                 throw failure
             } catch (_: Exception) {
-                VoiceSelectionUiState.LoadFailed
+                mutableState.value = VoiceSelectionUiState.LoadFailed
             }
         }
     }
 
-    /** Fresh cloud voices merged with the cached catalog; only fails when nothing is left to show. */
-    private suspend fun cloudVoices(engine: TtsEngine): List<Voice> {
+    /**
+     * Shows disk-cached cloud voices immediately on first open after app launch, then merges
+     * fresh voices from the provider once the network request returns. Only fails when nothing
+     * is left to show.
+     */
+    private suspend fun loadCloudVoices(
+        engine: TtsEngine,
+        selected: Voice?,
+        preferredLanguage: String,
+    ) {
+        val cached = runCatching { operations.cachedVoices(engine) }.getOrDefault(emptyList())
+        if (cached.isNotEmpty()) {
+            val currentReady = mutableState.value as? VoiceSelectionUiState.Ready
+            mutableState.value = VoiceSelectionUiState.Ready(
+                engine = engine,
+                voices = cached,
+                languages = cached.languages(engine),
+                selected = selected,
+                preferredLanguage = preferredLanguage,
+                preview = if (currentReady?.engine == engine) currentReady.preview else VoicePreview.Idle,
+            )
+            if (operations.isCloudCatalogFresh(engine)) {
+                return
+            }
+        }
+
         var refreshFailed = false
         val fromCloud = try {
             operations.refreshCloudVoices(engine)
@@ -212,9 +275,26 @@ internal class VoiceSelectionViewModel(
             refreshFailed = true
             emptyList()
         }
-        val voices = (fromCloud + operations.cachedVoices(engine)).distinctBy { it.name }
-        check(voices.isNotEmpty() || !refreshFailed) { "No cached voices were available after refresh failed" }
-        return voices
+        if (!refreshFailed && fromCloud.isNotEmpty()) {
+            operations.markCloudCatalogRefreshed(engine)
+        }
+
+        val merged = (fromCloud + if (refreshFailed) cached else operations.cachedVoices(engine))
+            .distinctBy { it.name }
+        if (merged.isEmpty() && refreshFailed) {
+            mutableState.value = VoiceSelectionUiState.LoadFailed
+            return
+        }
+        val currentReady = mutableState.value as? VoiceSelectionUiState.Ready
+        mutableState.value = VoiceSelectionUiState.Ready(
+            engine = engine,
+            voices = merged,
+            languages = merged.languages(engine),
+            selected = currentReady?.takeIf { it.engine == engine }?.selected ?: selected,
+            preferredLanguage = preferredLanguage,
+            saveFailed = currentReady?.takeIf { it.engine == engine }?.saveFailed ?: false,
+            preview = currentReady?.takeIf { it.engine == engine }?.preview ?: VoicePreview.Idle,
+        )
     }
 
     private fun select(voice: Voice, filterLanguage: String?) {

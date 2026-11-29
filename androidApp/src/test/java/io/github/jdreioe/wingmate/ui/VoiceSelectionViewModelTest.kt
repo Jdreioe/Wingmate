@@ -3,6 +3,7 @@ package io.github.jdreioe.wingmate.ui
 import io.github.jdreioe.wingmate.domain.Settings
 import io.github.jdreioe.wingmate.domain.TtsEngine
 import io.github.jdreioe.wingmate.domain.Voice
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -192,6 +193,53 @@ class VoiceSelectionViewModelTest {
         val ready = viewModel.state.value as VoiceSelectionUiState.Ready
         assertEquals(TtsEngine.GOOGLE_CLOUD, ready.engine)
         assertEquals(listOf(googleVoice), ready.voices)
+    }
+
+    @Test
+    fun `first cloud load shows cached voices immediately before network refresh completes`() = runTest {
+        val cachedVoice = Voice(name = "en-US-Cached", primaryLanguage = "en-US")
+        val freshVoice = Voice(name = "en-US-Fresh", primaryLanguage = "en-US")
+        val networkGate = CompletableDeferred<List<Voice>>()
+        val operations = object : VoiceSelectionOperations by FakeVoiceSelectionOperations(
+            settings = Settings(ttsEngine = TtsEngine.GOOGLE_CLOUD),
+            cached = listOf(cachedVoice),
+        ) {
+            override suspend fun refreshCloudVoices(engine: TtsEngine): List<Voice> = networkGate.await()
+        }
+        val viewModel = VoiceSelectionViewModel(operations)
+
+        viewModel.onAction(VoiceSelectionAction.Load)
+
+        val immediate = viewModel.state.value as VoiceSelectionUiState.Ready
+        assertEquals(listOf(cachedVoice), immediate.voices)
+
+        networkGate.complete(listOf(freshVoice))
+
+        val updated = viewModel.state.value as VoiceSelectionUiState.Ready
+        assertEquals(listOf(freshVoice, cachedVoice), updated.voices)
+    }
+
+    @Test
+    fun `fresh cached cloud catalog skips network refresh`() = runTest {
+        val cachedVoice = Voice(name = "en-US-Cached", primaryLanguage = "en-US")
+        var refreshCalls = 0
+        val operations = object : VoiceSelectionOperations by FakeVoiceSelectionOperations(
+            settings = Settings(ttsEngine = TtsEngine.AZURE_USER_RESOURCE),
+            cached = listOf(cachedVoice),
+        ) {
+            override fun isCloudCatalogFresh(engine: TtsEngine): Boolean = true
+            override suspend fun refreshCloudVoices(engine: TtsEngine): List<Voice> {
+                refreshCalls++
+                return emptyList()
+            }
+        }
+        val viewModel = VoiceSelectionViewModel(operations)
+
+        viewModel.onAction(VoiceSelectionAction.Load)
+
+        val ready = viewModel.state.value as VoiceSelectionUiState.Ready
+        assertEquals(listOf(cachedVoice), ready.voices)
+        assertEquals(0, refreshCalls)
     }
 }
 
