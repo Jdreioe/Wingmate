@@ -35,6 +35,7 @@ import io.github.jdreioe.wingmate.application.NativeFailure
 import io.github.jdreioe.wingmate.application.NativeFailureKind
 import io.github.jdreioe.wingmate.application.SpeechFacade
 import io.github.jdreioe.wingmate.domain.ElevenLabsVoiceCreationLimits
+import io.github.jdreioe.wingmate.domain.ElevenLabsVoiceDesignPrompt
 import io.github.jdreioe.wingmate.domain.ElevenLabsVoicePreview
 import io.github.jdreioe.wingmate.infrastructure.AndroidPhraseRecordingService
 import kotlinx.coroutines.CancellationException
@@ -88,6 +89,14 @@ internal fun ElevenLabsVoiceCreationDialog(
         player?.release()
         player = null
         playing = null
+    }
+
+    fun updateDescription(value: String) {
+        if (value.length > ElevenLabsVoiceCreationLimits.maxDescriptionLength) return
+        description = value
+        previews = emptyList()
+        selected = null
+        stopPreview()
     }
 
     fun togglePreview(id: String, base64: String, failureMessage: Int) {
@@ -245,20 +254,14 @@ internal fun ElevenLabsVoiceCreationDialog(
                         if (design) {
                             OutlinedTextField(
                                 value = description,
-                                onValueChange = {
-                                    if (it.length <= ElevenLabsVoiceCreationLimits.maxDescriptionLength) {
-                                        description = it
-                                        previews = emptyList()
-                                        selected = null
-                                        stopPreview()
-                                    }
-                                },
+                                onValueChange = ::updateDescription,
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text(stringResource(R.string.elevenlabs_voice_description)) },
                                 placeholder = { Text(stringResource(R.string.elevenlabs_description_example)) },
                                 minLines = 2,
                                 enabled = !busy,
                             )
+                            VoiceDesignTraitChips(description, enabled = !busy, onSelect = ::updateDescription)
                             if (description.isNotBlank() && !canGenerate) {
                                 Text(
                                     stringResource(R.string.elevenlabs_description_length),
@@ -395,6 +398,38 @@ internal fun ElevenLabsVoiceCreationDialog(
             }
         },
     )
+}
+
+private data class VoiceDesignTrait(val label: Int, val prompt: Int, val prepend: Boolean = false)
+
+private val voiceDesignTraits = listOf(
+    VoiceDesignTrait(R.string.elevenlabs_trait_warm, R.string.elevenlabs_prompt_warm),
+    VoiceDesignTrait(R.string.elevenlabs_trait_clear, R.string.elevenlabs_prompt_clear),
+    VoiceDesignTrait(R.string.elevenlabs_trait_calm, R.string.elevenlabs_prompt_calm),
+    VoiceDesignTrait(R.string.elevenlabs_trait_bright, R.string.elevenlabs_prompt_bright),
+    VoiceDesignTrait(R.string.elevenlabs_trait_deep, R.string.elevenlabs_prompt_deep),
+    VoiceDesignTrait(R.string.elevenlabs_trait_steady, R.string.elevenlabs_prompt_steady),
+    VoiceDesignTrait(R.string.elevenlabs_trait_conversational, R.string.elevenlabs_prompt_conversational),
+    VoiceDesignTrait(R.string.elevenlabs_trait_danish, R.string.elevenlabs_prompt_danish, prepend = true),
+    VoiceDesignTrait(R.string.elevenlabs_trait_english, R.string.elevenlabs_prompt_english, prepend = true),
+    VoiceDesignTrait(R.string.elevenlabs_trait_german, R.string.elevenlabs_prompt_german, prepend = true),
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun VoiceDesignTraitChips(description: String, enabled: Boolean, onSelect: (String) -> Unit) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        voiceDesignTraits.forEach { trait ->
+            val updated = ElevenLabsVoiceDesignPrompt.addTrait(
+                description, stringResource(trait.prompt), trait.prepend,
+            )
+            AssistChip(
+                enabled = enabled && updated != null,
+                onClick = { updated?.let(onSelect) },
+                label = { Text(stringResource(trait.label)) },
+            )
+        }
+    }
 }
 
 private enum class VoiceCreationCompletion { Created, Verification }

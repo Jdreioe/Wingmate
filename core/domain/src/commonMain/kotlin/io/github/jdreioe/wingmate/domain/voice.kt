@@ -289,6 +289,23 @@ data class ElevenLabsVoicePreview(val id: String, val audioBase64: String)
 
 data class ElevenLabsCloneResult(val requiresVerification: Boolean)
 
+object ElevenLabsVoiceDesignPrompt {
+    /** Returns null when the trait is already present or the resulting prompt is too long. */
+    fun addTrait(description: String, trait: String, prepend: Boolean): String? {
+        val text = description.trim()
+        val phrase = trait.trim()
+        if (phrase.isEmpty() || text.contains(phrase, ignoreCase = true)) return null
+
+        val result = when {
+            text.isEmpty() -> phrase
+            prepend -> "$phrase $text"
+            text.last() in ".!?。！？…" -> "$text $phrase"
+            else -> "$text. $phrase"
+        }
+        return result.takeIf { it.length <= ElevenLabsVoiceCreationLimits.maxDescriptionLength }
+    }
+}
+
 object ElevenLabsVoiceCreationLimits {
     val maxRecordingBytes = 10 * 1024 * 1024
     val minDescriptionLength = 20

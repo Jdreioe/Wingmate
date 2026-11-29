@@ -217,6 +217,7 @@ struct ElevenLabsVoiceCreationView: View {
                     selected = nil
                     playback.stop()
                 }
+            traitChips
             if !description.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !canGenerate {
                 Text("elevenlabs.creation.description_length").font(.footnote).foregroundStyle(.secondary)
             }
@@ -264,6 +265,35 @@ struct ElevenLabsVoiceCreationView: View {
             }
         }
     }
+
+    private var traitChips: some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 96), spacing: 6)], spacing: 6) {
+            ForEach(Self.voiceDesignTraits, id: \.key) { trait in
+                let label = LocalizedStringKey("elevenlabs.trait.\(trait.key)")
+                let phrase = NSLocalizedString("elevenlabs.prompt.\(trait.key)", comment: "Voice design prompt")
+                let updated = ElevenLabsVoiceDesignPrompt.shared.addTrait(
+                    description: description, trait: phrase, prepend: trait.prepend
+                )
+                Button {
+                    if let updated { description = updated }
+                } label: {
+                    Text(label)
+                        .font(.subheadline)
+                        .padding(.horizontal, 6)
+                        .frame(maxWidth: .infinity, minHeight: 44)
+                        .background(.quaternary, in: Capsule())
+                }
+                .buttonStyle(.borderless)
+                .disabled(busy || updated == nil)
+            }
+        }
+    }
+
+    private static let voiceDesignTraits: [(key: String, prepend: Bool)] = [
+        ("warm", false), ("clear", false), ("calm", false), ("bright", false),
+        ("deep", false), ("steady", false), ("conversational", false),
+        ("danish", true), ("english", true), ("german", true)
+    ]
 
     private func save() {
         playback.stop()
