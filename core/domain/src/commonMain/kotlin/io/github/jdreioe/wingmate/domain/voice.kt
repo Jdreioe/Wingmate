@@ -253,7 +253,16 @@ data class ElevenLabsSubscriptionUsage(
     val creditsUsed: Long,
     val includedCredits: Long,
     val resetAtEpochSeconds: Long?,
-)
+) {
+    val creditsRemaining: Long
+        get() = (includedCredits - creditsUsed).coerceAtLeast(0)
+
+    val estimatedSpeechMinutesRemaining: Double
+        get() = creditsRemaining / ELEVENLABS_CREDITS_PER_SPEECH_MINUTE
+}
+
+// 130 words/minute, six characters per word including spaces, and 0.5 credits per Turbo API character.
+private const val ELEVENLABS_CREDITS_PER_SPEECH_MINUTE = 130 * 6 * 0.5
 
 data class ElevenLabsVoicePreview(val id: String, val audioBase64: String)
 

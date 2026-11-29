@@ -703,7 +703,9 @@
 "elevenlabs.creation.open" = "Åbn ElevenLabs";
 "elevenlabs.creation.refused" = "Tjek dit ElevenLabs-abonnement og dine stemmetilladelser.";
 "elevenlabs.creation.failed" = "ElevenLabs kunne ikke gennemføre anmodningen.";
-"elevenlabs.usage.credits" = "%1$@ / %2$@ kreditter";
+"elevenlabs.usage.credits_left" = "Tilbage: %1$@ / %2$@";
+"elevenlabs.usage.speech_hours_left" = "≈ %@ t. tale";
+"elevenlabs.usage.speech_minutes_left" = "≈ %@ min. tale";
 "elevenlabs.usage.resets" = "Nulstilles %@";
 "elevenlabs.usage.unavailable" = "Forbrug utilgængeligt";
 "elevenlabs.description" = "Brug stemmer fra din ElevenLabs-konto, herunder personlige stemmekloner. Kræver internet. Tekst sendes til ElevenLabs, og forbrug tæller med i din kontos kvote.";

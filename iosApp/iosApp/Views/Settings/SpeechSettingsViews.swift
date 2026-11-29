@@ -382,12 +382,12 @@ private struct ElevenLabsUsageRow: View {
                 }
             case .loaded(let usage):
                 let fraction = usage.includedCredits > 0
-                    ? Double(usage.creditsUsed) / Double(usage.includedCredits) : nil
+                    ? Double(usage.creditsRemaining) / Double(usage.includedCredits) : nil
                 VStack(alignment: .leading, spacing: 6) {
                     HStack(alignment: .firstTextBaseline) {
                         Text(String.localizedStringWithFormat(
-                            NSLocalizedString("elevenlabs.usage.credits", comment: ""),
-                            usage.creditsUsed.formatted(),
+                            NSLocalizedString("elevenlabs.usage.credits_left", comment: ""),
+                            usage.creditsRemaining.formatted(),
                             usage.includedCredits.formatted()
                         ))
                         Spacer()
@@ -399,6 +399,7 @@ private struct ElevenLabsUsageRow: View {
                         ProgressView(value: min(max(fraction, 0), 1))
                             .accessibilityHidden(true)
                     }
+                    estimatedSpeechTime(minutes: usage.estimatedSpeechMinutesRemaining)
                     if let reset = usage.resetAtEpochSeconds {
                         let date = Date(timeIntervalSince1970: Double(reset.int64Value))
                         Text(String.localizedStringWithFormat(
@@ -412,5 +413,16 @@ private struct ElevenLabsUsageRow: View {
                 .accessibilityElement(children: .combine)
             }
         }
+    }
+
+    private func estimatedSpeechTime(minutes: Double) -> some View {
+        let showHours = minutes >= 60
+        let duration = showHours
+            ? (minutes / 60).formatted(.number.precision(.fractionLength(0...1)))
+            : minutes.formatted(.number.precision(.fractionLength(0)))
+        let key = showHours ? "elevenlabs.usage.speech_hours_left" : "elevenlabs.usage.speech_minutes_left"
+        return Text(String.localizedStringWithFormat(NSLocalizedString(key, comment: ""), duration))
+            .font(.footnote)
+            .foregroundStyle(.secondary)
     }
 }

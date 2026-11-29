@@ -60,7 +60,7 @@ private fun ElevenLabsUsageRow(usageState: ElevenLabsUsageState, onRetry: () -> 
             val numbers = NumberFormat.getIntegerInstance(locale)
             val usageLabel = stringResource(R.string.elevenlabs_subscription_usage)
             val fraction = if (usage.includedCredits > 0) {
-                usage.creditsUsed.toDouble() / usage.includedCredits
+                usage.creditsRemaining.toDouble() / usage.includedCredits
             } else {
                 null
             }
@@ -72,8 +72,8 @@ private fun ElevenLabsUsageRow(usageState: ElevenLabsUsageState, onRetry: () -> 
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         stringResource(
-                            R.string.elevenlabs_usage_credits,
-                            numbers.format(usage.creditsUsed),
+                            R.string.elevenlabs_credits_left,
+                            numbers.format(usage.creditsRemaining),
                             numbers.format(usage.includedCredits),
                         ),
                         modifier = Modifier.weight(1f),
@@ -88,6 +88,19 @@ private fun ElevenLabsUsageRow(usageState: ElevenLabsUsageState, onRetry: () -> 
                         modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
                     )
                 }
+                val speechMinutes = usage.estimatedSpeechMinutesRemaining
+                val showHours = speechMinutes >= 60
+                val duration = if (showHours) speechMinutes / 60 else speechMinutes
+                val durationFormat = NumberFormat.getNumberInstance(locale).apply {
+                    maximumFractionDigits = if (showHours) 1 else 0
+                }
+                Text(
+                    stringResource(
+                        if (showHours) R.string.elevenlabs_speech_hours_left else R.string.elevenlabs_speech_minutes_left,
+                        durationFormat.format(duration),
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                )
                 usage.resetAtEpochSeconds?.let { seconds ->
                     val date = DateFormat.getDateInstance(DateFormat.MEDIUM, locale).format(Date(seconds * 1000))
                     Text(stringResource(R.string.elevenlabs_usage_resets, date), style = MaterialTheme.typography.bodySmall)

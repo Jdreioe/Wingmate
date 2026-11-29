@@ -44,7 +44,7 @@ class ElevenLabsTtsClientTest {
     fun subscriptionUsageReadsThePlanCountsAndOptionalReset() = runBlocking {
         val responses = listOf(
             """{"character_count":12000,"character_limit":10000,"next_character_count_reset_unix":1798761600,"tier":"starter"}""",
-            """{"character_count":0,"character_limit":10000,"next_character_count_reset_unix":null}""",
+            """{"character_count":4000,"character_limit":10000,"next_character_count_reset_unix":null}""",
         ).iterator()
         val client = HttpClient(MockEngine { request ->
             assertEquals(HttpMethod.Get, request.method)
@@ -53,8 +53,15 @@ class ElevenLabsTtsClientTest {
             respond(responses.next(), headers = headersOf(HttpHeaders.ContentType, "application/json"))
         }) { followRedirects = false }
         client.use {
-            assertEquals(ElevenLabsSubscriptionUsage(12000, 10000, 1798761600), ElevenLabsTtsClient.getSubscriptionUsage(it, config))
-            assertEquals(ElevenLabsSubscriptionUsage(0, 10000, null), ElevenLabsTtsClient.getSubscriptionUsage(it, config))
+            val overage = ElevenLabsTtsClient.getSubscriptionUsage(it, config)
+            assertEquals(ElevenLabsSubscriptionUsage(12000, 10000, 1798761600), overage)
+            assertEquals(0L, overage.creditsRemaining)
+            assertEquals(0.0, overage.estimatedSpeechMinutesRemaining)
+
+            val usage = ElevenLabsTtsClient.getSubscriptionUsage(it, config)
+            assertEquals(ElevenLabsSubscriptionUsage(4000, 10000, null), usage)
+            assertEquals(6000L, usage.creditsRemaining)
+            assertEquals(15.38, usage.estimatedSpeechMinutesRemaining, absoluteTolerance = 0.01)
         }
     }
 

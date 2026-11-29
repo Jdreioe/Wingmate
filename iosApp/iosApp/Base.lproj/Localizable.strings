@@ -743,7 +743,9 @@
 "elevenlabs.creation.open" = "Open ElevenLabs";
 "elevenlabs.creation.refused" = "Check your ElevenLabs plan and voice permissions.";
 "elevenlabs.creation.failed" = "ElevenLabs could not complete the request.";
-"elevenlabs.usage.credits" = "%1$@ / %2$@ credits";
+"elevenlabs.usage.credits_left" = "Left: %1$@ / %2$@";
+"elevenlabs.usage.speech_hours_left" = "≈ %@ h of speech";
+"elevenlabs.usage.speech_minutes_left" = "≈ %@ min of speech";
 "elevenlabs.usage.resets" = "Resets %@";
 "elevenlabs.usage.unavailable" = "Usage unavailable";
 "elevenlabs.description" = "Use voices from your ElevenLabs account, including personal voice clones. Requires internet. Text is sent to ElevenLabs and usage counts toward your account allowance.";

@@ -731,7 +731,9 @@
 "elevenlabs.creation.open" = "ElevenLabs öffnen";
 "elevenlabs.creation.refused" = "Prüfe dein ElevenLabs-Abo und deine Stimmberechtigungen.";
 "elevenlabs.creation.failed" = "ElevenLabs konnte die Anfrage nicht abschließen.";
-"elevenlabs.usage.credits" = "%1$@ / %2$@ Credits";
+"elevenlabs.usage.credits_left" = "Übrig: %1$@ / %2$@";
+"elevenlabs.usage.speech_hours_left" = "≈ %@ Std. Sprechzeit";
+"elevenlabs.usage.speech_minutes_left" = "≈ %@ Min. Sprechzeit";
 "elevenlabs.usage.resets" = "Zurücksetzung am %@";
 "elevenlabs.usage.unavailable" = "Nutzung nicht verfügbar";
 "interaction.paused_status" = "Ruhemodus: Verweilauswahl und Auswahltaste sind pausiert";
