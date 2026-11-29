@@ -27,10 +27,7 @@ import kotlin.coroutines.resume
  * with bounded timeouts off the main thread, and caches discovered voices with in-flight request
  * coalescing so opening Voice settings or Welcome does not re-bind every TTS service.
  */
-class AndroidSystemVoiceProvider(
-    private val nowMillis: () -> Long = { SystemClock.elapsedRealtime() },
-    private val cacheTtlMillis: Long = DEFAULT_CACHE_TTL_MS,
-) : SystemVoiceProvider {
+class AndroidSystemVoiceProvider : SystemVoiceProvider {
 
     private val cacheLock = Any()
     private var cachedVoices: List<Voice>? = null
@@ -46,7 +43,7 @@ class AndroidSystemVoiceProvider(
     override fun warmUp() {
         val needsWarmUp = synchronized(cacheLock) {
             val cached = cachedVoices
-            val isFresh = cached != null && (nowMillis() - cachedAtMillis) < cacheTtlMillis
+            val isFresh = cached != null && (SystemClock.elapsedRealtime() - cachedAtMillis) < DEFAULT_CACHE_TTL_MS
             !isFresh && inFlight == null
         }
         if (!needsWarmUp) return
@@ -69,7 +66,7 @@ class AndroidSystemVoiceProvider(
     override suspend fun getSystemVoices(): List<Voice> {
         val existing: Pair<List<Voice>?, CompletableDeferred<List<Voice>>?> = synchronized(cacheLock) {
             val cached = cachedVoices
-            if (cached != null && (nowMillis() - cachedAtMillis) < cacheTtlMillis) {
+            if (cached != null && (SystemClock.elapsedRealtime() - cachedAtMillis) < DEFAULT_CACHE_TTL_MS) {
                 cached to null
             } else {
                 val running = inFlight
@@ -91,7 +88,7 @@ class AndroidSystemVoiceProvider(
             synchronized(cacheLock) {
                 if (discovered.isNotEmpty() && !(discovered.size == 1 && discovered.first().name == "system-default")) {
                     cachedVoices = discovered
-                    cachedAtMillis = nowMillis()
+                    cachedAtMillis = SystemClock.elapsedRealtime()
                 }
                 if (inFlight === deferred) inFlight = null
             }
