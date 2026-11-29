@@ -1,0 +1,31 @@
+# subtopic | key | type | English | Danish | German [| ARASAAC keyword]
+more_drinks | water
+more_drinks | milk
+more_drinks | juice
+more_drinks | tea
+more_drinks | coffee
+more_drinks | hot_chocolate
+more_drinks | soda
+more_drinks | smoothie
+more_drinks | sparkling_water | N | sparkling water | danskvand | Sprudelwasser
+more_drinks | apple_juice | N | apple juice | æblejuice | Apfelsaft
+more_drinks | orange_juice | N | orange juice | appelsinjuice | Orangensaft
+more_drinks | lemonade | N | lemonade | saftevand | Saftschorle | squash drink
+more_drinks | cola | N | cola | cola | Cola
+more_drinks | iced_tea | N | iced tea | iste | Eistee
+more_drinks | milkshake | N | milkshake | milkshake | Milchshake
+more_drinks | hot_water | N | hot water | varmt vand | heißes Wasser
+more_drinks | cold_water | N | cold water | koldt vand | kaltes Wasser
+more_drinks | ice_cubes | N | ice cubes | isterninger | Eiswürfel | ice cube
+more_drinks | beer | N | beer | øl | Bier
+more_drinks | wine | N | wine | vin | Wein
+more_drinks | soup_drink | N | broth | suppe at drikke | Brühe zum Trinken | broth
+more_drinks | energy_drink | N | sports drink | sportsdrik | Sportgetränk | energy drink
+more_drinks | thickened_drink | N | thickened drink | fortykket drik | angedickter Trank | thickener
+more_drinks | sip | V | sip | tage en tår | einen Schluck nehmen | sip
+more_drinks | spill | V | spill | spilde | verschütten
+more_drinks | refill | V | more to drink | mere at drikke | nachschenken | pour
+more_drinks | too_hot_drink | D | too hot | for varm | zu heiß | hot
+more_drinks | too_cold_drink | D | too cold | for kold | zu kalt | cold
+more_drinks | with_ice | D | with ice | med is | mit Eis | ice
+more_drinks | with_straw | D | with a straw | med sugerør | mit Strohhalm | straw

@@ -7,10 +7,11 @@ import kotlinx.coroutines.runBlocking
 import java.io.File
 import java.util.zip.ZipFile
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
-/** Every board in `samples/` is handed out as an example, so each must import as it is. */
+/** Boards in `samples/` and `starter-screens/obz/` are handed out as they are, so each must import. */
 class SampleBoardsImportTest {
     private class JvmZip(path: String) : ArchiveReader {
         private val zip = ZipFile(path)
@@ -37,6 +38,26 @@ class SampleBoardsImportTest {
             val result = BoardImportService(ObfParser(), InMemoryBoardRepository(), InMemoryBoardSetRepository(), SamplesPicker)
                 .importBoardSetFromPathResult(sample.path)
             assertIs<BoardImportResult.Success>(result, "${sample.name}: $result")
+        }
+    }
+
+    /** Starter Screens are downloaded from GitHub and imported through this same pipeline. */
+    @Test
+    fun everyStarterScreenImports() = runBlocking {
+        val root = generateSequence(File("").absoluteFile) { it.parentFile }.first { File(it, "starter-screens").isDirectory }
+        val starters = File(root, "starter-screens/obz").listFiles().orEmpty().filter { it.extension == "obz" }
+        assertEquals(9, starters.size, "expected 4x4, 6x6 and 8x8 in en, da and de")
+        starters.sorted().forEach { starter ->
+            val boards = InMemoryBoardRepository()
+            val result = BoardImportService(ObfParser(), boards, InMemoryBoardSetRepository(), SamplesPicker)
+                .importBoardSetFromPathResult(starter.path)
+            val success = assertIs<BoardImportResult.Success>(result, "${starter.name}: $result")
+            val pages = success.boardSet.boardIds.mapNotNull { boards.getBoard(it) }
+            assertEquals(success.boardSet.boardIds.size, pages.size, starter.name)
+            val pageIds = pages.map { it.id }.toSet()
+            pages.flatMap { it.buttons }.mapNotNull { it.loadBoard?.id }.forEach { target ->
+                assertTrue(target in pageIds, "${starter.name}: link to missing Page $target")
+            }
         }
     }
 }

@@ -1,0 +1,53 @@
+# subtopic | key | type | English | Danish | German [| ARASAAC keyword]
+more_feelings | happy
+more_feelings | sad
+more_feelings | angry
+more_feelings | scared
+more_feelings | love_feeling | D | in love | forelsket | verliebt
+more_feelings | grumpy | D | grumpy | gnaven | mürrisch
+more_feelings | annoyed | D | annoyed | irriteret | genervt
+more_feelings | upset | D | upset | oprevet | aufgewühlt
+more_feelings | stressed | D | stressed | stresset | gestresst
+more_feelings | overwhelmed | D | overwhelmed | overvældet | überfordert | overwhelm
+more_feelings | anxious | D | anxious | ængstelig | ängstlich | anxiety
+more_feelings | jealous | D | jealous | jaloux | eifersüchtig
+more_feelings | embarrassed | D | embarrassed | flov | verlegen
+more_feelings | ashamed | D | ashamed | skamfuld | beschämt | shame
+more_feelings | guilty | D | guilty | skyldig | schuldig
+more_feelings | disappointed | D | disappointed | skuffet | enttäuscht
+more_feelings | hurt_feelings | D | hurt | såret | gekränkt | hurt feelings
+more_feelings | grateful | D | grateful | taknemmelig | dankbar
+more_feelings | relieved | D | relieved | lettet | erleichtert
+more_feelings | content | D | content | tilfreds | zufrieden
+more_feelings | relaxed | D | relaxed | afslappet | entspannt
+more_feelings | cheerful | D | cheerful | munter | fröhlich
+more_feelings | joyful | D | joyful | glad og lykkelig | überglücklich | joy
+more_feelings | hopeful | D | hopeful | håbefuld | hoffnungsvoll | hope
+more_feelings | curious | D | curious | nysgerrig | neugierig
+more_feelings | brave_feeling | D | brave | modig (følelse) | mutig (Gefühl) | brave
+more_feelings | safe_feeling | D | safe | tryg | geborgen | safe
+more_feelings | unsafe | D | unsafe | utryg | unsicher
+more_feelings | homesick | D | homesick | hjemve | Heimweh
+more_feelings | sleepy | D | sleepy | søvnig | schläfrig
+more_feelings | energetic | D | full of energy | fuld af energi | voller Energie | energy
+more_feelings | restless | D | restless | rastløs | unruhig
+more_feelings | uncomfortable | D | uncomfortable | utilpas | unwohl
+more_feelings | comfortable | D | comfortable | godt tilpas | wohl | comfortable
+more_feelings | in_pain | D | in pain | har ondt | habe Schmerzen | pain
+more_feelings | cold_feeling | D | I'm cold | jeg fryser | mir ist kalt | cold
+more_feelings | hot_feeling | D | I'm hot | jeg har det varmt | mir ist warm | hot
+more_feelings | sorry_feeling | D | sorry | ked af det (undskyld) | tut mir leid | sorry
+more_feelings | feel_good | S | I feel good | jeg har det godt | mir geht es gut | happy
+more_feelings | feel_bad | S | I feel bad | jeg har det skidt | mir geht es schlecht | sad
+more_feelings | need_hug | S | I need a hug | jeg har brug for et kram | ich brauche eine Umarmung | hug
+more_feelings | leave_alone_feel | S | I want to be alone | jeg vil være alene | ich will allein sein | alone
+more_feelings | lonely_feeling | D | left out | holdt udenfor | ausgeschlossen | exclusion
+more_feelings | loved | D | loved | elsket | geliebt
+more_feelings | shocked | D | shocked | chokeret | schockiert
+more_feelings | furious | D | furious | rasende | wütend (sehr) | furious
+more_feelings | panicky | D | panicked | i panik | in Panik | panic
+more_feelings | peaceful_feeling | D | at peace | rolig indeni | im Frieden | calm
+more_feelings | brave_now | D | confident | selvsikker | selbstbewusst
+more_feelings | silly_mood | D | playful | legesyg | verspielt | play
+more_feelings | moody | D | moody | humørsyg | launisch
+more_feelings | excited_now | D | thrilled | begejstret | begeistert

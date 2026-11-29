@@ -9,6 +9,7 @@ import io.github.jdreioe.wingmate.application.BackupSharingFacade
 import io.github.jdreioe.wingmate.application.BoardSetSpeechCacheUseCase
 import io.github.jdreioe.wingmate.application.BoardSetUseCase
 import io.github.jdreioe.wingmate.application.BoardsFacade
+import io.github.jdreioe.wingmate.application.StarterScreenInstaller
 import io.github.jdreioe.wingmate.application.CategoryUseCase
 import io.github.jdreioe.wingmate.application.CommunicationFacade
 import io.github.jdreioe.wingmate.application.CommunicationSessionFacade
@@ -309,8 +310,10 @@ internal val screensModule: Module = module {
             boardSetSpeechCache = get(),
             shareService = get(),
             mediaUrlLoader = get(),
+            starterScreenInstaller = get(),
         )
     }
+    single { StarterScreenInstaller(loader = get(), importService = get()) }
 }
 
 /** Full-installation Backup export, restore, and platform sharing. */

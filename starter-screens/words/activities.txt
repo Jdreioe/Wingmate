@@ -1,0 +1,241 @@
+# subtopic | key | type | English | Danish | German [| ARASAAC keyword]
+sports | swim
+sports | run
+sports | jump
+sports | ride_bike
+sports | ball
+sports | soccer | N | soccer | fodbold | Fußball | football
+sports | handball | N | handball | håndbold | Handball
+sports | basketball | N | basketball | basketball | Basketball
+sports | volleyball | N | volleyball | volleyball | Volleyball
+sports | tennis | N | tennis | tennis | Tennis
+sports | badminton | N | badminton | badminton | Badminton
+sports | table_tennis | N | table tennis | bordtennis | Tischtennis
+sports | golf | N | golf | golf | Golf
+sports | hockey | N | hockey | hockey | Hockey
+sports | boccia | N | boccia | boccia | Boccia
+sports | gymnastics | N | gymnastics | gymnastik | Turnen
+sports | yoga | N | yoga | yoga | Yoga
+sports | dance_class | N | dance | dans | Tanz | dance
+sports | horse_riding | N | horse riding | ridning | Reiten | ride a horse
+sports | skiing | N | skiing | skiløb | Skifahren | ski
+sports | ice_skating | N | ice skating | skøjteløb | Schlittschuhlaufen | ice skate
+sports | sledding | N | sledding | kælkning | Schlittenfahren | sledge
+sports | climbing | N | climbing | klatring | Klettern | climb
+sports | skateboard | N | skateboarding | skateboard | Skateboarden | skateboard
+sports | martial_arts | N | karate | karate | Karate
+sports | fishing | N | fishing | fiskeri | Angeln | fish
+sports | hiking | N | hiking | vandretur | Wandern | hike
+sports | trampoline | N | trampoline | trampolin | Trampolin
+sports | wheelchair_sport | N | wheelchair sports | kørestolssport | Rollstuhlsport | wheelchair basketball
+sports | match | N | match | kamp | Spiel (Sport) | match
+sports | goal | N | goal | mål | Tor | goal sport
+sports | win | V | win | vinde | gewinnen
+sports | lose | V | lose | tabe | verlieren
+sports | kick | V | kick | sparke | treten
+sports | score | V | score | score | ein Tor schießen | score a goal
+sports | exercise | V | exercise | træne | trainieren
+sports | warm_up | V | warm up | varme op | aufwärmen | warm up
+sports | referee | N | referee | dommer (sport) | Schiedsrichter | referee
+sports | whistle | N | whistle | fløjte | Pfeife | whistle
+sports | medal | N | medal | medalje | Medaille
+hobbies | read
+hobbies | cook
+hobbies | paint
+hobbies | draw
+hobbies | gardening | N | gardening | havearbejde | Gartenarbeit
+hobbies | knitting | N | knitting | strikning | Stricken | knit
+hobbies | sewing | N | sewing | syning | Nähen | sew
+hobbies | baking | N | baking | bagning | Backen | bake
+hobbies | photography | N | photography | fotografering | Fotografieren | photograph
+hobbies | collecting | V | collect | samle på | sammeln
+hobbies | camping | N | camping | camping | Camping
+hobbies | picnic | N | picnic | picnic | Picknick
+hobbies | going_out | V | go out | gå ud | ausgehen
+hobbies | visit | V | visit | besøge | besuchen
+hobbies | shopping_hobby | N | shopping | shopping | Shopping | shop
+hobbies | concert | N | concert | koncert | Konzert
+hobbies | museum_visit | N | museum trip | museumstur | Museumsbesuch | museum
+hobbies | church_service | N | church service | gudstjeneste | Gottesdienst
+hobbies | club | N | club | klub | Verein
+hobbies | scouts | N | scouts | spejder | Pfadfinder | scout
+hobbies | magic | N | magic tricks | tryllekunst | Zaubertricks | magic
+hobbies | chess | N | chess | skak | Schach
+hobbies | bingo | N | bingo | banko | Bingo
+hobbies | crossword | N | crossword | krydsord | Kreuzworträtsel
+hobbies | stamps_collect | N | stickers | klistermærker | Sticker | sticker
+hobbies | relax | V | relax | slappe af | entspannen
+hobbies | nap | N | nap | lur | Nickerchen
+hobbies | sauna | N | sauna | sauna | Sauna
+hobbies | massage | N | massage | massage | Massage
+games_toys | game
+games_toys | puzzle
+games_toys | blocks
+games_toys | toys
+games_toys | doll
+games_toys | toy_car
+games_toys | bubbles
+games_toys | cards
+games_toys | hide_and_seek
+games_toys | teddy_bear | N | teddy bear | bamse | Teddybär
+games_toys | stuffed_animal | N | stuffed animal | tøjdyr | Kuscheltier | soft toy
+games_toys | lego_bricks | N | Lego | LEGO | Lego | lego
+games_toys | train_set | N | toy train | legetøjstog | Spielzeugeisenbahn | toy train
+games_toys | dollhouse | N | dollhouse | dukkehus | Puppenhaus
+games_toys | play_dough | N | play dough | modellervoks | Knete | play dough
+games_toys | kite | N | kite | drage | Drachen | kite toy
+games_toys | balloon | N | balloon | ballon | Luftballon
+games_toys | marbles | N | marbles | glaskugler | Murmeln | marble
+games_toys | dice | N | dice | terning | Würfel
+games_toys | board_game | N | board game | brætspil | Brettspiel
+games_toys | memory_game | N | memory game | vendespil | Memory | memory game
+games_toys | domino | N | dominoes | domino | Domino
+games_toys | jump_rope | N | jump rope | sjippetov | Springseil | skipping rope
+games_toys | hula_hoop | N | hula hoop | hulahopring | Hula-Hoop-Reifen
+games_toys | toy_figures | N | toy figures | figurer | Spielfiguren | action figure
+games_toys | swing_toy | N | swing | gynge | Schaukel | swing
+games_toys | slide_toy | N | slide | rutsjebane | Rutsche | slide playground
+games_toys | sandbox_toys | N | bucket and spade | spand og skovl | Eimer und Schaufel | bucket and spade
+games_toys | tag_game | N | tag | fangeleg | Fangen | play tag
+games_toys | pretend_play | N | pretend play | rollelege | Rollenspiel | role play
+games_toys | tickle_game | N | peekaboo | borte-tit-tit | Guck-guck | peekaboo
+games_toys | rattle | N | rattle | rangle | Rassel
+games_toys | play_together | V | play together | lege sammen | zusammen spielen | play together
+games_toys | build_tower | V | build a tower | bygge et tårn | einen Turm bauen | tower
+games_toys | shuffle_cards | V | deal cards | give kort | Karten geben | deal cards
+games_toys | roll_dice | V | roll the dice | slå med terningen | würfeln | roll dice
+games_toys | your_go | S | your go | din omgang | du bist am Zug | turn
+games_toys | i_won | S | I won | jeg vandt | ich habe gewonnen | winner
+games_toys | play_again | S | let's play again | lad os spille igen | nochmal spielen | play again
+music | music
+music | sing
+music | dance
+music | song | N | song | sang | Lied
+music | guitar | N | guitar | guitar | Gitarre
+music | piano | N | piano | klaver | Klavier
+music | drums | N | drums | trommer | Schlagzeug | drum
+music | violin | N | violin | violin | Geige
+music | flute | N | flute | fløjte (instrument) | Flöte | flute
+music | trumpet | N | trumpet | trompet | Trompete
+music | xylophone | N | xylophone | xylofon | Xylofon
+music | tambourine | N | tambourine | tamburin | Tamburin
+music | maracas | N | maracas | maracas | Rasseln | maraca
+music | harmonica | N | harmonica | mundharmonika | Mundharmonika
+music | microphone | N | microphone | mikrofon | Mikrofon
+music | band | N | band | band | Band | music band
+music | choir | N | choir | kor | Chor
+music | radio | N | radio | radio | Radio
+music | playlist | N | playlist | spilleliste | Playlist
+music | listen_music | V | listen to music | høre musik | Musik hören | listen to music
+music | play_instrument | V | play an instrument | spille på et instrument | ein Instrument spielen | play guitar
+music | clap | V | clap | klappe | klatschen
+music | loud_music | D | louder music | højere musik | lautere Musik | loud
+music | quiet_music | D | quieter music | lavere musik | leisere Musik | quiet
+music | favorite_song | N | my favorite song | min yndlingssang | mein Lieblingslied | song
+music | rock | N | rock | rock | Rock | rock music
+music | pop | N | pop | pop | Pop | pop music
+music | classical | N | classical | klassisk | Klassik | classical music
+music | lullaby | N | lullaby | godnatsang | Schlaflied
+arts | art
+arts | paper
+arts | scissors
+arts | glue
+arts | crayons | N | crayons | farvekridt | Wachsmalstifte | crayon
+arts | colored_pencils | N | colored pencils | farveblyanter | Buntstifte | coloured pencil
+arts | markers | N | markers | tusser | Filzstifte | marker
+arts | paintbrush | N | paintbrush | pensel | Pinsel
+arts | paints | N | paints | maling | Farben | paint
+arts | chalk | N | chalk | kridt | Kreide
+arts | clay | N | clay | ler | Ton | modelling clay
+arts | beads | N | beads | perler | Perlen | bead
+arts | glitter | N | glitter | glimmer | Glitzer
+arts | stickers_art | N | stickers | mærkater | Aufkleber | sticker
+arts | coloring_book | N | coloring book | malebog | Malbuch | colouring book
+arts | cut_out | V | cut out | klippe ud | ausschneiden | cut with scissors
+arts | glue_verb | V | stick on | lime | kleben
+arts | color_in | V | color | farvelægge | ausmalen | colour
+arts | make_craft | V | make something | lave noget | etwas basteln | craft
+arts | fold | V | fold | folde | falten
+arts | picture_art | N | drawing | tegning | Zeichnung | drawing
+arts | photo_art | N | painting | maleri | Gemälde | painting picture
+arts | pretty_art | S | look what I made | se hvad jeg har lavet | schau, was ich gemacht habe | show
+media | watch_tv
+media | video
+media | movie | N | movie | film | Film | film
+media | cartoon | N | cartoon | tegnefilm | Zeichentrickfilm
+media | tv_show | N | TV show | tv-program | Fernsehsendung | television programme
+media | series | N | series | serie | Serie
+media | news | N | news | nyheder | Nachrichten
+media | youtube | N | online videos | videoer på nettet | Videos im Internet | video
+media | podcast | N | podcast | podcast | Podcast
+media | audiobook | N | audiobook | lydbog | Hörbuch
+media | magazine | N | magazine | blad | Zeitschrift
+media | comic | N | comic | tegneserie | Comic
+media | channel | N | channel | kanal | Sender | tv channel
+media | next_episode | N | next episode | næste afsnit | nächste Folge | next
+media | pause_video | V | pause | sætte på pause | pausieren | pause
+media | change_channel | V | change it | skifte | umschalten | change
+media | turn_up | V | turn it up | skrue op | lauter machen | volume up
+media | turn_down | V | turn it down | skrue ned | leiser machen | volume down
+media | subtitles | N | subtitles | undertekster | Untertitel
+media | social_media | N | social media | sociale medier | soziale Medien
+outdoor_fun | go_outside | V | go outside | gå udenfor | rausgehen (spielen) | go outside
+outdoor_fun | play_outside | V | play outside | lege udenfor | draußen spielen | play outside
+outdoor_fun | sandcastle | N | sandcastle | sandslot | Sandburg
+outdoor_fun | water_fight | N | water fight | vandkamp | Wasserschlacht | water pistol
+outdoor_fun | splash | V | splash | plaske | planschen
+outdoor_fun | paddling_pool | N | paddling pool | soppebassin | Planschbecken
+outdoor_fun | sprinkler | N | sprinkler | vandspreder | Rasensprenger
+outdoor_fun | treehouse | N | treehouse | trætophus | Baumhaus
+outdoor_fun | fly_kite | V | fly a kite | sætte drage op | Drachen steigen lassen | kite
+outdoor_fun | ride_scooter | V | ride a scooter | køre på løbehjul | Roller fahren | scooter
+outdoor_fun | roller_skates | N | roller skates | rulleskøjter | Rollschuhe
+outdoor_fun | jump_puddles | V | jump in puddles | hoppe i vandpytter | in Pfützen springen | puddle
+outdoor_fun | make_snowman | V | build a snowman | lave en snemand | Schneemann bauen | snowman
+outdoor_fun | sledge_ride | V | go sledding | kælke | Schlitten fahren | sledge
+outdoor_fun | barbecue | N | barbecue | grill (fest) | Grillfest | barbecue
+outdoor_fun | bonfire | N | bonfire | bål | Lagerfeuer
+outdoor_fun | marshmallow_roast | V | roast marshmallows | riste skumfiduser | Marshmallows grillen | marshmallow
+outdoor_fun | bug_hunt | V | look for bugs | lede efter insekter | Käfer suchen | insects
+outdoor_fun | feed_ducks | V | feed the ducks | fodre ænderne | Enten füttern | duck
+outdoor_fun | go_fishing | V | go fishing | tage ud at fiske | angeln gehen | fishing
+outdoor_fun | bike_ride | N | bike ride | cykeltur | Fahrradtour | ride a bike
+outdoor_fun | stroll_park | N | walk in the park | tur i parken | Spaziergang im Park | park
+outdoor_fun | zoo_visit | N | trip to the zoo | tur i zoo | Zoobesuch | zoo
+outdoor_fun | beach_day | N | day at the beach | stranddag | Strandtag | beach
+outdoor_fun | swing_high | V | swing on the swings | gynge på gyngerne | auf der Schaukel schaukeln | swing
+outdoor_fun | climb_frame | N | climbing frame | klatrestativ | Klettergerüst
+outdoor_fun | seesaw | N | seesaw | vippe | Wippe
+outdoor_fun | merry_go_round | N | merry-go-round | karrusel | Karussell
+outdoor_fun | ferris_wheel | N | Ferris wheel | pariserhjul | Riesenrad
+outdoor_fun | roller_coaster | N | roller coaster | rutsjebane (forlystelse) | Achterbahn | roller coaster
+sports | running_race | N | race | løb (konkurrence) | Wettrennen | race
+sports | rowing | N | rowing | roning | Rudern | row
+sports | sailing | N | sailing | sejlads | Segeln | sail
+sports | canoe | N | canoe | kano | Kanu
+sports | surfing | N | surfing | surfing | Surfen | surf
+sports | diving | N | diving | udspring | Tauchen | dive
+sports | boxing | N | boxing | boksning | Boxen | box
+sports | wrestling | N | wrestling | brydning | Ringen | wrestle
+sports | archery | N | archery | bueskydning | Bogenschießen
+sports | cycling | N | cycling | cykling | Radsport | cycle
+sports | baseball | N | baseball | baseball | Baseball
+sports | rugby | N | rugby | rugby | Rugby
+sports | cheerleading | N | cheerleading | cheerleading | Cheerleading
+sports | parasport | N | para sports | handicapidræt | Parasport | paralympic
+sports | sports_day | N | sports day | idrætsdag | Sportfest | sports day
+hobbies | woodworking | N | woodworking | træsløjd | Holzarbeiten | woodwork
+hobbies | origami | N | origami | papirfoldning | Origami
+hobbies | jigsaw_hobby | N | jigsaw puzzles | puslespil (hobby) | Puzzles legen | jigsaw
+hobbies | birdwatching | N | birdwatching | fuglekiggeri | Vogelbeobachtung | bird
+hobbies | baking_cakes | N | cake decorating | kagepynt | Tortendekorieren | cake
+hobbies | video_games | N | video games | computerspil | Videospiele | video game
+hobbies | reading_club | N | book club | læseklub | Buchclub | book
+hobbies | drama | N | drama | drama | Theaterspielen | theatre
+hobbies | singing_lessons | N | singing | sang (aktivitet) | Gesang | sing
+hobbies | knitting_needles | N | crochet | hækling | Häkeln | crochet
+hobbies | pottery | N | pottery | keramik | Töpfern
+hobbies | coin_collecting | N | collection | samling | Sammlung | collection
+hobbies | lego_building | N | building Lego | bygge LEGO | Lego bauen | lego
+hobbies | dog_training | N | dog training | hundetræning | Hundetraining | dog
+hobbies | volunteering | N | volunteering | frivilligt arbejde | Ehrenamt | volunteer

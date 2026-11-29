@@ -1,0 +1,125 @@
+# subtopic | key | type | English | Danish | German [| ARASAAC keyword]
+family | mom
+family | dad
+family | brother
+family | sister
+family | grandma
+family | grandpa
+family | aunt
+family | uncle
+family | baby
+family | parents | N | parents | forældre | Eltern
+family | son | N | son | søn | Sohn
+family | daughter | N | daughter | datter | Tochter
+family | cousin | N | cousin | fætter | Cousin | cousin
+family | husband | N | husband | ægtemand | Ehemann
+family | wife | N | wife | kone | Ehefrau
+family | partner | N | partner | kæreste | Partner | couple
+family | twins | N | twins | tvillinger | Zwillinge | twin
+family | grandchild | N | grandchild | barnebarn | Enkelkind
+family | nephew | N | nephew | nevø | Neffe
+family | niece | N | niece | niece | Nichte
+family | stepmom | N | stepmom | stedmor | Stiefmutter | stepmother
+family | stepdad | N | stepdad | stedfar | Stiefvater | stepfather
+family | foster_family | N | foster family | plejefamilie | Pflegefamilie
+family | relatives | N | relatives | familiemedlemmer | Verwandte | relatives
+family | godparent | N | godparent | gudforælder | Pate | godmother
+family | married | D | married | gift | verheiratet
+family | divorced | D | divorced | skilt | geschieden
+jobs | doctor
+jobs | nurse
+jobs | teacher
+jobs | police
+jobs | firefighter | N | firefighter | brandmand | Feuerwehrmann
+jobs | police_officer | N | police officer | politibetjent | Polizist
+jobs | dentist_job | N | dentist | tandlæge | Zahnärztin | dentist
+jobs | vet | N | vet | dyrlæge | Tierarzt
+jobs | pharmacist | N | pharmacist | apoteker | Apotheker
+jobs | paramedic | N | paramedic | ambulanceredder | Sanitäter
+jobs | caregiver | N | caregiver | plejer | Pflegerin | carer
+jobs | pedagogue | N | childcare worker | pædagog | Erzieher | educator
+jobs | speech_therapist | N | speech therapist | talepædagog | Logopäde | speech therapist
+jobs | occupational_therapist | N | occupational therapist | ergoterapeut | Ergotherapeut
+jobs | psychologist | N | psychologist | psykolog | Psychologe
+jobs | social_worker | N | social worker | sagsbehandler | Sozialarbeiter
+jobs | bus_driver | N | bus driver | buschauffør | Busfahrer
+jobs | taxi_driver | N | taxi driver | taxichauffør | Taxifahrer
+jobs | pilot | N | pilot | pilot | Pilot
+jobs | mail_carrier | N | mail carrier | postbud | Briefträger | postman
+jobs | cook_job | N | chef | kok | Koch | chef
+jobs | baker | N | baker | bager | Bäcker
+jobs | butcher | N | butcher | slagter | Metzger
+jobs | waiter | N | waiter | tjener | Kellner
+jobs | cashier | N | cashier | kassedame | Kassierer
+jobs | shop_assistant | N | shop assistant | ekspedient | Verkäufer
+jobs | hairdresser | N | hairdresser | frisør | Friseur
+jobs | cleaner | N | cleaner | rengøringsassistent | Reinigungskraft
+jobs | builder | N | builder | håndværker | Bauarbeiter | construction worker
+jobs | carpenter | N | carpenter | tømrer | Tischler
+jobs | electrician | N | electrician | elektriker | Elektriker
+jobs | plumber | N | plumber | blikkenslager | Klempner
+jobs | painter | N | painter | maler | Maler | house painter
+jobs | mechanic | N | mechanic | mekaniker | Mechaniker
+jobs | gardener | N | gardener | gartner | Gärtner
+jobs | farmer_job | N | farmer | landmand | Landwirt | farmer
+jobs | fisherman | N | fisherman | fisker | Fischer
+jobs | scientist | N | scientist | forsker | Wissenschaftler
+jobs | engineer | N | engineer | ingeniør | Ingenieur
+jobs | programmer | N | programmer | programmør | Programmierer
+jobs | lawyer | N | lawyer | advokat | Anwalt
+jobs | judge | N | judge | dommer | Richter
+jobs | soldier | N | soldier | soldat | Soldat
+jobs | artist | N | artist | kunstner | Künstler
+jobs | musician | N | musician | musiker | Musiker
+jobs | singer | N | singer | sanger | Sänger
+jobs | actor | N | actor | skuespiller | Schauspieler
+jobs | dancer | N | dancer | danser | Tänzer
+jobs | writer | N | writer | forfatter | Schriftsteller
+jobs | photographer | N | photographer | fotograf | Fotograf
+jobs | journalist | N | journalist | journalist | Journalist
+jobs | librarian | N | librarian | bibliotekar | Bibliothekar
+jobs | principal | N | principal | skoleleder | Schulleiter | head teacher
+jobs | priest | N | priest | præst | Pfarrer
+jobs | coach | N | coach | træner | Trainer
+jobs | lifeguard | N | lifeguard | livredder | Rettungsschwimmer
+jobs | astronaut | N | astronaut | astronaut | Astronaut
+jobs | boss | N | boss | chef | Chef
+jobs | colleague | N | colleague | kollega | Kollege
+jobs | volunteer | N | volunteer | frivillig | Freiwilliger
+roles | friend
+roles | everyone
+roles | children
+roles | boy
+roles | girl
+roles | man
+roles | woman
+roles | neighbor
+roles | helper
+roles | person | N | person | person | Person
+roles | people_group | N | people | mennesker | Leute | people
+roles | adult | N | adult | voksen | Erwachsener
+roles | child | N | child | barn | Kind
+roles | teenager | N | teenager | teenager | Jugendlicher
+roles | toddler | N | toddler | småbarn | Kleinkind
+roles | old_person | N | old person | ældre | alter Mensch | elderly person
+roles | best_friend | N | best friend | bedste ven | bester Freund
+roles | classmate | N | classmate | klassekammerat | Mitschüler
+roles | student | N | student | elev | Schüler
+roles | guest | N | guest | gæst | Gast
+roles | stranger | N | stranger | fremmed | Fremder
+roles | visitor | N | visitor | besøgende | Besucher
+roles | team | N | team | hold | Mannschaft
+roles | group | N | group | gruppe | Gruppe
+roles | king | N | king | konge | König
+roles | queen | N | queen | dronning | Königin
+roles | prince | N | prince | prins | Prinz
+roles | princess | N | princess | prinsesse | Prinzessin
+roles | superhero | N | superhero | superhelt | Superheld
+roles | pirate | N | pirate | pirat | Pirat
+roles | witch | N | witch | heks | Hexe
+roles | ghost | N | ghost | spøgelse | Gespenst
+roles | monster | N | monster | monster | Monster
+roles | santa | N | Santa | julemand | Weihnachtsmann | Santa Claus
+roles | myself | P | myself | mig selv | mich selbst
+roles | somebody | P | somebody | nogen | jemand
+roles | nobody | P | nobody | ingen | niemand

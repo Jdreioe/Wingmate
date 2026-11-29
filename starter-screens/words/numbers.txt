@@ -1,0 +1,48 @@
+# subtopic | key | type | English | Danish | German [| ARASAAC keyword]
+big_numbers | n11 | D | 11 | 11 | 11 | eleven
+big_numbers | n12 | D | 12 | 12 | 12 | twelve
+big_numbers | n13 | D | 13 | 13 | 13 | thirteen
+big_numbers | n14 | D | 14 | 14 | 14 | fourteen
+big_numbers | n15 | D | 15 | 15 | 15 | fifteen
+big_numbers | n16 | D | 16 | 16 | 16 | sixteen
+big_numbers | n17 | D | 17 | 17 | 17 | seventeen
+big_numbers | n18 | D | 18 | 18 | 18 | eighteen
+big_numbers | n19 | D | 19 | 19 | 19 | nineteen
+big_numbers | n20 | D | 20 | 20 | 20 | twenty
+big_numbers | n30 | D | 30 | 30 | 30 | thirty
+big_numbers | n40 | D | 40 | 40 | 40 | forty
+big_numbers | n50 | D | 50 | 50 | 50 | fifty
+big_numbers | n60 | D | 60 | 60 | 60 | sixty
+big_numbers | n70 | D | 70 | 70 | 70 | seventy
+big_numbers | n80 | D | 80 | 80 | 80 | eighty
+big_numbers | n90 | D | 90 | 90 | 90 | ninety
+big_numbers | n100 | D | 100 | 100 | 100 | hundred
+big_numbers | n1000 | D | 1000 | 1000 | 1000 | thousand
+big_numbers | number_word | N | number | tal (nummer) | Zahl | number
+big_numbers | count_up | V | count | tælle (tal) | zählen (Zahlen) | count
+big_numbers | phone_number | N | phone number | telefonnummer | Telefonnummer
+big_numbers | age | N | age | alder | Alter
+big_numbers | years_old | D | years old | år gammel | Jahre alt | age
+order | first_place | D | first | første | erste | first
+order | second | D | second | anden | zweite
+order | third | D | third | tredje | dritte
+order | fourth | D | fourth | fjerde | vierte
+order | fifth | D | fifth | femte | fünfte
+order | last_place | D | last | sidst | letzte (Platz) | last
+order | next_one | D | next one | den næste | der Nächste | next
+order | before_that | D | before that | før det | davor | before
+order | after_that | D | after that | efter det | danach | after
+money | money | N | money | penge | Geld
+money | coin | N | coin | mønt | Münze
+money | bill | N | bill | seddel | Geldschein | banknote
+money | card_payment | N | card | betalingskort | Karte (Zahlung) | credit card
+money | crown | N | krone | krone | Krone | danish krone
+money | euro | N | euro | euro | Euro
+money | dollar | N | dollar | dollar | Dollar
+money | price | N | price | pris | Preis
+money | buy_money | V | buy | købe (penge) | kaufen (Geld) | buy
+money | sell | V | sell | sælge | verkaufen
+money | save_money | V | save money | spare op | sparen | save money
+money | spend | V | spend | bruge penge | ausgeben | spend money
+money | pocket_money | N | allowance | lommepenge | Taschengeld | pocket money
+money | how_much_cost | Q | how much does it cost? | hvad koster det? | was kostet das? | price

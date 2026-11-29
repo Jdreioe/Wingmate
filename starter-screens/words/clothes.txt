@@ -1,0 +1,94 @@
+# subtopic | key | type | English | Danish | German [| ARASAAC keyword]
+clothing | t_shirt
+clothing | pants
+clothing | sweater
+clothing | jacket
+clothing | shirt | N | shirt | skjorte | Hemd
+clothing | blouse | N | blouse | bluse | Bluse
+clothing | jeans | N | jeans | cowboybukser | Jeans
+clothing | leggings | N | leggings | leggings | Leggings
+clothing | sweatpants | N | sweatpants | joggingbukser | Jogginghose | tracksuit bottoms
+clothing | hoodie | N | hoodie | hættetrøje | Kapuzenpulli | hooded sweatshirt
+clothing | cardigan | N | cardigan | cardigan | Strickjacke
+clothing | vest | N | vest | vest | Weste
+clothing | coat | N | coat | frakke | Mantel
+clothing | raincoat | N | raincoat | regnjakke | Regenjacke
+clothing | snowsuit | N | snowsuit | flyverdragt | Schneeanzug
+clothing | rain_pants | N | rain pants | regnbukser | Regenhose
+clothing | suit | N | suit | jakkesæt | Anzug
+clothing | uniform | N | uniform | uniform | Uniform
+clothing | costume | N | costume | udklædning | Kostüm | disguise
+clothing | tights | N | tights | strømpebukser | Strumpfhose
+clothing | bra | N | bra | bh | BH
+clothing | undershirt | N | undershirt | undertrøje | Unterhemd
+clothing | nightgown | N | nightgown | natkjole | Nachthemd
+clothing | bathrobe | N | bathrobe | badekåbe | Bademantel
+clothing | swim_trunks | N | swim trunks | badebukser | Badehose
+clothing | bikini | N | bikini | bikini | Bikini
+clothing | tracksuit | N | tracksuit | træningsdragt | Trainingsanzug
+clothing | overalls | N | overalls | overalls | Latzhose
+clothing | apron | N | apron | forklæde | Schürze
+clothing | bib | N | bib | hagesmæk | Lätzchen
+clothing | pocket | N | pocket | lomme | Tasche (Kleidung) | pocket
+clothing | zipper | N | zipper | lynlås | Reißverschluss | zip
+clothing | button | N | button | knap | Knopf | button clothes
+clothing | too_big | D | too big | for stor | zu groß | big
+clothing | too_small | D | too small | for lille | zu klein | small
+clothing | inside_out | D | inside out | på vrangen | auf links | reverse
+clothing | wear | V | wear | have på | tragen
+clothing | zip_up | V | zip up | lyne | zumachen | close zipper
+clothing | button_up | V | button up | knappe | zuknöpfen
+clothing | change_clothes | V | change clothes | skifte tøj | umziehen | change clothes
+accessories | hat
+accessories | scarf
+accessories | gloves
+accessories | glasses
+accessories | cap | N | cap | kasket | Kappe | baseball cap
+accessories | sun_hat | N | sun hat | solhat | Sonnenhut
+accessories | mittens | N | mittens | luffer | Fäustlinge | mittens
+accessories | sunglasses | N | sunglasses | solbriller | Sonnenbrille
+accessories | belt | N | belt | bælte | Gürtel
+accessories | tie | N | tie | slips | Krawatte
+accessories | watch | N | watch | ur | Armbanduhr | wristwatch
+accessories | jewelry | N | jewelry | smykker | Schmuck | jewel
+accessories | necklace | N | necklace | halskæde | Halskette
+accessories | bracelet | N | bracelet | armbånd | Armband
+accessories | ring | N | ring | ring | Ring | ring jewel
+accessories | earrings | N | earrings | øreringe | Ohrringe | earring
+accessories | hair_tie | N | hair tie | hårelastik | Haargummi | hair band
+accessories | hair_clip | N | hair clip | hårspænde | Haarspange
+accessories | headband | N | headband | hårbøjle | Haarreif
+accessories | handbag | N | handbag | håndtaske | Handtasche
+accessories | wallet | N | wallet | pung | Geldbörse | purse
+accessories | umbrella_acc | N | umbrella | paraply | Schirm | umbrella
+accessories | earmuffs | N | earmuffs | ørevarmere | Ohrenschützer
+accessories | helmet | N | helmet | hjelm | Helm
+accessories | backpack_acc | N | bag | taske | Tasche | bag
+accessories | makeup | N | makeup | makeup | Schminke
+accessories | lipstick | N | lipstick | læbestift | Lippenstift
+accessories | perfume | N | perfume | parfume | Parfüm
+footwear | shoes
+footwear | socks
+footwear | boots
+footwear | sneakers | N | sneakers | gummisko | Turnschuhe | trainers
+footwear | sandals | N | sandals | sandaler | Sandalen | sandal
+footwear | slippers | N | slippers | hjemmesko | Hausschuhe | slipper
+footwear | rain_boots | N | rain boots | gummistøvler | Gummistiefel | wellies
+footwear | flip_flops | N | flip-flops | klipklapper | Flip-Flops
+footwear | winter_boots | N | winter boots | vinterstøvler | Winterstiefel
+footwear | heels | N | high heels | højhælede sko | Stöckelschuhe | high heels
+footwear | laces | N | shoelaces | snørebånd | Schnürsenkel | shoelace
+footwear | tie_shoes | V | tie shoes | binde snørebånd | Schuhe binden | tie shoelaces
+footwear | put_on_shoes | V | put on shoes | tage sko på | Schuhe anziehen
+footwear | take_off_shoes | V | take off shoes | tage sko af | Schuhe ausziehen
+footwear | velcro | N | velcro | velcro | Klettverschluss
+clothing | polo_shirt | N | polo shirt | poloshirt | Poloshirt
+clothing | tank_top | N | tank top | top | Trägertop
+clothing | dungarees | N | jumpsuit | buksedragt | Overall | jumpsuit
+clothing | fleece | N | fleece | fleecetrøje | Fleecejacke
+clothing | wool_sweater | N | wool sweater | uldtrøje | Wollpullover
+clothing | thermal | N | long underwear | lange underbukser | lange Unterhose
+clothing | onesie | N | onesie | heldragt | Strampler
+clothing | skirt_long | N | long skirt | lang nederdel | langer Rock
+clothing | dress_party | N | party dress | festkjole | Partykleid
+clothing | sports_clothes | N | sportswear | sportstøj | Sportkleidung

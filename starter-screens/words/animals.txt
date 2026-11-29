@@ -1,0 +1,178 @@
+# subtopic | key | type | English | Danish | German [| ARASAAC keyword]
+pets | dog
+pets | cat
+pets | rabbit
+pets | fish_animal
+pets | puppy | N | puppy | hvalp | Welpe
+pets | kitten | N | kitten | killing | Kätzchen
+pets | hamster | N | hamster | hamster | Hamster
+pets | guinea_pig | N | guinea pig | marsvin | Meerschweinchen
+pets | parrot | N | parrot | papegøje | Papagei
+pets | budgie | N | budgie | undulat | Wellensittich | parakeet
+pets | turtle | N | turtle | skildpadde | Schildkröte
+pets | goldfish | N | goldfish | guldfisk | Goldfisch
+pets | rat | N | rat | rotte | Ratte
+pets | lizard | N | lizard | firben | Eidechse
+pets | pet | N | pets | kæledyr | Haustier
+pets | leash | N | leash | snor | Leine | dog leash
+pets | pet_food | N | pet food | dyrefoder | Tierfutter | dog food
+pets | cage | N | cage | bur | Käfig
+pets | feed_animal | V | feed | fodre | füttern | feed the animals
+pets | pet_animal | V | pet | ae | streicheln | stroke
+pets | walk_dog | V | walk the dog | gå tur med hunden | mit dem Hund gehen | walk the dog
+farm | cow
+farm | pig
+farm | sheep
+farm | horse
+farm | hen
+farm | duck
+farm | goat | N | goat | ged | Ziege
+farm | donkey | N | donkey | æsel | Esel
+farm | rooster | N | rooster | hane | Hahn | cock
+farm | chick | N | chick | kylling | Küken | chick
+farm | lamb | N | lamb | lam | Lamm
+farm | calf | N | calf | kalv | Kalb
+farm | piglet | N | piglet | pattegris | Ferkel
+farm | foal | N | foal | føl | Fohlen
+farm | goose | N | goose | gås | Gans
+farm | turkey | N | turkey | kalkun | Truthahn
+farm | pony | N | pony | pony | Pony
+farm | farmer | N | farmer | landmand | Bauer
+farm | tractor | N | tractor | traktor | Traktor
+farm | barn | N | barn | lade | Scheune
+farm | stable | N | stable | stald | Stall
+farm | hay | N | hay | hø | Heu
+farm | egg_farm | N | eggs | æg i reden | Eier im Nest | nest with eggs
+wild | lion
+wild | tiger
+wild | elephant
+wild | monkey
+wild | giraffe
+wild | bear
+wild | snake
+wild | frog
+wild | dinosaur
+wild | zebra | N | zebra | zebra | Zebra
+wild | hippo | N | hippo | flodhest | Nilpferd | hippopotamus
+wild | rhino | N | rhino | næsehorn | Nashorn | rhinoceros
+wild | crocodile | N | crocodile | krokodille | Krokodil
+wild | kangaroo | N | kangaroo | kænguru | Känguru
+wild | koala | N | koala | koala | Koala
+wild | panda | N | panda | panda | Panda
+wild | gorilla | N | gorilla | gorilla | Gorilla
+wild | wolf | N | wolf | ulv | Wolf
+wild | fox | N | fox | ræv | Fuchs
+wild | deer | N | deer | hjort | Hirsch
+wild | moose | N | moose | elg | Elch
+wild | squirrel | N | squirrel | egern | Eichhörnchen
+wild | hedgehog | N | hedgehog | pindsvin | Igel
+wild | badger | N | badger | grævling | Dachs
+wild | bat | N | bat | flagermus | Fledermaus | bat animal
+wild | camel | N | camel | kamel | Kamel
+wild | leopard | N | leopard | leopard | Leopard
+wild | cheetah | N | cheetah | gepard | Gepard
+wild | polar_bear | N | polar bear | isbjørn | Eisbär
+wild | penguin | N | penguin | pingvin | Pinguin
+wild | reindeer | N | reindeer | rensdyr | Rentier
+wild | raccoon | N | raccoon | vaskebjørn | Waschbär | raccoon
+wild | sloth | N | sloth | dovendyr | Faultier
+wild | ostrich | N | ostrich | struds | Strauß | ostrich
+wild | mole | N | mole | muldvarp | Maulwurf | mole animal
+wild | beaver | N | beaver | bæver | Biber
+wild | otter | N | otter | odder | Otter
+wild | chameleon | N | chameleon | kamæleon | Chamäleon
+wild | toad | N | toad | tudse | Kröte
+wild | zoo_keeper | N | zookeeper | dyrepasser | Tierpfleger | zookeeper
+wild | jungle | N | jungle | jungle | Dschungel
+sea | shark | N | shark | haj | Hai
+sea | whale | N | whale | hval | Wal
+sea | dolphin | N | dolphin | delfin | Delfin
+sea | seal | N | seal | sæl | Robbe | seal animal
+sea | octopus | N | octopus | blæksprutte | Krake
+sea | jellyfish | N | jellyfish | vandmand | Qualle
+sea | starfish | N | starfish | søstjerne | Seestern
+sea | crab_animal | N | crab | krabbe | Krabbe | crab
+sea | lobster | N | lobster | hummer | Hummer
+sea | seahorse | N | seahorse | søhest | Seepferdchen
+sea | shell | N | shell | muslingeskal | Muschel | seashell
+sea | snail | N | snail | snegl | Schnecke
+sea | eel | N | eel | ål | Aal
+sea | walrus | N | walrus | hvalros | Walross
+sea | sea_turtle | N | sea turtle | havskildpadde | Meeresschildkröte
+sea | coral | N | coral | koral | Koralle
+sea | tadpole | N | tadpole | haletudse | Kaulquappe
+sea | swan | N | swan | svane | Schwan
+sea | aquarium | N | aquarium | akvarium | Aquarium
+birds | bird
+birds | owl | N | owl | ugle | Eule
+birds | eagle | N | eagle | ørn | Adler
+birds | crow | N | crow | krage | Krähe
+birds | seagull | N | seagull | måge | Möwe
+birds | pigeon | N | pigeon | due | Taube
+birds | sparrow | N | sparrow | spurv | Spatz
+birds | robin | N | robin | rødhals | Rotkehlchen
+birds | blackbird | N | blackbird | solsort | Amsel
+birds | woodpecker | N | woodpecker | spætte | Specht
+birds | stork | N | stork | stork | Storch
+birds | flamingo | N | flamingo | flamingo | Flamingo
+birds | peacock | N | peacock | påfugl | Pfau
+birds | magpie | N | magpie | husskade | Elster
+birds | hawk | N | hawk | høg | Falke
+birds | heron | N | heron | hejre | Reiher
+birds | nest | N | nest | rede | Nest
+birds | feather | N | feather | fjer | Feder
+birds | wing | N | wing | vinge | Flügel
+birds | beak | N | beak | næb | Schnabel
+birds | bird_feeder | N | bird feeder | foderbræt | Vogelhaus
+birds | fly_bird | V | fly | flyve | fliegen
+bugs | butterfly
+bugs | spider
+bugs | bee | N | bee | bi | Biene
+bugs | wasp | N | wasp | hveps | Wespe
+bugs | ant | N | ant | myre | Ameise
+bugs | fly_insect | N | fly | flue | Fliege | fly insect
+bugs | mosquito | N | mosquito | myg | Mücke
+bugs | ladybug | N | ladybug | mariehøne | Marienkäfer | ladybird
+bugs | beetle | N | beetle | bille | Käfer
+bugs | worm | N | worm | orm | Wurm
+bugs | caterpillar | N | caterpillar | larve | Raupe
+bugs | grasshopper | N | grasshopper | græshoppe | Heuschrecke
+bugs | dragonfly | N | dragonfly | guldsmed | Libelle
+bugs | moth | N | moth | møl | Motte
+bugs | tick | N | tick | flåt | Zecke | tick insect
+bugs | slug | N | slug | skovsnegl | Nacktschnecke
+bugs | cricket | N | cricket | fårekylling | Grille | cricket insect
+bugs | centipede | N | centipede | skolopender | Tausendfüßler
+bugs | spider_web | N | spider web | spindelvæv | Spinnennetz | cobweb
+bugs | sting | V | sting | stikke | stechen
+bugs | buzz | V | buzz | summe | summen
+more_animals | animal | N | animal | dyr (et) | Tier | animal
+more_animals | baby_animal | N | baby animal | dyreunge | Tierbaby
+more_animals | dog_breed | N | big dog | stor hund | großer Hund | dog
+more_animals | small_dog | N | small dog | lille hund | kleiner Hund | puppy
+more_animals | bunny | N | bunny | kaninunge | Häschen | rabbit
+more_animals | pony_small | N | Shetland pony | shetlandspony | Shetlandpony | pony
+more_animals | buffalo | N | buffalo | bøffel | Büffel
+more_animals | yak | N | yak | yak | Yak
+more_animals | llama | N | llama | lama | Lama
+more_animals | hyena | N | hyena | hyæne | Hyäne
+more_animals | meerkat | N | meerkat | surikat | Erdmännchen
+more_animals | lynx | N | lynx | los | Luchs
+more_animals | panther | N | panther | panter | Panther
+more_animals | porcupine | N | porcupine | hulepindsvin | Stachelschwein
+more_animals | skunk | N | skunk | stinkdyr | Stinktier
+more_animals | armadillo | N | armadillo | bæltedyr | Gürteltier
+more_animals | iguana | N | iguana | leguan | Leguan
+more_animals | parrot_fish | N | clownfish | klovnfisk | Clownfisch
+more_animals | pelican | N | pelican | pelikan | Pelikan
+more_animals | swallow_bird | N | swallow | svale | Schwalbe | swallow bird
+more_animals | hummingbird | N | hummingbird | kolibri | Kolibri
+more_animals | vulture | N | vulture | grib | Geier
+more_animals | puffin | N | puffin | lunde | Papageitaucher
+more_animals | scorpion | N | scorpion | skorpion | Skorpion
+more_animals | firefly | N | firefly | ildflue | Glühwürmchen
+more_animals | unicorn | N | unicorn | enhjørning | Einhorn
+more_animals | dragon | N | dragon | drage (eventyr) | Drache (Fabelwesen) | dragon
+more_animals | mermaid | N | mermaid | havfrue | Meerjungfrau
+more_animals | paw | N | paw | pote | Pfote
+more_animals | tail | N | tail | hale | Schwanz
