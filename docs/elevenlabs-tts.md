@@ -11,8 +11,8 @@ before switching engines. Failed verification restores the previous key and
 engine. Voice discovery does not spend synthesis credits or verify the key's
 Text to Speech permission, so that permission must also be enabled.
 
-With a saved key, the ElevenLabs section in Speech and language settings shows
-credits left out of the included allowance and the reset date when available.
+With ElevenLabs selected and a key saved, open **Usage** in Speech and language
+settings to see credits left, the included allowance, and the reset date when available.
 The allowance is for the subscription. API keys can have a separate limit.
 When ElevenLabs reports the reset frequency and date, the meter marks the balance
 expected at an even spend. **Ahead of pace** means the share of credits used
@@ -22,8 +22,9 @@ including spaces, and 0.5 credits per character for the
 [Turbo API rate](https://elevenlabs.io/pricing?price.billing_cycle=monthly).
 If usage is unavailable, check the key's read access for user information in
 ElevenLabs. Speech and voice discovery work with their existing permissions.
-Wingmate requests usage when Settings opens and keeps the latest reading visible
-during refresh. It clears the reading when the key is replaced or removed.
+Wingmate requests usage when Settings opens with ElevenLabs selected. It keeps
+the latest reading visible during refresh and clears it when the key is replaced
+or removed.
 
 Choose a voice in the voice picker, then select your language. Account voices
 include personal clones and saved library voices. Add or manage those voices in

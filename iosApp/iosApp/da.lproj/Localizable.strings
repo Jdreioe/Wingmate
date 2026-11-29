@@ -703,6 +703,7 @@
 "elevenlabs.creation.open" = "Åbn ElevenLabs";
 "elevenlabs.creation.refused" = "Tjek dit ElevenLabs-abonnement og dine stemmetilladelser.";
 "elevenlabs.creation.failed" = "ElevenLabs kunne ikke gennemføre anmodningen.";
+"elevenlabs.usage.title" = "Forbrug";
 "elevenlabs.usage.credits_left" = "Tilbage: %1$@ / %2$@";
 "elevenlabs.usage.speech_hours_left" = "≈ %@ t. tale";
 "elevenlabs.usage.speech_minutes_left" = "≈ %@ min. tale";

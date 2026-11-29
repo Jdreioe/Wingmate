@@ -231,7 +231,7 @@ final class SpeechSettingsModel: ObservableObject {
 
     @discardableResult
     func refreshElevenLabsUsage() -> Task<Void, Never>? {
-        guard elevenLabsConfigured else { return nil }
+        guard ttsEngine == "ELEVENLABS", elevenLabsConfigured else { return nil }
         if let elevenLabsUsageTask { return elevenLabsUsageTask }
         if case .unavailable = elevenLabsUsage { elevenLabsUsage = .loading }
 
@@ -276,8 +276,9 @@ final class SpeechSettingsModel: ObservableObject {
         try await service.saveElevenLabsApiKey(apiKey)
         resetElevenLabsUsage()
         await refreshElevenLabsConfiguration()
+        let engineTask = setTtsEngine("ELEVENLABS")
         refreshElevenLabsUsage()
-        _ = await setTtsEngine("ELEVENLABS").value
+        _ = await engineTask.value
     }
 
     func clearElevenLabsApiKey() async throws {

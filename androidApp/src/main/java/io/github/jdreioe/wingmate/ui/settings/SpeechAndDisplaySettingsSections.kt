@@ -115,7 +115,7 @@ internal fun SpeechSection(
         Spacer(Modifier.height(12.dp))
     }
 
-    if (elevenLabsCredentialConfigured) {
+    if (ttsEngine == TtsEngine.ELEVENLABS && elevenLabsCredentialConfigured) {
         ElevenLabsSettingsGroup(elevenLabsUsage, onRefreshElevenLabsUsage)
     }
 

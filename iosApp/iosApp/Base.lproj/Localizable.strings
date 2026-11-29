@@ -743,6 +743,7 @@
 "elevenlabs.creation.open" = "Open ElevenLabs";
 "elevenlabs.creation.refused" = "Check your ElevenLabs plan and voice permissions.";
 "elevenlabs.creation.failed" = "ElevenLabs could not complete the request.";
+"elevenlabs.usage.title" = "Usage";
 "elevenlabs.usage.credits_left" = "Left: %1$@ / %2$@";
 "elevenlabs.usage.speech_hours_left" = "≈ %@ h of speech";
 "elevenlabs.usage.speech_minutes_left" = "≈ %@ min of speech";

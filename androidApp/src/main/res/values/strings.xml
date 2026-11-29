@@ -648,6 +648,7 @@
     <string name="elevenlabs_key">ElevenLabs API key</string>
     <string name="elevenlabs_help">Create an API key in ElevenLabs with Voices read and Text to Speech access, then paste it here.</string>
     <string name="elevenlabs_clear">Remove key</string>
+    <string name="elevenlabs_usage_title">Usage</string>
     <string name="elevenlabs_subscription_usage">Subscription usage</string>
     <string name="elevenlabs_credits_left">Left: %1$s / %2$s</string>
     <string name="elevenlabs_speech_hours_left">≈ %1$s h of speech</string>

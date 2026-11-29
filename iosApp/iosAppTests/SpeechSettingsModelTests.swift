@@ -241,6 +241,9 @@ final class SpeechSettingsModelTests: XCTestCase {
         service.clearElevenLabsHandler = { service.elevenLabsConfigured = false }
         let model = SpeechSettingsModel(service: service, defaults: defaults)
         await model.refreshElevenLabsConfiguration()
+        model.applyEngineFromSettings(useSystemTts: true, ttsEngine: "SYSTEM")
+        XCTAssertNil(model.refreshElevenLabsUsage())
+        model.applyEngineFromSettings(useSystemTts: false, ttsEngine: "ELEVENLABS")
         let initial = try XCTUnwrap(model.refreshElevenLabsUsage())
         await initial.value
 

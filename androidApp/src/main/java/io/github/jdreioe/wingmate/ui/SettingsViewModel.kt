@@ -436,8 +436,8 @@ internal class SettingsViewModel(
             SettingsAction.ElevenLabsSetupOpened -> openSubPage(SettingsRoute.ElevenLabsSetup, "elevenlabs_setup")
             SettingsAction.ElevenLabsSetupCompleted -> {
                 resetElevenLabsUsage(configured = true)
-                refreshElevenLabsUsage()
                 persist { it.copy(ttsEngine = TtsEngine.ELEVENLABS) }
+                refreshElevenLabsUsage()
                 setRoute(SettingsRoute.Category(SettingsTab.Speech))
             }
             SettingsAction.ElevenLabsCredentialCleared -> resetElevenLabsUsage(configured = false)
@@ -448,8 +448,10 @@ internal class SettingsViewModel(
             SettingsAction.F0SetupCompleted -> completeF0Setup()
             SettingsAction.GoogleSetupCompleted -> completeGoogleSetup()
 
-            is SettingsAction.TtsEngineSelected -> persist {
-                it.copy(ttsEngine = action.engine)
+            is SettingsAction.TtsEngineSelected -> {
+                val changed = action.engine != _state.value.settings.ttsEngine
+                persist { it.copy(ttsEngine = action.engine) }
+                if (changed) refreshElevenLabsUsage()
             }
             SettingsAction.GoogleCredentialsCleared -> clearGoogleCredentials()
 
@@ -659,7 +661,7 @@ internal class SettingsViewModel(
                 val elevenLabsConfigured = operations.elevenLabsCredentialConfigured()
                 if (elevenLabsConfigured) {
                     _state.update { it.copy(elevenLabsCredentialConfigured = true) }
-                    refreshElevenLabsUsage()
+                    refreshElevenLabsUsage(settings.ttsEngine)
                 } else {
                     resetElevenLabsUsage(configured = false)
                 }
@@ -692,8 +694,9 @@ internal class SettingsViewModel(
         }
     }
 
-    private fun refreshElevenLabsUsage() {
-        if (!_state.value.elevenLabsCredentialConfigured || elevenLabsUsageJob?.isActive == true) return
+    private fun refreshElevenLabsUsage(engine: TtsEngine = _state.value.settings.ttsEngine) {
+        if (engine != TtsEngine.ELEVENLABS || !_state.value.elevenLabsCredentialConfigured) return
+        if (elevenLabsUsageJob?.isActive == true) return
         if (_state.value.elevenLabsUsage == ElevenLabsUsageState.Unavailable) {
             _state.update { it.copy(elevenLabsUsage = ElevenLabsUsageState.Loading) }
         }

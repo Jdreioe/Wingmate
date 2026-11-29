@@ -26,12 +26,18 @@ import java.util.TimeZone
 @Composable
 internal fun ElevenLabsSettingsGroup(usage: ElevenLabsUsageState, onRefreshUsage: () -> Unit) {
     val facade = koinInject<SpeechFacade>()
+    var showUsage by remember { mutableStateOf(false) }
     var voiceCreation by remember { mutableStateOf<ElevenLabsVoiceCreation?>(null) }
 
     SettingsGroup(title = stringResource(R.string.elevenlabs_title)) {
         Column(Modifier.padding(vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            ElevenLabsUsageRow(usage, onRefreshUsage)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = {
+                    showUsage = true
+                    if (usage !is ElevenLabsUsageState.Loaded) onRefreshUsage()
+                }) {
+                    Text(stringResource(R.string.elevenlabs_usage_title))
+                }
                 OutlinedButton(onClick = { voiceCreation = ElevenLabsVoiceCreation.Design }) {
                     Text(stringResource(R.string.elevenlabs_design))
                 }
@@ -40,6 +46,17 @@ internal fun ElevenLabsSettingsGroup(usage: ElevenLabsUsageState, onRefreshUsage
                 }
             }
         }
+    }
+
+    if (showUsage) {
+        AlertDialog(
+            onDismissRequest = { showUsage = false },
+            title = { Text(stringResource(R.string.elevenlabs_usage_title)) },
+            text = { ElevenLabsUsageRow(usage, onRefreshUsage) },
+            confirmButton = {
+                TextButton(onClick = { showUsage = false }) { Text(stringResource(R.string.common_done)) }
+            },
+        )
     }
 
     voiceCreation?.let { mode ->

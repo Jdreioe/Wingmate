@@ -88,6 +88,7 @@ class SettingsViewModelTest {
     fun `settings prefetches ElevenLabs usage and keeps it visible while refreshing`() = runTest {
         val first = ElevenLabsSubscriptionUsage(creditsUsed = 4, includedCredits = 10, resetAtEpochSeconds = null)
         val operations = FakeSettingsOperations().apply {
+            settings = Settings(ttsEngine = TtsEngine.ELEVENLABS)
             elevenLabsConfigured = true
             loadElevenLabsUsage = { first }
         }
@@ -107,6 +108,29 @@ class SettingsViewModelTest {
 
         viewModel.onAction(SettingsAction.ElevenLabsCredentialCleared)
         assertEquals(ElevenLabsUsageState.Loading, viewModel.state.value.elevenLabsUsage)
+    }
+
+    @Test
+    fun `ElevenLabs usage only loads while ElevenLabs is selected`() = runTest {
+        var requests = 0
+        val operations = FakeSettingsOperations().apply {
+            settings = Settings(ttsEngine = TtsEngine.SYSTEM)
+            elevenLabsConfigured = true
+            loadElevenLabsUsage = {
+                requests++
+                null
+            }
+        }
+        val viewModel = SettingsViewModel(SavedStateHandle(), operations)
+        viewModel.onAction(SettingsAction.Initialize)
+        assertEquals(0, requests)
+
+        viewModel.onAction(SettingsAction.TtsEngineSelected(TtsEngine.ELEVENLABS))
+        assertEquals(1, requests)
+
+        viewModel.onAction(SettingsAction.TtsEngineSelected(TtsEngine.GOOGLE_CLOUD))
+        viewModel.onAction(SettingsAction.ElevenLabsUsageRefreshRequested)
+        assertEquals(1, requests)
     }
 
     @Test

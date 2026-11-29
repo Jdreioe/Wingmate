@@ -731,6 +731,7 @@
 "elevenlabs.creation.open" = "ElevenLabs öffnen";
 "elevenlabs.creation.refused" = "Prüfe dein ElevenLabs-Abo und deine Stimmberechtigungen.";
 "elevenlabs.creation.failed" = "ElevenLabs konnte die Anfrage nicht abschließen.";
+"elevenlabs.usage.title" = "Nutzung";
 "elevenlabs.usage.credits_left" = "Übrig: %1$@ / %2$@";
 "elevenlabs.usage.speech_hours_left" = "≈ %@ Std. Sprechzeit";
 "elevenlabs.usage.speech_minutes_left" = "≈ %@ Min. Sprechzeit";

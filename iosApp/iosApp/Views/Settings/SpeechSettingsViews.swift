@@ -9,6 +9,7 @@ struct SpeechSettingsView: View {
     @State private var showAzureSetup = false
     @State private var showGoogleSetup = false
     @State private var showElevenLabsSetup = false
+    @State private var showElevenLabsUsage = false
     @State private var voiceCreation: ElevenLabsVoiceCreation?
 
     private var languages: [String] {
@@ -36,7 +37,11 @@ struct SpeechSettingsView: View {
             Section("settings.tts.title") {
                 Picker("settings.speech.engine", selection: Binding(
                     get: { speech.ttsEngine },
-                    set: { speech.setTtsEngine($0) }
+                    set: { engine in
+                        let changed = speech.ttsEngine != engine
+                        speech.setTtsEngine(engine)
+                        if changed { speech.refreshElevenLabsUsage() }
+                    }
                 )) {
                     Text("settings.speech.engine.system").tag("SYSTEM")
                     Text("settings.speech.engine.azure").tag("AZURE_USER_RESOURCE")
@@ -68,7 +73,7 @@ struct SpeechSettingsView: View {
                 }
             }
 
-            if speech.elevenLabsConfigured {
+            if speech.ttsEngine == "ELEVENLABS" && speech.elevenLabsConfigured {
                 elevenLabsSection
             }
 
@@ -122,6 +127,9 @@ struct SpeechSettingsView: View {
         .sheet(isPresented: $showElevenLabsSetup) {
             ElevenLabsSetupView(speech: speech, onClose: { showElevenLabsSetup = false })
         }
+        .sheet(isPresented: $showElevenLabsUsage) {
+            ElevenLabsUsageSheet(speech: speech)
+        }
         .sheet(item: $voiceCreation, onDismiss: { speech.refreshElevenLabsUsage() }) { mode in
             ElevenLabsVoiceCreationView(mode: mode)
         }
@@ -132,12 +140,37 @@ struct SpeechSettingsView: View {
 
     private var elevenLabsSection: some View {
         Section("ElevenLabs") {
-            ElevenLabsUsageRow(state: speech.elevenLabsUsage) {
+            Button("elevenlabs.usage.title") {
+                showElevenLabsUsage = true
+                if case .loaded = speech.elevenLabsUsage { return }
                 speech.refreshElevenLabsUsage()
             }
             Button("elevenlabs.creation.design") { voiceCreation = .design }
             Button("elevenlabs.creation.clone") { voiceCreation = .clone }
         }
+    }
+}
+
+private struct ElevenLabsUsageSheet: View {
+    @ObservedObject var speech: SpeechSettingsModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                ElevenLabsUsageRow(state: speech.elevenLabsUsage) {
+                    speech.refreshElevenLabsUsage()
+                }
+            }
+            .navigationTitle("elevenlabs.usage.title")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("common.done") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 
