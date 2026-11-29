@@ -15,7 +15,7 @@ more_weather | foggy | D | foggy | tåget | neblig | fog
 more_weather | thunder | N | thunder | torden | Donner
 more_weather | lightning | N | lightning | lyn | Blitz
 more_weather | hail | N | hail | hagl | Hagel
-more_weather | ice | N | ice | is (frossen) | Eis (gefroren) | ice
+more_weather | ice | N | ice | is | Eis | ice
 more_weather | frost | N | frost | frost | Frost
 more_weather | puddle | N | puddle | vandpyt | Pfütze
 more_weather | snowman | N | snowman | snemand | Schneemann
@@ -44,7 +44,7 @@ nature | rock_nature | N | rock | klippe | Fels | rock
 nature | sand | N | sand | sand | Sand
 nature | mud | N | mud | mudder | Schlamm
 nature | dirt | N | dirt | jord | Erde | soil
-nature | water_nature | N | water | vand (natur) | Wasser (Natur) | water
+nature | water_nature | N | water | vand | Wasser | water
 nature | sea_wave | N | wave | bølge | Welle
 nature | seeds | N | seeds | frø | Samen | seed
 nature | pinecone | N | pinecone | kogle | Tannenzapfen | pine cone

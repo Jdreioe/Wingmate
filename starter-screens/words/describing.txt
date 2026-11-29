@@ -12,8 +12,8 @@ size_shape | narrow | D | narrow | smal | schmal
 size_shape | thick | D | thick | tyk | dick
 size_shape | thin | D | thin | tynd | dünn
 size_shape | fat | D | fat | fed | fett | fat
-size_shape | heavy | D | heavy | tung | schwer (Gewicht) | heavy
-size_shape | light_weight | D | light | let | leicht (Gewicht) | light weight
+size_shape | heavy | D | heavy | tung | schwer | heavy
+size_shape | light_weight | D | light | let | leicht | light weight
 size_shape | round | D | round | rund | rund
 size_shape | square_shape | D | square | firkantet | eckig | square
 size_shape | flat | D | flat | flad | flach
@@ -46,7 +46,7 @@ senses | rough | D | rough | ru | rau
 senses | sticky | D | sticky | klistret | klebrig
 senses | slippery | D | slippery | glat | rutschig | slippery
 senses | fluffy | D | fluffy | blød og luftig | flauschig | fluffy
-senses | sharp | D | sharp | skarp | scharf (Messer) | sharp
+senses | sharp | D | sharp | skarp | scharf | sharp
 senses | bright | D | bright | lys | hell
 senses | dark | D | dark | mørk | dunkel
 senses | noisy | D | noisy | larmende | lärmend | noisy
@@ -58,11 +58,11 @@ senses | tastes_bad | D | tastes bad | smager grimt | schmeckt schlecht | disgus
 senses | crunchy | D | crunchy | sprød | knusprig
 senses | juicy | D | juicy | saftig | saftig
 senses | creamy | D | creamy | cremet | cremig
-senses | see_sense | V | see | se | sehen (Sinn) | see
+senses | see_sense | V | see | se | sehen | see
 senses | hear | V | hear | høre | hören
 senses | smell | V | smell | lugte | riechen
 senses | taste_sense | V | taste | smage på | schmecken | taste
-senses | touch_sense | V | feel | mærke | fühlen (anfassen) | touch
+senses | touch_sense | V | feel | mærke | fühlen | touch
 senses | blind | D | blind | blind | blind
 senses | deaf | D | deaf | døv | gehörlos
 opinion | good
@@ -77,10 +77,10 @@ opinion | difficult
 opinion | great | D | great | fantastisk | toll
 opinion | awesome | D | awesome | sejt | super
 opinion | fun | D | fun | sjovt | macht Spaß | fun
-opinion | boring | D | boring | kedeligt | langweilig (Sache) | boring
+opinion | boring | D | boring | kedeligt | langweilig | boring
 opinion | beautiful | D | beautiful | smuk | wunderschön
 opinion | ugly | D | ugly | grim | hässlich
-opinion | cute | D | cute | nuttet | süß (niedlich) | cute
+opinion | cute | D | cute | nuttet | süß | cute
 opinion | cool_opinion | D | cool | fedt | cool
 opinion | weird | D | weird | mærkeligt | komisch | strange
 opinion | interesting | D | interesting | spændende | interessant
@@ -92,7 +92,7 @@ opinion | wrong | D | wrong | forkert | falsch
 opinion | perfect | D | perfect | perfekt | perfekt
 opinion | terrible | D | terrible | forfærdeligt | schrecklich
 opinion | okay_opinion | D | so-so | sådan da | geht so | so-so
-opinion | favorite | D | favorite | yndlings | Lieblings- | favourite
+opinion | favorite | D | favorite | yndlings | am liebsten | favourite
 opinion | better | D | better | bedre | besser
 opinion | best | D | best | bedst | am besten
 opinion | worse | D | worse | værre | schlimmer
@@ -111,7 +111,7 @@ amount | all_amount | D | all | alle sammen | alle zusammen | all
 amount | none | D | none | ingen af dem | keiner | nothing
 amount | everything | P | everything | alt | alles
 amount | nothing | P | nothing | ingenting | nichts
-amount | something | P | something | noget (ting) | etwas (Ding) | thing
+amount | something | P | something | noget | etwas | thing
 amount | lots | D | lots | masser | ganz viel | a lot
 amount | a_little | D | a little | lidt | ein bisschen
 amount | enough | D | enough | nok | genug
@@ -132,14 +132,14 @@ personality | kind | D | kind | venlig | freundlich
 personality | mean_person | D | mean | led | gemein | mean
 personality | brave | D | brave | modig | mutig
 personality | clever | D | smart | klog | schlau | intelligent
-personality | silly_person | D | goofy | tosset | albern (Person) | silly
-personality | quiet_person | D | quiet | stille (person) | ruhig (Person) | quiet
+personality | silly_person | D | goofy | tosset | albern | silly
+personality | quiet_person | D | quiet | stille | ruhig | quiet
 personality | busy | D | busy | travl | beschäftigt
 personality | lazy | D | lazy | doven | faul
-personality | strong | D | strong | stærk (krop) | stark | strong
+personality | strong | D | strong | stærk | stark | strong
 personality | weak | D | weak | svag | schwach
 personality | young | D | young | ung | jung
-personality | old_person_adj | D | old | gammel (person) | alt (Person) | old
+personality | old_person_adj | D | old | gammel | alt | old
 personality | healthy | D | healthy | rask | gesund
 personality | polite | D | polite | høflig | höflich
 personality | rude | D | rude | uhøflig | unhöflich
@@ -154,7 +154,7 @@ personality | ready_person | D | ready | parat | bereit | ready
 personality | late | D | late | sent på den | zu spät | late
 personality | early | D | early | tidligt | früh
 personality | alone | D | alone | alene | allein
-personality | together_adj | D | together | sammen | zusammen (gemeinsam) | together
+personality | together_adj | D | together | sammen | zusammen | together
 personality | lost | D | lost | faret vild | verlaufen | lost
 personality | awake | D | awake | vågen | wach
 personality | asleep | D | asleep | sover | schläft | sleep
@@ -162,10 +162,10 @@ more_describing | new_one | D | brand new | splinterny | nagelneu | new
 more_describing | old_thing | D | worn out | slidt | abgenutzt | old
 more_describing | clean_thing | D | tidy | ryddeligt | ordentlich | tidy
 more_describing | messy | D | messy | rodet | unordentlich
-more_describing | busy_place | D | crowded | fyldt med mennesker | voll (Menschen) | crowd
+more_describing | busy_place | D | crowded | fyldt med mennesker | voll | crowd
 more_describing | empty_place | D | deserted | mennesketomt | menschenleer | empty
 more_describing | open_adj | D | open | åbent | offen
-more_describing | closed_adj | D | closed | lukket (dør) | zu | closed
+more_describing | closed_adj | D | closed | lukket | zu | closed
 more_describing | broken_adj | D | broken down | gået i stykker | kaputtgegangen | broken
 more_describing | working | D | working | virker | funktioniert | working
 more_describing | locked | D | locked | låst | abgeschlossen
@@ -193,7 +193,7 @@ more_describing | solid | D | solid | massiv | fest
 more_describing | bendy | D | bendy | bøjelig | biegsam | flexible
 more_describing | stretchy | D | stretchy | elastisk | dehnbar | elastic
 more_describing | bumpy | D | bumpy | knoldet | holprig
-more_describing | squishy | D | squishy | blød og klemmeagtig | matschig | squash
+more_describing | squishy | D | squishy | svampet | matschig | squash
 more_describing | tight | D | tight | stramt | eng
 more_describing | loose | D | loose | løst | locker
 more_describing | upright | D | upright | opret | aufrecht

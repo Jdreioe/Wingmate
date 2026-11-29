@@ -149,7 +149,7 @@ medical | waiting_room | N | waiting room | venteværelse | Wartezimmer
 medical | take_medicine | V | take medicine | tage medicin | Medizin nehmen | take medicine
 medical | scared_doctor | S | I'm scared | jeg er bange | ich habe Angst | afraid
 medical | where_hurts | Q | where does it hurt? | hvor gør det ondt? | wo tut es weh? | pain
-body_parts | jaw | N | jaw | kæbe | Kiefer (Mund) | jaw
+body_parts | jaw | N | jaw | kæbe | Kiefer | jaw
 body_parts | gums | N | gums | tandkød | Zahnfleisch | gum
 body_parts | nostrils | N | nostrils | næsebor | Nasenlöcher | nostril
 body_parts | palm | N | palm | håndflade | Handfläche | palm hand

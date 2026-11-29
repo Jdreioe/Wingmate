@@ -3,9 +3,9 @@ subjects | math
 subjects | music
 subjects | art
 subjects | gym
-subjects | danish_subject | N | Danish class | dansk (fag) | Dänisch (Fach) | danish
-subjects | english_subject | N | English class | engelsk (fag) | Englisch (Fach) | english
-subjects | german_subject | N | German class | tysk (fag) | Deutsch (Fach) | german
+subjects | danish_subject | N | Danish class | dansk | Dänisch | danish
+subjects | english_subject | N | English class | engelsk | Englisch | english
+subjects | german_subject | N | German class | tysk | Deutsch | german
 subjects | science | N | science | natur og teknologi | Naturwissenschaften | science
 subjects | history | N | history | historie | Geschichte | history
 subjects | geography | N | geography | geografi | Erdkunde | geography
@@ -17,13 +17,13 @@ subjects | home_economics | N | home economics | madkundskab | Hauswirtschaft | 
 subjects | woodwork | N | woodwork | håndværk og design | Werken | woodwork
 subjects | it_class | N | computer class | it | Informatik | computer
 subjects | swimming_class | N | swimming lessons | svømning | Schwimmunterricht | swimming
-subjects | reading_class | N | reading | læsning | Lesen (Fach) | reading
-subjects | writing_class | N | writing | skrivning | Schreiben (Fach) | writing
+subjects | reading_class | N | reading | læsning | Lesen | reading
+subjects | writing_class | N | writing | skrivning | Schreiben | writing
 subjects | letters | N | letters | bogstaver | Buchstaben | alphabet
-subjects | numbers_school | N | numbers | tal (matematik) | Zahlen (Mathe) | numbers
+subjects | numbers_school | N | numbers | tal | Zahlen | numbers
 subjects | plus | N | plus | plus | plus
 subjects | minus | N | minus | minus | minus
-subjects | equals | N | equals | er lig med | gleich (Mathe) | equal
+subjects | equals | N | equals | er lig med | gleich | equal
 supplies | pencil
 supplies | paper
 supplies | scissors
@@ -48,7 +48,7 @@ supplies | globe | N | globe | globus | Globus
 supplies | stapler | N | stapler | hæftemaskine | Tacker
 supplies | highlighter | N | highlighter | overstregningstusch | Textmarker
 supplies | gym_bag | N | gym bag | idrætstaske | Sporttasche
-supplies | locker | N | locker | skab (skole) | Spind | locker
+supplies | locker | N | locker | elevskab | Spind | locker
 classroom | teacher
 classroom | class
 classroom | friend
@@ -61,8 +61,8 @@ classroom | write
 classroom | read
 classroom | draw
 classroom | classroom | N | classroom | klasselokale | Klassenzimmer
-classroom | desk_school | N | desk | bord (skole) | Schultisch | school desk
-classroom | lesson | N | lesson | time (lektion) | Unterrichtsstunde | lesson
+classroom | desk_school | N | desk | skolebord | Schultisch | school desk
+classroom | lesson | N | lesson | skoletime | Unterrichtsstunde | lesson
 classroom | test | N | test | prøve | Test | exam
 classroom | project | N | project | projekt | Projekt
 classroom | group_work | N | group work | gruppearbejde | Gruppenarbeit
@@ -72,7 +72,7 @@ classroom | assistant | N | teaching assistant | støttepædagog | Schulbegleite
 classroom | raise_hand | V | raise hand | række hånden op | sich melden | raise hand
 classroom | listen_teacher | V | pay attention | høre efter | aufpassen | listen
 classroom | copy | V | copy | skrive af | abschreiben
-classroom | study | V | study | studere | lernen (Schule) | study
+classroom | study | V | study | studere | lernen | study
 classroom | finish_work | S | I'm done | jeg er færdig | ich bin fertig | finished
 classroom | need_help_school | S | I need help | jeg har brug for hjælp | ich brauche Hilfe | help
 classroom | too_hard | S | it's too hard | det er for svært | das ist zu schwer | difficult

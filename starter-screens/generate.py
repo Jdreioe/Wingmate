@@ -205,6 +205,10 @@ class ScreenBuilder:
             spoken = [b.get("vocalization", b["label"]).casefold() for b in buttons if ("ext_wingmate_word_type" in b) == kind]
             duplicates |= {text for text in spoken if spoken.count(text) > 1}
         duplicates -= HOMOPHONES.get(self.lang, set())
+        # Homophones may sound alike, but every Button on a Page must still read differently.
+        for kind in (True, False):
+            labels = [b["label"] for b in buttons if ("ext_wingmate_word_type" in b) == kind]
+            duplicates |= {label for label in labels if labels.count(label) > 1}
         if duplicates:
             ERRORS.add(f"{self.lang} {self.size}x{self.size} '{name}' repeats {sorted(duplicates)}")
         pictures = [b["image_id"] for b in buttons if "image_id" in b]

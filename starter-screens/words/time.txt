@@ -35,7 +35,7 @@ clock | hour | N | hour | time | Stunde
 clock | minute | N | minute | minut | Minute
 clock | second_time | N | second | sekund | Sekunde | second time
 clock | oclock | N | o'clock | klokken | Uhrzeit | o'clock
-clock | half_past | N | half past | halv | halb (Uhrzeit) | half past
+clock | half_past | N | half past | halv | halb | half past
 clock | quarter | N | quarter | kvarter | Viertel
 clock | noon | N | noon | middag | Mittag
 clock | midnight | N | midnight | midnat | Mitternacht
@@ -99,7 +99,7 @@ clock | dinner_time | N | dinner time | spisetid | Essenszeit | dinner
 clock | bedtime | N | bedtime | sengetid | Schlafenszeit
 clock | lunchtime | N | lunchtime | frokosttid | Mittagszeit
 clock | wake_up_time | N | wake-up time | tid til at stå op | Aufstehzeit | wake up
-clock | daytime | N | daytime | dagtimer | tagsüber | day
+clock | daytime | N | daytime | om dagen | tagsüber | day
 clock | weekday | N | weekday | hverdag | Wochentag
 clock | holiday_day | N | public holiday | helligdag | Feiertag | holiday
 clock | century | N | century | århundrede | Jahrhundert

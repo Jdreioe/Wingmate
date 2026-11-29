@@ -142,7 +142,7 @@ hands | touch | V | touch | røre | berühren
 hands | press | V | press | trykke | drücken
 hands | squeeze | V | squeeze | klemme | quetschen
 hands | shake | V | shake | ryste | schütteln
-hands | turn | V | turn | dreje | drehen (Ding) | turn
+hands | turn | V | turn | dreje | drehen | turn
 hands | break_verb | V | break | ødelægge | kaputt machen | break
 hands | tear | V | tear | rive i stykker | zerreißen
 hands | hit | V | hit | slå | schlagen
@@ -151,7 +151,7 @@ hands | write_hands | V | write | skrive | schreiben | write
 hands | fill | V | fill | fylde | füllen
 hands | empty_verb | V | empty | tømme | leeren
 hands | clean_verb | V | clean | gøre rent | putzen
-hands | wipe_table | V | wipe | tørre af | abwischen (Tisch) | wipe
+hands | wipe_table | V | wipe | tørre af | abwischen | wipe
 hands | lock_verb | V | lock | låse | zuschließen | lock
 hands | knock | V | knock | banke på | klopfen
 hands | send | V | send | sende | schicken
@@ -240,16 +240,16 @@ more_verbs | play_ball | V | play ball | spille bold | Ball spielen
 more_verbs | pop_verb | V | pop | springe | platzen
 more_verbs | pray | V | pray | bede | beten
 more_verbs | prepare | V | prepare | forberede | vorbereiten
-more_verbs | pretend_play_verb | V | play pretend | lege at | so tun, als ob (spielen) | role play
+more_verbs | pretend_play_verb | V | play pretend | lege at | so tun, als ob | role play
 more_verbs | print | V | print | printe | drucken
 more_verbs | rain_verb | V | rain | regne | regnen
 more_verbs | reach | V | reach | nå | erreichen
 more_verbs | rest_hands | V | take a break | holde pause | Pause machen | rest
 more_verbs | ride_horse | V | ride a horse | ride | reiten
 more_verbs | ring_bell | V | ring | ringe på | klingeln
-more_verbs | rip | V | rip | flå | reißen
-more_verbs | rock_baby | V | rock | vugge | wiegen (schaukeln) | rock
-more_verbs | rub | V | rub | gnide | reiben (mit der Hand) | rub
+more_verbs | rip | V | rip | rive | reißen
+more_verbs | rock_baby | V | rock | vugge | wiegen | rock
+more_verbs | rub | V | rub | gnide | reiben | rub
 more_verbs | run_away | V | run away | løbe væk | weglaufen
 more_verbs | save | V | save | redde | retten
 more_verbs | scratch | V | scratch | klø | kratzen
@@ -257,7 +257,7 @@ more_verbs | scream | V | scream | skrige | schreien
 more_verbs | sew_verb | V | sew | sy | nähen
 more_verbs | shine_verb | V | polish | pudse | polieren
 more_verbs | shop_online | V | order online | bestille på nettet | online bestellen | online shopping
-more_verbs | shut | V | shut | smække | zuknallen
+more_verbs | shut | V | slam | smække | zuknallen
 more_verbs | sink_verb | V | sink | synke ned | sinken
 more_verbs | sit_up | V | sit up | sætte sig op | sich aufsetzen
 more_verbs | slide_verb | V | slide down | rutsje ned | runterrutschen | slide
@@ -265,7 +265,7 @@ more_verbs | smash | V | smash | smadre | zerschlagen
 more_verbs | spray | V | spray | sprøjte | sprühen
 more_verbs | stamp | V | stamp | stemple | stempeln
 more_verbs | steal | V | steal | stjæle | stehlen
-more_verbs | stick_verb | V | stick | klæbe | kleben (haften) | stick
+more_verbs | stick_verb | V | stick | klæbe | kleben | stick
 more_verbs | stop_verb | V | stop doing | holde op | aufhören
 more_verbs | suck | V | suck | sutte | lutschen
 more_verbs | surprise_verb | V | surprise | overraske | überraschen
@@ -280,4 +280,4 @@ more_verbs | trip_over | V | trip | snuble | stolpern | stumble
 more_verbs | wait_for | V | wait for | vente på | warten auf
 more_verbs | walk_slowly | V | stroll | slentre | schlendern
 more_verbs | wear_glasses | V | put on glasses | tage briller på | Brille aufsetzen | glasses
-more_verbs | whistle_verb | V | whistle | fløjte (lyd) | pfeifen | whistle
+more_verbs | whistle_verb | V | whistle | fløjte | pfeifen | whistle

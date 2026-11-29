@@ -42,7 +42,7 @@ manners | here_you_go | S | here you go | værsgo | bitte schön | give
 opinions | like_it
 opinions | dont_like_it
 opinions | love_you
-opinions | i_think | S | I think | jeg tror | ich glaube | think
+opinions | i_think | S | I think so | det tror jeg | ich glaube schon | think
 opinions | i_agree | S | I agree | jeg er enig | da stimme ich zu | agree
 opinions | i_disagree | S | I don't agree | jeg er uenig | da bin ich anderer Meinung | disagree
 opinions | thats_great | S | that's great | det er fantastisk | das ist toll | great
@@ -121,7 +121,7 @@ phrases | i_am_angry | S | I'm angry | jeg er vred | ich bin wütend | angry
 phrases | i_am_sick | S | I feel sick | jeg har det dårligt | mir ist schlecht | sick
 phrases | i_want_more | S | I want more | jeg vil have mere | ich will mehr | more
 phrases | i_am_finished | S | I'm finished | jeg er færdig | ich bin fertig | finished
-phrases | stop_it | S | stop it | stop det | hör auf | stop
+phrases | stop_it | S | stop it | hold op | hör auf | stop
 phrases | wait_for_me | S | wait for me | vent på mig | warte auf mich | wait
 phrases | come_with_me | S | come with me | kom med mig | komm mit | come
 phrases | lets_go | S | let's go | lad os gå | lass uns gehen | go

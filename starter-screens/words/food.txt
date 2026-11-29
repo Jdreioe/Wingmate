@@ -260,7 +260,7 @@ cooking | eat_up | V | finish eating | spise op | aufessen | eat
 cooking | chew | V | chew | tygge | kauen
 cooking | swallow | V | swallow | synke | schlucken
 cooking | bite | V | bite | bide | beißen
-more_food | french_toast | N | French toast | arme riddere | armer Ritter
+more_food | french_toast | N | French toast | arme riddere | Armer Ritter
 more_food | apple_pie | N | apple pie | æblekage | Apfelkuchen
 more_food | cheesecake | N | cheesecake | cheesecake | Käsekuchen
 more_food | chocolate_cake | N | chocolate cake | chokoladekage | Schokoladenkuchen

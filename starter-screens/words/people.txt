@@ -41,7 +41,7 @@ jobs | pedagogue | N | childcare worker | pædagog | Erzieher | educator
 jobs | speech_therapist | N | speech therapist | talepædagog | Logopäde | speech therapist
 jobs | occupational_therapist | N | occupational therapist | ergoterapeut | Ergotherapeut
 jobs | psychologist | N | psychologist | psykolog | Psychologe
-jobs | social_worker | N | social worker | sagsbehandler | Sozialarbeiter
+jobs | social_worker | N | social worker | socialrådgiver | Sozialarbeiter
 jobs | bus_driver | N | bus driver | buschauffør | Busfahrer
 jobs | taxi_driver | N | taxi driver | taxichauffør | Taxifahrer
 jobs | pilot | N | pilot | pilot | Pilot
@@ -50,7 +50,7 @@ jobs | cook_job | N | chef | kok | Koch | chef
 jobs | baker | N | baker | bager | Bäcker
 jobs | butcher | N | butcher | slagter | Metzger
 jobs | waiter | N | waiter | tjener | Kellner
-jobs | cashier | N | cashier | kassedame | Kassierer
+jobs | cashier | N | cashier | kassemedarbejder | Kassierer
 jobs | shop_assistant | N | shop assistant | ekspedient | Verkäufer
 jobs | hairdresser | N | hairdresser | frisør | Friseur
 jobs | cleaner | N | cleaner | rengøringsassistent | Reinigungskraft

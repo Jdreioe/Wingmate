@@ -22,11 +22,11 @@ furniture | sheet | N | sheet | lagen | Betttuch | bed sheet
 furniture | rug | N | rug | gulvtæppe | Teppich | carpet
 furniture | curtains | N | curtains | gardiner | Vorhänge | curtain
 furniture | lamp | N | lamp | lampe | Lampe
-furniture | ceiling | N | ceiling | loft (i rummet) | Decke (Raum) | ceiling
+furniture | ceiling | N | ceiling | loft | Zimmerdecke | ceiling
 furniture | floor | N | floor | gulv | Boden
 furniture | wall | N | wall | væg | Wand
 furniture | picture | N | picture | billede | Bild | painting
-furniture | clock | N | clock | ur (på væggen) | Uhr | wall clock
+furniture | clock | N | clock | vægur | Uhr | wall clock
 furniture | plant | N | plant | plante | Pflanze | pot plant
 furniture | radiator | N | radiator | radiator | Heizung
 furniture | fireplace | N | fireplace | pejs | Kamin
@@ -83,7 +83,7 @@ tech | camera | N | camera | kamera | Kamera
 tech | speaker | N | speaker | højttaler | Lautsprecher
 tech | game_console | N | game console | spillekonsol | Spielkonsole | video game console
 tech | controller | N | controller | controller | Controller | gamepad
-tech | mouse_computer | N | computer mouse | mus (computer) | Computermaus | computer mouse
+tech | mouse_computer | N | computer mouse | computermus | Computermaus | computer mouse
 tech | keyboard_computer | N | computer keyboard | computertastatur | Computertastatur | keyboard
 tech | screen | N | screen | skærm | Bildschirm
 tech | printer | N | printer | printer | Drucker
@@ -91,16 +91,16 @@ tech | internet | N | internet | internet | Internet
 tech | wifi | N | Wi-Fi | wifi | WLAN | wifi
 tech | password | N | password | kode | Passwort
 tech | app | N | app | app | App
-tech | game_app | N | game | spil (app) | Spiel (App) | video game
+tech | game_app | N | game | spil | Spiel | video game
 tech | email | N | email | mail | E-Mail
 tech | message_text | N | text message | sms | Nachricht | message
-tech | photo | N | photo | billede (foto) | Foto | photograph
+tech | photo | N | photo | foto | Foto | photograph
 tech | video_call | N | video call | videoopkald | Videoanruf
 tech | my_talker | N | my talker | min talemaskine | mein Talker | communication device
 tech | volume | N | volume | lydstyrke | Lautstärke
 tech | louder | D | louder | højere | lauter
 tech | quieter | D | quieter | lavere | leiser
-tech | battery_low | D | battery low | batteriet er næsten tomt | Akku leer | low battery
+tech | battery_low | D | battery low | batteriet er næsten tomt | Akku fast leer | low battery
 tech | broken_device | D | not working | virker ikke | geht nicht | broken
 tech | call | V | call | ringe | anrufen | phone call
 tech | charge | V | charge | lade op | aufladen
@@ -213,6 +213,6 @@ household | night_light | N | night light | natlampe | Nachtlicht
 household | baby_monitor | N | baby monitor | babyalarm | Babyfon
 household | first_aid_kit | N | first aid kit | førstehjælpskasse | Verbandskasten
 household | tape_roll | N | sticky tape | klisterbånd | Tesafilm | adhesive tape
-household | string | N | string | snor (tråd) | Schnur | string
+household | string | N | string | snor | Schnur | string
 household | safety_pin | N | safety pin | sikkerhedsnål | Sicherheitsnadel
 household | needle | N | needle | nål | Nadel

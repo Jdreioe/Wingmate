@@ -46,7 +46,7 @@ more_feelings | loved | D | loved | elsket | geliebt
 more_feelings | shocked | D | shocked | chokeret | schockiert
 more_feelings | furious | D | furious | rasende | sehr wütend | furious
 more_feelings | panicky | D | panicked | i panik | in Panik | panic
-more_feelings | peaceful_feeling | D | at peace | rolig indeni | im Frieden | calm
+more_feelings | peaceful_feeling | D | at peace | rolig indeni | innerlich ruhig | calm
 more_feelings | brave_now | D | confident | selvsikker | selbstbewusst
 more_feelings | silly_mood | D | playful | legesyg | verspielt | play
 more_feelings | moody | D | moody | humørsyg | launisch

@@ -172,7 +172,7 @@ more_animals | puffin | N | puffin | lunde | Papageitaucher
 more_animals | scorpion | N | scorpion | skorpion | Skorpion
 more_animals | firefly | N | firefly | ildflue | Glühwürmchen
 more_animals | unicorn | N | unicorn | enhjørning | Einhorn
-more_animals | dragon | N | dragon | drage (eventyr) | Drache (Fabelwesen) | dragon
+more_animals | dragon | N | dragon | drage | Drache | dragon
 more_animals | mermaid | N | mermaid | havfrue | Meerjungfrau
 more_animals | paw | N | paw | pote | Pfote
 more_animals | tail | N | tail | hale | Schwanz

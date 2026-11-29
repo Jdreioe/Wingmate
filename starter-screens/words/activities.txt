@@ -28,7 +28,7 @@ sports | fishing | N | fishing | fiskeri | Angeln | fish
 sports | hiking | N | hiking | vandretur | Wandern | hike
 sports | trampoline | N | trampoline | trampolin | Trampolin
 sports | wheelchair_sport | N | wheelchair sports | kørestolssport | Rollstuhlsport | wheelchair basketball
-sports | match | N | match | kamp | Spiel (Sport) | match
+sports | match | N | match | kamp | Spiel | match
 sports | goal | N | goal | mål | Tor | goal sport
 sports | win | V | win | vinde | gewinnen
 sports | lose | V | lose | tabe | verlieren
@@ -36,7 +36,7 @@ sports | kick | V | kick | sparke | treten
 sports | score | V | score | score | ein Tor schießen | score a goal
 sports | exercise | V | exercise | træne | trainieren
 sports | warm_up | V | warm up | varme op | aufwärmen | warm up
-sports | referee | N | referee | dommer (sport) | Schiedsrichter | referee
+sports | referee | N | referee | dommer | Schiedsrichter | referee
 sports | whistle | N | whistle | fløjte | Pfeife | whistle
 sports | medal | N | medal | medalje | Medaille
 hobbies | read
@@ -115,7 +115,7 @@ music | guitar | N | guitar | guitar | Gitarre
 music | piano | N | piano | klaver | Klavier
 music | drums | N | drums | trommer | Schlagzeug | drum
 music | violin | N | violin | violin | Geige
-music | flute | N | flute | fløjte (instrument) | Flöte | flute
+music | flute | N | flute | fløjte | Flöte | flute
 music | trumpet | N | trumpet | trompet | Trompete
 music | xylophone | N | xylophone | xylofon | Xylofon
 music | tambourine | N | tambourine | tamburin | Tamburin
@@ -208,8 +208,8 @@ outdoor_fun | climb_frame | N | climbing frame | klatrestativ | Klettergerüst
 outdoor_fun | seesaw | N | seesaw | vippe | Wippe
 outdoor_fun | merry_go_round | N | merry-go-round | karrusel | Karussell
 outdoor_fun | ferris_wheel | N | Ferris wheel | pariserhjul | Riesenrad
-outdoor_fun | roller_coaster | N | roller coaster | rutsjebane (forlystelse) | Achterbahn | roller coaster
-sports | running_race | N | race | løb (konkurrence) | Wettrennen | race
+outdoor_fun | roller_coaster | N | roller coaster | rutsjebane | Achterbahn | roller coaster
+sports | running_race | N | race | løb | Wettrennen | race
 sports | rowing | N | rowing | roning | Rudern | row
 sports | sailing | N | sailing | sejlads | Segeln | sail
 sports | canoe | N | canoe | kano | Kanu
@@ -226,13 +226,13 @@ sports | parasport | N | para sports | handicapidræt | Parasport | paralympic
 sports | sports_day | N | sports day | idrætsdag | Sportfest | sports day
 hobbies | woodworking | N | woodworking | træsløjd | Holzarbeiten | woodwork
 hobbies | origami | N | origami | papirfoldning | Origami
-hobbies | jigsaw_hobby | N | jigsaw puzzles | puslespil (hobby) | Puzzles legen | jigsaw
+hobbies | jigsaw_hobby | N | jigsaw puzzles | puslespil | Puzzles legen | jigsaw
 hobbies | birdwatching | N | birdwatching | fuglekiggeri | Vogelbeobachtung | bird
-hobbies | baking_cakes | N | cake decorating | kagepynt | Tortendekorieren | cake
+hobbies | baking_cakes | N | cake decorating | pynte kager | Tortendekorieren | cake
 hobbies | video_games | N | video games | computerspil | Videospiele | video game
 hobbies | reading_club | N | book club | læseklub | Buchclub | book
 hobbies | drama | N | drama | drama | Theaterspielen | theatre
-hobbies | singing_lessons | N | singing | sang (aktivitet) | Gesang | sing
+hobbies | singing_lessons | N | singing | sang | Gesang | sing
 hobbies | knitting_needles | N | crochet | hækling | Häkeln | crochet
 hobbies | pottery | N | pottery | keramik | Töpfern
 hobbies | coin_collecting | N | collection | samling | Sammlung | collection

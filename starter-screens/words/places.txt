@@ -140,7 +140,7 @@ transport | subway | N | subway | metro | U-Bahn | underground
 transport | tram | N | tram | sporvogn | Straßenbahn
 transport | rocket | N | rocket | raket | Rakete
 transport | stroller | N | stroller | barnevogn | Kinderwagen | pram
-transport | special_bus | N | accessible bus | handicapbus | Behindertenbus | adapted bus
+transport | special_bus | N | accessible bus | handicapbus | Fahrdienst | adapted bus
 transport | ticket | N | ticket | billet | Fahrkarte
 transport | seatbelt | N | seatbelt | sele | Sicherheitsgurt | seat belt
 transport | drive | V | drive | køre | fahren
@@ -200,11 +200,11 @@ buildings | high_school | N | high school | gymnasium | Gymnasium | secondary sc
 buildings | nursery | N | nursery | vuggestue | Krippe | nursery school
 buildings | youth_club | N | youth club | ungdomsklub | Jugendclub
 buildings | community_center | N | community center | medborgerhus | Gemeindezentrum | community centre
-buildings | swimming_hall | N | indoor pool | svømmehal (inde) | Hallenbad | indoor swimming pool
+buildings | swimming_hall | N | indoor pool | svømmehal | Hallenbad | indoor swimming pool
 buildings | ice_rink | N | ice rink | skøjtehal | Eisbahn
 buildings | bowling | N | bowling alley | bowlinghal | Bowlingbahn | bowling
 buildings | arcade | N | play center | legeland | Indoorspielplatz | soft play
-buildings | aquarium_place | N | aquarium | akvarium (sted) | Aquarium (Ort) | aquarium
+buildings | aquarium_place | N | aquarium | akvarium | Aquarium | aquarium
 buildings | planetarium | N | planetarium | planetarium | Planetarium
 buildings | gallery | N | art gallery | kunstmuseum | Kunstmuseum
 buildings | recycling_center | N | recycling center | genbrugsplads | Wertstoffhof | recycling

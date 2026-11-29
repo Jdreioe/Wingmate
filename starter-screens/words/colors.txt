@@ -3,11 +3,11 @@ shapes | circle | N | circle | cirkel | Kreis
 shapes | square_noun | N | square | firkant | Quadrat | square
 shapes | triangle | N | triangle | trekant | Dreieck
 shapes | rectangle | N | rectangle | rektangel | Rechteck
-shapes | star_shape | N | star | stjerne (form) | Stern (Form) | star shape
-shapes | heart_shape | N | heart | hjerte (form) | Herz (Form) | heart shape
+shapes | star_shape | N | star | stjerne | Stern | star shape
+shapes | heart_shape | N | heart | hjerte | Herz | heart shape
 shapes | oval | N | oval | oval | Oval
 shapes | diamond | N | diamond | rombe | Raute | rhombus
-shapes | cube | N | cube | terning (form) | Würfel (Form) | cube
+shapes | cube | N | cube | terning | Würfel | cube
 shapes | ball_shape | N | sphere | kugle | Kugel | sphere
 shapes | line | N | line | streg | Linie
 shapes | dot | N | dot | prik | Punkt
@@ -18,8 +18,8 @@ shapes | pattern | N | pattern | mønster | Muster
 shapes | striped | D | striped | stribet | gestreift
 shapes | spotted | D | spotted | prikket | gepunktet
 shapes | checkered | D | checkered | ternet | kariert
-shapes | light_color | D | light | lys (farve) | hell (Farbe) | light colour
-shapes | dark_color | D | dark | mørk (farve) | dunkel (Farbe) | dark colour
+shapes | light_color | D | light | lys | hell | light colour
+shapes | dark_color | D | dark | mørk | dunkel | dark colour
 shapes | turquoise | D | turquoise | turkis | türkis
 shapes | gold | D | gold | guld | golden
 shapes | silver | D | silver | sølv | silbern

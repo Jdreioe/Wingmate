@@ -29,7 +29,7 @@ clothing | tracksuit | N | tracksuit | træningsdragt | Trainingsanzug
 clothing | overalls | N | overalls | overalls | Latzhose
 clothing | apron | N | apron | forklæde | Schürze
 clothing | bib | N | bib | hagesmæk | Lätzchen
-clothing | pocket | N | pocket | lomme | Tasche (Kleidung) | pocket
+clothing | pocket | N | pocket | lomme | Tasche | pocket
 clothing | zipper | N | zipper | lynlås | Reißverschluss | zip
 clothing | button | N | button | knap | Knopf | button clothes
 clothing | too_big | D | too big | for stor | zu groß | big

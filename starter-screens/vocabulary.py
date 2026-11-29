@@ -581,7 +581,7 @@ TOPICS = {
     ]),
     "colors": ("Colors", "Farver", "Farben", "colours", [
         "red", "blue", "green", "yellow", "orange_color", "purple", "pink", "brown",
-        "black", "white", "gray",
+        "black", "white", "gray", "turquoise", "gold", "silver", "beige", "colorful",
     ]),
     "numbers": ("Numbers", "Tal", "Zahlen", "numbers", [
         "n0", "n1", "n2", "n3", "n4", "n5", "n6", "n7",

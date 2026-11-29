@@ -6,7 +6,7 @@ position | here
 position | there
 position | out | O | out | ud | raus
 position | down | O | down | ned | runter
-position | off | O | off | af | aus (weg) | off
+position | off | O | off | af | aus | off
 position | under | O | under | under | unter
 position | over | O | over | over | über
 position | behind | O | behind | bagved | hinter
@@ -44,21 +44,21 @@ connecting | or | O | or | eller | oder
 connecting | but | O | but | men | aber
 connecting | because | O | because | fordi | weil
 connecting | if | O | if | hvis | wenn
-connecting | so | O | so | så (derfor) | also | so
+connecting | so | O | so | så | also | so
 connecting | then_next | O | and then | og så | und dann | then
 connecting | when_conj | O | when | når | wenn (Zeit) | when
 connecting | than | O | than | end | als
-connecting | like_as | O | like | som | wie (Vergleich) | like
+connecting | like_as | O | like | som | wie | like
 connecting | also | D | also | også | auch
-connecting | too_also | D | too | for | zu (sehr) | too
+connecting | too_also | D | too | for | zu | too
 connecting | very | D | very | meget | sehr
 connecting | really | D | really | virkelig | wirklich
 connecting | just | D | just | bare | nur | just
 connecting | maybe_word | D | perhaps | måske | vielleicht | maybe
-connecting | probably | D | probably | nok (sikkert) | wahrscheinlich | probably
-connecting | of_course_word | D | of course | selvfølgelig (ord) | natürlich | of course
-connecting | please_word | O | please | vær sød at | bitte (Wort) | please
-connecting | not_word | O | don't | lad være | nicht (Verbot) | do not
+connecting | probably | D | probably | nok | wahrscheinlich | probably
+connecting | of_course_word | D | of course | selvfølgelig | natürlich | of course
+connecting | please_word | O | please | vær sød at | bitte | please
+connecting | not_word | O | don't | lad være | nicht | do not
 connecting | yes_word | O | yes indeed | jo | doch | yes
 connecting | what_about | Q | what about | hvad med | was ist mit | what
 connecting | how_about | Q | how about | hvad med at | wie wäre es mit | what
@@ -72,21 +72,21 @@ how_often | fast
 how_often | slow
 how_often | always_word | D | always | altid | immer | always
 how_often | never_word | D | never | aldrig | nie | never
-how_often | sometimes_word | D | sometimes | sommetider | manchmal (Wort) | sometimes
-how_often | usually | D | usually | plejer | normalerweise
+how_often | sometimes_word | D | sometimes | sommetider | manchmal | sometimes
+how_often | usually | D | usually | normalt | normalerweise
 how_often | once | D | once | én gang | einmal
 how_often | twice | D | twice | to gange | zweimal
 how_often | next | D | next | næste | nächste
 how_often | last | D | last | sidste | letzte
-how_often | almost_word | D | almost | næsten (ord) | fast (Wort) | almost
+how_often | almost_word | D | almost | næsten | fast | almost
 how_often | quickly | D | quickly | hurtigt | zügig | quick
 how_often | slowly | D | slowly | langsomt | gemächlich | slow
 how_often | carefully | D | carefully | forsigtigt | vorsichtig
-how_often | well | D | well | godt (måde) | gut (Art) | well
-how_often | badly | D | badly | dårligt (måde) | schlecht (Art) | bad
-how_often | together_word | D | together | sammen (ord) | zusammen (Wort) | together
+how_often | well | D | well | godt | gut | well
+how_often | badly | D | badly | dårligt | schlecht | bad
+how_often | together_word | D | together | sammen | zusammen | together
 how_often | alone_word | D | by myself | selv | selbst | alone
-how_often | soon_word | D | soon | snart (ord) | bald (Wort) | soon
+how_often | soon_word | D | soon | snart | bald | soon
 how_often | finally | D | finally | endelig | endlich
 how_often | instead | D | instead | i stedet | stattdessen
 how_often | anyway | D | anyway | alligevel | trotzdem
@@ -117,6 +117,6 @@ pronouns | this_one | P | this one | den her | dieser hier
 pronouns | that_one | P | that one | den der | der da
 pronouns | these | P | these | de her | diese hier
 pronouns | those | P | those | de der | die da
-pronouns | who_rel | P | who | som | der (Relativ) | who
+pronouns | who_rel | P | who | som | der | who
 pronouns | someone_else | P | someone else | en anden | jemand anderes
 pronouns | each_other | P | each other | hinanden | einander

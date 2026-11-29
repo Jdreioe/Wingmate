@@ -18,8 +18,8 @@ big_numbers | n80 | D | 80 | 80 | 80 | eighty
 big_numbers | n90 | D | 90 | 90 | 90 | ninety
 big_numbers | n100 | D | 100 | 100 | 100 | hundred
 big_numbers | n1000 | D | 1000 | 1000 | 1000 | thousand
-big_numbers | number_word | N | number | tal (nummer) | Zahl | number
-big_numbers | count_up | V | count | tælle (tal) | zählen (Zahlen) | count
+big_numbers | number_word | N | number | tal | Zahl | number
+big_numbers | count_up | V | count | tælle | zählen | count
 big_numbers | phone_number | N | phone number | telefonnummer | Telefonnummer
 big_numbers | age | N | age | alder | Alter
 big_numbers | years_old | D | years old | år gammel | Jahre alt | age
@@ -28,14 +28,14 @@ order | second | D | second | anden | zweite
 order | third | D | third | tredje | dritte
 order | fourth | D | fourth | fjerde | vierte
 order | fifth | D | fifth | femte | fünfte
-order | last_place | D | last | sidst | letzte (Platz) | last
+order | last_place | D | last | sidst | letzte | last
 order | next_one | D | next one | den næste | der Nächste | next
 order | before_that | D | before that | før det | davor | before
 order | after_that | D | after that | efter det | danach | after
 money | money | N | money | penge | Geld
 money | coin | N | coin | mønt | Münze
 money | bill | N | bill | seddel | Geldschein | banknote
-money | card_payment | N | card | betalingskort | Karte (Zahlung) | credit card
+money | card_payment | N | card | betalingskort | Bankkarte | credit card
 money | crown | N | krone | krone | Krone | danish krone
 money | euro | N | euro | euro | Euro
 money | dollar | N | dollar | dollar | Dollar
