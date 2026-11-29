@@ -21,6 +21,15 @@ Choose a voice in the voice picker, then select your language. Account voices
 include personal clones and saved library voices. Add or manage those voices in
 ElevenLabs, then refresh Wingmate's picker.
 
+In **Settings → Speech → Set up ElevenLabs**, choose **Design voice** to describe
+a voice, listen to generated previews, and save one to your account. Choose
+**Clone voice** to import one MP3, WAV, or M4A recording up to 10 MB. Wingmate sends
+the recording to ElevenLabs only after you confirm permission and choose to clone
+it. You can find ready voices in the existing picker. If ElevenLabs asks for
+verification, complete it in ElevenLabs first. Voice creation requires the
+appropriate account features and API key write access. Preview generation can
+use ElevenLabs credits.
+
 Speech uses the low-latency `eleven_v4_turbo` model and MP3 audio. Write audio tags in square brackets
 to direct delivery, such as `[whispers]`, `[laughs]`, or `[sarcastic]`; Wingmate
 sends them unchanged. The Typing Screen's Action strip has buttons for common

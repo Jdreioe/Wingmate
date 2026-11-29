@@ -157,7 +157,7 @@ struct VoiceSelectionSheet: View {
         do {
             let list = try await speechFacade.listVoices()
             voices = list
-            if list.isEmpty {
+            if list.isEmpty || ttsEngine == "ELEVENLABS" {
                 let cloud = try await refreshProviderVoices()
                 voices = cloud
             }

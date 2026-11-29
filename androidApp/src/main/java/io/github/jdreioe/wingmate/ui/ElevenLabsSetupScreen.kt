@@ -35,10 +35,18 @@ import java.text.NumberFormat
 import java.util.Date
 
 @Composable
-fun ElevenLabsSetupScreen(onDone: () -> Unit, onBack: () -> Unit) {
+fun ElevenLabsSetupScreen(
+    onDone: () -> Unit,
+    onBack: () -> Unit,
+    showVoiceCreation: Boolean = false,
+) {
     val facade = koinInject<SpeechFacade>()
     val scope = rememberCoroutineScope()
     val uri = LocalUriHandler.current
+    var voiceCreation by remember { mutableStateOf<ElevenLabsVoiceCreation?>(null) }
+    voiceCreation?.let { mode ->
+        ElevenLabsVoiceCreationDialog(mode, facade) { voiceCreation = null }
+    }
     var key by remember { mutableStateOf("") }
     var configured by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -55,7 +63,21 @@ fun ElevenLabsSetupScreen(onDone: () -> Unit, onBack: () -> Unit) {
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.semantics { heading() },
         )
-        if (configured) ElevenLabsUsageRow(facade)
+        if (configured) {
+            ElevenLabsUsageRow(facade)
+            if (showVoiceCreation) {
+                SetupActionButton(
+                    label = stringResource(R.string.elevenlabs_design),
+                    enabled = !busy,
+                    onClick = { voiceCreation = ElevenLabsVoiceCreation.Design },
+                )
+                SetupActionButton(
+                    label = stringResource(R.string.elevenlabs_clone),
+                    enabled = !busy,
+                    onClick = { voiceCreation = ElevenLabsVoiceCreation.Clone },
+                )
+            }
+        }
         Text(stringResource(R.string.elevenlabs_description))
         Text(stringResource(R.string.elevenlabs_help))
         SetupActionButton(

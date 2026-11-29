@@ -3,6 +3,7 @@ package io.github.jdreioe.wingmate.infrastructure
 import io.github.jdreioe.wingmate.domain.*
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.*
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.http.*
 import kotlinx.coroutines.runBlocking
 import kotlin.test.*
@@ -68,6 +69,64 @@ class ElevenLabsTtsClientTest {
             }
             assertEquals(403, failure.statusCode)
             assertFalse(failure.message.orEmpty().contains("private-key"))
+        }
+    }
+
+    @Test
+    fun designGeneratesPlayablePreviewsAndSavesTheChosenId() = runBlocking {
+        val description = "A warm Danish voice with a steady pace."
+        var saveCalls = 0
+        val client = HttpClient(MockEngine { request ->
+            assertEquals(HttpMethod.Post, request.method)
+            assertEquals("api.elevenlabs.io", request.url.host)
+            assertEquals("private-key", request.headers["xi-api-key"])
+            val body = request.body.toByteArray().decodeToString()
+            assertContains(body, description)
+            when (request.url.encodedPath) {
+                "/v1/text-to-voice/design" -> {
+                    assertContains(body, "\"auto_generate_text\":true")
+                    respond("""{"previews":[{"generated_voice_id":"a","audio_base_64":"AQID"},{"generated_voice_id":"b","audio_base_64":"BAUG"}]}""")
+                }
+                "/v1/text-to-voice" -> {
+                    saveCalls++
+                    assertContains(body, "\"generated_voice_id\":\"b\"")
+                    assertContains(body, "\"voice_name\":\"My voice\"")
+                    respond("""{"voice_id":"new"}""")
+                }
+                else -> error("Unexpected endpoint")
+            }
+        }) {
+            followRedirects = false
+            install(HttpTimeout)
+        }
+        client.use {
+            val previews = ElevenLabsTtsClient.designVoice(it, config, description)
+            assertEquals(listOf(ElevenLabsVoicePreview("a", "AQID"), ElevenLabsVoicePreview("b", "BAUG")), previews)
+            assertEquals(0, saveCalls)
+            ElevenLabsTtsClient.saveDesignedVoice(it, config, "My voice", description, previews.last().id)
+            assertEquals(1, saveCalls)
+        }
+    }
+
+    @Test
+    fun cloneUploadsTheRecordingAndPreservesTheVerificationRequirement() = runBlocking {
+        val client = HttpClient(MockEngine { request ->
+            assertEquals(HttpMethod.Post, request.method)
+            assertEquals("https://api.elevenlabs.io/v1/voices/add", request.url.toString())
+            assertEquals("private-key", request.headers["xi-api-key"])
+            val body = request.body.toByteArray().decodeToString()
+            assertContains(body, """name="files"""")
+            assertContains(body, "filename=recording.mp3")
+            assertContains(body, "audio/mpeg")
+            assertContains(body, "abc")
+            assertContains(body, "My voice")
+            respond("""{"voice_id":"clone","requires_verification":true}""")
+        }) {
+            followRedirects = false
+            install(HttpTimeout)
+        }
+        client.use {
+            assertTrue(ElevenLabsTtsClient.cloneVoice(it, config, "My voice", "YWJj", "mp3").requiresVerification)
         }
     }
 
