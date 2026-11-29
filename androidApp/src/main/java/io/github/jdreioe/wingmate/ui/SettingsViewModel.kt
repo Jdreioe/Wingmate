@@ -33,7 +33,10 @@ import io.github.jdreioe.wingmate.infrastructure.ArasaacDownloadProgress
 import io.github.jdreioe.wingmate.infrastructure.ArasaacSymbolDownloadService
 import io.github.jdreioe.wingmate.platform.FilePicker
 import io.github.jdreioe.wingmate.platform.ShareService
+import io.github.jdreioe.wingmate.domain.ElevenLabsSubscriptionUsage
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -67,6 +70,12 @@ internal sealed interface SettingsMessage {
     data class Dynamic(val value: String) : SettingsMessage
 }
 
+internal sealed interface ElevenLabsUsageState {
+    data object Loading : ElevenLabsUsageState
+    data object Unavailable : ElevenLabsUsageState
+    data class Loaded(val usage: ElevenLabsSubscriptionUsage) : ElevenLabsUsageState
+}
+
 @Stable
 internal data class SettingsUiState(
     val route: SettingsRoute = SettingsRoute.Home,
@@ -77,6 +86,7 @@ internal data class SettingsUiState(
     val settings: Settings = Settings(),
     val googleCredentialConfigured: Boolean = false,
     val elevenLabsCredentialConfigured: Boolean = false,
+    val elevenLabsUsage: ElevenLabsUsageState = ElevenLabsUsageState.Loading,
     val boardSets: List<ObfBoardSet> = emptyList(),
     val arasaacAvailable: Boolean = false,
     val cachedArasaacSymbols: Int = 0,
@@ -111,6 +121,7 @@ internal sealed interface SettingsAction {
     data object GoogleSetupCompleted : SettingsAction
     data object ElevenLabsSetupCompleted : SettingsAction
     data object ElevenLabsCredentialCleared : SettingsAction
+    data object ElevenLabsUsageRefreshRequested : SettingsAction
 
     data class TtsEngineSelected(val engine: TtsEngine) : SettingsAction
     data object GoogleCredentialsCleared : SettingsAction
@@ -210,6 +221,7 @@ internal interface SettingsOperations {
     suspend fun updateSettings(update: (Settings) -> Settings)
     suspend fun googleCredentialConfigured(): Boolean
     suspend fun elevenLabsCredentialConfigured(): Boolean
+    suspend fun elevenLabsUsage(): ElevenLabsSubscriptionUsage?
     suspend fun clearGoogleCredentials()
     suspend fun listBoardSets(): List<ObfBoardSet>
     suspend fun setSentenceCaching(boardSetId: String, enabled: Boolean): ObfBoardSet?
@@ -275,6 +287,9 @@ internal class DefaultSettingsOperations(
 
     override suspend fun elevenLabsCredentialConfigured(): Boolean =
         configRepo?.getElevenLabsSpeechConfigStatus()?.credentialConfigured == true
+
+    override suspend fun elevenLabsUsage(): ElevenLabsSubscriptionUsage? =
+        voiceUseCase?.loadElevenLabsSubscriptionUsage()
 
     override suspend fun clearGoogleCredentials() {
         runCatching { configRepo?.clearGoogleSpeechConfig() }
@@ -397,6 +412,7 @@ internal class SettingsViewModel(
     private val updateMutex = Mutex()
     private var lastFailedUpdate: ((Settings) -> Settings)? = null
     private var initialized = false
+    private var elevenLabsUsageJob: Job? = null
 
     fun onAction(action: SettingsAction) {
         when (action) {
@@ -419,12 +435,13 @@ internal class SettingsViewModel(
             SettingsAction.F0SetupOpened -> openSubPage(SettingsRoute.F0Setup, "azure_f0_setup")
             SettingsAction.ElevenLabsSetupOpened -> openSubPage(SettingsRoute.ElevenLabsSetup, "elevenlabs_setup")
             SettingsAction.ElevenLabsSetupCompleted -> {
-                _state.update { it.copy(elevenLabsCredentialConfigured = true) }
+                resetElevenLabsUsage(configured = true)
+                refreshElevenLabsUsage()
                 persist { it.copy(ttsEngine = TtsEngine.ELEVENLABS) }
                 setRoute(SettingsRoute.Category(SettingsTab.Speech))
             }
-            SettingsAction.ElevenLabsCredentialCleared ->
-                _state.update { it.copy(elevenLabsCredentialConfigured = false) }
+            SettingsAction.ElevenLabsCredentialCleared -> resetElevenLabsUsage(configured = false)
+            SettingsAction.ElevenLabsUsageRefreshRequested -> refreshElevenLabsUsage()
             SettingsAction.GoogleSetupOpened -> openSubPage(
                 SettingsRoute.GoogleSetup, "google_tts_setup"
             )
@@ -614,7 +631,10 @@ internal class SettingsViewModel(
         operations.guessPronunciation(word, systemLanguageTag())
 
     private fun initialize() {
-        if (initialized) return
+        if (initialized) {
+            refreshElevenLabsUsage()
+            return
+        }
         initialized = true
         operations.reportEvent(FeatureUsageEvents.SETTINGS_OPENED)
         viewModelScope.launch { operations.refreshEditingAccess() }
@@ -637,13 +657,18 @@ internal class SettingsViewModel(
                 val settings = operations.getSettings()
                 val googleConfigured = operations.googleCredentialConfigured()
                 val elevenLabsConfigured = operations.elevenLabsCredentialConfigured()
+                if (elevenLabsConfigured) {
+                    _state.update { it.copy(elevenLabsCredentialConfigured = true) }
+                    refreshElevenLabsUsage()
+                } else {
+                    resetElevenLabsUsage(configured = false)
+                }
                 val boardSets = operations.listBoardSets()
                 _state.update {
                     it.copy(
                         isLoading = false,
                         settings = settings,
                         googleCredentialConfigured = googleConfigured,
-                        elevenLabsCredentialConfigured = elevenLabsConfigured,
                         boardSets = boardSets,
                         arasaacAvailable = operations.arasaacAvailable,
                     )
@@ -653,6 +678,42 @@ internal class SettingsViewModel(
                 throw failure
             } catch (_: Exception) {
                 _state.update { it.copy(isLoading = false, loadFailed = true) }
+            }
+        }
+    }
+
+    private fun resetElevenLabsUsage(configured: Boolean) {
+        elevenLabsUsageJob?.cancel()
+        _state.update {
+            it.copy(
+                elevenLabsCredentialConfigured = configured,
+                elevenLabsUsage = ElevenLabsUsageState.Loading,
+            )
+        }
+    }
+
+    private fun refreshElevenLabsUsage() {
+        if (!_state.value.elevenLabsCredentialConfigured || elevenLabsUsageJob?.isActive == true) return
+        if (_state.value.elevenLabsUsage == ElevenLabsUsageState.Unavailable) {
+            _state.update { it.copy(elevenLabsUsage = ElevenLabsUsageState.Loading) }
+        }
+        elevenLabsUsageJob = viewModelScope.launch {
+            val usage = try {
+                operations.elevenLabsUsage()
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (_: Exception) {
+                null
+            }
+            ensureActive()
+            _state.update {
+                it.copy(
+                    elevenLabsUsage = when {
+                        usage != null -> ElevenLabsUsageState.Loaded(usage)
+                        it.elevenLabsUsage is ElevenLabsUsageState.Loaded -> it.elevenLabsUsage
+                        else -> ElevenLabsUsageState.Unavailable
+                    },
+                )
             }
         }
     }

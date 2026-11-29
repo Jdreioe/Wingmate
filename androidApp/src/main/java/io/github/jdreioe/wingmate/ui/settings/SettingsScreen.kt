@@ -537,6 +537,8 @@ private fun CategoryContent(
                 onTtsEngineChange = { engine -> onAction(SettingsAction.TtsEngineSelected(engine)) },
                 googleCredentialConfigured = state.googleCredentialConfigured,
                 elevenLabsCredentialConfigured = state.elevenLabsCredentialConfigured,
+                elevenLabsUsage = state.elevenLabsUsage,
+                onRefreshElevenLabsUsage = { onAction(SettingsAction.ElevenLabsUsageRefreshRequested) },
                 onOpenElevenLabsSetup = { onAction(SettingsAction.ElevenLabsSetupOpened) },
                 onOpenGoogleSetup = { onAction(SettingsAction.GoogleSetupOpened) },
                 onClearGoogleCredentials = { onAction(SettingsAction.GoogleCredentialsCleared) },

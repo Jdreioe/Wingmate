@@ -10,7 +10,6 @@ struct SpeechSettingsView: View {
     @State private var showGoogleSetup = false
     @State private var showElevenLabsSetup = false
     @State private var voiceCreation: ElevenLabsVoiceCreation?
-    @State private var elevenLabsUsageRevision = 0
 
     private var languages: [String] {
         speech.availableLanguages.isEmpty ? [speech.primaryLanguage] : speech.availableLanguages
@@ -120,13 +119,12 @@ struct SpeechSettingsView: View {
                 onBack: { showAzureSetup = false }
             )
         }
-        .sheet(isPresented: $showElevenLabsSetup, onDismiss: { elevenLabsUsageRevision += 1 }) {
+        .sheet(isPresented: $showElevenLabsSetup) {
             ElevenLabsSetupView(speech: speech, onClose: { showElevenLabsSetup = false })
         }
-        .sheet(item: $voiceCreation, onDismiss: { elevenLabsUsageRevision += 1 }) { mode in
+        .sheet(item: $voiceCreation, onDismiss: { speech.refreshElevenLabsUsage() }) { mode in
             ElevenLabsVoiceCreationView(mode: mode)
         }
-        .task { await speech.refreshElevenLabsConfiguration() }
         .sheet(isPresented: $showGoogleSetup) {
             GoogleTtsSetupView(speech: speech, onClose: { showGoogleSetup = false })
         }
@@ -134,8 +132,9 @@ struct SpeechSettingsView: View {
 
     private var elevenLabsSection: some View {
         Section("ElevenLabs") {
-            ElevenLabsUsageRow(loadUsage: speech.loadElevenLabsSubscriptionUsage)
-                .id(elevenLabsUsageRevision)
+            ElevenLabsUsageRow(state: speech.elevenLabsUsage) {
+                speech.refreshElevenLabsUsage()
+            }
             Button("elevenlabs.creation.design") { voiceCreation = .design }
             Button("elevenlabs.creation.clone") { voiceCreation = .clone }
         }
@@ -367,15 +366,8 @@ struct ElevenLabsSetupView: View {
 }
 
 private struct ElevenLabsUsageRow: View {
-    private enum UsageState {
-        case loading
-        case unavailable
-        case loaded(ElevenLabsSubscriptionUsage)
-    }
-
-    let loadUsage: @MainActor () async throws -> ElevenLabsSubscriptionUsage?
-    @State private var state = UsageState.loading
-    @State private var attempt = 0
+    let state: ElevenLabsUsageState
+    let onRetry: () -> Void
 
     var body: some View {
         Group {
@@ -386,7 +378,7 @@ private struct ElevenLabsUsageRow: View {
                 HStack {
                     Text("elevenlabs.usage.unavailable")
                     Spacer()
-                    Button("common.retry") { attempt += 1 }
+                    Button("common.retry", action: onRetry)
                 }
             case .loaded(let usage):
                 let fraction = usage.includedCredits > 0
@@ -418,17 +410,6 @@ private struct ElevenLabsUsageRow: View {
                     }
                 }
                 .accessibilityElement(children: .combine)
-            }
-        }
-        .task(id: attempt) {
-            state = .loading
-            do {
-                let usage = try await loadUsage()
-                guard !Task.isCancelled else { return }
-                state = usage.map(UsageState.loaded) ?? .unavailable
-            } catch {
-                guard !Task.isCancelled, !error.isNativeCancellation else { return }
-                state = .unavailable
             }
         }
     }

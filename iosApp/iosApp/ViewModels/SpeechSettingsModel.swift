@@ -101,6 +101,12 @@ struct SharedSpeechSettingsService: SpeechSettingsService {
     }
 }
 
+enum ElevenLabsUsageState {
+    case loading
+    case unavailable
+    case loaded(ElevenLabsSubscriptionUsage)
+}
+
 /// Feature-scoped observable model for speech engine selection, cloud TTS provider setup,
 /// selected voice, and primary/secondary language preferences (#187).
 @MainActor
@@ -110,6 +116,7 @@ final class SpeechSettingsModel: ObservableObject {
     @Published private(set) var azureConfigured: Bool = false
     @Published private(set) var googleConfigured: Bool = false
     @Published private(set) var elevenLabsConfigured: Bool = false
+    @Published private(set) var elevenLabsUsage = ElevenLabsUsageState.loading
     @Published private(set) var selectedVoice: Shared.Voice? = nil
     @Published private(set) var availableLanguages: [String] = []
     @Published private(set) var primaryLanguage: String = "en-US"
@@ -119,6 +126,7 @@ final class SpeechSettingsModel: ObservableObject {
     private let service: any SpeechSettingsService
     private let defaults: UserDefaults
     private var voiceRefreshTask: Task<Void, Never>?
+    private var elevenLabsUsageTask: Task<Void, Never>?
     private var engineUpdateTask: Task<Bool, Never>?
     private var primaryLanguageTask: Task<Bool, Never>?
     private var secondaryLanguageTask: Task<Bool, Never>?
@@ -136,6 +144,7 @@ final class SpeechSettingsModel: ObservableObject {
     }
 
     deinit {
+        elevenLabsUsageTask?.cancel()
         voiceRefreshTask?.cancel()
         engineUpdateTask?.cancel()
         primaryLanguageTask?.cancel()
@@ -143,6 +152,8 @@ final class SpeechSettingsModel: ObservableObject {
     }
 
     func cancelPendingTasks() {
+        elevenLabsUsageTask?.cancel()
+        elevenLabsUsageTask = nil
         voiceRefreshTask?.cancel()
         voiceRefreshTask = nil
         engineUpdateTask?.cancel()
@@ -200,14 +211,16 @@ final class SpeechSettingsModel: ObservableObject {
     }
 
     func refreshElevenLabsConfiguration() async {
+        let configured: Bool
         do {
-            let configured = try await service.isElevenLabsConfigured()
-            guard !Task.isCancelled else { return }
-            elevenLabsConfigured = configured
+            configured = try await service.isElevenLabsConfigured()
         } catch {
             if error.isNativeCancellation || Task.isCancelled { return }
-            elevenLabsConfigured = false
+            configured = false
         }
+        guard !Task.isCancelled else { return }
+        if !configured { resetElevenLabsUsage() }
+        elevenLabsConfigured = configured
     }
 
     func refreshAllProviderConfigurations() async {
@@ -216,8 +229,36 @@ final class SpeechSettingsModel: ObservableObject {
         await refreshElevenLabsConfiguration()
     }
 
-    func loadElevenLabsSubscriptionUsage() async throws -> ElevenLabsSubscriptionUsage? {
-        try await service.loadElevenLabsSubscriptionUsage()
+    @discardableResult
+    func refreshElevenLabsUsage() -> Task<Void, Never>? {
+        guard elevenLabsConfigured else { return nil }
+        if let elevenLabsUsageTask { return elevenLabsUsageTask }
+        if case .unavailable = elevenLabsUsage { elevenLabsUsage = .loading }
+
+        let service = service
+        let task = Task { [weak self] in
+            let usage: ElevenLabsSubscriptionUsage?
+            do {
+                usage = try await service.loadElevenLabsSubscriptionUsage()
+            } catch {
+                usage = nil
+            }
+            guard !Task.isCancelled, let self else { return }
+            self.elevenLabsUsageTask = nil
+            if let usage {
+                self.elevenLabsUsage = .loaded(usage)
+            } else if case .loading = self.elevenLabsUsage {
+                self.elevenLabsUsage = .unavailable
+            }
+        }
+        elevenLabsUsageTask = task
+        return task
+    }
+
+    private func resetElevenLabsUsage() {
+        elevenLabsUsageTask?.cancel()
+        elevenLabsUsageTask = nil
+        elevenLabsUsage = .loading
     }
 
     func saveGoogleApiKey(_ apiKey: String) async throws {
@@ -233,7 +274,9 @@ final class SpeechSettingsModel: ObservableObject {
 
     func saveElevenLabsApiKey(_ apiKey: String) async throws {
         try await service.saveElevenLabsApiKey(apiKey)
+        resetElevenLabsUsage()
         await refreshElevenLabsConfiguration()
+        refreshElevenLabsUsage()
         _ = await setTtsEngine("ELEVENLABS").value
     }
 
