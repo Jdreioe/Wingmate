@@ -359,14 +359,14 @@ struct ElevenLabsSetupView: View {
 }
 
 private struct ElevenLabsUsageRow: View {
-    private enum State {
+    private enum UsageState {
         case loading
         case unavailable
         case loaded(ElevenLabsSubscriptionUsage)
     }
 
     let loadUsage: @MainActor () async throws -> ElevenLabsSubscriptionUsage?
-    @State private var state = State.loading
+    @State private var state = UsageState.loading
     @State private var attempt = 0
 
     var body: some View {
@@ -406,7 +406,7 @@ private struct ElevenLabsUsageRow: View {
             do {
                 let usage = try await loadUsage()
                 guard !Task.isCancelled else { return }
-                state = usage.map(State.loaded) ?? .unavailable
+                state = usage.map(UsageState.loaded) ?? .unavailable
             } catch {
                 guard !Task.isCancelled, !error.isNativeCancellation else { return }
                 state = .unavailable
