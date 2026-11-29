@@ -45,6 +45,8 @@ class VoiceUseCaseTest {
         assertEquals(listOf(googleVoice), useCase.refreshFromGoogle())
         assertEquals(listOf(elevenLabsVoice), useCase.loadElevenLabsCatalog())
         assertEquals(listOf(elevenLabsVoice), useCase.refreshFromElevenLabs())
+        assertEquals(listOf(azureVoice), useCase.listForEngine(TtsEngine.AZURE_USER_RESOURCE))
+        assertEquals(listOf(googleVoice), useCase.listForEngine(TtsEngine.GOOGLE_CLOUD))
         assertEquals(listOf(elevenLabsVoice), useCase.listForEngine(TtsEngine.ELEVENLABS))
     }
 

@@ -1,6 +1,7 @@
 import io.github.jdreioe.wingmate.application.BoardSetUseCase
 import io.github.jdreioe.wingmate.application.BoardSetSpeechCacheUseCase
 import io.github.jdreioe.wingmate.application.NoopFeatureUsageReporter
+import io.github.jdreioe.wingmate.domain.BoardRepository
 import io.github.jdreioe.wingmate.domain.obf.BoardSetGraph
 import io.github.jdreioe.wingmate.domain.obf.ObfBoard
 import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
@@ -362,6 +363,45 @@ class BoardSetUseCaseTest {
         val copiedRoot = copied.boards.first { it.id == copiedSet.rootBoardId }
         assertEquals(ObfKeyboardLayout.Qwerty, copiedRoot.keyboardLayout)
         assertTrue(copied.boards.any { it.keyboardLayout == ObfKeyboardLayout.Symbols })
+    }
+
+    @Test
+    fun loadBoardSetGraphFetchesBoardsInOneBatchInsteadOfPerPageLookup() = runBlocking {
+        var getBoardCalls = 0
+        var listBoardsCalls = 0
+        val backing = InMemoryBoardRepository()
+        val countingBoards = object : BoardRepository by backing {
+            override suspend fun getBoard(id: String): ObfBoard? {
+                getBoardCalls++
+                return backing.getBoard(id)
+            }
+
+            override suspend fun listBoards(): List<ObfBoard> {
+                listBoardsCalls++
+                return backing.listBoards()
+            }
+        }
+        val sets = InMemoryBoardSetRepository()
+        val countingUseCase = BoardSetUseCase(sets, countingBoards, NoopFeatureUsageReporter())
+        val pages = (1..25).map { index ->
+            ObfBoard(format = "open-board-0.1", id = "p$index", name = "Page $index")
+        }
+        val set = ObfBoardSet(
+            id = "big",
+            name = "Big Starter",
+            rootBoardId = "p1",
+            boardIds = pages.map { it.id },
+            createdAt = 1L,
+            updatedAt = 1L,
+        )
+        backing.saveBoards(pages)
+        sets.saveBoardSet(set)
+
+        val graph = assertNotNull(countingUseCase.loadBoardSetGraph("big"))
+
+        assertEquals(25, graph.boards.size)
+        assertEquals(1, listBoardsCalls)
+        assertEquals(0, getBoardCalls)
     }
 
     private fun linkedGraph(): BoardSetGraph {

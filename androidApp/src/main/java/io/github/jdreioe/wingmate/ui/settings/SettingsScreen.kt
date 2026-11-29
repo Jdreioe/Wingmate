@@ -259,12 +259,7 @@ internal fun SettingsContent(
                 .padding(contentPadding)
         ) {
             when {
-                state.isLoading -> Box(
-                    Modifier.fillMaxWidth(),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CircularProgressIndicator()
-                }
+                state.isLoading -> DelayedLoadingIndicator(Modifier.fillMaxSize())
                 state.loadFailed -> Column(
                     modifier = Modifier.align(Alignment.Center).padding(24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -476,6 +471,7 @@ private fun SettingsRouteContent(
         SettingsRoute.VoiceSelection -> VoiceSelectionPage(
             onBack = { onAction(SettingsAction.BackClicked) },
             onVoiceSelected = { onAction(SettingsAction.VoiceChosen) },
+            activeEngine = settings.ttsEngine,
         )
         SettingsRoute.VoiceTest -> {
             var sentence by rememberSaveable { mutableStateOf<String?>(null) }

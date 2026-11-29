@@ -1,6 +1,8 @@
 import SwiftUI
+import UIKit
 import Shared
 import AudioToolbox
+import ImageIO
 
 extension SymbolBoardWorkspaceView {
     @ViewBuilder
@@ -519,23 +521,8 @@ extension SymbolBoardWorkspaceView {
             }
 
             if hasSymbol, let imageUrl = trimmed(cell?.imageUrl), let url = URL(string: imageUrl) {
-                AsyncImage(url: url) { phase in
-                    switch phase {
-                    case .success(let image):
-                        image
-                            .resizable()
-                            .scaledToFit()
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    case .failure(_):
-                        EmptyView()
-                    case .empty:
-                        ProgressView()
-                            .frame(maxWidth: .infinity, minHeight: 24)
-                    @unknown default:
-                        EmptyView()
-                    }
-                }
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                CachedSymbolImage(url: url)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
 
             if (!model.screens.boardLabelAtTop || !hasSymbol) && model.screens.boardShowLabels {
@@ -1036,5 +1023,112 @@ struct TouchExitLiftLatch: Equatable {
     mutating func lift() -> Bool {
         defer { ignoresFinger = false }
         return ignoresFinger
+    }
+}
+
+/// Process-wide decoded symbol image cache so switching Pages or reopening a symbol-heavy
+/// Screen displays cached symbols immediately without re-decoding or flashing a spinner.
+private final class SymbolImageCache: @unchecked Sendable {
+    static let shared = SymbolImageCache()
+
+    private let cache: NSCache<NSString, UIImage> = {
+        let cache = NSCache<NSString, UIImage>()
+        cache.totalCostLimit = 32 * 1024 * 1024
+        cache.countLimit = 1024
+        return cache
+    }()
+
+    func image(for url: URL) -> UIImage? {
+        cache.object(forKey: url.absoluteString as NSString)
+    }
+
+    func store(_ image: UIImage, for url: URL) {
+        let pixelWidth = max(1, Int(image.size.width * image.scale))
+        let pixelHeight = max(1, Int(image.size.height * image.scale))
+        let cost = max(1, pixelWidth * pixelHeight * 4)
+        cache.setObject(image, forKey: url.absoluteString as NSString, cost: cost)
+    }
+
+    func load(url: URL, maxPixelSize: Int = 256) async -> UIImage? {
+        if let cached = image(for: url) {
+            return cached
+        }
+        let decoded: UIImage?
+        if url.isFileURL || url.scheme?.lowercased() == "data" {
+            decoded = await Task.detached(priority: .userInitiated) {
+                guard let data = try? Data(contentsOf: url, options: .mappedIfSafe) else { return nil }
+                return Self.decodeDownsampled(data: data, maxPixelSize: maxPixelSize)
+            }.value
+        } else {
+            guard let (data, _) = try? await URLSession.shared.data(from: url) else { return nil }
+            decoded = await Task.detached(priority: .userInitiated) {
+                Self.decodeDownsampled(data: data, maxPixelSize: maxPixelSize)
+            }.value
+        }
+        if let decoded {
+            store(decoded, for: url)
+        }
+        return decoded
+    }
+
+    private static func decodeDownsampled(data: Data, maxPixelSize: Int) -> UIImage? {
+        let sourceOptions: [CFString: Any] = [kCGImageSourceShouldCache: false]
+        if let source = CGImageSourceCreateWithData(data as CFData, sourceOptions as CFDictionary) {
+            let downsampleOptions: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceShouldCacheImmediately: true,
+                kCGImageSourceCreateThumbnailWithTransform: true,
+                kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
+            ]
+            if let cgImage = CGImageSourceCreateThumbnailAtIndex(source, 0, downsampleOptions as CFDictionary) {
+                return UIImage(cgImage: cgImage)
+            }
+        }
+        return UIImage(data: data)
+    }
+}
+
+private struct CachedSymbolImage: View {
+    let url: URL
+    @State private var loaded: (url: URL, image: UIImage)?
+    @State private var isLoading: Bool = false
+
+    private var isRemoteURL: Bool {
+        !url.isFileURL && url.scheme?.lowercased() != "data"
+    }
+
+    var body: some View {
+        let currentImage = (loaded?.url == url ? loaded?.image : nil)
+            ?? SymbolImageCache.shared.image(for: url)
+        Group {
+            if let uiImage = currentImage {
+                Image(uiImage: uiImage)
+                    .resizable()
+                    .scaledToFit()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else if isLoading && isRemoteURL {
+                ProgressView()
+                    .frame(maxWidth: .infinity, minHeight: 24)
+            } else {
+                Color.clear
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .task(id: url) {
+            if let cached = SymbolImageCache.shared.image(for: url) {
+                loaded = (url, cached)
+                isLoading = false
+                return
+            }
+            isLoading = true
+            let decoded = await SymbolImageCache.shared.load(url: url)
+            guard !Task.isCancelled else { return }
+            if let decoded {
+                loaded = (url, decoded)
+            } else {
+                loaded = nil
+            }
+            isLoading = false
+        }
     }
 }

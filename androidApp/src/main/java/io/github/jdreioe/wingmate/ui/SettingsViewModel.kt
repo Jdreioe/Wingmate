@@ -202,6 +202,8 @@ internal interface SettingsOperations {
     val arasaacAvailable: Boolean
     val editingAccessState: StateFlow<EditingAccessState>?
 
+    /** Already-loaded in-memory settings, so opening Settings can render on frame 1 without a spinner. */
+    fun cachedSettings(): Settings? = null
     suspend fun getSettings(): Settings
     suspend fun updateSettings(update: (Settings) -> Settings)
     suspend fun googleCredentialConfigured(): Boolean
@@ -250,6 +252,8 @@ internal class DefaultSettingsOperations(
     override val arasaacAvailable: Boolean get() = arasaacDownloader != null
     override val editingAccessState: StateFlow<EditingAccessState>? =
         editingAccessController?.state
+
+    override fun cachedSettings(): Settings? = settingsStateManager?.getCurrentSettings()
 
     override suspend fun getSettings(): Settings =
         checkNotNull(settingsUseCase) { "Settings are unavailable" }.get()
@@ -370,7 +374,15 @@ internal class SettingsViewModel(
         }
         ?: SettingsRoute.Home
 
-    private val _state = MutableStateFlow(SettingsUiState(route = restoredRoute))
+    private val initialCachedSettings: Settings? = operations.cachedSettings()
+    private val _state = MutableStateFlow(
+        SettingsUiState(
+            route = restoredRoute,
+            isLoading = initialCachedSettings == null,
+            settings = initialCachedSettings ?: Settings(),
+            arasaacAvailable = operations.arasaacAvailable,
+        )
+    )
     val state: StateFlow<SettingsUiState> = _state.asStateFlow()
 
     private val _events = Channel<SettingsEvent>()
@@ -602,12 +614,20 @@ internal class SettingsViewModel(
 
     private fun load() {
         viewModelScope.launch {
-            _state.update { it.copy(isLoading = true, loadFailed = false) }
+            val showSpinner = _state.value.loadFailed || initialCachedSettings == null
+            if (showSpinner) {
+                _state.update { it.copy(isLoading = true, loadFailed = false) }
+            } else {
+                _state.update { it.copy(loadFailed = false) }
+            }
+            viewModelScope.launch {
+                val cachedSymbols = runCatching { operations.cachedArasaacSymbolCount() }.getOrDefault(0)
+                _state.update { it.copy(cachedArasaacSymbols = cachedSymbols) }
+            }
             try {
                 val settings = operations.getSettings()
                 val googleConfigured = operations.googleCredentialConfigured()
                 val boardSets = operations.listBoardSets()
-                val cachedSymbols = operations.cachedArasaacSymbolCount()
                 _state.update {
                     it.copy(
                         isLoading = false,
@@ -615,7 +635,6 @@ internal class SettingsViewModel(
                         googleCredentialConfigured = googleConfigured,
                         boardSets = boardSets,
                         arasaacAvailable = operations.arasaacAvailable,
-                        cachedArasaacSymbols = cachedSymbols,
                     )
                 }
                 operations.setUsageReportingEnabled(settings.featureUsageReportingEnabled)
