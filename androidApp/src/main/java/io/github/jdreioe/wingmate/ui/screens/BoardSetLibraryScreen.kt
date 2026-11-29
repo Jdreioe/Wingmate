@@ -367,6 +367,9 @@ fun BoardSetManagerRoot(
                 viewModel.onAction(BoardSetManagerAction.CreateKeyboardPresetSelected(it))
             },
             onStarterSizeSelected = { viewModel.onAction(BoardSetManagerAction.CreateStarterSizeSelected(it)) },
+            loadStarterPreview = { size, language ->
+                withContext(Dispatchers.Default) { starterScreenInstaller?.preview(size, language) }
+            },
             onStarterLanguageSelected = { viewModel.onAction(BoardSetManagerAction.CreateStarterLanguageSelected(it)) },
             onCreate = {
                 val draft = state.createDraft
@@ -905,7 +908,7 @@ internal fun BoardSetLibraryCard(
 
 /** Miniature of a Screen's start Page. Empty cells stay blank, matching use mode. */
 @Composable
-private fun ScreenLibraryPreview(
+internal fun ScreenLibraryPreview(
     board: ObfBoard?,
     isLocked: Boolean,
     modifier: Modifier = Modifier,

@@ -313,7 +313,7 @@ internal val screensModule: Module = module {
             starterScreenInstaller = get(),
         )
     }
-    single { StarterScreenInstaller(loader = get(), importService = get()) }
+    single { StarterScreenInstaller(loader = get(), importService = get(), filePicker = get(), parser = get()) }
 }
 
 /** Full-installation Backup export, restore, and platform sharing. */

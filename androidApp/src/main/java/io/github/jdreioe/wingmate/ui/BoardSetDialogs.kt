@@ -43,6 +43,10 @@ import io.github.jdreioe.wingmate.domain.obf.WordType
 import io.github.jdreioe.wingmate.application.KeyboardPreset
 import io.github.jdreioe.wingmate.application.StarterScreenLanguage
 import io.github.jdreioe.wingmate.application.StarterScreenSize
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.produceState
+import io.github.jdreioe.wingmate.application.StarterScreenPreview
 import java.util.Locale
 import io.github.jdreioe.wingmate.domain.PhraseRecordingService
 import io.github.jdreioe.wingmate.infrastructure.ImageCacher
@@ -111,6 +115,8 @@ internal fun CreateBoardSetDialog(
     onKeyboardPresetSelected: (KeyboardPreset) -> Unit,
     onStarterSizeSelected: (StarterScreenSize) -> Unit,
     onStarterLanguageSelected: (StarterScreenLanguage) -> Unit,
+    /** Downloads the chosen starter's Pages and returns its Home Page, or null when offline. */
+    loadStarterPreview: suspend (StarterScreenSize, StarterScreenLanguage) -> StarterScreenPreview?,
     onCreate: () -> Unit,
 ) {
     val calculatorName = stringResource(R.string.calculator_default_name)
@@ -120,7 +126,10 @@ internal fun CreateBoardSetDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.board_dialog_new_set)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 if (draft.template != BoardSetTemplate.Starter) OutlinedTextField(
                     value = draft.name,
                     onValueChange = onNameChange,
@@ -172,6 +181,7 @@ internal fun CreateBoardSetDialog(
                             )
                         }
                     }
+                    StarterScreenPreviewCard(draft.starterSize, draft.starterLanguage, loadStarterPreview)
                     Text(
                         stringResource(
                             if (draft.starterSize == StarterScreenSize.Grid4x4) R.string.board_dialog_starter_note_small
@@ -228,6 +238,55 @@ internal fun CreateBoardSetDialog(
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
         }
     )
+}
+
+private sealed interface StarterPreviewState {
+    data object Loading : StarterPreviewState
+    data class Loaded(val preview: StarterScreenPreview) : StarterPreviewState
+    data object Failed : StarterPreviewState
+}
+
+/** The chosen starter vocabulary's Home Page, shown before anything is installed. */
+@Composable
+private fun StarterScreenPreviewCard(
+    size: StarterScreenSize,
+    language: StarterScreenLanguage,
+    load: suspend (StarterScreenSize, StarterScreenLanguage) -> StarterScreenPreview?,
+) {
+    var attempt by remember { mutableStateOf(0) }
+    val state by produceState<StarterPreviewState>(StarterPreviewState.Loading, size, language, attempt) {
+        value = StarterPreviewState.Loading
+        value = load(size, language)?.let(StarterPreviewState::Loaded) ?: StarterPreviewState.Failed
+    }
+    when (val current = state) {
+        StarterPreviewState.Loading -> Box(
+            modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+            contentAlignment = Alignment.Center,
+        ) {
+            CircularProgressIndicator()
+        }
+        StarterPreviewState.Failed -> Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                stringResource(R.string.starter_preview_failed),
+                style = MaterialTheme.typography.bodyMedium,
+                textAlign = TextAlign.Center,
+            )
+            TextButton(onClick = { attempt++ }, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(stringResource(R.string.common_retry))
+            }
+        }
+        is StarterPreviewState.Loaded -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            ScreenLibraryPreview(
+                board = current.preview.home,
+                isLocked = false,
+                modifier = Modifier.fillMaxWidth().aspectRatio(1f),
+            )
+            Text(
+                stringResource(R.string.starter_preview_summary, current.preview.pageCount, current.preview.wordCount),
+                style = MaterialTheme.typography.bodySmall,
+            )
+        }
+    }
 }
 
 @Composable

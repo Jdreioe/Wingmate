@@ -17,6 +17,7 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class StarterScreenInstallerTest {
@@ -27,6 +28,8 @@ class StarterScreenInstallerTest {
     private fun installer(loader: ObfMediaUrlLoader) = StarterScreenInstaller(
         loader,
         BoardImportService(ObfParser(), InMemoryBoardRepository(), boardSets, BytesPicker, storage, urlLoader = loader),
+        BytesPicker,
+        ObfParser(),
     )
 
     @Test
@@ -51,6 +54,22 @@ class StarterScreenInstallerTest {
         assertEquals(1, installed.missingSymbols)
         val repeated = requested.groupingBy { it }.eachCount().filter { (url, count) -> count > 1 && "/5441/" !in url }
         assertTrue(repeated.isEmpty(), "symbols shared by several Pages download once: $repeated")
+    }
+
+    @Test
+    fun previewReadsTheHomePageWithoutSavingAndInstallReusesTheDownload() = runBlocking {
+        val starter = repositoryFile("starter-screens/obz/core-6x6-en.obz").readBytes()
+        var screenDownloads = 0
+        val installer = installer(ObfMediaUrlLoader { url -> if (url.endsWith(".obz")) starter.also { screenDownloads++ } else byteArrayOf(1) })
+
+        val preview = assertNotNull(installer.preview(StarterScreenSize.Grid6x6, StarterScreenLanguage.English))
+
+        assertEquals(6, preview.home.grid?.columns)
+        assertTrue(preview.home.buttons.any { it.label == "want" })
+        assertTrue(preview.pageCount > 100 && preview.wordCount > 2_000, "$preview")
+        assertTrue(boardSets.listBoardSets().isEmpty(), "a preview installs nothing")
+        installer.install(StarterScreenSize.Grid6x6, StarterScreenLanguage.English)
+        assertEquals(1, screenDownloads)
     }
 
     @Test

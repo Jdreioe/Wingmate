@@ -39,6 +39,13 @@ struct ScreenPreview: Equatable {
     var cells: [ScreenPreviewCell]
 }
 
+/// A starter vocabulary shown before it is installed.
+struct StarterScreenPreviewInfo: Equatable {
+    var preview: ScreenPreview
+    var pageCount: Int
+    var wordCount: Int
+}
+
 struct BoardCellInfo: Identifiable, Equatable {
     var row: Int
     var col: Int

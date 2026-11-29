@@ -600,6 +600,8 @@
 "boardset.starter.installed" = "Starter vocabulary installed.";
 "boardset.starter.installed_some_online" = "Starter vocabulary installed. Some symbols could not be saved and will load when you are online.";
 "boardset.starter.download_failed" = "The starter vocabulary could not be downloaded. Check the internet connection and try again.";
+"boardset.starter.preview_failed" = "The preview needs an internet connection.";
+"boardset.starter.preview_summary" = "Home page shown. %d pages, about %d words.";
 "boardset.keyboard_layout" = "Keyboard layer";
 "boardset.keyboard_symbols" = "Symbols";
 "boardset.cell.keyboard_action" = "Keyboard behavior";

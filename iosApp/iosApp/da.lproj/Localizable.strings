@@ -573,6 +573,8 @@
 "boardset.starter.installed" = "Startordforrådet er installeret.";
 "boardset.starter.installed_some_online" = "Startordforrådet er installeret. Nogle symboler kunne ikke gemmes og hentes, når der er internet.";
 "boardset.starter.download_failed" = "Startordforrådet kunne ikke hentes. Tjek internetforbindelsen, og prøv igen.";
+"boardset.starter.preview_failed" = "Forhåndsvisningen kræver internet.";
+"boardset.starter.preview_summary" = "Viser forsiden. %d sider, ca. %d ord.";
 "boardset.keyboard_layout" = "Tastaturlag";
 "boardset.keyboard_symbols" = "Symboler";
 "boardset.cell.keyboard_action" = "Tastaturfunktion";

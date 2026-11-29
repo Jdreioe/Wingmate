@@ -107,6 +107,15 @@ data class IosBoardCell(
     val mathMode: Boolean = false,
 )
 
+/** A starter vocabulary's Home Page for the iOS create sheet, mapped like a stored Page. */
+data class IosStarterScreenPreview(
+    val board: ObfBoard,
+    val cells: List<IosBoardCell>,
+    val fields: List<IosBoardFieldItem>,
+    val pageCount: Int,
+    val wordCount: Int,
+)
+
 data class IosBoardFieldItem(
     val row: Int,
     val column: Int,
@@ -284,6 +293,25 @@ class BoardsFacade(
      * Throws [NativeFailureKind.Network] when it cannot be downloaded or is unusable, and
      * [NativeFailureKind.Persistence] when it cannot be saved.
      */
+    /** Downloads a starter vocabulary's Pages and returns its Home Page; throws [NativeFailureKind.Network] when offline. */
+    @Throws(NativeFailure::class, CancellationException::class)
+    suspend fun previewStarterScreen(cells: Int, languageCode: String): IosStarterScreenPreview =
+        nativeCall(unexpected = NativeFailureKind.Network) {
+            val installer = starterScreenInstaller ?: throw NativeFailure(NativeFailureKind.Network)
+            val size = StarterScreenSize.entries.firstOrNull { it.cells == cells }
+                ?: throw NativeFailure(NativeFailureKind.Validation)
+            val language = StarterScreenLanguage.entries.firstOrNull { it.code == languageCode }
+                ?: throw NativeFailure(NativeFailureKind.Validation)
+            val preview = installer.preview(size, language) ?: throw NativeFailure(NativeFailureKind.Network)
+            IosStarterScreenPreview(
+                board = preview.home,
+                cells = cellsFor(preview.home, settingsUseCase.get()),
+                fields = fieldItemsFor(preview.home),
+                pageCount = preview.pageCount,
+                wordCount = preview.wordCount,
+            )
+        }
+
     @Throws(NativeFailure::class, CancellationException::class)
     suspend fun installStarterScreen(cells: Int, languageCode: String): StarterScreenInstallResult.Installed =
         nativeCall(unexpected = NativeFailureKind.Network) {
