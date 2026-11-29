@@ -124,7 +124,7 @@ birds | feather | N | feather | fjer | Feder
 birds | wing | N | wing | vinge | Flügel
 birds | beak | N | beak | næb | Schnabel
 birds | bird_feeder | N | bird feeder | foderbræt | Vogelhaus
-birds | fly_bird | V | fly | flyve | fliegen
+birds | fly_bird | V | fly | flyve | fliegen | fly bird (text only)
 bugs | butterfly
 bugs | spider
 bugs | bee | N | bee | bi | Biene

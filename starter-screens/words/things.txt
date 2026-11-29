@@ -140,7 +140,7 @@ kitchen_things | knife
 kitchen_things | bottle
 kitchen_things | straw
 kitchen_things | bowl | N | bowl | skål | Schüssel
-kitchen_things | mug | N | mug | krus | Becher
+kitchen_things | mug | N | mug | krus | Becher | mug (text only)
 kitchen_things | napkin | N | napkin | serviet | Serviette
 kitchen_things | teaspoon | N | teaspoon | teske | Teelöffel
 kitchen_things | pot | N | pot | gryde | Topf

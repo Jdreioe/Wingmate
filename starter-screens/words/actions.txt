@@ -49,7 +49,7 @@ movement | fall | V | fall | falde | fallen
 movement | slip | V | slip | glide | ausrutschen
 movement | dance_move | V | wiggle | vrikke | wackeln | wiggle
 movement | hop | V | hop | hinke | hüpfen | hop
-movement | march | V | march | marchere | marschieren
+movement | march | V | march | marchere | marschieren | march (text only)
 movement | spin | V | spin | snurre | drehen | spin
 movement | roll | V | roll | rulle | rollen
 movement | stretch | V | stretch | strække sig | dehnen | stretch
@@ -68,7 +68,7 @@ movement | go_away | V | go away | gå væk | weggehen | go away
 movement | come_back | V | come back | komme tilbage | zurückkommen | come back
 movement | stop_moving | V | stand still | stå stille | stillstehen | stand still
 movement | reposition | V | move me | flyt mig | setz mich anders hin | change position
-movement | transfer | V | lift me | løft mig | heb mich hoch | lift
+movement | transfer | V | lift me | løft mig | heb mich hoch | transfer (text only)
 talking | say
 talking | listen
 talking | talk | V | talk | snakke | reden
@@ -133,7 +133,7 @@ hands | find
 hands | hold | V | hold | holde | halten
 hands | carry | V | carry | bære | tragen | carry
 hands | pull | V | pull | trække | ziehen
-hands | lift | V | lift | løfte | heben
+hands | lift | V | lift | løfte | heben | lift (text only)
 hands | drop | V | drop | tabe | fallen lassen
 hands | pick_up | V | pick up | samle op | aufheben
 hands | put_down | V | put down | lægge fra sig | ablegen | put down
@@ -146,7 +146,7 @@ hands | turn | V | turn | dreje | drehen | turn
 hands | break_verb | V | break | ødelægge | kaputt machen | break
 hands | tear | V | tear | rive i stykker | zerreißen
 hands | hit | V | hit | slå | schlagen
-hands | wave | V | wave | vinke | winken
+hands | wave | V | wave | vinke | winken | wave (text only)
 hands | write_hands | V | write | skrive | schreiben | write
 hands | fill | V | fill | fylde | füllen
 hands | empty_verb | V | empty | tømme | leeren
@@ -246,9 +246,9 @@ more_verbs | rain_verb | V | rain | regne | regnen
 more_verbs | reach | V | reach | nå | erreichen
 more_verbs | rest_hands | V | take a break | holde pause | Pause machen | rest
 more_verbs | ride_horse | V | ride a horse | ride | reiten
-more_verbs | ring_bell | V | ring | ringe på | klingeln
+more_verbs | ring_bell | V | ring | ringe på | klingeln | ring bell (text only)
 more_verbs | rip | V | rip | rive | reißen
-more_verbs | rock_baby | V | rock | vugge | wiegen | rock
+more_verbs | rock_baby | V | rock | vugge | wiegen | rock baby (text only)
 more_verbs | rub | V | rub | gnide | reiben | rub
 more_verbs | run_away | V | run away | løbe væk | weglaufen
 more_verbs | save | V | save | redde | retten
@@ -258,23 +258,23 @@ more_verbs | sew_verb | V | sew | sy | nähen
 more_verbs | shine_verb | V | polish | pudse | polieren
 more_verbs | shop_online | V | order online | bestille på nettet | online bestellen | online shopping
 more_verbs | shut | V | slam | smække | zuknallen
-more_verbs | sink_verb | V | sink | synke ned | sinken
+more_verbs | sink_verb | V | sink | synke ned | sinken | sink verb (text only)
 more_verbs | sit_up | V | sit up | sætte sig op | sich aufsetzen
 more_verbs | slide_verb | V | slide down | rutsje ned | runterrutschen | slide
 more_verbs | smash | V | smash | smadre | zerschlagen
 more_verbs | spray | V | spray | sprøjte | sprühen
 more_verbs | stamp | V | stamp | stemple | stempeln
 more_verbs | steal | V | steal | stjæle | stehlen
-more_verbs | stick_verb | V | stick | klæbe | kleben | stick
+more_verbs | stick_verb | V | stick | klæbe | kleben | stick verb (text only)
 more_verbs | stop_verb | V | stop doing | holde op | aufhören
 more_verbs | suck | V | suck | sutte | lutschen
 more_verbs | surprise_verb | V | surprise | overraske | überraschen
 more_verbs | swap | V | swap | bytte | tauschen
 more_verbs | sweep | V | sweep | feje | fegen
 more_verbs | swing_verb | V | swing high | gynge højt | hoch schaukeln | swing
-more_verbs | tap | V | tap | prikke | antippen
+more_verbs | tap | V | tap | prikke | antippen | tap (text only)
 more_verbs | teach | V | teach | undervise | unterrichten
-more_verbs | tie_verb | V | tie | binde | binden
+more_verbs | tie_verb | V | tie | binde | binden | tie verb (text only)
 more_verbs | travel_verb | V | go on a trip | tage på tur | einen Ausflug machen | excursion
 more_verbs | trip_over | V | trip | snuble | stolpern | stumble
 more_verbs | wait_for | V | wait for | vente på | warten auf

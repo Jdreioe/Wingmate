@@ -16,7 +16,7 @@ size_shape | heavy | D | heavy | tung | schwer | heavy
 size_shape | light_weight | D | light | let | leicht | light weight
 size_shape | round | D | round | rund | rund
 size_shape | square_shape | D | square | firkantet | eckig | square
-size_shape | flat | D | flat | flad | flach
+size_shape | flat | D | flat | flad | flach | flat (text only)
 size_shape | pointy | D | pointy | spids | spitz
 size_shape | straight | D | straight | lige | gerade
 size_shape | curly | D | curly | krøllet | lockig
@@ -63,7 +63,7 @@ senses | hear | V | hear | høre | hören
 senses | smell | V | smell | lugte | riechen
 senses | taste_sense | V | taste | smage på | schmecken | taste
 senses | touch_sense | V | feel | mærke | fühlen | touch
-senses | blind | D | blind | blind | blind
+senses | blind | D | blind | blind | blind | blind (text only)
 senses | deaf | D | deaf | døv | gehörlos
 opinion | good
 opinion | bad

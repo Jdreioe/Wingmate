@@ -36,7 +36,7 @@ clothing | too_big | D | too big | for stor | zu groß | big
 clothing | too_small | D | too small | for lille | zu klein | small
 clothing | inside_out | D | inside out | på vrangen | auf links | reverse
 clothing | wear | V | wear | have på | tragen
-clothing | zip_up | V | zip up | lyne op | zumachen | close zipper
+clothing | zip_up | V | zip up | lyne | zumachen | close zipper
 clothing | button_up | V | button up | knappe | zuknöpfen
 clothing | change_clothes | V | change clothes | skifte tøj | umziehen | change clothes
 accessories | hat

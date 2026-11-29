@@ -94,7 +94,7 @@ meals | roast_pork | N | roast pork | flæskesteg | Schweinebraten
 meals | fish_sticks | N | fish sticks | fiskepinde | Fischstäbchen | fish fingers
 meals | chicken_nuggets | N | chicken nuggets | kyllingenuggets | Chicken Nuggets
 meals | salad_bowl | N | salad bowl | salatskål | Salatschüssel
-meals | wrap | N | wrap | wrap | Wrap
+meals | wrap | N | wrap | wrap | Wrap | wrap (text only)
 meals | toast_sandwich | N | toasted sandwich | toast | Toast | toast
 meals | open_sandwich | N | open sandwich | smørrebrød | belegtes Brot
 meals | quiche | N | quiche | tærte | Quiche | pie
@@ -148,7 +148,7 @@ snacks | pie | N | fruit pie | frugttærte | Obstkuchen | pie
 snacks | pudding | N | pudding | budding | Pudding
 snacks | jelly | N | jello | gele | Wackelpudding | jelly
 snacks | lollipop | N | lollipop | slikkepind | Lutscher
-snacks | gummy_bears | N | gummy bears | vingummi | Gummibärchen | gummy
+snacks | gummy_bears | N | gummy bears | vingummi | Gummibärchen | gummy bears (text only)
 snacks | licorice | N | licorice | lakrids | Lakritz | liquorice
 snacks | gum | N | chewing gum | tyggegummi | Kaugummi
 snacks | marshmallow | N | marshmallows | skumfiduser | Marshmallows | marshmallow
@@ -258,7 +258,7 @@ cooking | im_full | S | I'm full | jeg er mæt | ich bin satt | full
 cooking | delicious_meal | S | that was delicious | det smagte godt | das war lecker | delicious
 cooking | eat_up | V | finish eating | spise op | aufessen | eat
 cooking | chew | V | chew | tygge | kauen
-cooking | swallow | V | swallow | synke | schlucken
+cooking | swallow | V | swallow | synke | schlucken | swallow (text only)
 cooking | bite | V | bite | bide | beißen
 more_food | french_toast | N | French toast | arme riddere | Armer Ritter
 more_food | apple_pie | N | apple pie | æblekage | Apfelkuchen

@@ -36,7 +36,7 @@ position | everywhere | D | everywhere | overalt | überall
 position | somewhere | D | somewhere | et sted | irgendwo
 position | nowhere | D | nowhere | ingen steder | nirgends
 position | away | D | away | væk | weg
-position | back_direction | D | back | tilbage | zurück
+position | back_direction | D | back | tilbage | zurück | back direction (text only)
 position | forward | D | forward | frem | vorwärts
 position | upside_down | D | upside down | på hovedet | verkehrt herum
 connecting | and
@@ -48,7 +48,7 @@ connecting | so | O | so | så | also | so
 connecting | then_next | O | and then | og så | und dann | then
 connecting | when_conj | O | when | når | wenn (Zeit) | when
 connecting | than | O | than | end | als
-connecting | like_as | O | like | som | wie | like
+connecting | like_as | O | like | som | wie | like as (text only)
 connecting | also | D | also | også | auch
 connecting | too_also | D | too | for | zu | too
 connecting | very | D | very | meget | sehr

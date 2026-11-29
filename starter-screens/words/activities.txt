@@ -104,7 +104,7 @@ games_toys | play_together | V | play together | lege sammen | zusammen spielen 
 games_toys | build_tower | V | build a tower | bygge et tårn | einen Turm bauen | tower
 games_toys | shuffle_cards | V | deal cards | give kort | Karten geben | deal cards
 games_toys | roll_dice | V | roll the dice | slå med terningen | würfeln | roll dice
-games_toys | your_go | S | your go | din tur | du bist am Zug | turn
+games_toys | your_go | S | your go | din tur | du bist am Zug | your turn
 games_toys | i_won | S | I won | jeg vandt | ich habe gewonnen | winner
 games_toys | play_again | S | let's play again | lad os spille igen | nochmal spielen | play again
 music | music

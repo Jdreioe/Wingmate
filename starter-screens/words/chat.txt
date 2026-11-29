@@ -105,7 +105,7 @@ repair | almost | S | almost | næsten | fast | almost
 repair | close_guess | S | you're close | du er tæt på | du bist nah dran | near
 repair | spell_it | S | I'll spell it | jeg staver det | ich buchstabiere es | spell
 repair | its_a_person | S | it's a person | det er en person | es ist eine Person | person
-repair | its_a_place | S | it's a place | det er et sted | es ist ein Ort | place
+repair | its_a_place | S | it's a place | det er et sted | es ist ein Ort | places
 repair | its_a_thing | S | it's a thing | det er en ting | es ist ein Ding | object
 repair | i_dont_remember | S | I don't remember | det kan jeg ikke huske | ich weiß es nicht mehr | forget
 repair | never_mind | S | never mind | glem det | egal | forget
