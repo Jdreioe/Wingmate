@@ -1,0 +1,218 @@
+# subtopic | key | type | English | Danish | German [| ARASAAC keyword]
+furniture | bed
+furniture | chair
+furniture | table
+furniture | sofa
+furniture | armchair | N | armchair | lænestol | Sessel
+furniture | desk | N | desk | skrivebord | Schreibtisch
+furniture | shelf | N | shelf | hylde | Regal
+furniture | bookcase | N | bookcase | reol | Bücherregal | bookshelf
+furniture | wardrobe | N | closet | klædeskab | Kleiderschrank | wardrobe
+furniture | dresser | N | dresser | kommode | Kommode | chest of drawers
+furniture | drawer | N | drawer | skuffe | Schublade
+furniture | cupboard | N | cupboard | skab | Schrank
+furniture | stool | N | stool | taburet | Hocker
+furniture | bench | N | bench | bænk | Bank | bench seat
+furniture | high_chair | N | high chair | høj stol | Hochstuhl
+furniture | crib | N | crib | tremmeseng | Gitterbett | cot
+furniture | bunk_bed | N | bunk bed | køjeseng | Etagenbett
+furniture | mattress | N | mattress | madras | Matratze
+furniture | duvet | N | duvet | dyne | Bettdecke | quilt
+furniture | sheet | N | sheet | lagen | Betttuch | bed sheet
+furniture | rug | N | rug | gulvtæppe | Teppich | carpet
+furniture | curtains | N | curtains | gardiner | Vorhänge | curtain
+furniture | lamp | N | lamp | lampe | Lampe
+furniture | ceiling | N | ceiling | loft | Zimmerdecke | ceiling
+furniture | floor | N | floor | gulv | Boden
+furniture | wall | N | wall | væg | Wand
+furniture | picture | N | picture | billede | Bild | painting
+furniture | clock | N | clock | vægur | Uhr | wall clock
+furniture | plant | N | plant | plante | Pflanze | pot plant
+furniture | radiator | N | radiator | radiator | Heizung
+furniture | fireplace | N | fireplace | pejs | Kamin
+household | towel
+household | key
+household | blanket
+household | pillow
+household | trash | N | trash | skrald | Müll | rubbish
+household | trash_can | N | trash can | skraldespand | Mülleimer | bin
+household | broom | N | broom | kost | Besen
+household | vacuum | N | vacuum cleaner | støvsuger | Staubsauger
+household | mop | N | mop | moppe | Wischmopp
+household | bucket | N | bucket | spand | Eimer
+household | sponge | N | sponge | svamp | Schwamm
+household | cloth | N | cloth | klud | Lappen | dishcloth
+household | washing_machine | N | washing machine | vaskemaskine | Waschmaschine
+household | dryer | N | dryer | tørretumbler | Trockner | tumble dryer
+household | iron | N | iron | strygejern | Bügeleisen
+household | laundry | N | laundry | vasketøj | Wäsche
+household | clothes_peg | N | clothespin | tøjklemme | Wäscheklammer | clothes peg
+household | hanger | N | hanger | bøjle | Kleiderbügel | coat hanger
+household | box | N | box | kasse | Kiste | box
+household | bag_plastic | N | plastic bag | pose | Tüte | plastic bag
+household | candle | N | candle | stearinlys | Kerze
+household | matches | N | matches | tændstikker | Streichhölzer | match
+household | battery | N | battery | batteri | Batterie
+household | light_switch | N | light switch | kontakt | Lichtschalter | switch
+household | socket | N | outlet | stikkontakt | Steckdose | plug socket
+household | doorbell | N | doorbell | dørklokke | Türklingel
+household | letter | N | letter | brev | Brief
+household | package | N | package | pakke | Paket | parcel
+household | newspaper | N | newspaper | avis | Zeitung
+household | money_jar | N | piggy bank | sparegris | Sparschwein
+household | gift | N | present | gave | Geschenk | gift
+household | toy_box | N | toy box | legetøjskasse | Spielzeugkiste
+household | do_laundry | V | do laundry | vaske tøj | Wäsche waschen | wash clothes
+household | vacuum_verb | V | vacuum | støvsuge | staubsaugen
+household | tidy_up | V | tidy up | rydde op | aufräumen
+household | make_bed | V | make the bed | rede seng | Bett machen | make the bed
+household | take_out_trash | V | take out the trash | gå ud med skrald | Müll rausbringen | take out the rubbish
+household | water_plants | V | water the plants | vande blomster | Blumen gießen | water plants
+household | lock_door | V | lock | låse | abschließen
+household | unlock | V | unlock | låse op | aufschließen
+tech | phone
+tech | tablet
+tech | computer
+tech | tv
+tech | headphones
+tech | laptop | N | laptop | bærbar | Laptop
+tech | charger | N | charger | oplader | Ladegerät
+tech | cable | N | cable | ledning | Kabel
+tech | remote | N | remote | fjernbetjening | Fernbedienung | remote control
+tech | camera | N | camera | kamera | Kamera
+tech | speaker | N | speaker | højttaler | Lautsprecher
+tech | game_console | N | game console | spillekonsol | Spielkonsole | video game console
+tech | controller | N | controller | controller | Controller | gamepad
+tech | mouse_computer | N | computer mouse | computermus | Computermaus | computer mouse
+tech | keyboard_computer | N | computer keyboard | computertastatur | Computertastatur | keyboard
+tech | screen | N | screen | skærm | Bildschirm
+tech | printer | N | printer | printer | Drucker
+tech | internet | N | internet | internet | Internet
+tech | wifi | N | Wi-Fi | wifi | WLAN | wifi
+tech | password | N | password | kode | Passwort
+tech | app | N | app | app | App
+tech | game_app | N | game | spil | Spiel | video game
+tech | email | N | email | mail | E-Mail
+tech | message_text | N | text message | sms | Nachricht | message
+tech | photo | N | photo | foto | Foto | photograph
+tech | video_call | N | video call | videoopkald | Videoanruf
+tech | my_talker | N | my talker | min talemaskine | mein Talker | communication device
+tech | volume | N | volume | lydstyrke | Lautstärke
+tech | louder | D | louder | højere | lauter
+tech | quieter | D | quieter | lavere | leiser
+tech | battery_low | D | battery low | batteriet er næsten tomt | Akku fast leer | low battery
+tech | broken_device | D | not working | virker ikke | geht nicht | broken
+tech | call | V | call | ringe | anrufen | phone call
+tech | charge | V | charge | lade op | aufladen
+tech | type | V | type | skrive på tastatur | tippen | type on keyboard
+tech | take_photo | V | take a photo | tage et billede | fotografieren | take photo
+tech | search | V | search | søge | suchen
+tech | download | V | download | downloade | herunterladen
+tech | robot | N | robot | robot | Roboter
+tools | hammer | N | hammer | hammer | Hammer
+tools | screwdriver | N | screwdriver | skruetrækker | Schraubenzieher
+tools | screw | N | screw | skrue | Schraube
+tools | nail | N | nail | søm | Nagel | nail tool
+tools | saw | N | saw | sav | Säge
+tools | drill | N | drill | boremaskine | Bohrmaschine
+tools | wrench | N | wrench | skruenøgle | Schraubenschlüssel | spanner
+tools | tape_measure | N | tape measure | målebånd | Maßband
+tools | ladder | N | ladder | stige | Leiter
+tools | shovel | N | shovel | skovl | Schaufel
+tools | rake | N | rake | rive | Rechen
+tools | watering_can | N | watering can | vandkande | Gießkanne
+tools | wheelbarrow | N | wheelbarrow | trillebør | Schubkarre
+tools | hose | N | hose | haveslange | Gartenschlauch | garden hose
+tools | flashlight | N | flashlight | lommelygte | Taschenlampe | torch
+tools | rope | N | rope | reb | Seil
+tools | tape_tool | N | tape | tape | Klebeband | adhesive tape
+tools | toolbox | N | toolbox | værktøjskasse | Werkzeugkasten
+tools | fix | V | fix | reparere | reparieren | repair
+tools | build | V | build | bygge | bauen
+tools | dig | V | dig | grave | graben
+tools | paint_wall | V | paint | male væggen | streichen | paint a wall
+kitchen_things | cup
+kitchen_things | glass
+kitchen_things | plate
+kitchen_things | spoon
+kitchen_things | fork
+kitchen_things | knife
+kitchen_things | bottle
+kitchen_things | straw
+kitchen_things | bowl | N | bowl | skål | Schüssel
+kitchen_things | mug | N | mug | krus | Becher | mug (text only)
+kitchen_things | napkin | N | napkin | serviet | Serviette
+kitchen_things | teaspoon | N | teaspoon | teske | Teelöffel
+kitchen_things | pot | N | pot | gryde | Topf
+kitchen_things | pan | N | pan | pande | Pfanne | frying pan
+kitchen_things | lid | N | lid | låg | Deckel
+kitchen_things | oven | N | oven | ovn | Backofen
+kitchen_things | stove | N | stove | komfur | Herd | cooker
+kitchen_things | microwave | N | microwave | mikroovn | Mikrowelle
+kitchen_things | fridge | N | fridge | køleskab | Kühlschrank | refrigerator
+kitchen_things | freezer | N | freezer | fryser | Gefrierschrank
+kitchen_things | dishwasher | N | dishwasher | opvaskemaskine | Spülmaschine
+kitchen_things | sink | N | sink | vask | Spüle
+kitchen_things | faucet | N | faucet | vandhane | Wasserhahn | tap
+kitchen_things | kettle | N | kettle | elkedel | Wasserkocher
+kitchen_things | toaster | N | toaster | brødrister | Toaster
+kitchen_things | blender | N | blender | blender | Mixer
+kitchen_things | cutting_board | N | cutting board | skærebræt | Schneidebrett | chopping board
+kitchen_things | ladle | N | ladle | grydeske | Schöpflöffel
+kitchen_things | whisk | N | whisk | piskeris | Schneebesen
+kitchen_things | lunchbox | N | lunch box | madkasse | Brotdose | lunchbox
+kitchen_things | water_bottle | N | water bottle | drikkedunk | Trinkflasche
+kitchen_things | sippy_cup | N | sippy cup | tudkop | Schnabeltasse
+kitchen_things | tray | N | tray | bakke | Tablett
+kitchen_things | tablecloth | N | tablecloth | dug | Tischdecke
+kitchen_things | aluminum_foil | N | foil | sølvpapir | Alufolie | aluminium foil
+personal | my_bag | N | my bag | min taske | meine Tasche | bag
+personal | my_phone | N | my phone | min telefon | mein Handy | mobile phone
+personal | my_tablet | N | my tablet | min tablet | mein Tablet | tablet
+personal | my_glasses | N | my glasses | mine briller | meine Brille | glasses
+personal | my_wheelchair | N | my wheelchair | min kørestol | mein Rollstuhl | wheelchair
+personal | my_blanket | N | my blanket | mit tæppe | meine Decke | blanket
+personal | my_teddy | N | my teddy | min bamse | mein Teddy | teddy bear
+personal | my_pillow | N | my pillow | min pude | mein Kissen | pillow
+personal | my_cup | N | my cup | min kop | meine Tasse | cup
+personal | my_bottle | N | my water bottle | min drikkedunk | meine Trinkflasche | water bottle
+personal | my_coat | N | my coat | min jakke | meine Jacke | jacket
+personal | my_shoes | N | my shoes | mine sko | meine Schuhe | shoes
+personal | my_book | N | my book | min bog | mein Buch | book
+personal | my_toy | N | my toy | mit legetøj | mein Spielzeug | toy
+personal | my_music | N | my music | min musik | meine Musik | music
+personal | my_headphones | N | my headphones | mine høretelefoner | meine Kopfhörer | headphones
+personal | my_medicine | N | my medicine | min medicin | meine Medizin | medicine
+personal | my_keys | N | my keys | mine nøgler | meine Schlüssel | key
+personal | my_wallet | N | my wallet | min pung | mein Portemonnaie | wallet
+personal | my_photo | N | my photos | mine billeder | meine Fotos | photo album
+personal | my_diary | N | my diary | min dagbog | mein Tagebuch | diary
+personal | my_room_things | N | my things | mine ting | meine Sachen | belongings
+personal | my_chair | N | my chair | min stol | mein Stuhl | chair
+personal | my_bed | N | my bed | min seng | mein Bett | bed
+personal | my_hearing_aid | N | my hearing aid | mit høreapparat | mein Hörgerät | hearing aid
+personal | my_splints | N | my splints | mine skinner | meine Schienen | splint
+personal | my_walker | N | my walker | min rollator | mein Rollator | walker
+personal | my_charger | N | my charger | min oplader | mein Ladegerät | charger
+personal | lost_it | S | I lost it | jeg har mistet den | ich habe es verloren | lost
+personal | where_is_my | Q | where is my...? | hvor er min...? | wo ist mein...? | where
+household | doormat | N | doormat | dørmåtte | Fußmatte
+household | coat_hook | N | coat hook | knage | Garderobenhaken
+household | dustpan | N | dustpan | fejeblad | Kehrschaufel
+household | ironing_board | N | ironing board | strygebræt | Bügelbrett
+household | laundry_basket | N | laundry basket | vasketøjskurv | Wäschekorb
+household | clothesline | N | clothesline | tørresnor | Wäscheleine
+household | vase | N | vase | vase | Vase
+household | frame | N | photo frame | billedramme | Bilderrahmen | picture frame
+household | alarm_clock | N | alarm clock | vækkeur | Wecker
+household | smoke_alarm | N | smoke alarm | røgalarm | Rauchmelder
+household | fan | N | fan | ventilator | Ventilator
+household | heater | N | heater | varmeblæser | Heizlüfter
+household | blinds | N | blinds | persienner | Jalousie
+household | night_light | N | night light | natlampe | Nachtlicht
+household | baby_monitor | N | baby monitor | babyalarm | Babyfon
+household | first_aid_kit | N | first aid kit | førstehjælpskasse | Verbandskasten
+household | tape_roll | N | sticky tape | klisterbånd | Tesafilm | adhesive tape
+household | string | N | string | snor | Schnur | string
+household | safety_pin | N | safety pin | sikkerhedsnål | Sicherheitsnadel
+household | needle | N | needle | nål | Nadel

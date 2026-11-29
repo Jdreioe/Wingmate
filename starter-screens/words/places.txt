@@ -1,0 +1,214 @@
+# subtopic | key | type | English | Danish | German [| ARASAAC keyword]
+rooms | home
+rooms | kitchen
+rooms | bathroom
+rooms | bedroom
+rooms | living_room
+rooms | toilet
+rooms | garden
+rooms | hallway | N | hallway | gang | Flur | corridor
+rooms | dining_room | N | dining room | spisestue | Esszimmer
+rooms | basement | N | basement | kælder | Keller
+rooms | attic | N | attic | loft | Dachboden
+rooms | stairs | N | stairs | trappe | Treppe
+rooms | elevator | N | elevator | elevator | Aufzug | lift
+rooms | balcony | N | balcony | altan | Balkon
+rooms | garage | N | garage | garage | Garage
+rooms | laundry_room | N | laundry room | vaskerum | Waschküche
+rooms | office_room | N | office | kontor | Büro
+rooms | my_room | N | my room | mit værelse | mein Zimmer | bedroom
+rooms | apartment | N | apartment | lejlighed | Wohnung | flat
+rooms | house | N | house | hus | Haus
+rooms | terrace | N | patio | terrasse | Terrasse
+rooms | front_door | N | front door | hoveddør | Haustür
+rooms | yard | N | yard | gårdhave | Hof | courtyard
+rooms | upstairs | D | upstairs | ovenpå | oben
+rooms | downstairs | D | downstairs | nedenunder | unten
+rooms | inside | D | inside | indenfor | drinnen
+town | school
+town | kindergarten
+town | hospital
+town | library
+town | restaurant
+town | cinema
+town | work
+town | park
+town | playground
+town | swimming_pool
+town | church | N | church | kirke | Kirche
+town | street | N | street | gade | Straße
+town | road | N | road | vej | Weg
+town | crossing | N | crosswalk | fodgængerovergang | Zebrastreifen | pedestrian crossing
+town | traffic_light | N | traffic light | trafiklys | Ampel
+town | sidewalk | N | sidewalk | fortov | Gehweg | pavement
+town | town_square | N | square | torv | Platz | square
+town | city | N | city | by | Stadt
+town | village | N | village | landsby | Dorf
+town | museum | N | museum | museum | Museum
+town | theater | N | theater | teater | Theater | theatre
+town | sports_hall | N | sports hall | idrætshal | Sporthalle
+town | stadium | N | stadium | stadion | Stadion
+town | cafe | N | café | café | Café | coffee shop
+town | post_office | N | post office | posthus | Post
+town | bank | N | bank | bank | Bank | bank building
+town | police_station | N | police station | politistation | Polizeiwache
+town | fire_station | N | fire station | brandstation | Feuerwache
+town | doctors_office | N | doctor's office | lægehus | Arztpraxis | health centre
+town | dentist_office | N | dentist's office | tandklinik | Zahnarztpraxis | dentist
+town | nursing_home | N | care home | plejehjem | Pflegeheim | nursing home
+town | day_center | N | day center | dagcenter | Tagesstätte | day centre
+town | gym_place | N | gym | fitnesscenter | Fitnessstudio | gym
+town | train_station | N | train station | togstation | Bahnhof
+town | bus_stop | N | bus stop | busstoppested | Bushaltestelle
+town | airport | N | airport | lufthavn | Flughafen
+town | harbor | N | harbor | havn | Hafen | port
+town | parking_lot | N | parking lot | parkeringsplads | Parkplatz | car park
+town | hotel | N | hotel | hotel | Hotel
+town | church_yard | N | cemetery | kirkegård | Friedhof
+town | amusement_park | N | amusement park | forlystelsespark | Freizeitpark | amusement park
+town | town_hall | N | town hall | rådhus | Rathaus
+town | friends_house | N | friend's house | hjemme hos en ven | bei Freunden | friend house
+town | grandmas_house | N | grandma's house | hos bedstemor | bei Oma | grandmother house
+shops | shop
+shops | supermarket
+shops | bakery | N | bakery | bageri | Bäckerei
+shops | butchers | N | butcher's | slagter | Metzgerei | butcher shop
+shops | toy_store | N | toy store | legetøjsbutik | Spielwarenladen | toy shop
+shops | bookstore | N | bookstore | boghandel | Buchhandlung | bookshop
+shops | clothes_shop | N | clothes store | tøjbutik | Kleidungsgeschäft | clothes shop
+shops | shoe_store | N | shoe store | skobutik | Schuhgeschäft | shoe shop
+shops | mall | N | mall | indkøbscenter | Einkaufszentrum | shopping centre
+shops | market | N | market | marked | Markt
+shops | kiosk | N | kiosk | kiosk | Kiosk
+shops | gas_station | N | gas station | tankstation | Tankstelle | petrol station
+shops | hairdressers | N | hair salon | frisørsalon | Friseursalon | hairdresser
+shops | flower_shop | N | flower shop | blomsterbutik | Blumenladen | florist
+shops | pet_shop | N | pet shop | dyrehandel | Zoohandlung
+shops | electronics_store | N | electronics store | elektronikbutik | Elektronikgeschäft | electronics shop
+shops | hardware_store | N | hardware store | byggemarked | Baumarkt | hardware store
+shops | shopping_cart | N | shopping cart | indkøbsvogn | Einkaufswagen | trolley
+shops | basket | N | basket | indkøbskurv | Einkaufskorb | shopping basket
+shops | shopping_list | N | shopping list | indkøbsliste | Einkaufsliste
+shops | checkout | N | checkout | kasse | Kasse
+shops | receipt | N | receipt | kvittering | Kassenbon
+shops | go_shopping | V | go shopping | handle | einkaufen | go shopping
+shops | pay | V | pay | betale | bezahlen
+shops | open_shop | D | open | åben | geöffnet | open shop
+shops | closed_shop | D | closed | lukket | geschlossen | closed shop
+nature_places | beach
+nature_places | forest
+nature_places | outside
+nature_places | sea_place | N | sea | hav | Meer | sea
+nature_places | lake | N | lake | sø | See
+nature_places | river | N | river | å | Fluss
+nature_places | mountain | N | mountain | bjerg | Berg
+nature_places | hill | N | hill | bakke | Hügel
+nature_places | field | N | field | mark | Feld
+nature_places | meadow | N | meadow | eng | Wiese
+nature_places | island | N | island | ø | Insel
+nature_places | desert | N | desert | ørken | Wüste
+nature_places | cave | N | cave | hule | Höhle
+nature_places | campsite | N | campsite | campingplads | Campingplatz
+nature_places | tent | N | tent | telt | Zelt
+nature_places | cabin | N | cabin | sommerhus | Ferienhaus | holiday cottage
+nature_places | farm_place | N | farm | bondegård | Bauernhof | farm
+nature_places | allotment | N | allotment | kolonihave | Schrebergarten | allotment garden
+nature_places | path | N | path | sti | Pfad
+nature_places | bridge | N | bridge | bro | Brücke
+nature_places | sandbox | N | sandbox | sandkasse | Sandkasten
+nature_places | swimming_lake | N | swimming place | badested | Badestelle | bathe
+transport | car
+transport | bus
+transport | train
+transport | wheelchair
+transport | bicycle | N | bike | cykel | Fahrrad | bicycle
+transport | tricycle | N | tricycle | trehjulet cykel | Dreirad
+transport | scooter | N | scooter | løbehjul | Roller | scooter
+transport | motorcycle | N | motorcycle | motorcykel | Motorrad
+transport | taxi | N | taxi | taxa | Taxi
+transport | truck | N | truck | lastbil | Lastwagen | lorry
+transport | van | N | van | varevogn | Transporter
+transport | ambulance_vehicle | N | ambulance | ambulance | Rettungswagen | ambulance
+transport | fire_truck | N | fire truck | brandbil | Feuerwehrauto | fire engine
+transport | police_car | N | police car | politibil | Polizeiauto
+transport | plane | N | plane | fly | Flugzeug | airplane
+transport | helicopter | N | helicopter | helikopter | Hubschrauber
+transport | boat | N | boat | båd | Boot
+transport | ship | N | ship | skib | Schiff
+transport | ferry | N | ferry | færge | Fähre
+transport | subway | N | subway | metro | U-Bahn | underground
+transport | tram | N | tram | sporvogn | Straßenbahn
+transport | rocket | N | rocket | raket | Rakete
+transport | stroller | N | stroller | barnevogn | Kinderwagen | pram
+transport | special_bus | N | accessible bus | handicapbus | Fahrdienst | adapted bus
+transport | ticket | N | ticket | billet | Fahrkarte
+transport | seatbelt | N | seatbelt | sele | Sicherheitsgurt | seat belt
+transport | drive | V | drive | køre | fahren
+transport | ride | V | ride | køre med | mitfahren | travel by car
+transport | get_in | V | get in | stige ind | einsteigen
+transport | get_out | V | get out | stige ud | aussteigen
+transport | travel | V | travel | rejse | reisen
+transport | trip | N | trip | tur | Ausflug | excursion
+transport | holiday_travel | N | vacation trip | ferierejse | Urlaubsreise | travel
+transport | suitcase | N | suitcase | kuffert | Koffer
+transport | map | N | map | landkort | Landkarte | map
+transport | far | D | far | langt | weit | far
+transport | near | D | near | tæt på | nah
+countries | denmark | N | Denmark | Danmark | Dänemark
+countries | germany | N | Germany | Tyskland | Deutschland
+countries | sweden | N | Sweden | Sverige | Schweden
+countries | norway | N | Norway | Norge | Norwegen
+countries | england | N | England | England | England
+countries | usa | N | United States | USA | USA | united states
+countries | spain | N | Spain | Spanien | Spanien
+countries | france | N | France | Frankrig | Frankreich
+countries | italy | N | Italy | Italien | Italien
+countries | greece | N | Greece | Grækenland | Griechenland
+countries | turkey_country | N | Turkey | Tyrkiet | Türkei | turkey country
+countries | poland | N | Poland | Polen | Polen
+countries | netherlands | N | Netherlands | Holland | Niederlande
+countries | austria | N | Austria | Østrig | Österreich
+countries | switzerland | N | Switzerland | Schweiz | Schweiz
+countries | greenland | N | Greenland | Grønland | Grönland
+countries | faroe_islands | N | Faroe Islands | Færøerne | Färöer | faroe islands
+countries | finland | N | Finland | Finland | Finnland
+countries | iceland | N | Iceland | Island | Island
+countries | europe | N | Europe | Europa | Europa
+countries | world | N | world | verden | Welt
+countries | abroad | D | abroad | i udlandet | im Ausland
+countries | country | N | country | land | Land
+countries | flag | N | flag | flag | Flagge
+countries | language | N | language | sprog | Sprache
+countries | danish | N | Danish | dansk | Dänisch | denmark
+countries | english_lang | N | English | engelsk | Englisch | england
+countries | german_lang | N | German | tysk | Deutsch | germany
+buildings | building | N | building | bygning | Gebäude
+buildings | tower | N | tower | tårn | Turm
+buildings | castle | N | castle | slot | Schloss
+buildings | palace | N | palace | palads | Palast
+buildings | factory | N | factory | fabrik | Fabrik
+buildings | office_building | N | office building | kontorbygning | Bürogebäude
+buildings | skyscraper | N | skyscraper | skyskraber | Wolkenkratzer
+buildings | lighthouse | N | lighthouse | fyrtårn | Leuchtturm
+buildings | windmill | N | windmill | vindmølle | Windmühle
+buildings | mosque | N | mosque | moské | Moschee
+buildings | synagogue | N | synagogue | synagoge | Synagoge
+buildings | temple | N | temple | tempel | Tempel
+buildings | prison | N | prison | fængsel | Gefängnis
+buildings | university | N | university | universitet | Universität
+buildings | high_school | N | high school | gymnasium | Gymnasium | secondary school
+buildings | nursery | N | nursery | vuggestue | Krippe | nursery school
+buildings | youth_club | N | youth club | ungdomsklub | Jugendclub
+buildings | community_center | N | community center | medborgerhus | Gemeindezentrum | community centre
+buildings | swimming_hall | N | indoor pool | svømmehal | Hallenbad | indoor swimming pool
+buildings | ice_rink | N | ice rink | skøjtehal | Eisbahn
+buildings | bowling | N | bowling alley | bowlinghal | Bowlingbahn | bowling
+buildings | arcade | N | play center | legeland | Indoorspielplatz | soft play
+buildings | aquarium_place | N | aquarium | akvarium | Aquarium | aquarium
+buildings | planetarium | N | planetarium | planetarium | Planetarium
+buildings | gallery | N | art gallery | kunstmuseum | Kunstmuseum
+buildings | recycling_center | N | recycling center | genbrugsplads | Wertstoffhof | recycling
+buildings | car_wash | N | car wash | vaskehal | Waschanlage
+buildings | laundromat | N | laundromat | møntvask | Waschsalon
+buildings | barbershop | N | barbershop | barber | Barbier | barber
+buildings | embassy | N | embassy | ambassade | Botschaft

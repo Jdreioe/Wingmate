@@ -1,0 +1,151 @@
+# subtopic | key | type | English | Danish | German [| ARASAAC keyword]
+greetings | hi
+greetings | bye
+greetings | good_morning
+greetings | good_night
+greetings | see_you
+greetings | how_are_you
+greetings | im_fine
+greetings | hello_formal | S | hello | goddag | guten Tag | hello
+greetings | good_evening | S | good evening | god aften | guten Abend
+greetings | welcome | S | welcome | velkommen | willkommen
+greetings | nice_to_meet | S | nice to meet you | rart at møde dig | schön, dich kennenzulernen | meet
+greetings | see_you_tomorrow | S | see you tomorrow | vi ses i morgen | bis morgen | tomorrow
+greetings | have_nice_day | S | have a nice day | hav en god dag | einen schönen Tag noch | good day
+greetings | sleep_well | S | sleep well | sov godt | schlaf gut | sleep
+greetings | happy_birthday | S | happy birthday | tillykke med fødselsdagen | alles Gute zum Geburtstag | happy birthday
+greetings | congratulations | S | congratulations | tillykke | herzlichen Glückwunsch | congratulate
+greetings | merry_christmas | S | merry Christmas | glædelig jul | frohe Weihnachten | christmas
+greetings | happy_new_year | S | happy new year | godt nytår | frohes neues Jahr | new year
+greetings | im_not_fine | S | not so good | ikke så godt | nicht so gut | sad
+greetings | and_you | Q | and you? | hvad med dig? | und dir? | you
+greetings | whats_up | Q | what's up? | hvad så? | was gibt's? | what
+greetings | long_time | S | long time no see | det er længe siden | lange nicht gesehen | meet
+greetings | miss_you | S | I missed you | jeg har savnet dig | ich habe dich vermisst | miss
+manners | please
+manners | thank_you
+manners | sorry
+manners | thanks_a_lot | S | thanks a lot | tusind tak | vielen Dank | thank you
+manners | youre_welcome | S | you're welcome | selv tak | gern geschehen | welcome
+manners | excuse_me | S | excuse me | undskyld mig | Entschuldigen Sie bitte | excuse me
+manners | no_thank_you | S | no, thank you | nej tak | nein, danke | no thanks
+manners | yes_please | S | yes, please | ja tak | ja, bitte | yes please
+manners | may_i | Q | may I? | må jeg? | darf ich? | permission
+manners | can_you_help | Q | can you help me? | kan du hjælpe mig? | kannst du mir helfen? | help
+manners | thanks_for_food | S | thank you for the food | tak for mad | danke für das Essen | thank you
+manners | bless_you | S | bless you | prosit | Gesundheit | sneeze
+manners | no_problem | S | no problem | det er ok | kein Problem | ok
+manners | my_fault | S | it was my fault | det var min skyld | das war meine Schuld | fault
+manners | its_okay | S | it's okay | det gør ikke noget | macht nichts | ok
+manners | after_you | S | after you | efter dig | nach dir | after
+manners | here_you_go | S | here you go | værsgo | bitte schön | give
+opinions | like_it
+opinions | dont_like_it
+opinions | love_you
+opinions | i_think | S | I think so | det tror jeg | ich glaube schon | think
+opinions | i_agree | S | I agree | jeg er enig | da stimme ich zu | agree
+opinions | i_disagree | S | I don't agree | jeg er uenig | da bin ich anderer Meinung | disagree
+opinions | thats_great | S | that's great | det er fantastisk | das ist toll | great
+opinions | thats_funny | S | that's funny | det er sjovt | das ist lustig | funny
+opinions | thats_sad | S | that's sad | det er trist | das ist traurig | sad
+opinions | thats_not_fair | S | that's not fair | det er ikke fair | das ist unfair | unfair
+opinions | i_want_that | S | I want that | det vil jeg have | das will ich | want
+opinions | i_dont_want | S | I don't want to | det vil jeg ikke | das will ich nicht | not want
+opinions | i_like_you | S | I like you | jeg kan lide dig | ich mag dich | like
+opinions | good_idea | S | good idea | god idé | gute Idee | idea
+opinions | bad_idea | S | bad idea | dårlig idé | schlechte Idee | idea
+opinions | me_too | S | me too | også mig | ich auch | me
+opinions | not_me | S | not me | ikke mig | ich nicht | no
+opinions | of_course | S | of course | selvfølgelig | natürlich | yes
+opinions | no_way | S | no way | aldrig i livet | auf keinen Fall | no
+opinions | i_dont_care | S | I don't mind | det er lige meget | ist mir egal | indifferent
+opinions | awesome_chat | S | awesome | sejt | super | great
+opinions | yuck | S | yuck | adr | igitt | disgusting
+opinions | wow_great | S | well done | godt gået | gut gemacht | well done
+opinions | proud_of_you | S | I'm proud of you | jeg er stolt af dig | ich bin stolz auf dich | proud
+questions | whats_your_name
+questions | what_is_that | Q | what is that? | hvad er det? | was ist das? | what
+questions | where_is_it | Q | where is it? | hvor er den? | wo ist es? | where
+questions | who_is_that | Q | who is that? | hvem er det? | wer ist das? | who
+questions | when_are_we | Q | when are we going? | hvornår skal vi af sted? | wann gehen wir? | when
+questions | why_question | Q | why not? | hvorfor ikke? | warum nicht? | why
+questions | how_old | Q | how old are you? | hvor gammel er du? | wie alt bist du? | age
+questions | what_doing | Q | what are you doing? | hvad laver du? | was machst du? | what
+questions | what_happened | Q | what happened? | hvad skete der? | was ist passiert? | what
+questions | can_i_have | Q | can I have some? | må jeg få noget? | kann ich etwas haben? | give me
+questions | can_i_go | Q | can I go? | må jeg gå? | darf ich gehen? | go
+questions | where_going | Q | where are we going? | hvor skal vi hen? | wohin gehen wir? | where
+questions | what_time | Q | what time is it? | hvad er klokken? | wie spät ist es? | what time
+questions | what_next | Q | what's next? | hvad skal vi nu? | was kommt jetzt? | next
+questions | are_you_okay | Q | are you okay? | er du ok? | geht es dir gut? | okay
+questions | do_you_want | Q | do you want to? | vil du? | willst du? | want
+questions | can_you_play | Q | do you want to play? | vil du lege? | willst du spielen? | play
+questions | is_it_my_turn | Q | is it my turn? | er det min tur? | bin ich dran? | my turn
+questions | where_mom | Q | where is mom? | hvor er mor? | wo ist Mama? | mother
+questions | when_home | Q | when are we going home? | hvornår skal vi hjem? | wann gehen wir nach Hause? | home
+questions | what_for_dinner | Q | what's for dinner? | hvad skal vi have at spise? | was gibt es zu essen? | dinner
+questions | how_much | Q | how much? | hvor meget? | wie viel? | how much
+questions | which_one | Q | which one? | hvilken? | welches? | which
+questions | is_it_true | Q | really? | virkelig? | wirklich? | really
+repair | dont_understand
+repair | something_to_say
+repair | say_again | S | say that again | sig det igen | sag das nochmal | repeat
+repair | slower | S | slower, please | langsommere, tak | langsamer, bitte | slow
+repair | give_me_time | S | give me time | giv mig tid | gib mir Zeit | wait
+repair | im_thinking | S | I'm thinking | jeg tænker | ich überlege | think
+repair | not_what_i_meant | S | that's not what I meant | det var ikke det, jeg mente | das meinte ich nicht | mistake
+repair | let_me_finish | S | let me finish | lad mig tale færdig | lass mich ausreden | wait
+repair | ask_me | S | ask me | spørg mig | frag mich | ask
+repair | yes_or_no | S | ask me a yes or no question | spørg mig om noget med ja eller nej | stell mir eine Ja-Nein-Frage | yes no
+repair | wrong_word | S | wrong button | forkert knap | falscher Knopf | wrong
+repair | start_over | S | start over | start forfra | nochmal von vorne | restart
+repair | its_on_my_talker | S | look at my talker | kig på min talemaskine | schau auf meinen Talker | look
+repair | i_use_talker | S | I talk with this device | jeg taler med denne talemaskine | ich spreche mit diesem Gerät | communication device
+repair | almost | S | almost | næsten | fast | almost
+repair | close_guess | S | you're close | du er tæt på | du bist nah dran | near
+repair | spell_it | S | I'll spell it | jeg staver det | ich buchstabiere es | spell
+repair | its_a_person | S | it's a person | det er en person | es ist eine Person | person
+repair | its_a_place | S | it's a place | det er et sted | es ist ein Ort | places
+repair | its_a_thing | S | it's a thing | det er en ting | es ist ein Ding | object
+repair | i_dont_remember | S | I don't remember | det kan jeg ikke huske | ich weiß es nicht mehr | forget
+repair | never_mind | S | never mind | glem det | egal | forget
+phrases | i_want_to_go | S | I want to go | jeg vil gerne gå | ich will gehen | go
+phrases | i_want_to_stay | S | I want to stay | jeg vil gerne blive | ich will bleiben | stay
+phrases | i_am_hungry | S | I'm hungry | jeg er sulten | ich habe Hunger | hungry
+phrases | i_am_thirsty | S | I'm thirsty | jeg er tørstig | ich habe Durst | thirsty
+phrases | i_am_tired | S | I'm tired | jeg er træt | ich bin müde | tired
+phrases | i_am_bored | S | I'm bored | jeg keder mig | mir ist langweilig | bored
+phrases | i_am_happy | S | I'm happy | jeg er glad | ich bin froh | happy
+phrases | i_am_sad | S | I'm sad | jeg er ked af det | ich bin traurig | sad
+phrases | i_am_angry | S | I'm angry | jeg er vred | ich bin wütend | angry
+phrases | i_am_sick | S | I feel sick | jeg har det dårligt | mir ist schlecht | sick
+phrases | i_want_more | S | I want more | jeg vil have mere | ich will mehr | more
+phrases | i_am_finished | S | I'm finished | jeg er færdig | ich bin fertig | finished
+phrases | stop_it | S | stop it | hold op | hör auf | stop
+phrases | wait_for_me | S | wait for me | vent på mig | warte auf mich | wait
+phrases | come_with_me | S | come with me | kom med mig | komm mit | come
+phrases | lets_go | S | let's go | lad os gå | lass uns gehen | go
+phrases | look_at_this | S | look at this | se her | schau mal | look
+phrases | i_need_help | S | I need help | jeg har brug for hjælp | ich brauche Hilfe | help
+phrases | i_want_to_sit | S | I want to sit down | jeg vil sidde ned | ich will mich hinsetzen | sit down
+phrases | i_want_to_lie | S | I want to lie down | jeg vil ligge ned | ich will mich hinlegen | lie down
+phrases | turn_it_off | S | turn it off | sluk den | mach es aus | switch off
+phrases | turn_it_on | S | turn it on | tænd den | mach es an | switch on
+phrases | too_loud | S | it's too loud | det er for højt | es ist zu laut | noisy
+phrases | i_am_cold | S | I'm freezing | jeg fryser | ich friere | cold
+phrases | i_am_warm | S | I'm too warm | jeg har det for varmt | mir ist zu warm | hot
+phrases | i_like_this | S | I like this | det her kan jeg lide | das gefällt mir | like
+phrases | i_love_it | S | I love it | jeg elsker det | ich liebe es | love
+phrases | its_my_turn | S | it's my turn | det er min tur | ich bin dran | my turn
+phrases | let_me_try | S | let me try | lad mig prøve | lass mich mal | try
+phrases | i_can_do_it | S | I can do it | jeg kan selv | ich kann das | can
+phrases | i_cant | S | I can't | jeg kan ikke | ich kann nicht | cannot
+phrases | hurry_up | S | hurry up | skynd dig | beeil dich | hurry
+phrases | be_careful | S | be careful | pas på | pass auf | careful
+phrases | good_luck | S | good luck | held og lykke | viel Glück | luck
+phrases | see_you_soon | S | see you soon | vi ses snart | bis bald | goodbye
+phrases | i_miss_you | S | I miss you | jeg savner dig | ich vermisse dich | miss
+phrases | call_mom | S | call mom | ring til mor | ruf Mama an | phone call
+phrases | i_want_to_go_home | S | I want to go home | jeg vil hjem | ich will nach Hause | go home
+phrases | where_are_you | Q | where are you? | hvor er du? | wo bist du? | where
+phrases | what_do_you_think | Q | what do you think? | hvad synes du? | was denkst du? | think

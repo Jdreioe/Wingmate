@@ -1,0 +1,302 @@
+# subtopic | key | type | English | Danish | German [| ARASAAC keyword]
+fruit | apple
+fruit | banana
+fruit | orange_fruit
+fruit | grapes
+fruit | strawberry
+fruit | pear
+fruit | plum | N | plum | blomme | Pflaume
+fruit | peach | N | peach | fersken | Pfirsich
+fruit | cherry | N | cherries | kirsebær | Kirschen | cherry
+fruit | lemon | N | lemon | citron | Zitrone
+fruit | lime | N | lime | lime | Limette
+fruit | pineapple | N | pineapple | ananas | Ananas
+fruit | mango | N | mango | mango | Mango
+fruit | kiwi | N | kiwi | kiwi | Kiwi
+fruit | melon | N | melon | melon | Melone
+fruit | watermelon | N | watermelon | vandmelon | Wassermelone
+fruit | raspberry | N | raspberries | hindbær | Himbeeren | raspberry
+fruit | blueberry | N | blueberries | blåbær | Heidelbeeren | blueberry
+fruit | blackberry | N | blackberries | brombær | Brombeeren | blackberry
+fruit | apricot | N | apricot | abrikos | Aprikose
+fruit | mandarin | N | mandarin | mandarin | Mandarine | tangerine
+fruit | grapefruit | N | grapefruit | grapefrugt | Grapefruit
+fruit | coconut | N | coconut | kokosnød | Kokosnuss
+fruit | avocado | N | avocado | avocado | Avocado
+fruit | fig | N | fig | figen | Feige
+fruit | dates | N | dates | dadler | Datteln | date fruit
+fruit | raisins | N | raisins | rosiner | Rosinen | raisin
+fruit | papaya | N | papaya | papaya | Papaya
+fruit | pomegranate | N | pomegranate | granatæble | Granatapfel
+fruit | rhubarb | N | rhubarb | rabarber | Rhabarber
+fruit | gooseberry | N | gooseberries | stikkelsbær | Stachelbeeren | gooseberry
+fruit | currants | N | currants | ribs | Johannisbeeren | redcurrant
+fruit | fruit_salad | N | fruit salad | frugtsalat | Obstsalat
+fruit | apple_slices | N | apple slices | æblebåde | Apfelschnitze | apple slice
+fruit | fruit_bowl | N | fruit bowl | frugtskål | Obstschale
+vegetables | carrot
+vegetables | cucumber
+vegetables | tomato
+vegetables | potato
+vegetables | broccoli | N | broccoli | broccoli | Brokkoli
+vegetables | cauliflower | N | cauliflower | blomkål | Blumenkohl
+vegetables | peas | N | peas | ærter | Erbsen | pea
+vegetables | beans | N | beans | bønner | Bohnen | bean
+vegetables | corn | N | corn | majs | Mais
+vegetables | lettuce | N | lettuce | salathoved | Kopfsalat
+vegetables | onion | N | onion | løg | Zwiebel
+vegetables | garlic | N | garlic | hvidløg | Knoblauch
+vegetables | bell_pepper | N | bell pepper | peberfrugt | Paprika | pepper
+vegetables | mushroom | N | mushrooms | svampe | Pilze | mushroom
+vegetables | spinach | N | spinach | spinat | Spinat
+vegetables | cabbage | N | cabbage | kål | Kohl
+vegetables | red_cabbage | N | red cabbage | rødkål | Rotkohl
+vegetables | kale | N | kale | grønkål | Grünkohl
+vegetables | leek | N | leek | porre | Lauch
+vegetables | celery | N | celery | selleri | Sellerie
+vegetables | zucchini | N | zucchini | squash | Zucchini | courgette
+vegetables | eggplant | N | eggplant | aubergine | Aubergine | aubergine
+vegetables | pumpkin | N | pumpkin | græskar | Kürbis
+vegetables | beetroot | N | beets | rødbeder | Rote Bete | beetroot
+vegetables | radish | N | radishes | radiser | Radieschen | radish
+vegetables | asparagus | N | asparagus | asparges | Spargel
+vegetables | sweet_potato | N | sweet potato | sød kartoffel | Süßkartoffel
+vegetables | olives | N | olives | oliven | Oliven | olive
+vegetables | chickpeas | N | chickpeas | kikærter | Kichererbsen | chickpea
+vegetables | lentils | N | lentils | linser | Linsen | lentil
+vegetables | herbs | N | herbs | krydderurter | Kräuter | aromatic herbs
+vegetables | parsley | N | parsley | persille | Petersilie
+vegetables | brussels_sprouts | N | Brussels sprouts | rosenkål | Rosenkohl | brussels sprout
+vegetables | ginger | N | ginger | ingefær | Ingwer
+meals | pasta
+meals | pizza
+meals | soup
+meals | rice
+meals | meatballs
+meals | spaghetti | N | spaghetti | spaghetti | Spaghetti
+meals | lasagna | N | lasagna | lasagne | Lasagne
+meals | burger | N | hamburger | burger | Hamburger
+meals | hot_dog | N | hot dog | hotdog | Hotdog
+meals | taco | N | taco | taco | Taco
+meals | burrito | N | burrito | burrito | Burrito
+meals | sushi | N | sushi | sushi | Sushi
+meals | noodles | N | noodles | nudler | asiatische Nudeln | noodles
+meals | curry | N | curry | karry | Curry
+meals | stew | N | stew | gryderet | Eintopf
+meals | casserole | N | casserole | ovnret | Auflauf
+meals | pancakes | N | pancakes | pandekager | Pfannkuchen | pancake
+meals | omelette | N | omelette | omelet | Omelett
+meals | fried_rice | N | fried rice | stegte ris | gebratener Reis
+meals | mashed_potatoes | N | mashed potatoes | kartoffelmos | Kartoffelbrei | mashed potato
+meals | boiled_potatoes | N | boiled potatoes | kogte kartofler | Salzkartoffeln | boiled potatoes
+meals | gravy | N | gravy | sovs | Soße | sauce
+meals | roast_pork | N | roast pork | flæskesteg | Schweinebraten
+meals | fish_sticks | N | fish sticks | fiskepinde | Fischstäbchen | fish fingers
+meals | chicken_nuggets | N | chicken nuggets | kyllingenuggets | Chicken Nuggets
+meals | salad_bowl | N | salad bowl | salatskål | Salatschüssel
+meals | wrap | N | wrap | wrap | Wrap | wrap (text only)
+meals | toast_sandwich | N | toasted sandwich | toast | Toast | toast
+meals | open_sandwich | N | open sandwich | smørrebrød | belegtes Brot
+meals | quiche | N | quiche | tærte | Quiche | pie
+meals | kebab | N | kebab | kebab | Döner
+meals | porridge_rice | N | rice pudding | risengrød | Milchreis
+meals | leftovers | N | leftovers | rester | Reste
+meals | baby_food | N | baby food | babymos | Babybrei
+meals | packed_lunch | N | packed lunch | madpakke | Brotdose | lunch box
+breakfast_foods | bread
+breakfast_foods | cereal
+breakfast_foods | oatmeal
+breakfast_foods | egg
+breakfast_foods | butter
+breakfast_foods | toast | N | toast | ristet brød | Toastbrot | toast
+breakfast_foods | rye_bread | N | rye bread | rugbrød | Roggenbrot
+breakfast_foods | bread_roll | N | bread roll | bolle | Brötchen
+breakfast_foods | croissant | N | croissant | croissant | Croissant
+breakfast_foods | muesli | N | muesli | müsli | Müsli
+breakfast_foods | granola | N | granola | granola | Knuspermüsli
+breakfast_foods | jam | N | jam | marmelade | Marmelade
+breakfast_foods | honey | N | honey | honning | Honig
+breakfast_foods | peanut_butter | N | peanut butter | peanutbutter | Erdnussbutter
+breakfast_foods | chocolate_spread | N | chocolate spread | chokoladepålæg | Schokoaufstrich | nutella
+breakfast_foods | boiled_egg | N | boiled egg | blødkogt æg | gekochtes Ei
+breakfast_foods | scrambled_eggs | N | scrambled eggs | røræg | Rührei | scrambled egg
+breakfast_foods | fried_egg | N | fried egg | spejlæg | Spiegelei
+breakfast_foods | bacon | N | bacon | bacon | Speck
+breakfast_foods | waffles | N | waffles | vafler | Waffeln | waffle
+breakfast_foods | cream_cheese | N | cream cheese | flødeost | Frischkäse
+breakfast_foods | ham | N | ham | skinke | Schinken
+breakfast_foods | salami | N | salami | salami | Salami
+breakfast_foods | liver_pate | N | liver pâté | leverpostej | Leberwurst | pate
+breakfast_foods | crispbread | N | crispbread | knækbrød | Knäckebrot
+snacks | cookie
+snacks | cake
+snacks | chocolate
+snacks | candy
+snacks | ice_cream
+snacks | chips
+snacks | popcorn | N | popcorn | popcorn | Popcorn
+snacks | pretzel | N | pretzel | saltkringle | Brezel
+snacks | crackers | N | crackers | saltkiks | Cracker | cracker
+snacks | nuts | N | nuts | nødder | Nüsse | nuts
+snacks | peanuts | N | peanuts | jordnødder | Erdnüsse | peanut
+snacks | muffin | N | muffin | muffin | Muffin
+snacks | cupcake | N | cupcake | cupcake | Cupcake
+snacks | donut | N | donut | donut | Donut | doughnut
+snacks | pastry | N | pastry | wienerbrød | Plunderstück | danish pastry
+snacks | cinnamon_roll | N | cinnamon roll | kanelsnegl | Zimtschnecke
+snacks | pie | N | fruit pie | frugttærte | Obstkuchen | pie
+snacks | pudding | N | pudding | budding | Pudding
+snacks | jelly | N | jello | gele | Wackelpudding | jelly
+snacks | lollipop | N | lollipop | slikkepind | Lutscher
+snacks | gummy_bears | N | gummy bears | vingummi | Gummibärchen | gummy bears (text only)
+snacks | licorice | N | licorice | lakrids | Lakritz | liquorice
+snacks | gum | N | chewing gum | tyggegummi | Kaugummi
+snacks | marshmallow | N | marshmallows | skumfiduser | Marshmallows | marshmallow
+snacks | popsicle | N | popsicle | sodavandsis | Eis am Stiel | ice lolly
+snacks | rice_cake | N | rice cake | riskiks | Reiswaffel
+snacks | fruit_bar | N | granola bar | müslibar | Müsliriegel | cereal bar
+snacks | brownie | N | brownie | brownie | Brownie
+snacks | birthday_cake | N | birthday cake | fødselsdagskage | Geburtstagskuchen
+snacks | whipped_cream | N | whipped cream | flødeskum | Schlagsahne
+snacks | carrot_sticks | N | carrot sticks | gulerodsstave | Karottensticks | carrot
+meat_fish | meat
+meat_fish | chicken_food
+meat_fish | fish_food
+meat_fish | sausage
+meat_fish | beef | N | beef | oksekød | Rindfleisch
+meat_fish | pork | N | pork | svinekød | Schweinefleisch
+meat_fish | lamb_meat | N | lamb | lammekød | Lammfleisch | lamb meat
+meat_fish | turkey_meat | N | turkey | kalkun | Pute | turkey meat
+meat_fish | steak | N | steak | bøf | Steak
+meat_fish | ground_meat | N | ground beef | hakket kød | Hackfleisch | minced meat
+meat_fish | chicken_legs | N | chicken legs | kyllingelår | Hähnchenschenkel | chicken leg
+meat_fish | salmon | N | salmon | laks | Lachs
+meat_fish | tuna | N | tuna | tun | Thunfisch
+meat_fish | cod | N | cod | torsk | Kabeljau
+meat_fish | herring | N | herring | sild | Hering
+meat_fish | shrimp | N | shrimp | rejer | Garnelen | prawn
+meat_fish | mussels | N | mussels | muslinger | Muscheln | mussel
+meat_fish | crab | N | crab | krabbe | Krabbe
+meat_fish | tofu | N | tofu | tofu | Tofu
+meat_fish | veggie_burger | N | veggie burger | grøntsagsbøf | Gemüsebratling | vegetable burger
+dairy | cheese
+dairy | yogurt
+dairy | milk
+dairy | cream | N | cream | fløde | Sahne
+dairy | sour_cream | N | sour cream | creme fraiche | saure Sahne
+dairy | cottage_cheese | N | cottage cheese | hytteost | Hüttenkäse
+dairy | buttermilk | N | buttermilk | kærnemælk | Buttermilch
+dairy | skyr | N | skyr | skyr | Quark | quark
+dairy | grated_cheese | N | grated cheese | revet ost | geriebener Käse
+dairy | cheese_slice | N | cheese slice | osteskive | Käsescheibe
+dairy | oat_milk | N | oat milk | havremælk | Hafermilch
+dairy | chocolate_milk | N | chocolate milk | kakaomælk | Kakaomilch
+ingredients | flour | N | flour | mel | Mehl
+ingredients | sugar | N | sugar | sukker | Zucker
+ingredients | salt | N | salt | salt | Salz
+ingredients | pepper_spice | N | pepper | peber | Pfeffer | black pepper
+ingredients | oil | N | oil | olie | Öl
+ingredients | vinegar | N | vinegar | eddike | Essig
+ingredients | ketchup | N | ketchup | ketchup | Ketchup
+ingredients | mustard | N | mustard | sennep | Senf
+ingredients | mayonnaise | N | mayonnaise | mayonnaise | Mayonnaise
+ingredients | remoulade | N | tartar sauce | remoulade | Remoulade | sauce
+ingredients | dressing | N | dressing | dressing | Dressing | salad dressing
+ingredients | spices | N | spices | krydderier | Gewürze | spice
+ingredients | cinnamon | N | cinnamon | kanel | Zimt
+ingredients | vanilla | N | vanilla | vanilje | Vanille
+ingredients | cocoa | N | cocoa | kakao | Kakaopulver | cocoa powder
+ingredients | yeast | N | yeast | gær | Hefe
+ingredients | baking_powder | N | baking powder | bagepulver | Backpulver
+ingredients | oats | N | oats | havregryn | Haferflocken | oat flakes
+ingredients | dough | N | dough | dej | Teig
+ingredients | sauce | N | sauce | sauce | Sauce
+ingredients | tomato_sauce | N | tomato sauce | tomatsauce | Tomatensoße
+ingredients | soy_sauce | N | soy sauce | sojasauce | Sojasoße
+ingredients | stock | N | broth | bouillon | Brühe
+ingredients | nut_free | D | nut-free | nøddefri | nussfrei | nut-free
+ingredients | gluten_free | D | gluten-free | glutenfri | glutenfrei | gluten-free
+ingredients | lactose_free | D | lactose-free | laktosefri | laktosefrei | lactose-free
+ingredients | vegetarian | D | vegetarian | vegetarisk | vegetarisch
+ingredients | vegan | D | vegan | vegansk | vegan
+ingredients | spicy | D | spicy | stærk | scharf
+ingredients | salty | D | salty | saltet | salzig
+ingredients | sweet | D | sweet | sød | süß
+ingredients | sour | D | sour | sur | sauer
+ingredients | bitter | D | bitter | bitter | bitter
+cooking | cook
+cooking | bake | V | bake | bage | backen
+cooking | fry | V | fry | stege | braten
+cooking | boil | V | boil | koge | aufkochen | boil
+cooking | cut | V | cut | skære | schneiden
+cooking | chop | V | chop | hakke | hacken
+cooking | peel | V | peel | skrælle | schälen
+cooking | stir | V | stir | røre | rühren
+cooking | mix | V | mix | blande | mischen
+cooking | pour | V | pour | hælde | gießen
+cooking | spread | V | spread | smøre | streichen | spread butter
+cooking | grate | V | grate | rive | reiben
+cooking | taste | V | taste | smage | probieren
+cooking | heat_up | V | heat up | varme op | aufwärmen | heat
+cooking | microwave_it | V | microwave | varme i mikroovn | in der Mikrowelle erwärmen | microwave
+cooking | grill | V | grill | grille | grillen
+cooking | weigh | V | weigh | veje | wiegen
+cooking | measure | V | measure | måle | abmessen
+cooking | set_table | V | set the table | dække bord | Tisch decken | set the table
+cooking | clear_table | V | clear the table | tage af bordet | Tisch abräumen | clear the table
+cooking | wash_dishes | V | wash the dishes | vaske op | abwaschen | wash the dishes
+cooking | dry_dishes | V | dry the dishes | tørre af | abtrocknen | dry the dishes
+cooking | recipe | N | recipe | opskrift | Rezept
+cooking | ready | D | ready | klar | fertig gekocht | ready
+cooking | raw | D | raw | rå | roh
+cooking | cooked | D | cooked | kogt | gekocht
+cooking | burnt | D | burnt | brændt på | angebrannt | burnt
+cooking | frozen | D | frozen | frossen | gefroren
+cooking | fresh | D | fresh | frisk | frisch
+cooking | more_please | S | more, please | mere, tak | mehr, bitte | more
+cooking | im_full | S | I'm full | jeg er mæt | ich bin satt | full
+cooking | delicious_meal | S | that was delicious | det smagte godt | das war lecker | delicious
+cooking | eat_up | V | finish eating | spise op | aufessen | eat
+cooking | chew | V | chew | tygge | kauen
+cooking | swallow | V | swallow | synke | schlucken | swallow (text only)
+cooking | bite | V | bite | bide | beißen
+more_food | french_toast | N | French toast | arme riddere | Armer Ritter
+more_food | apple_pie | N | apple pie | æblekage | Apfelkuchen
+more_food | cheesecake | N | cheesecake | cheesecake | Käsekuchen
+more_food | chocolate_cake | N | chocolate cake | chokoladekage | Schokoladenkuchen
+more_food | cream_puff | N | chocolate marshmallow | flødebolle | Schokokuss | cream puff
+more_food | rice_porridge | N | porridge | grød | Brei | porridge
+more_food | yogurt_drink | N | drinking yogurt | drikkeyoghurt | Trinkjoghurt | yogurt
+more_food | sandwich_cheese | N | cheese sandwich | ostemad | Käsebrot | cheese sandwich
+more_food | sandwich_ham | N | ham sandwich | skinkemad | Schinkenbrot | ham sandwich
+more_food | jam_sandwich | N | jam sandwich | marmelademad | Marmeladenbrot | jam
+more_food | burger_fries | N | burger and fries | burger og pommes | Burger mit Pommes | hamburger
+more_food | potato_salad | N | potato salad | kartoffelsalat | Kartoffelsalat
+more_food | pasta_salad | N | pasta salad | pastasalat | Nudelsalat
+more_food | tomato_soup | N | tomato soup | tomatsuppe | Tomatensuppe
+more_food | chicken_soup | N | chicken soup | hønsekødssuppe | Hühnersuppe
+more_food | pea_soup | N | pea soup | gule ærter | Erbsensuppe
+more_food | meat_sauce | N | spaghetti sauce | kødsovs | Bolognese | bolognese
+more_food | pork_chops | N | pork chops | koteletter | Koteletts | pork chop
+more_food | roast_chicken | N | roast chicken | kyllingesteg | Brathähnchen
+more_food | fish_and_chips | N | fish and chips | fisk og pommes | Fisch mit Pommes
+more_food | pizza_slice | N | slice of pizza | pizzastykke | Stück Pizza | pizza
+more_food | dumplings | N | dumplings | dumplings | Teigtaschen | dumpling
+more_food | spring_rolls | N | spring rolls | forårsruller | Frühlingsrollen | spring roll
+more_food | falafel | N | falafel | falafel | Falafel
+more_food | hummus | N | hummus | hummus | Hummus
+more_food | pita | N | pita bread | pitabrød | Fladenbrot | pitta
+more_food | baguette | N | baguette | flute | Baguette
+more_food | pasta_bake | N | pasta bake | pastagratin | Nudelauflauf
+more_food | schnitzel | N | schnitzel | schnitzel | Schnitzel
+more_food | frikadelle_sandwich | N | meatball sandwich | frikadellemad | Frikadellenbrötchen | meatball
+more_food | tartlet | N | tartlet | tarteletter | Pastetchen | puff pastry
+more_food | sausage_bun | N | sausage in a bun | pølse i brød | Würstchen im Brötchen | hot dog
+more_food | ice_cream_cone | N | ice cream cone | is i vaffel | Eiswaffel | ice cream cone
+more_food | jelly_beans | N | jelly beans | geléfrugter | Geleebohnen | jelly bean
+more_food | chocolate_bar | N | chocolate bar | chokoladebar | Schokoriegel
+more_food | cake_slice | N | piece of cake | kagestykke | Stück Kuchen | cake
+more_food | cookies_plural | N | biscuits | småkager | Plätzchen | biscuits
+more_food | nachos | N | nachos | nachos | Nachos
+more_food | corn_on_cob | N | corn on the cob | majskolbe | Maiskolben
+more_food | baked_potato | N | baked potato | bagt kartoffel | Ofenkartoffel

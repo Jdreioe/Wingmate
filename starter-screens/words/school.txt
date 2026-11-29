@@ -1,0 +1,87 @@
+# subtopic | key | type | English | Danish | German [| ARASAAC keyword]
+subjects | math
+subjects | music
+subjects | art
+subjects | gym
+subjects | danish_subject | N | Danish class | dansk | Dänisch | danish
+subjects | english_subject | N | English class | engelsk | Englisch | english
+subjects | german_subject | N | German class | tysk | Deutsch | german
+subjects | science | N | science | natur og teknologi | Naturwissenschaften | science
+subjects | history | N | history | historie | Geschichte | history
+subjects | geography | N | geography | geografi | Erdkunde | geography
+subjects | biology | N | biology | biologi | Biologie
+subjects | physics | N | physics | fysik | Physik
+subjects | religion | N | religion | kristendom | Religion | religion
+subjects | social_studies | N | social studies | samfundsfag | Sozialkunde | society
+subjects | home_economics | N | home economics | madkundskab | Hauswirtschaft | cooking class
+subjects | woodwork | N | woodwork | håndværk og design | Werken | woodwork
+subjects | it_class | N | computer class | it | Informatik | computer
+subjects | swimming_class | N | swimming lessons | svømning | Schwimmunterricht | swimming
+subjects | reading_class | N | reading | læsning | Lesen | reading
+subjects | writing_class | N | writing | skrivning | Schreiben | writing
+subjects | letters | N | letters | bogstaver | Buchstaben | alphabet
+subjects | numbers_school | N | numbers | tal | Zahlen | numbers
+subjects | plus | N | plus | plus | plus
+subjects | minus | N | minus | minus | minus
+subjects | equals | N | equals | er lig med | gleich | equal
+supplies | pencil
+supplies | paper
+supplies | scissors
+supplies | glue
+supplies | bag
+supplies | book
+supplies | computer
+supplies | tablet
+supplies | pen | N | pen | kuglepen | Kugelschreiber
+supplies | eraser | N | eraser | viskelæder | Radiergummi | rubber
+supplies | ruler | N | ruler | lineal | Lineal
+supplies | sharpener | N | pencil sharpener | blyantspidser | Anspitzer | pencil sharpener
+supplies | pencil_case | N | pencil case | penalhus | Federmäppchen
+supplies | notebook | N | notebook | kladdehæfte | Heft
+supplies | folder | N | folder | mappe | Mappe
+supplies | calculator | N | calculator | lommeregner | Taschenrechner
+supplies | whiteboard | N | whiteboard | whiteboard | Whiteboard
+supplies | blackboard | N | board | tavle | Tafel | blackboard
+supplies | worksheet | N | worksheet | opgaveark | Arbeitsblatt
+supplies | dictionary | N | dictionary | ordbog | Wörterbuch
+supplies | globe | N | globe | globus | Globus
+supplies | stapler | N | stapler | hæftemaskine | Tacker
+supplies | highlighter | N | highlighter | overstregningstusch | Textmarker
+supplies | gym_bag | N | gym bag | idrætstaske | Sporttasche
+supplies | locker | N | locker | elevskab | Spind | locker
+classroom | teacher
+classroom | class
+classroom | friend
+classroom | homework
+classroom | question
+classroom | answer
+classroom | school_break
+classroom | lunch
+classroom | write
+classroom | read
+classroom | draw
+classroom | classroom | N | classroom | klasselokale | Klassenzimmer
+classroom | desk_school | N | desk | skolebord | Schultisch | school desk
+classroom | lesson | N | lesson | skoletime | Unterrichtsstunde | lesson
+classroom | test | N | test | prøve | Test | exam
+classroom | project | N | project | projekt | Projekt
+classroom | group_work | N | group work | gruppearbejde | Gruppenarbeit
+classroom | presentation | N | presentation | fremlæggelse | Vortrag
+classroom | field_trip | N | field trip | udflugt | Ausflug | excursion
+classroom | assistant | N | teaching assistant | støttepædagog | Schulbegleiter | teaching assistant
+classroom | raise_hand | V | raise hand | række hånden op | sich melden | raise hand
+classroom | listen_teacher | V | pay attention | høre efter | aufpassen | listen
+classroom | copy | V | copy | skrive af | abschreiben
+classroom | study | V | study | studere | lernen | study
+classroom | finish_work | S | I'm done | jeg er færdig | ich bin fertig | finished
+classroom | need_help_school | S | I need help | jeg har brug for hjælp | ich brauche Hilfe | help
+classroom | too_hard | S | it's too hard | det er for svært | das ist zu schwer | difficult
+classroom | too_easy | S | it's too easy | det er for nemt | das ist zu leicht | easy
+classroom | can_i_go_toilet | Q | may I go to the toilet? | må jeg gå på toilettet? | darf ich auf die Toilette? | toilet
+classroom | quiet_please | S | quiet, please | stille, tak | Ruhe, bitte | silence
+classroom | line_up | V | line up | stille op på række | sich aufstellen | queue
+classroom | correct | D | correct | korrekt | korrekt
+classroom | mistake_noun | N | mistake | fejl | Fehler | error
+classroom | grade | N | grade | karakter | Note | school grade
+classroom | school_bus | N | school bus | skolebus | Schulbus
+classroom | after_school | N | after-school club | SFO | Hort | after school club

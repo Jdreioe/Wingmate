@@ -1,0 +1,24 @@
+# subtopic | key | type | English | Danish | German [| ARASAAC keyword]
+shapes | circle | N | circle | cirkel | Kreis
+shapes | square_noun | N | square | firkant | Quadrat | square
+shapes | triangle | N | triangle | trekant | Dreieck
+shapes | rectangle | N | rectangle | rektangel | Rechteck
+shapes | star_shape | N | star | stjerne | Stern | star shape
+shapes | heart_shape | N | heart | hjerte | Herz | heart shape
+shapes | oval | N | oval | oval | Oval
+shapes | diamond | N | diamond | rombe | Raute | rhombus
+shapes | cube | N | cube | terning | Würfel | cube
+shapes | ball_shape | N | sphere | kugle | Kugel | sphere
+shapes | line | N | line | streg | Linie
+shapes | dot | N | dot | prik | Punkt
+shapes | arrow | N | arrow | pil | Pfeil
+shapes | cross | N | cross | kryds | Kreuz
+shapes | spiral | N | spiral | spiral | Spirale
+shapes | pattern | N | pattern | mønster | Muster
+shapes | striped | D | striped | stribet | gestreift
+shapes | spotted | D | spotted | prikket | gepunktet
+shapes | checkered | D | checkered | ternet | kariert
+shapes | light_color | D | light | lys | hell | light colour
+shapes | dark_color | D | dark | mørk | dunkel | dark colour
+shapes | rainbow_colors | D | rainbow-colored | regnbuefarvet | regenbogenfarben | rainbow
+shapes | color_word | N | color | farve | Farbe | colour

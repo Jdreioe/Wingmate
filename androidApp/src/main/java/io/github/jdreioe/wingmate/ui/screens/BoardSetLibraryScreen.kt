@@ -121,6 +121,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.tooling.preview.Preview
 import io.github.jdreioe.wingmate.application.BoardSetUseCase
+import io.github.jdreioe.wingmate.application.StarterScreenInstaller
 import io.github.jdreioe.wingmate.application.GridsetExportResult
 import io.github.jdreioe.wingmate.application.GridsetExporter
 import io.github.jdreioe.wingmate.application.ObzExportResult
@@ -227,6 +228,7 @@ fun BoardSetManagerRoot(
     val boardImportService = remember(koin) { koin.getOrNull<BoardImportService>() }
     val editingAccessController = remember(koin) { koin.getOrNull<EditingAccessController>() }
     val remoteActions = koinInject<RemoteScreenActions>()
+    val starterScreenInstaller = remember(koin) { koin.getOrNull<StarterScreenInstaller>() }
     val loadPreview: suspend (String) -> ObfBoard? = remember(boardRepository) {
         { rootBoardId ->
             withContext(Dispatchers.Default) {
@@ -240,6 +242,7 @@ fun BoardSetManagerRoot(
         boardImportService,
         editingAccessController,
         remoteActions,
+        starterScreenInstaller,
     ) {
         DefaultBoardSetManagerOperations(
             useCase = useCase,
@@ -247,6 +250,7 @@ fun BoardSetManagerRoot(
             importService = boardImportService,
             editingAccessController = editingAccessController,
             remoteScreenActions = remoteActions,
+            starterScreenInstaller = starterScreenInstaller,
         )
     }
     val factory = remember(operations) {
@@ -362,6 +366,8 @@ fun BoardSetManagerRoot(
             onKeyboardPresetSelected = {
                 viewModel.onAction(BoardSetManagerAction.CreateKeyboardPresetSelected(it))
             },
+            onStarterSizeSelected = { viewModel.onAction(BoardSetManagerAction.CreateStarterSizeSelected(it)) },
+            onStarterLanguageSelected = { viewModel.onAction(BoardSetManagerAction.CreateStarterLanguageSelected(it)) },
             onCreate = {
                 val draft = state.createDraft
                 viewModel.onAction(
@@ -372,6 +378,8 @@ fun BoardSetManagerRoot(
                         template = draft.template,
                         keyboardPreset = draft.keyboardPreset,
                         defaultBoardName = defaultBoardName,
+                        starterSize = draft.starterSize,
+                        starterLanguage = draft.starterLanguage,
                     )
                 )
             },
@@ -453,6 +461,7 @@ internal fun BoardSetManagerScreen(
         boardSets = state.boardSets,
         isLoading = state.isLoading,
         isCreating = state.isCreating,
+        isDownloadingStarter = state.isDownloadingStarter,
         status = status,
         loadPreview = loadPreview,
         onBack = { onAction(BoardSetManagerAction.BackClicked) },
@@ -514,6 +523,7 @@ internal fun BoardSetLibraryScreen(
     boardSets: List<ObfBoardSet>,
     isLoading: Boolean,
     isCreating: Boolean,
+    isDownloadingStarter: Boolean = false,
     status: LibraryStatus?,
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
@@ -607,7 +617,11 @@ internal fun BoardSetLibraryScreen(
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         CircularProgressIndicator()
-                        Text(stringResource(R.string.board_sets_creating))
+                        Text(
+                            stringResource(if (isDownloadingStarter) R.string.starter_downloading else R.string.board_sets_creating),
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(horizontal = 24.dp),
+                        )
                     }
                     isLoading -> CircularProgressIndicator(Modifier.align(Alignment.Center))
                     boardSets.isEmpty() -> Column(

@@ -43,6 +43,12 @@ struct SymbolBoardWorkspaceView: View {
     @State var createBoardsetRows: Int = 4
     @State var createBoardsetColumns: Int = 4
     @State var createBoardsetKind: BoardSetCreationKind = .blank
+    @State var createStarterSize: Int = 6
+    /// Starter vocabularies exist in Danish, English, and German; other app languages start in English.
+    @State var createStarterLanguage: String = {
+        let code = Locale.current.language.languageCode?.identifier ?? "en"
+        return ["da", "en", "de"].contains(code) ? code : "en"
+    }()
 
     @State var addBoardName: String = ""
     @State var addBoardRows: Int = 4

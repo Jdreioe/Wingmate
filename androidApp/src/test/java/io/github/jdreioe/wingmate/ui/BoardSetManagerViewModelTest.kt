@@ -4,6 +4,9 @@ import com.hojmoseit.wingmate.R
 
 import androidx.lifecycle.SavedStateHandle
 import io.github.jdreioe.wingmate.application.KeyboardPreset
+import io.github.jdreioe.wingmate.application.StarterScreenInstallResult
+import io.github.jdreioe.wingmate.application.StarterScreenLanguage
+import io.github.jdreioe.wingmate.application.StarterScreenSize
 import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
 import io.github.jdreioe.wingmate.domain.obf.ScreenKind
 import io.github.jdreioe.wingmate.infrastructure.BoardImportErrorCode
@@ -177,6 +180,35 @@ class BoardSetManagerViewModelTest {
     }
 
     @Test
+    fun `starter download reports offline failures and adds the installed Screen`() = runTest {
+        val operations = FakeBoardSetManagerOperations()
+        val viewModel = BoardSetManagerViewModel(SavedStateHandle(), operations)
+        viewModel.onAction(BoardSetManagerAction.Initialize(initialBoardSetId = null))
+        val submit = BoardSetManagerAction.CreateSubmitted(
+            name = "",
+            rows = 4,
+            columns = 8,
+            template = BoardSetTemplate.Starter,
+            keyboardPreset = KeyboardPreset.Qwerty,
+            defaultBoardName = "Home",
+            starterSize = StarterScreenSize.Grid6x6,
+            starterLanguage = StarterScreenLanguage.Danish,
+        )
+
+        viewModel.onAction(submit)
+        assertEquals(
+            LibraryStatus.Failed(BoardSetManagerMessage.Resource(R.string.starter_download_failed)),
+            viewModel.state.value.status,
+        )
+
+        operations.starterResult = StarterScreenInstallResult.Installed(boardSet("starter-1", "Kerneord 6×6"), missingSymbols = 0)
+        viewModel.onAction(submit)
+        assertEquals(listOf("starter-1"), viewModel.state.value.boardSets.map { it.id })
+        assertFalse(viewModel.state.value.isCreating)
+        assertFalse(viewModel.state.value.isDownloadingStarter)
+    }
+
+    @Test
     fun `back action resets the route and emits navigation once`() = runTest {
         val viewModel = BoardSetManagerViewModel(SavedStateHandle(), FakeBoardSetManagerOperations())
         viewModel.onAction(BoardSetManagerAction.OpenClicked("set-1"))
@@ -265,5 +297,8 @@ class BoardSetManagerViewModelTest {
         override suspend fun createCalculatorBoardSet(name: String) = boardSet("calculator-1", name)
         override suspend fun createKeyboardBoardSet(name: String, preset: KeyboardPreset) =
             boardSet("keyboard-1", name)
+
+        var starterResult: StarterScreenInstallResult = StarterScreenInstallResult.DownloadFailed
+        override suspend fun installStarterScreen(size: StarterScreenSize, language: StarterScreenLanguage) = starterResult
     }
 }

@@ -1,0 +1,283 @@
+# subtopic | key | type | English | Danish | German [| ARASAAC keyword]
+routines | sleep
+routines | wake_up
+routines | wash
+routines | brush_teeth
+routines | get_up | V | get up | stå op | aufstehen | get up
+routines | go_to_bed | V | go to bed | gå i seng | ins Bett gehen | go to bed
+routines | eat_breakfast | V | eat breakfast | spise morgenmad | frühstücken | have breakfast
+routines | eat_lunch | V | eat lunch | spise frokost | zu Mittag essen | have lunch
+routines | eat_dinner | V | eat dinner | spise aftensmad | zu Abend essen | have dinner
+routines | go_to_school | V | go to school | gå i skole | in die Schule gehen | go to school
+routines | go_to_work | V | go to work | gå på arbejde | zur Arbeit gehen | go to work
+routines | go_home | V | go home | gå hjem | nach Hause gehen | go home
+routines | rest_verb | V | rest | hvile | ausruhen | rest
+routines | dream | V | dream | drømme | träumen
+routines | snore | V | snore | snorke | schnarchen
+routines | yawn | V | yawn | gabe | gähnen
+routines | use_toilet | V | use the toilet | gå på toilettet | auf die Toilette gehen | go to the toilet
+routines | wash_face | V | wash face | vaske ansigt | Gesicht waschen | wash face
+routines | comb_hair | V | do hair | sætte hår | Haare machen | comb
+routines | get_ready | V | get ready | gøre sig klar | sich fertig machen | get ready
+routines | pack_bag | V | pack | pakke | packen
+routines | hurry | V | hurry | skynde sig | sich beeilen
+routines | wait_verb | V | wait | vente | warten
+routines | arrive | V | arrive | ankomme | ankommen
+routines | leave | V | leave | tage af sted | losgehen
+routines | stay | V | stay | blive | bleiben
+routines | live | V | live | bo | wohnen
+routines | work_verb | V | work | arbejde | arbeiten
+routines | learn | V | learn | lære | lernen
+routines | practice | V | practice | øve | üben
+routines | help_out | V | help out | hjælpe til | mithelfen | help
+routines | shop_verb | V | shop | handle ind | einkaufen gehen | shopping
+movement | sit
+movement | stand_up
+movement | walk
+movement | run
+movement | jump
+movement | swim
+movement | come
+movement | move | V | move | flytte | bewegen
+movement | stand | V | stand | stå | stehen
+movement | sit_down | V | sit down | sætte sig | hinsetzen | sit down
+movement | lie_down | V | lie down | lægge sig | hinlegen | lie down
+movement | turn_over | V | turn over | vende sig | umdrehen | turn around
+movement | crawl | V | crawl | kravle | krabbeln
+movement | climb | V | climb | klatre | klettern
+movement | fall | V | fall | falde | fallen
+movement | slip | V | slip | glide | ausrutschen
+movement | dance_move | V | wiggle | vrikke | wackeln | wiggle
+movement | hop | V | hop | hinke | hüpfen | hop
+movement | march | V | march | marchere | marschieren | march (text only)
+movement | spin | V | spin | snurre | drehen | spin
+movement | roll | V | roll | rulle | rollen
+movement | stretch | V | stretch | strække sig | dehnen | stretch
+movement | bend | V | bend | bøje | beugen
+movement | kneel | V | kneel | knæle | knien
+movement | lean | V | lean | læne sig | lehnen
+movement | follow | V | follow | følge efter | folgen
+movement | lead | V | lead | føre | führen
+movement | chase | V | chase | jagte | jagen
+movement | hide | V | hide | gemme sig | verstecken
+movement | go_out | V | go out | gå ud | rausgehen | go out
+movement | go_in | V | go in | gå ind | reingehen | go in
+movement | go_up | V | go up | gå op | hochgehen | go up stairs
+movement | go_down | V | go down | gå ned | runtergehen | go down stairs
+movement | go_away | V | go away | gå væk | weggehen | go away
+movement | come_back | V | come back | komme tilbage | zurückkommen | come back
+movement | stop_moving | V | stand still | stå stille | stillstehen | stand still
+movement | reposition | V | move me | flyt mig | setz mich anders hin | change position
+movement | transfer | V | lift me | løft mig | heb mich hoch | transfer (text only)
+talking | say
+talking | listen
+talking | talk | V | talk | snakke | reden
+talking | tell | V | tell | fortælle | erzählen
+talking | ask | V | ask | spørge | fragen
+talking | answer_verb | V | answer | svare | antworten
+talking | shout | V | shout | råbe | rufen
+talking | whisper | V | whisper | hviske | flüstern
+talking | sing_along | V | sing along | synge med | mitsingen | sing
+talking | explain | V | explain | forklare | erklären
+talking | repeat | V | repeat | gentage | wiederholen
+talking | call_name | V | call | kalde | jemanden rufen | call
+talking | read_aloud | V | read aloud | læse højt | vorlesen
+talking | spell | V | spell | stave | buchstabieren
+talking | joke_verb | V | joke | lave sjov | Witze machen | joke
+talking | tease | V | tease | drille | ärgern
+talking | complain | V | complain | klage | sich beschweren
+talking | promise | V | promise | love | versprechen
+talking | lie_verb | V | lie | lyve | lügen
+talking | argue | V | argue | skændes | streiten
+talking | agree | V | agree | være enig | zustimmen
+talking | disagree | V | disagree | være uenig | widersprechen
+talking | thank | V | thank | takke | danken
+talking | greet | V | greet | hilse | grüßen
+talking | sign | V | sign | bruge tegn | gebärden | sign language
+talking | point | V | point | pege | zeigen
+thinking | think
+thinking | know
+thinking | remember | V | remember | huske | sich erinnern
+thinking | forget | V | forget | glemme | vergessen
+thinking | understand | V | understand | forstå | verstehen
+thinking | guess | V | guess | gætte | raten
+thinking | decide | V | decide | bestemme | entscheiden
+thinking | choose | V | choose | vælge | wählen
+thinking | wonder | V | wonder | undre sig | sich fragen | doubt
+thinking | believe | V | believe | tro | glauben
+thinking | hope | V | hope | håbe | hoffen
+thinking | wish | V | wish | ønske | wünschen
+thinking | mean | V | mean | mene | meinen
+thinking | imagine | V | imagine | forestille sig | sich vorstellen
+thinking | pretend | V | pretend | lade som om | so tun als ob
+thinking | plan | V | plan | planlægge | planen
+thinking | count | V | count | tælle | zählen
+thinking | notice | V | notice | lægge mærke til | bemerken
+thinking | love_verb | V | love | elske | lieben
+thinking | hate | V | hate | hade | hassen
+thinking | prefer | V | prefer | foretrække | lieber mögen | prefer
+thinking | miss | V | miss | savne | vermissen
+thinking | worry | V | worry | bekymre sig | sich Sorgen machen
+thinking | care | V | care | tage sig af | sich kümmern | look after
+thinking | concentrate | V | concentrate | koncentrere sig | sich konzentrieren
+hands | give
+hands | take
+hands | open
+hands | close
+hands | throw
+hands | catch
+hands | push
+hands | turn_on
+hands | turn_off
+hands | find
+hands | hold | V | hold | holde | halten
+hands | carry | V | carry | bære | tragen | carry
+hands | pull | V | pull | trække | ziehen
+hands | lift | V | lift | løfte | heben | lift (text only)
+hands | drop | V | drop | tabe | fallen lassen
+hands | pick_up | V | pick up | samle op | aufheben
+hands | put_down | V | put down | lægge fra sig | ablegen | put down
+hands | put_away | V | put away | lægge på plads | wegräumen
+hands | touch | V | touch | røre | berühren
+hands | press | V | press | trykke | drücken
+hands | squeeze | V | squeeze | klemme | quetschen
+hands | shake | V | shake | ryste | schütteln
+hands | turn | V | turn | dreje | drehen | turn
+hands | break_verb | V | break | ødelægge | kaputt machen | break
+hands | tear | V | tear | rive i stykker | zerreißen
+hands | hit | V | hit | slå | schlagen
+hands | wave | V | wave | vinke | winken | wave (text only)
+hands | write_hands | V | write | skrive | schreiben | write
+hands | fill | V | fill | fylde | füllen
+hands | empty_verb | V | empty | tømme | leeren
+hands | clean_verb | V | clean | gøre rent | putzen
+hands | wipe_table | V | wipe | tørre af | abwischen | wipe
+hands | lock_verb | V | lock | låse | zuschließen | lock
+hands | knock | V | knock | banke på | klopfen
+hands | send | V | send | sende | schicken
+hands | bring | V | bring | tage med | bringen
+hands | borrow | V | borrow | låne | leihen
+hands | keep | V | keep | beholde | behalten
+hands | try | V | try | prøve | versuchen
+hands | finish_verb | V | finish | gøre færdig | fertig machen | finish
+hands | start | V | start | starte | anfangen
+hands | use | V | use | bruge | benutzen
+hands | show | V | show | vise | zeigen | show
+hands | look_for | V | look for | lede efter | suchen nach | search
+together | hug
+together | laugh
+together | cry
+together | kiss | V | kiss | kysse | küssen
+together | cuddle | V | cuddle | putte | kuscheln
+together | tickle | V | tickle | kilde | kitzeln
+together | share | V | share | dele | teilen
+together | help_each_other | V | help each other | hjælpe hinanden | einander helfen | help
+together | meet | V | meet | mødes | treffen
+together | wait_turn | V | wait your turn | vente på tur | warten, bis man dran ist | wait turn
+together | take_turns | V | take turns | skiftes | sich abwechseln
+together | invite | V | invite | invitere | einladen
+together | celebrate | V | celebrate | fejre | feiern
+together | smile | V | smile | smile | lächeln
+together | frown | V | frown | rynke panden | die Stirn runzeln
+together | high_five | V | high five | give highfive | abklatschen | high five
+together | hold_hands | V | hold hands | holde i hånd | Händchen halten
+together | say_sorry | V | say sorry | sige undskyld | sich entschuldigen | apologise
+together | forgive | V | forgive | tilgive | verzeihen
+together | fight | V | fight | slås | kämpfen
+together | bother | V | bother | genere | stören
+together | protect | V | protect | beskytte | beschützen
+together | comfort | V | comfort | trøste | trösten
+together | look_after | V | look after | passe på | aufpassen auf | look after
+together | win_together | V | play fair | spille fair | fair spielen | fair play
+together | join | V | join in | være med | mitmachen
+together | leave_alone | V | leave alone | lade være i fred | in Ruhe lassen | leave alone
+more_verbs | allow | V | let | lade | lassen | allow
+more_verbs | become | V | become | blive til | werden
+more_verbs | belong | V | belong | høre til | gehören
+more_verbs | blow | V | blow | puste | pusten
+more_verbs | breathe | V | breathe | trække vejret | atmen
+more_verbs | burn_verb | V | burn | brænde | brennen
+more_verbs | change_verb | V | change | ændre | ändern
+more_verbs | check | V | check | tjekke | prüfen
+more_verbs | cheer | V | cheer | heppe | jubeln
+more_verbs | compare | V | compare | sammenligne | vergleichen
+more_verbs | cover | V | cover | dække til | zudecken
+more_verbs | cross_verb | V | cross | krydse | überqueren
+more_verbs | deliver | V | deliver | levere | liefern
+more_verbs | describe | V | describe | beskrive | beschreiben
+more_verbs | destroy | V | destroy | ødelægge helt | zerstören
+more_verbs | disappear | V | disappear | forsvinde | verschwinden
+more_verbs | discover | V | discover | opdage | entdecken
+more_verbs | drip | V | drip | dryppe | tropfen
+more_verbs | enjoy | V | enjoy | nyde | genießen
+more_verbs | escape | V | escape | flygte | fliehen
+more_verbs | feel_like | V | feel like | have lyst til | Lust haben | want
+more_verbs | float | V | float | flyde | treiben | float
+more_verbs | freeze | V | freeze | fryse | frieren
+more_verbs | get_lost | V | get lost | fare vild | sich verlaufen
+more_verbs | go_fast | V | speed up | sætte farten op | schneller werden | fast
+more_verbs | happen | V | happen | ske | passieren
+more_verbs | hang | V | hang | hænge | hängen
+more_verbs | have_fun | V | have fun | have det sjovt | Spaß haben | fun
+more_verbs | hear_verb | V | listen to | lytte til | anhören | listen
+more_verbs | hurt_verb | V | hurt | gøre fortræd | wehtun | pain
+more_verbs | jump_in | V | jump in | hoppe i | reinspringen | jump
+more_verbs | kneel_down | V | crouch | sætte sig på hug | hocken | crouch
+more_verbs | let_go | V | let go | give slip | loslassen
+more_verbs | lick | V | lick | slikke | lecken
+more_verbs | lie_flat | V | lie | ligge | liegen
+more_verbs | look_up | V | look up | kigge op | hochschauen
+more_verbs | make_noise | V | make noise | larme | Lärm machen | noise
+more_verbs | mark | V | mark | markere | markieren
+more_verbs | mend | V | mend | lappe | flicken
+more_verbs | need_verb | V | need | behøve | brauchen
+more_verbs | open_up | V | unpack | pakke ud | auspacken
+more_verbs | order | V | order | bestille | bestellen
+more_verbs | paint_face | V | face paint | ansigtsmale | schminken | face painting
+more_verbs | pass | V | pass | række | reichen
+more_verbs | pick | V | pick | plukke | pflücken
+more_verbs | play_ball | V | play ball | spille bold | Ball spielen
+more_verbs | pop_verb | V | pop | springe | platzen
+more_verbs | pray | V | pray | bede | beten
+more_verbs | prepare | V | prepare | forberede | vorbereiten
+more_verbs | pretend_play_verb | V | play pretend | lege at | so tun, als ob | role play
+more_verbs | print | V | print | printe | drucken
+more_verbs | rain_verb | V | rain | regne | regnen
+more_verbs | reach | V | reach | nå | erreichen
+more_verbs | rest_hands | V | take a break | holde pause | Pause machen | rest
+more_verbs | ride_horse | V | ride a horse | ride | reiten
+more_verbs | ring_bell | V | ring | ringe på | klingeln | ring bell (text only)
+more_verbs | rip | V | rip | rive | reißen
+more_verbs | rock_baby | V | rock | vugge | wiegen | rock baby (text only)
+more_verbs | rub | V | rub | gnide | reiben | rub
+more_verbs | run_away | V | run away | løbe væk | weglaufen
+more_verbs | save | V | save | redde | retten
+more_verbs | scratch | V | scratch | klø | kratzen
+more_verbs | scream | V | scream | skrige | schreien
+more_verbs | sew_verb | V | sew | sy | nähen
+more_verbs | shine_verb | V | polish | pudse | polieren
+more_verbs | shop_online | V | order online | bestille på nettet | online bestellen | online shopping
+more_verbs | shut | V | slam | smække | zuknallen
+more_verbs | sink_verb | V | sink | synke ned | sinken | sink verb (text only)
+more_verbs | sit_up | V | sit up | sætte sig op | sich aufsetzen
+more_verbs | slide_verb | V | slide down | rutsje ned | runterrutschen | slide
+more_verbs | smash | V | smash | smadre | zerschlagen
+more_verbs | spray | V | spray | sprøjte | sprühen
+more_verbs | stamp | V | stamp | stemple | stempeln
+more_verbs | steal | V | steal | stjæle | stehlen
+more_verbs | stick_verb | V | stick | klæbe | kleben | stick verb (text only)
+more_verbs | stop_verb | V | stop doing | holde op | aufhören
+more_verbs | suck | V | suck | sutte | lutschen
+more_verbs | surprise_verb | V | surprise | overraske | überraschen
+more_verbs | swap | V | swap | bytte | tauschen
+more_verbs | sweep | V | sweep | feje | fegen
+more_verbs | swing_verb | V | swing high | gynge højt | hoch schaukeln | swing
+more_verbs | tap | V | tap | prikke | antippen | tap (text only)
+more_verbs | teach | V | teach | undervise | unterrichten
+more_verbs | tie_verb | V | tie | binde | binden | tie verb (text only)
+more_verbs | travel_verb | V | go on a trip | tage på tur | einen Ausflug machen | excursion
+more_verbs | trip_over | V | trip | snuble | stolpern | stumble
+more_verbs | wait_for | V | wait for | vente på | warten auf
+more_verbs | walk_slowly | V | stroll | slentre | schlendern
+more_verbs | wear_glasses | V | put on glasses | tage briller på | Brille aufsetzen | glasses
+more_verbs | whistle_verb | V | whistle | fløjte | pfeifen | whistle

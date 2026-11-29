@@ -1,0 +1,120 @@
+# subtopic | key | type | English | Danish | German [| ARASAAC keyword]
+position | in
+position | on
+position | up
+position | here
+position | there
+position | out | O | out | ud | raus
+position | down | O | down | ned | runter
+position | off | O | off | af | aus | off
+position | under | O | under | under | unter
+position | over | O | over | over | über
+position | behind | O | behind | bagved | hinter
+position | in_front | O | in front of | foran | vor
+position | next_to | O | next to | ved siden af | neben
+position | between | O | between | imellem | zwischen
+position | around | O | around | rundt om | um herum | around
+position | through | O | through | igennem | durch
+position | inside_of | O | inside | inden i | drinnen | inside
+position | outside_of | O | outside of | uden for | außerhalb | outside
+position | at | O | at | ved | bei
+position | to | O | to | til | zu
+position | from | O | from | fra | von
+position | with | O | with | med | mit
+position | without | O | without | uden | ohne
+position | for | O | for | for | für
+position | about | O | about | om | über (Thema) | about
+position | near_to | O | near | nær | in der Nähe | near
+position | above | O | above | ovenover | oberhalb
+position | below | O | below | nedenunder | unterhalb
+position | top | N | top | toppen | oben drauf | top
+position | bottom_side | N | bottom | bunden | unten drunter | bottom
+position | middle | N | middle | midten | Mitte
+position | side | N | side | siden | Seite
+position | corner | N | corner | hjørne | Ecke
+position | everywhere | D | everywhere | overalt | überall
+position | somewhere | D | somewhere | et sted | irgendwo
+position | nowhere | D | nowhere | ingen steder | nirgends
+position | away | D | away | væk | weg
+position | back_direction | D | back | tilbage | zurück | back direction (text only)
+position | forward | D | forward | frem | vorwärts
+position | upside_down | D | upside down | på hovedet | verkehrt herum
+connecting | and
+connecting | or | O | or | eller | oder
+connecting | but | O | but | men | aber
+connecting | because | O | because | fordi | weil
+connecting | if | O | if | hvis | wenn
+connecting | so | O | so | så | also | so
+connecting | then_next | O | and then | og så | und dann | then
+connecting | when_conj | O | when | når | wenn (Zeit) | when
+connecting | than | O | than | end | als
+connecting | like_as | O | like | som | wie | like as (text only)
+connecting | also | D | also | også | auch
+connecting | too_also | D | too | for | zu | too
+connecting | very | D | very | meget | sehr
+connecting | really | D | really | virkelig | wirklich
+connecting | just | D | just | bare | nur | just
+connecting | maybe_word | D | perhaps | måske | vielleicht | maybe
+connecting | probably | D | probably | nok | wahrscheinlich | probably
+connecting | of_course_word | D | of course | selvfølgelig | natürlich | of course
+connecting | please_word | O | please | vær sød at | bitte | please
+connecting | not_word | O | don't | lad være | nicht | do not
+connecting | yes_word | O | yes indeed | jo | doch | yes
+connecting | what_about | Q | what about | hvad med | was ist mit | what
+connecting | how_about | Q | how about | hvad med at | wie wäre es mit | what
+how_often | now
+how_often | again
+how_often | first
+how_often | then
+how_often | before
+how_often | after
+how_often | fast
+how_often | slow
+how_often | always_word | D | always | altid | immer | always
+how_often | never_word | D | never | aldrig | nie | never
+how_often | sometimes_word | D | sometimes | sommetider | manchmal | sometimes
+how_often | usually | D | usually | normalt | normalerweise
+how_often | once | D | once | én gang | einmal
+how_often | twice | D | twice | to gange | zweimal
+how_often | next | D | next | næste | nächste
+how_often | last | D | last | sidste | letzte
+how_often | almost_word | D | almost | næsten | fast | almost
+how_often | carefully | D | carefully | forsigtigt | vorsichtig
+how_often | well | D | well | godt | gut | well
+how_often | badly | D | badly | dårligt | schlecht | bad
+how_often | together_word | D | together | sammen | zusammen | together
+how_often | alone_word | D | by myself | selv | selbst | alone
+how_often | soon_word | D | soon | snart | bald | soon
+how_often | finally | D | finally | endelig | endlich
+how_often | instead | D | instead | i stedet | stattdessen
+how_often | anyway | D | anyway | alligevel | trotzdem
+pronouns | i
+pronouns | you
+pronouns | it
+pronouns | we
+pronouns | they
+pronouns | he
+pronouns | she
+pronouns | my
+pronouns | me
+pronouns | your | P | your | din | dein
+pronouns | his | P | his | hans | sein
+pronouns | her | P | her | hendes | ihr (von ihr) | her
+pronouns | our | P | our | vores | unser
+pronouns | their | P | their | deres | ihr (von ihnen) | their
+pronouns | mine | P | mine | min egen | meins
+pronouns | yours | P | yours | din egen | deins
+pronouns | us | P | us | os | uns
+pronouns | them | P | them | dem | sie (Mehrzahl, Objekt) | them
+pronouns | him | P | him | ham | ihn
+pronouns | her_object | P | her (object) | hende | sie (Einzahl, Objekt) | her
+pronouns | you_all | P | you all | I | ihr | you all
+pronouns | yourself | P | yourself | dig selv | dich selbst
+pronouns | itself | P | itself | sig selv | sich selbst
+pronouns | this_one | P | this one | den her | dieser hier
+pronouns | that_one | P | that one | den der | der da
+pronouns | these | P | these | de her | diese hier
+pronouns | those | P | those | de der | die da
+pronouns | who_rel | P | who | som | der | who
+pronouns | someone_else | P | someone else | en anden | jemand anderes
+pronouns | each_other | P | each other | hinanden | einander

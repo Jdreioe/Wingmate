@@ -1,0 +1,102 @@
+# subtopic | key | type | English | Danish | German [| ARASAAC keyword]
+more_weather | sun
+more_weather | rain
+more_weather | snow
+more_weather | wind
+more_weather | clouds
+more_weather | storm
+more_weather | rainbow
+more_weather | umbrella
+more_weather | sunny | D | sunny | solskin | sonnig
+more_weather | rainy | D | rainy | regnvejr | regnerisch
+more_weather | cloudy | D | cloudy | overskyet | bewölkt
+more_weather | windy | D | windy | blæsende | windig
+more_weather | foggy | D | foggy | tåget | neblig | fog
+more_weather | thunder | N | thunder | torden | Donner
+more_weather | lightning | N | lightning | lyn | Blitz
+more_weather | hail | N | hail | hagl | Hagel
+more_weather | ice | N | ice | is | Eis | ice
+more_weather | frost | N | frost | frost | Frost
+more_weather | puddle | N | puddle | vandpyt | Pfütze
+more_weather | snowman | N | snowman | snemand | Schneemann
+more_weather | snowball | N | snowball | snebold | Schneeball
+more_weather | temperature | N | temperature | temperatur | Temperatur
+more_weather | weather_forecast | N | weather forecast | vejrudsigt | Wettervorhersage
+more_weather | nice_weather | D | nice weather | godt vejr | schönes Wetter | good weather
+more_weather | bad_weather | D | bad weather | dårligt vejr | schlechtes Wetter | bad weather
+more_weather | its_raining | S | it's raining | det regner | es regnet | rain
+more_weather | its_snowing | S | it's snowing | det sner | es schneit | snow
+nature | tree | N | tree | træ | Baum
+nature | flower | N | flower | blomst | Blume
+nature | grass | N | grass | græs | Gras
+nature | leaf | N | leaf | blad | Blatt
+nature | leaves | N | leaves | blade | Blätter
+nature | bush | N | bush | busk | Busch
+nature | rose | N | rose | rose | Rose
+nature | sunflower | N | sunflower | solsikke | Sonnenblume
+nature | tulip | N | tulip | tulipan | Tulpe
+nature | dandelion | N | dandelion | mælkebøtte | Löwenzahn
+nature | mushroom_wild | N | mushroom | svamp | Pilz | mushroom
+nature | branch | N | branch | gren | Ast
+nature | stick | N | stick | pind | Stock
+nature | stone | N | stone | sten | Stein
+nature | rock_nature | N | rock | klippe | Fels | rock
+nature | sand | N | sand | sand | Sand
+nature | mud | N | mud | mudder | Schlamm
+nature | dirt | N | dirt | jord | Erde | soil
+nature | water_nature | N | water | vand | Wasser | water
+nature | sea_wave | N | wave | bølge | Welle
+nature | seeds | N | seeds | frø | Samen | seed
+nature | pinecone | N | pinecone | kogle | Tannenzapfen | pine cone
+nature | acorn | N | acorn | agern | Eichel
+nature | chestnut | N | chestnut | kastanje | Kastanie
+nature | berries | N | berries | bær | Beeren | berry
+nature | garden_bed | N | flowerbed | blomsterbed | Blumenbeet
+nature | air | N | air | luft | Luft
+nature | fire | N | fire | ild | Feuer
+nature | smoke | N | smoke | røg | Rauch
+nature | shadow | N | shadow | skygge | Schatten
+nature | grow | V | grow | gro | wachsen
+nature | plant_verb | V | plant | plante | pflanzen
+nature | pick_flowers | V | pick flowers | plukke blomster | Blumen pflücken | pick flowers
+nature | climb_tree | V | climb a tree | klatre i træ | auf einen Baum klettern | climb a tree
+nature | nature_walk | N | walk in the woods | skovtur | Waldspaziergang | walk in the forest
+nature | recycle | V | recycle | genbruge | recyceln
+space | moon | N | moon | måne | Mond
+space | star | N | star | stjerne | Stern
+space | sun_space | N | the sun | solen | die Sonne | sun
+space | earth | N | Earth | Jorden | die Erde | earth planet
+space | planet | N | planet | planet | Planet
+space | sky | N | sky | himmel | Himmel
+space | night_sky | N | night sky | nattehimmel | Nachthimmel
+space | astronaut_space | N | spaceman | rummand | Raumfahrer | astronaut
+space | spaceship | N | spaceship | rumskib | Raumschiff
+space | alien | N | alien | rumvæsen | Außerirdischer
+space | mars | N | Mars | Mars | Mars
+space | satellite | N | satellite | satellit | Satellit
+space | telescope | N | telescope | teleskop | Teleskop
+space | comet | N | comet | komet | Komet
+space | full_moon | N | full moon | fuldmåne | Vollmond
+space | sunrise | N | sunrise | solopgang | Sonnenaufgang
+space | sunset | N | sunset | solnedgang | Sonnenuntergang
+space | stars_shine | V | shine | skinne | scheinen
+nature | forest_floor | N | moss | mos | Moos
+nature | fern | N | fern | bregne | Farn
+nature | cactus | N | cactus | kaktus | Kaktus
+nature | palm_tree | N | palm tree | palme | Palme
+nature | pine_tree | N | pine tree | fyrretræ | Kiefer
+nature | oak | N | oak tree | egetræ | Eiche
+nature | birch | N | birch tree | birketræ | Birke
+nature | apple_tree | N | apple tree | æbletræ | Apfelbaum
+nature | root | N | root | rod | Wurzel
+nature | trunk | N | tree trunk | træstamme | Baumstamm
+nature | bark | N | bark | bark | Rinde
+nature | petal | N | petal | kronblad | Blütenblatt
+nature | daisy | N | daisy | tusindfryd | Gänseblümchen
+nature | lily | N | lily | lilje | Lilie
+nature | waterfall | N | waterfall | vandfald | Wasserfall
+nature | volcano | N | volcano | vulkan | Vulkan
+nature | pond | N | pond | dam | Teich
+nature | stream | N | stream | bæk | Bach
+nature | coast | N | coast | kyst | Küste
+nature | dune | N | sand dune | klit | Düne

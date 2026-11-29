@@ -27,6 +27,11 @@ import io.github.jdreioe.wingmate.platform.FilePicker
 import io.github.jdreioe.wingmate.platform.readEntryBytes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlin.random.Random
 import kotlin.time.Clock
@@ -469,6 +474,7 @@ class BoardImportService(
         val rootNewId = boardIdMap[rootOriginalId]
             ?: throw ImportFailure(BoardImportErrorCode.INVALID_GRAPH, "Root board ID is missing")
 
+        if (!remotePackage) prefetchRemoteImages(boards.map { it.board }, mediaRoot, storedPaths)
         val rewrittenBoards = boards.map { parsed ->
             val board = parsed.board
             val images = board.images.map { image ->
@@ -530,6 +536,45 @@ class BoardImportService(
         )
     }
 
+    /**
+     * Downloads images whose only source is a remote URL, a few at a time, before Pages are
+     * persisted one by one. Starter vocabularies reference thousands of symbols, which would
+     * otherwise download strictly in sequence. Failed downloads are left to [persistImage].
+     */
+    private suspend fun prefetchRemoteImages(boards: List<ObfBoard>, setId: String, storedPaths: MutableList<String>) {
+        val storage = fileStorage ?: return
+        val pending = boards.asSequence()
+            .flatMap { it.images }
+            .filter { it.data.isNullOrBlank() && it.dataUrl.isNullOrBlank() && it.path.isNullOrBlank() && !it.url.isNullOrBlank() }
+            .associateBy { imageDestination(it, setId) }
+            .filterKeys { it !in storedPaths }
+        if (pending.isEmpty()) return
+        val permits = Semaphore(MAX_PARALLEL_DOWNLOADS)
+        val saved = coroutineScope {
+            pending.map { (destination, image) ->
+                async {
+                    permits.withPermit {
+                        val bytes = try {
+                            urlLoader.load(checkNotNull(image.url))
+                        } catch (error: CancellationException) {
+                            throw error
+                        } catch (_: Exception) {
+                            null
+                        }
+                        bytes?.takeIf { it.isNotEmpty() }?.let {
+                            storage.saveBytes(destination, it)
+                            destination
+                        }
+                    }
+                }
+            }.awaitAll().filterNotNull()
+        }
+        storedPaths += saved
+    }
+
+    private fun imageDestination(image: ObfImage, setId: String): String =
+        "boardsets/$setId/images/${safeId(image.id)}.${extensionFor(image.contentType, image.path, "bin")}"
+
     private suspend fun persistImage(
         image: ObfImage,
         setId: String,
@@ -540,7 +585,7 @@ class BoardImportService(
         remotePackage: Boolean,
     ): ObfImage {
         val storage = fileStorage
-        val storedPath = "boardsets/$setId/images/${safeId(image.id)}.${extensionFor(image.contentType, image.path, "bin")}"
+        val storedPath = imageDestination(image, setId)
         val stored = storage != null && persistResolvedMedia(
             image.id, image.data, image.dataUrl, image.path, image.url,
             archive, archiveNames, warnings, storage, storedPath, storedPaths, remotePackage
@@ -631,6 +676,9 @@ class BoardImportService(
         }
         // Remote packages may refer to external media, but syncing them only fetches the OBZ.
         if (remotePackage) return false
+        // Media files are named by image ID within the Screen, so Pages that share a symbol
+        // (core words repeated across a starter vocabulary) download it once per import.
+        if (destination in storedPaths && storage.exists(destination)) return true
         if (!dataUrl.isNullOrBlank()) {
             runCatching { urlLoader.load(dataUrl) }.getOrNull()?.takeIf { it.isNotEmpty() }?.let {
                 if (destination !in storedPaths) storedPaths += destination
@@ -694,5 +742,6 @@ class BoardImportService(
 
     private companion object {
         val SAFE_BOARD_ID = Regex("^[A-Za-z0-9._-]{1,128}$")
+        const val MAX_PARALLEL_DOWNLOADS = 8
     }
 }

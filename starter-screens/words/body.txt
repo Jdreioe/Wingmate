@@ -1,0 +1,161 @@
+# subtopic | key | type | English | Danish | German [| ARASAAC keyword]
+body_parts | head
+body_parts | face
+body_parts | eyes
+body_parts | ears
+body_parts | nose
+body_parts | mouth
+body_parts | teeth
+body_parts | hair
+body_parts | neck
+body_parts | arm
+body_parts | hand
+body_parts | fingers
+body_parts | tummy
+body_parts | back
+body_parts | leg
+body_parts | knee
+body_parts | foot
+body_parts | toes
+body_parts | forehead | N | forehead | pande | Stirn
+body_parts | cheek | N | cheek | kind | Wange
+body_parts | chin | N | chin | hage | Kinn
+body_parts | lips | N | lips | læber | Lippen | lip
+body_parts | tongue | N | tongue | tunge | Zunge
+body_parts | eyebrows | N | eyebrows | øjenbryn | Augenbrauen | eyebrow
+body_parts | eyelashes | N | eyelashes | øjenvipper | Wimpern | eyelash
+body_parts | throat | N | throat | svælg | Rachen
+body_parts | shoulder | N | shoulder | skulder | Schulter
+body_parts | elbow | N | elbow | albue | Ellbogen
+body_parts | wrist | N | wrist | håndled | Handgelenk
+body_parts | thumb | N | thumb | tommelfinger | Daumen
+body_parts | nails | N | nails | negle | Nägel | fingernail
+body_parts | chest | N | chest | bryst | Brust
+body_parts | belly_button | N | belly button | navle | Bauchnabel | navel
+body_parts | hip | N | hip | hofte | Hüfte
+body_parts | thigh | N | thigh | lår | Oberschenkel
+body_parts | ankle | N | ankle | ankel | Knöchel
+body_parts | heel | N | heel | hæl | Ferse
+body_parts | skin | N | skin | hud | Haut
+body_parts | bones | N | bones | knogler | Knochen | bone
+body_parts | heart | N | heart | hjerte | Herz | heart organ
+body_parts | lungs | N | lungs | lunger | Lunge | lung
+body_parts | brain | N | brain | hjerne | Gehirn
+body_parts | stomach_inside | N | stomach | mavesæk | Magen | stomach
+body_parts | muscles | N | muscles | muskler | Muskeln | muscle
+body_parts | blood | N | blood | blod | Blut
+body_parts | private_parts | N | private parts | kønsdele | Intimbereich | genitals
+body_parts | left | D | left | venstre | links
+body_parts | right | D | right | højre | rechts
+health | cant_breathe | S | I can't breathe | jeg kan ikke trække vejret | ich bekomme keine Luft | can't breathe
+health | call_ambulance | S | call an ambulance | ring 112 | ruf einen Krankenwagen | ambulance
+health | hurt
+health | sick
+health | itchy
+health | medicine
+health | headache | N | headache | hovedpine | Kopfschmerzen
+health | stomachache | N | stomachache | ondt i maven | Bauchschmerzen | stomach ache
+health | toothache | N | toothache | tandpine | Zahnschmerzen
+health | earache | N | earache | ondt i øret | Ohrenschmerzen
+health | sore_throat | N | sore throat | ondt i halsen | Halsschmerzen
+health | fever | N | fever | feber | Fieber
+health | cold_illness | N | a cold | forkølelse | Erkältung | cold illness
+health | cough | V | cough | hoste | husten
+health | sneeze | V | sneeze | nyse | niesen
+health | runny_nose | N | runny nose | snotnæse | laufende Nase
+health | throw_up | V | throw up | kaste op | sich übergeben | vomit
+health | feel_sick | D | nauseous | har kvalme | übel | nausea
+health | dizzy | D | dizzy | svimmel | schwindelig
+health | diarrhea | N | diarrhea | diarré | Durchfall
+health | constipated | D | constipated | forstoppet | Verstopfung | constipation
+health | cramp | N | cramp | krampe | Krampf
+health | bleeding | V | bleeding | bløder | blutet | blood
+health | bruise | N | bruise | blåt mærke | blauer Fleck
+health | cut_wound | N | cut | sår | Schnittwunde | wound
+health | burn | N | burn | brandsår | Verbrennung
+health | rash | N | rash | udslæt | Ausschlag
+health | allergy | N | allergy | allergi | Allergie
+health | asthma | N | asthma | astma | Asthma
+health | seizure | N | seizure | anfald | Anfall | epilepsy
+health | tired_body | D | exhausted | udmattet | erschöpft
+health | sore | D | sore | øm | wund
+health | swollen | D | swollen | hævet | geschwollen
+health | broken_bone | N | broken bone | knoglebrud | Knochenbruch | fracture
+health | feel_better | D | better | bedre | besser
+health | feel_worse | D | worse | værre | schlechter
+health | pain_scale | N | how much it hurts | hvor ondt det gør | wie stark es wehtut | pain scale
+health | little_pain | D | a little pain | lidt ondt | tut ein bisschen weh | little pain
+health | lots_of_pain | D | a lot of pain | meget ondt | tut sehr weh | severe pain
+hygiene | brush_teeth
+hygiene | wash
+hygiene | toothpaste | N | toothpaste | tandpasta | Zahnpasta
+hygiene | soap | N | soap | sæbe | Seife
+hygiene | shampoo | N | shampoo | shampoo | Shampoo
+hygiene | comb | N | comb | kam | Kamm
+hygiene | hairbrush | N | hairbrush | hårbørste | Haarbürste
+hygiene | brush_hair | V | brush hair | rede hår | Haare kämmen | comb hair
+hygiene | wash_hands | V | wash hands | vaske hænder | Hände waschen | wash hands
+hygiene | wash_hair | V | wash hair | vaske hår | Haare waschen
+hygiene | take_shower | V | take a shower | gå i bad | duschen | shower
+hygiene | take_bath | V | take a bath | tage et karbad | baden | take a bath
+hygiene | dry_off | V | dry off | tørre sig | abtrocknen | dry oneself
+hygiene | shave | V | shave | barbere | rasieren
+hygiene | cut_nails | V | cut nails | klippe negle | Nägel schneiden | cut nails
+hygiene | haircut | N | haircut | klipning | Haarschnitt
+hygiene | deodorant | N | deodorant | deodorant | Deo
+hygiene | lotion | N | lotion | creme | Creme | cream
+hygiene | sunscreen | N | sunscreen | solcreme | Sonnencreme
+hygiene | tissue | N | tissue | papirlommetørklæde | Taschentuch
+hygiene | blow_nose | V | blow nose | pudse næse | Nase putzen | blow nose
+hygiene | toilet_paper | N | toilet paper | toiletpapir | Toilettenpapier
+hygiene | wipe | V | wipe | tørre | abwischen
+hygiene | flush | V | flush | skylle ud | spülen | flush the toilet
+hygiene | sanitary_pad | N | sanitary pad | bind | Binde
+hygiene | period | N | period | menstruation | Periode | menstruation
+hygiene | change_diaper | V | change diaper | skifte ble | Windel wechseln | change nappy
+hygiene | razor | N | razor | barbermaskine | Rasierer
+hygiene | hair_dryer | N | hair dryer | hårtørrer | Föhn
+hygiene | mirror | N | mirror | spejl | Spiegel
+hygiene | clean_body | D | clean | ren og pæn | sauber gewaschen | clean
+hygiene | smelly | D | smelly | lugter | stinkt
+medical | doctor
+medical | nurse
+medical | hospital
+medical | dentist | N | dentist | tandlæge | Zahnarzt
+medical | pharmacy | N | pharmacy | apotek | Apotheke
+medical | appointment | N | appointment | aftale | Termin
+medical | pill | N | pill | pille | Tablette
+medical | syrup | N | syrup | mikstur | Hustensaft | syrup medicine
+medical | inhaler | N | inhaler | inhalator | Inhalator
+medical | injection | N | shot | sprøjte | Spritze | injection
+medical | band_aid | N | band-aid | plaster | Pflaster | plaster
+medical | bandage | N | bandage | bandage | Verband
+medical | cast | N | cast | gips | Gips | plaster cast
+medical | thermometer | N | thermometer | termometer | Thermometer
+medical | stethoscope | N | stethoscope | stetoskop | Stethoskop
+medical | x_ray | N | X-ray | røntgen | Röntgen
+medical | ambulance | N | ambulance | ambulance | Krankenwagen
+medical | crutches | N | crutches | krykker | Krücken | crutch
+medical | walker | N | walker | rollator | Rollator
+medical | hearing_aid | N | hearing aid | høreapparat | Hörgerät
+medical | feeding_tube | N | feeding tube | sonde | Sonde | probe
+medical | oxygen | N | oxygen | ilt | Sauerstoff
+medical | therapist | N | therapist | terapeut | Therapeut
+medical | physio | N | physiotherapy | fysioterapi | Physiotherapie
+medical | operation | N | operation | operation | Operation
+medical | check_up | N | check-up | undersøgelse | Untersuchung | medical examination
+medical | blood_test | N | blood test | blodprøve | Blutabnahme
+medical | waiting_room | N | waiting room | venteværelse | Wartezimmer
+medical | take_medicine | V | take medicine | tage medicin | Medizin nehmen | take medicine
+medical | scared_doctor | S | I'm scared | jeg er bange | ich habe Angst | afraid
+medical | where_hurts | Q | where does it hurt? | hvor gør det ondt? | wo tut es weh? | pain
+body_parts | jaw | N | jaw | kæbe | Kiefer | jaw
+body_parts | gums | N | gums | tandkød | Zahnfleisch | gum
+body_parts | nostrils | N | nostrils | næsebor | Nasenlöcher | nostril
+body_parts | palm | N | palm | håndflade | Handfläche | palm hand
+body_parts | fist | N | fist | knytnæve | Faust
+body_parts | waist | N | waist | talje | Taille
+body_parts | calf_leg | N | calf | læg | Wade | calf leg
+body_parts | sole | N | sole of the foot | fodsål | Fußsohle | sole
+body_parts | spine | N | spine | rygsøjle | Wirbelsäule
+body_parts | kidney | N | kidney | nyre | Niere

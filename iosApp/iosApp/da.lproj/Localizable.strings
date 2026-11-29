@@ -563,6 +563,16 @@
 "boardset.create_blank" = "Tom tavle";
 "boardset.create_keyboard_qwerty" = "QWERTY-tastatur";
 "boardset.create_keyboard_alphabetical" = "Alfabetisk tastatur";
+"boardset.create_starter" = "Startordforråd";
+"boardset.starter.size" = "Størrelse";
+"boardset.starter.language" = "Sprog";
+"boardset.starter.note_small" = "Ca. 450 ord med symboler. Hentes én gang fra GitHub (ca. 5 MB) og virker derefter uden internet.";
+"boardset.starter.note_large" = "Ca. 2.700 ord med symboler. Hentes én gang fra GitHub (ca. 30 MB) og virker derefter uden internet.";
+"boardset.starter.download" = "Hent";
+"boardset.starter.downloading" = "Henter startordforrådet og dets symboler. Det kan tage et par minutter.";
+"boardset.starter.installed" = "Startordforrådet er installeret.";
+"boardset.starter.installed_some_online" = "Startordforrådet er installeret. Nogle symboler kunne ikke gemmes og hentes, når der er internet.";
+"boardset.starter.download_failed" = "Startordforrådet kunne ikke hentes. Tjek internetforbindelsen, og prøv igen.";
 "boardset.keyboard_layout" = "Tastaturlag";
 "boardset.keyboard_symbols" = "Symboler";
 "boardset.cell.keyboard_action" = "Tastaturfunktion";

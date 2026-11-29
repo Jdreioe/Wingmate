@@ -26,6 +26,7 @@ import io.github.jdreioe.wingmate.domain.obf.ObfImage
 import io.github.jdreioe.wingmate.domain.obf.ObfKeyboardLayout
 import io.github.jdreioe.wingmate.domain.obf.ObfLoadBoard
 import io.github.jdreioe.wingmate.domain.obf.ObfMediaUrlLoader
+import io.github.jdreioe.wingmate.infrastructure.BoardImportErrorCode
 import io.github.jdreioe.wingmate.domain.obf.ObfSound
 import io.github.jdreioe.wingmate.domain.obf.WordFinderMatch
 import io.github.jdreioe.wingmate.domain.obf.WordFinderStep
@@ -213,6 +214,7 @@ class BoardsFacade(
     private val boardSetSpeechCache: BoardSetSpeechCacheUseCase,
     private val shareService: ShareService,
     private val mediaUrlLoader: ObfMediaUrlLoader? = null,
+    private val starterScreenInstaller: StarterScreenInstaller? = null,
 ) {
     // --- BoardSet helpers ---
     @Throws(NativeFailure::class, CancellationException::class)
@@ -276,6 +278,29 @@ class BoardsFacade(
             if (preset.equals("alphabetical", ignoreCase = true)) KeyboardPreset.Alphabetical else KeyboardPreset.Qwerty,
         )
     }
+
+    /**
+     * Downloads and installs a starter vocabulary of [cells]×[cells] in [languageCode] (`en`, `da`, `de`).
+     * Throws [NativeFailureKind.Network] when it cannot be downloaded or is unusable, and
+     * [NativeFailureKind.Persistence] when it cannot be saved.
+     */
+    @Throws(NativeFailure::class, CancellationException::class)
+    suspend fun installStarterScreen(cells: Int, languageCode: String): StarterScreenInstallResult.Installed =
+        nativeCall(unexpected = NativeFailureKind.Network) {
+            val installer = starterScreenInstaller ?: throw NativeFailure(NativeFailureKind.Network)
+            val size = StarterScreenSize.entries.firstOrNull { it.cells == cells }
+                ?: throw NativeFailure(NativeFailureKind.Validation)
+            val language = StarterScreenLanguage.entries.firstOrNull { it.code == languageCode }
+                ?: throw NativeFailure(NativeFailureKind.Validation)
+            when (val result = installer.install(size, language)) {
+                is StarterScreenInstallResult.Installed -> result
+                StarterScreenInstallResult.DownloadFailed -> throw NativeFailure(NativeFailureKind.Network)
+                is StarterScreenInstallResult.ImportFailed -> throw NativeFailure(
+                    if (result.code == BoardImportErrorCode.PERSISTENCE_FAILED) NativeFailureKind.Persistence
+                    else NativeFailureKind.Network
+                )
+            }
+        }
 
     @Throws(NativeFailure::class, CancellationException::class)
     suspend fun createBoard(boardSetId: String, name: String, rows: Int, columns: Int): ObfBoard = nativeCall {

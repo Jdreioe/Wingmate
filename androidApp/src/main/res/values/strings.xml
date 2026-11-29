@@ -216,6 +216,16 @@
     <string name="board_dialog_template_calculator">Calculator</string>
     <string name="calculator_default_name">Calculator</string>
     <string name="board_dialog_template_keyboard">Keyboard</string>
+    <string name="board_dialog_template_starter">Starter vocabulary</string>
+    <string name="board_dialog_starter_size">Size</string>
+    <string name="board_dialog_starter_language">Language</string>
+    <string name="board_dialog_starter_note_small">About 450 words with symbols. It downloads once from GitHub (about 5 MB) and then works offline.</string>
+    <string name="board_dialog_starter_note_large">About 2,700 words with symbols. It downloads once from GitHub (about 30 MB) and then works offline.</string>
+    <string name="board_dialog_download">Download</string>
+    <string name="starter_downloading">Downloading the starter vocabulary and its symbols. This can take a few minutes.</string>
+    <string name="starter_installed">Starter vocabulary installed</string>
+    <string name="starter_installed_some_symbols_online">Starter vocabulary installed. Some symbols could not be saved and will load when you are online.</string>
+    <string name="starter_download_failed">The starter vocabulary could not be downloaded. Check the internet connection and try again.</string>
     <string name="board_native_keyboard_title">Keyboard</string>
     <string name="board_native_keyboard_hint">Type a word or sentence</string>
     <string name="board_native_keyboard_return">Return to screen</string>

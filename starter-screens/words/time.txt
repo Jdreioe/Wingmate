@@ -1,0 +1,106 @@
+# subtopic | key | type | English | Danish | German [| ARASAAC keyword]
+months | january | N | January | januar | Januar
+months | february | N | February | februar | Februar
+months | march_month | N | March | marts | März | march month
+months | april | N | April | april | April
+months | may_month | N | May | maj | Mai | may month
+months | june | N | June | juni | Juni
+months | july | N | July | juli | Juli
+months | august | N | August | august | August
+months | september | N | September | september | September
+months | october | N | October | oktober | Oktober
+months | november | N | November | november | November
+months | december | N | December | december | Dezember
+months | spring | N | spring | forår | Frühling
+months | summer | N | summer | sommer | Sommer
+months | autumn | N | fall | efterår | Herbst | autumn
+months | winter | N | winter | vinter | Winter
+months | month | N | month | måned | Monat
+months | year | N | year | år | Jahr
+months | season | N | season | årstid | Jahreszeit
+months | next_week | D | next week | næste uge | nächste Woche
+months | last_week | D | last week | sidste uge | letzte Woche
+months | this_week | D | this week | i denne uge | diese Woche
+months | date | N | date | dato | Datum | calendar
+months | calendar | N | calendar | kalender | Kalender
+clock | now
+clock | later
+clock | soon
+clock | today
+clock | tomorrow
+clock | yesterday
+clock | clock_time | N | clock | ur | Wanduhr | clock
+clock | time_word | N | time | tid | Zeit | time
+clock | hour | N | hour | time | Stunde
+clock | minute | N | minute | minut | Minute
+clock | second_time | N | second | sekund | Sekunde | second time
+clock | oclock | N | o'clock | klokken | Uhr | o'clock
+clock | half_past | N | half past | halv | halb | half past
+clock | quarter | N | quarter | kvarter | Viertel
+clock | noon | N | noon | middag | Mittag
+clock | midnight | N | midnight | midnat | Mitternacht
+clock | always | D | always | altid | immer
+clock | never | D | never | aldrig | nie
+clock | sometimes | D | sometimes | nogle gange | manchmal
+clock | often | D | often | tit | oft
+clock | again_time | D | one more time | en gang til | noch einmal | again
+clock | every_day | D | every day | hver dag | jeden Tag
+clock | already | D | already | allerede | schon
+clock | not_yet | D | not yet | ikke endnu | noch nicht
+clock | still | D | still | stadig | immer noch
+clock | right_now | D | right now | lige nu | sofort
+clock | in_a_minute | D | in a minute | om lidt | gleich
+clock | long_time_d | D | a long time | længe | lange
+clock | short_time | D | a short time | kort tid | kurz
+clock | timer | N | timer | timer | Timer | stopwatch
+clock | schedule | N | schedule | dagsplan | Tagesplan | timetable
+clock | morning_time | D | this morning | i morges | heute Morgen | morning
+clock | tonight | D | tonight | i aften | heute Abend
+clock | day | N | day | dag | Tag
+clock | past | N | the past | fortiden | Vergangenheit
+clock | future | N | the future | fremtiden | Zukunft
+celebrations | birthday
+celebrations | holiday
+celebrations | weekend
+celebrations | party | N | party | fest | Party
+celebrations | christmas | N | Christmas | jul | Weihnachten
+celebrations | christmas_tree | N | Christmas tree | juletræ | Weihnachtsbaum
+celebrations | christmas_eve | N | Christmas Eve | juleaften | Heiligabend
+celebrations | easter | N | Easter | påske | Ostern
+celebrations | easter_egg | N | Easter egg | påskeæg | Osterei
+celebrations | halloween | N | Halloween | halloween | Halloween
+celebrations | carnival | N | carnival | fastelavn | Fasching | carnival
+celebrations | new_year | N | New Year | nytår | Silvester | new year
+celebrations | fireworks | N | fireworks | fyrværkeri | Feuerwerk
+celebrations | wedding | N | wedding | bryllup | Hochzeit
+celebrations | confirmation | N | confirmation | konfirmation | Konfirmation
+celebrations | funeral | N | funeral | begravelse | Beerdigung
+celebrations | midsummer | N | Midsummer | sankthans | Mittsommer | bonfire
+celebrations | ramadan | N | Ramadan | ramadan | Ramadan
+celebrations | eid | N | Eid | eid | Zuckerfest | eid
+celebrations | hanukkah | N | Hanukkah | hanukka | Chanukka
+celebrations | mothers_day | N | Mother's Day | mors dag | Muttertag
+celebrations | fathers_day | N | Father's Day | fars dag | Vatertag
+celebrations | valentines | N | Valentine's Day | valentinsdag | Valentinstag
+celebrations | presents | N | presents | gaver | Geschenke | gift
+celebrations | cake_party | N | party food | festmad | Partyessen | party food
+celebrations | decorations | N | decorations | pynt | Dekoration
+celebrations | candles_cake | N | birthday candles | fødselsdagslys | Geburtstagskerzen | birthday candle
+celebrations | flag_party | N | flags | dannebrogsflag | Fähnchen | flag
+celebrations | invitation | N | invitation | invitation | Einladung
+celebrations | guests | N | guests | gæster | Gäste | guest
+celebrations | dress_up | V | dress up | klæde sig ud | sich verkleiden | disguise
+celebrations | sing_birthday | V | sing happy birthday | synge fødselsdagssang | Geburtstagslied singen | sing
+celebrations | unwrap | V | open presents | åbne gaver | Geschenke auspacken | open present
+celebrations | holiday_school | N | school holiday | skoleferie | Schulferien | holidays
+celebrations | day_off | N | day off | fridag | freier Tag | holiday
+clock | morning_routine | N | morning | formiddag | Vormittag | morning
+clock | dinner_time | N | dinner time | spisetid | Essenszeit | dinner
+clock | bedtime | N | bedtime | sengetid | Schlafenszeit
+clock | lunchtime | N | lunchtime | frokosttid | Mittagszeit
+clock | wake_up_time | N | wake-up time | tid til at stå op | Aufstehzeit | wake up
+clock | daytime | N | daytime | om dagen | tagsüber | day
+clock | weekday | N | weekday | hverdag | Wochentag
+clock | holiday_day | N | public holiday | helligdag | Feiertag | holiday
+clock | century | N | century | århundrede | Jahrhundert
+clock | decade | N | ten years | ti år | zehn Jahre | decade

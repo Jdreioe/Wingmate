@@ -377,6 +377,57 @@ class BoardImportServiceTest {
         )
     }
 
+    @Test
+    fun importObz_downloadsSymbolSharedByPagesOnce() = runBlocking {
+        val boardRepo = InMemoryBoardRepository()
+        val storage = InMemoryFileStorage()
+        fun page(id: String, link: String?) = """
+            {
+              "format": "open-board-0.1",
+              "id": "$id",
+              "name": "$id",
+              "buttons": [
+                { "id": "$id-word", "label": "want", "image_id": "arasaac-5441" }
+                ${link?.let { """, { "id": "$id-link", "label": "next", "load_board": { "id": "$it", "path": "boards/$it.obf" } }""" } ?: ""}
+              ],
+              "grid": { "rows": 1, "columns": 2, "order": [["$id-word", ${if (link != null) "\"$id-link\"" else "null"}]] },
+              "images": [{ "id": "arasaac-5441", "content_type": "image/png", "url": "https://static.arasaac.org/pictograms/5441/5441_300.png" }]
+            }
+        """.trimIndent()
+        val manifest = """
+            {
+              "format": "open-board-0.1",
+              "root": "boards/home.obf",
+              "paths": { "boards": { "home": "boards/home.obf", "food": "boards/food.obf" } }
+            }
+        """.trimIndent()
+        val picker = FakeFilePicker(
+            zipFiles = mapOf(
+                "starter.obz" to mapOf(
+                    "manifest.json" to manifest.encodeToByteArray(),
+                    "boards/home.obf" to page("home", link = "food").encodeToByteArray(),
+                    "boards/food.obf" to page("food", link = null).encodeToByteArray(),
+                )
+            )
+        )
+        var downloads = 0
+        val service = BoardImportService(
+            obfParser = ObfParser(),
+            boardRepository = boardRepo,
+            boardSetRepository = InMemoryBoardSetRepository(),
+            filePicker = picker,
+            fileStorage = storage,
+            urlLoader = ObfMediaUrlLoader { downloads++; byteArrayOf(7, 7) }
+        )
+
+        val success = assertIs<BoardImportResult.Success>(service.importBoardSetFromPathResult("starter.obz"))
+
+        assertEquals(1, downloads)
+        val paths = success.boardSet.boardIds.map { boardRepo.getBoard(it)?.images?.single()?.path }
+        assertEquals(1, paths.toSet().size)
+        assertEquals(listOf<Byte>(7, 7), storage.loadBytes(assertNotNull(paths.first()))?.toList())
+    }
+
     private class FakeFilePicker(
         private val textFiles: Map<String, String> = emptyMap(),
         private val zipFiles: Map<String, Map<String, ByteArray>> = emptyMap()

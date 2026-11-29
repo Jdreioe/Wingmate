@@ -442,6 +442,16 @@
 "boardset.create_blank" = "Leere Tafel";
 "boardset.create_keyboard_qwerty" = "QWERTY-Tastatur";
 "boardset.create_keyboard_alphabetical" = "Alphabetische Tastatur";
+"boardset.create_starter" = "Startwortschatz";
+"boardset.starter.size" = "Größe";
+"boardset.starter.language" = "Sprache";
+"boardset.starter.note_small" = "Etwa 450 Wörter mit Symbolen. Wird einmal von GitHub geladen (etwa 5 MB) und funktioniert danach offline.";
+"boardset.starter.note_large" = "Etwa 2.700 Wörter mit Symbolen. Wird einmal von GitHub geladen (etwa 30 MB) und funktioniert danach offline.";
+"boardset.starter.download" = "Laden";
+"boardset.starter.downloading" = "Der Startwortschatz und seine Symbole werden geladen. Das kann einige Minuten dauern.";
+"boardset.starter.installed" = "Startwortschatz installiert.";
+"boardset.starter.installed_some_online" = "Startwortschatz installiert. Einige Symbole konnten nicht gespeichert werden und laden, sobald du online bist.";
+"boardset.starter.download_failed" = "Der Startwortschatz konnte nicht geladen werden. Prüfe die Internetverbindung und versuche es erneut.";
 "boardset.keyboard_layout" = "Tastaturebene";
 "boardset.keyboard_symbols" = "Symbole";
 "boardset.cell.keyboard_action" = "Tastaturfunktion";
