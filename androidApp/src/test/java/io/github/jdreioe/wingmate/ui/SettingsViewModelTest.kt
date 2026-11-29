@@ -49,6 +49,7 @@ class SettingsViewModelTest {
         val operations = FakeSettingsOperations().apply {
             settings = Settings(ttsEngine = TtsEngine.GOOGLE_CLOUD, gridColumns = 5)
             googleConfigured = true
+            elevenLabsConfigured = true
             boardSets += boardSet("set-1")
         }
         val viewModel = SettingsViewModel(SavedStateHandle(), operations)
@@ -61,7 +62,24 @@ class SettingsViewModelTest {
         assertEquals(TtsEngine.GOOGLE_CLOUD, state.settings.ttsEngine)
         assertEquals(5, state.settings.gridColumns)
         assertTrue(state.googleCredentialConfigured)
+        assertTrue(state.elevenLabsCredentialConfigured)
         assertEquals(listOf("set-1"), state.boardSets.map { it.id })
+    }
+
+    @Test
+    fun `ElevenLabs tools follow saved and removed credentials`() = runTest {
+        val viewModel = SettingsViewModel(SavedStateHandle(), FakeSettingsOperations())
+        viewModel.onAction(SettingsAction.Initialize)
+        assertFalse(viewModel.state.value.elevenLabsCredentialConfigured)
+
+        viewModel.onAction(SettingsAction.ElevenLabsSetupCompleted)
+        assertTrue(viewModel.state.value.elevenLabsCredentialConfigured)
+
+        viewModel.onAction(SettingsAction.ElevenLabsSetupOpened)
+        viewModel.onAction(SettingsAction.ElevenLabsCredentialCleared)
+        viewModel.onAction(SettingsAction.BackClicked)
+        assertEquals(SettingsRoute.Category(SettingsTab.Speech), viewModel.state.value.route)
+        assertFalse(viewModel.state.value.elevenLabsCredentialConfigured)
     }
 
     @Test
@@ -311,6 +329,7 @@ class SettingsViewModelTest {
         var loadError: Exception? = null
         var failNextUpdate = false
         var googleConfigured = false
+        var elevenLabsConfigured = false
         val boardSets = mutableListOf<ObfBoardSet>()
         var sentenceCachingResult: ObfBoardSet? = null
         var downloadResult = ArasaacDownloadProgress(completed = 0, total = 0)
@@ -330,6 +349,8 @@ class SettingsViewModelTest {
         }
 
         override suspend fun googleCredentialConfigured(): Boolean = googleConfigured
+
+        override suspend fun elevenLabsCredentialConfigured(): Boolean = elevenLabsConfigured
 
         override suspend fun clearGoogleCredentials() {
             googleConfigured = false

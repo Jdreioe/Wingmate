@@ -743,7 +743,6 @@
 "elevenlabs.creation.open" = "Open ElevenLabs";
 "elevenlabs.creation.refused" = "Check your ElevenLabs plan and voice permissions.";
 "elevenlabs.creation.failed" = "ElevenLabs could not complete the request.";
-"elevenlabs.usage.title" = "Subscription usage";
 "elevenlabs.usage.credits" = "%1$@ / %2$@ credits";
 "elevenlabs.usage.resets" = "Resets %@";
 "elevenlabs.usage.unavailable" = "Usage unavailable";

@@ -11,7 +11,7 @@ before switching engines. Failed verification restores the previous key and
 engine. Voice discovery does not spend synthesis credits or verify the key's
 Text to Speech permission, so that permission must also be enabled.
 
-In Settings → Speech → Set up ElevenLabs, **Subscription usage** shows credits used,
+With a saved key, **Subscription usage** in Speech and language settings shows credits used,
 the included allowance, and the reset date when ElevenLabs provides one. This is
 the subscription total. The API key can have its own limit that isn't shown here.
 If usage is unavailable, check the key's read access for user information in
@@ -21,7 +21,7 @@ Choose a voice in the voice picker, then select your language. Account voices
 include personal clones and saved library voices. Add or manage those voices in
 ElevenLabs, then refresh Wingmate's picker.
 
-In **Settings → Speech → Set up ElevenLabs**, choose **Design voice** to describe
+In **Speech and language** settings, choose **Design voice** to describe
 a voice, listen to generated previews, and save one to your account. Choose
 **Clone voice** to import one MP3, WAV, or M4A recording up to 10 MB. Wingmate sends
 the recording to ElevenLabs only after you confirm permission and choose to clone

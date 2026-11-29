@@ -9,6 +9,8 @@ struct SpeechSettingsView: View {
     @State private var showAzureSetup = false
     @State private var showGoogleSetup = false
     @State private var showElevenLabsSetup = false
+    @State private var voiceCreation: ElevenLabsVoiceCreation?
+    @State private var elevenLabsUsageRevision = 0
 
     private var languages: [String] {
         speech.availableLanguages.isEmpty ? [speech.primaryLanguage] : speech.availableLanguages
@@ -67,6 +69,10 @@ struct SpeechSettingsView: View {
                 }
             }
 
+            if speech.elevenLabsConfigured {
+                elevenLabsSection
+            }
+
             Section("toolbar.voice") {
                 Button { showVoicePicker = true } label: {
                     SettingsNavigationLabel(
@@ -114,11 +120,24 @@ struct SpeechSettingsView: View {
                 onBack: { showAzureSetup = false }
             )
         }
-        .sheet(isPresented: $showElevenLabsSetup) {
+        .sheet(isPresented: $showElevenLabsSetup, onDismiss: { elevenLabsUsageRevision += 1 }) {
             ElevenLabsSetupView(speech: speech, onClose: { showElevenLabsSetup = false })
         }
+        .sheet(item: $voiceCreation, onDismiss: { elevenLabsUsageRevision += 1 }) { mode in
+            ElevenLabsVoiceCreationView(mode: mode)
+        }
+        .task { await speech.refreshElevenLabsConfiguration() }
         .sheet(isPresented: $showGoogleSetup) {
             GoogleTtsSetupView(speech: speech, onClose: { showGoogleSetup = false })
+        }
+    }
+
+    private var elevenLabsSection: some View {
+        Section("ElevenLabs") {
+            ElevenLabsUsageRow(loadUsage: speech.loadElevenLabsSubscriptionUsage)
+                .id(elevenLabsUsageRevision)
+            Button("elevenlabs.creation.design") { voiceCreation = .design }
+            Button("elevenlabs.creation.clone") { voiceCreation = .clone }
         }
     }
 }
@@ -291,7 +310,6 @@ struct ElevenLabsSetupView: View {
     @State private var apiKey = ""
     @State private var busy = false
     @State private var failed = false
-    @State private var voiceCreation: ElevenLabsVoiceCreation?
 
     init(speech: SpeechSettingsModel, onClose: @escaping () -> Void, onSaved: (() -> Void)? = nil) {
         self.speech = speech
@@ -303,13 +321,6 @@ struct ElevenLabsSetupView: View {
         NavigationStack {
             Form {
                 Section("elevenlabs.setup") {
-                    if speech.elevenLabsConfigured {
-                        ElevenLabsUsageRow(loadUsage: speech.loadElevenLabsSubscriptionUsage)
-                        if onSaved == nil {
-                            Button("elevenlabs.creation.design") { voiceCreation = .design }.disabled(busy)
-                            Button("elevenlabs.creation.clone") { voiceCreation = .clone }.disabled(busy)
-                        }
-                    }
                     Text("elevenlabs.description")
                     Text("elevenlabs.help")
                     Link("elevenlabs.key", destination: URL(string: "https://elevenlabs.io/app/settings/api-keys")!)
@@ -351,9 +362,6 @@ struct ElevenLabsSetupView: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("common.done", action: onClose).disabled(busy) } }
             .interactiveDismissDisabled(busy)
             .task { await speech.refreshElevenLabsConfiguration() }
-            .sheet(item: $voiceCreation) { mode in
-                ElevenLabsVoiceCreationView(mode: mode)
-            }
         }
     }
 }
@@ -381,13 +389,24 @@ private struct ElevenLabsUsageRow: View {
                     Button("common.retry") { attempt += 1 }
                 }
             case .loaded(let usage):
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("elevenlabs.usage.title").font(.subheadline.weight(.medium))
-                    Text(String.localizedStringWithFormat(
-                        NSLocalizedString("elevenlabs.usage.credits", comment: ""),
-                        usage.creditsUsed.formatted(),
-                        usage.includedCredits.formatted()
-                    ))
+                let fraction = usage.includedCredits > 0
+                    ? Double(usage.creditsUsed) / Double(usage.includedCredits) : nil
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(String.localizedStringWithFormat(
+                            NSLocalizedString("elevenlabs.usage.credits", comment: ""),
+                            usage.creditsUsed.formatted(),
+                            usage.includedCredits.formatted()
+                        ))
+                        Spacer()
+                        if let fraction {
+                            Text(fraction.formatted(.percent.precision(.fractionLength(0))))
+                        }
+                    }
+                    if let fraction {
+                        ProgressView(value: min(max(fraction, 0), 1))
+                            .accessibilityHidden(true)
+                    }
                     if let reset = usage.resetAtEpochSeconds {
                         let date = Date(timeIntervalSince1970: Double(reset.int64Value))
                         Text(String.localizedStringWithFormat(

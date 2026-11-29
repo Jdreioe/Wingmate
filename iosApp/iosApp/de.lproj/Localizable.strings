@@ -731,7 +731,6 @@
 "elevenlabs.creation.open" = "ElevenLabs öffnen";
 "elevenlabs.creation.refused" = "Prüfe dein ElevenLabs-Abo und deine Stimmberechtigungen.";
 "elevenlabs.creation.failed" = "ElevenLabs konnte die Anfrage nicht abschließen.";
-"elevenlabs.usage.title" = "Abo-Nutzung";
 "elevenlabs.usage.credits" = "%1$@ / %2$@ Credits";
 "elevenlabs.usage.resets" = "Zurücksetzung am %@";
 "elevenlabs.usage.unavailable" = "Nutzung nicht verfügbar";

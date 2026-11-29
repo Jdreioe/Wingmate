@@ -76,6 +76,7 @@ internal data class SettingsUiState(
     val saveFailed: Boolean = false,
     val settings: Settings = Settings(),
     val googleCredentialConfigured: Boolean = false,
+    val elevenLabsCredentialConfigured: Boolean = false,
     val boardSets: List<ObfBoardSet> = emptyList(),
     val arasaacAvailable: Boolean = false,
     val cachedArasaacSymbols: Int = 0,
@@ -109,6 +110,7 @@ internal sealed interface SettingsAction {
     data object F0SetupCompleted : SettingsAction
     data object GoogleSetupCompleted : SettingsAction
     data object ElevenLabsSetupCompleted : SettingsAction
+    data object ElevenLabsCredentialCleared : SettingsAction
 
     data class TtsEngineSelected(val engine: TtsEngine) : SettingsAction
     data object GoogleCredentialsCleared : SettingsAction
@@ -207,6 +209,7 @@ internal interface SettingsOperations {
     suspend fun getSettings(): Settings
     suspend fun updateSettings(update: (Settings) -> Settings)
     suspend fun googleCredentialConfigured(): Boolean
+    suspend fun elevenLabsCredentialConfigured(): Boolean
     suspend fun clearGoogleCredentials()
     suspend fun listBoardSets(): List<ObfBoardSet>
     suspend fun setSentenceCaching(boardSetId: String, enabled: Boolean): ObfBoardSet?
@@ -269,6 +272,9 @@ internal class DefaultSettingsOperations(
 
     override suspend fun googleCredentialConfigured(): Boolean =
         configRepo?.getGoogleSpeechConfigStatus()?.credentialConfigured == true
+
+    override suspend fun elevenLabsCredentialConfigured(): Boolean =
+        configRepo?.getElevenLabsSpeechConfigStatus()?.credentialConfigured == true
 
     override suspend fun clearGoogleCredentials() {
         runCatching { configRepo?.clearGoogleSpeechConfig() }
@@ -413,9 +419,12 @@ internal class SettingsViewModel(
             SettingsAction.F0SetupOpened -> openSubPage(SettingsRoute.F0Setup, "azure_f0_setup")
             SettingsAction.ElevenLabsSetupOpened -> openSubPage(SettingsRoute.ElevenLabsSetup, "elevenlabs_setup")
             SettingsAction.ElevenLabsSetupCompleted -> {
+                _state.update { it.copy(elevenLabsCredentialConfigured = true) }
                 persist { it.copy(ttsEngine = TtsEngine.ELEVENLABS) }
                 setRoute(SettingsRoute.Category(SettingsTab.Speech))
             }
+            SettingsAction.ElevenLabsCredentialCleared ->
+                _state.update { it.copy(elevenLabsCredentialConfigured = false) }
             SettingsAction.GoogleSetupOpened -> openSubPage(
                 SettingsRoute.GoogleSetup, "google_tts_setup"
             )
@@ -627,12 +636,14 @@ internal class SettingsViewModel(
             try {
                 val settings = operations.getSettings()
                 val googleConfigured = operations.googleCredentialConfigured()
+                val elevenLabsConfigured = operations.elevenLabsCredentialConfigured()
                 val boardSets = operations.listBoardSets()
                 _state.update {
                     it.copy(
                         isLoading = false,
                         settings = settings,
                         googleCredentialConfigured = googleConfigured,
+                        elevenLabsCredentialConfigured = elevenLabsConfigured,
                         boardSets = boardSets,
                         arasaacAvailable = operations.arasaacAvailable,
                     )
