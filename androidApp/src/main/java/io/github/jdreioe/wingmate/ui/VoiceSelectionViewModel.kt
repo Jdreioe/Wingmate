@@ -174,7 +174,9 @@ internal class VoiceSelectionViewModel(
         visit++
         while (mutableEvents.tryReceive().isSuccess) Unit
         loadJob?.cancel()
-        mutableState.value = VoiceSelectionUiState.Loading
+        if (mutableState.value !is VoiceSelectionUiState.Ready) {
+            mutableState.value = VoiceSelectionUiState.Loading
+        }
         loadJob = viewModelScope.launch {
             mutableState.value = try {
                 val settings = operations.settings()

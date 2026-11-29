@@ -5,6 +5,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -13,8 +14,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.ZeroCornerSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
@@ -29,6 +35,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -157,76 +165,91 @@ private fun VoiceSelectionContent(
         }
     }
 
-    Column(
-        modifier = modifier
-            .verticalScroll(rememberScrollState())
-            .padding(top = 24.dp, bottom = 32.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+    val cardShape = MaterialTheme.shapes.extraLarge
+    val topCardShape = remember(cardShape) {
+        cardShape.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize)
+    }
+    val bottomCardShape = remember(cardShape) {
+        cardShape.copy(topStart = ZeroCornerSize, topEnd = ZeroCornerSize)
+    }
+    val sampleText = stringResource(R.string.test_voice_default_text)
+
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 24.dp, bottom = 32.dp),
     ) {
-        OutlinedTextField(
-            value = voiceSearch,
-            onValueChange = { voiceSearch = it },
-            modifier = Modifier.fillMaxWidth(),
-            placeholder = { Text(stringResource(R.string.voice_search_placeholder)) },
-            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            singleLine = true,
-            shape = CircleShape,
-            colors = OutlinedTextFieldDefaults.colors(
-                focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                focusedBorderColor = Color.Transparent,
-                unfocusedBorderColor = Color.Transparent
-            )
-        )
+        item(key = "controls") {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                OutlinedTextField(
+                    value = voiceSearch,
+                    onValueChange = { voiceSearch = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text(stringResource(R.string.voice_search_placeholder)) },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    singleLine = true,
+                    shape = CircleShape,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent
+                    )
+                )
 
-        VoiceFilterChips(
-            languages = ready?.languages.orEmpty(),
-            selectedLanguage = selectedLanguage,
-            genders = availableGenders,
-            selectedGender = genderFilter,
-            onLanguageSelected = { language ->
-                selectedLanguage = language
-                onAction(VoiceSelectionAction.FilterApplied("language", cleared = language == null))
-            },
-            onGenderSelected = { gender ->
-                genderFilter = gender
-                onAction(VoiceSelectionAction.FilterApplied("gender", cleared = gender == null))
+                VoiceFilterChips(
+                    languages = ready?.languages.orEmpty(),
+                    selectedLanguage = selectedLanguage,
+                    genders = availableGenders,
+                    selectedGender = genderFilter,
+                    onLanguageSelected = { language ->
+                        selectedLanguage = language
+                        onAction(VoiceSelectionAction.FilterApplied("language", cleared = language == null))
+                    },
+                    onGenderSelected = { gender ->
+                        genderFilter = gender
+                        onAction(VoiceSelectionAction.FilterApplied("gender", cleared = gender == null))
+                    }
+                )
+
+                if (ttsEngine == TtsEngine.GOOGLE_CLOUD) {
+                    GoogleModelFilterChips(
+                        models = availableGoogleModels,
+                        selected = googleModelFilter,
+                        onSelected = { googleModelFilter = it },
+                    )
+                }
+
+                // Hidden while loading: "Showing 0 of 0 voices" over a spinner reads as an empty list.
+                if (ready != null) {
+                    Text(
+                        pluralStringResource(
+                            R.plurals.voice_showing_count,
+                            voices.size,
+                            filteredVoices.size,
+                            voices.size,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+
+                if (ready?.saveFailed == true) {
+                    Text(stringResource(R.string.voice_save_failed), color = MaterialTheme.colorScheme.error)
+                }
             }
-        )
-
-        if (ttsEngine == TtsEngine.GOOGLE_CLOUD) {
-            GoogleModelFilterChips(
-                models = availableGoogleModels,
-                selected = googleModelFilter,
-                onSelected = { googleModelFilter = it },
-            )
-        }
-
-        // Hidden while loading: "Showing 0 of 0 voices" over a spinner reads as an empty list.
-        if (ready != null) {
-            Text(
-                pluralStringResource(
-                    R.plurals.voice_showing_count,
-                    voices.size,
-                    filteredVoices.size,
-                    voices.size,
-                ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-
-        if (ready?.saveFailed == true) {
-            Text(stringResource(R.string.voice_save_failed), color = MaterialTheme.colorScheme.error)
+            Spacer(Modifier.height(16.dp))
         }
 
         when (state) {
-            VoiceSelectionUiState.Loading ->
+            VoiceSelectionUiState.Loading -> item(key = "loading") {
                 Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
-            VoiceSelectionUiState.LoadFailed -> {
-                Text(stringResource(R.string.voice_load_failed), color = MaterialTheme.colorScheme.error)
-                TextButton(onClick = { onAction(VoiceSelectionAction.Load) }) {
-                    Text(stringResource(R.string.common_retry))
+            }
+            VoiceSelectionUiState.LoadFailed -> item(key = "load-failed") {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    Text(stringResource(R.string.voice_load_failed), color = MaterialTheme.colorScheme.error)
+                    TextButton(onClick = { onAction(VoiceSelectionAction.Load) }) {
+                        Text(stringResource(R.string.common_retry))
+                    }
                 }
             }
             is VoiceSelectionUiState.Ready -> {
@@ -243,28 +266,55 @@ private fun VoiceSelectionContent(
                     else -> R.string.voice_no_azure_match
                 }
 
-                SettingsGroup(title = stringResource(titleRes, selectedLanguage ?: "")) {
-                    if (filteredVoices.isEmpty()) {
-                        Text(
-                            stringResource(emptyRes),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(16.dp)
-                        )
-                    } else {
-                        val sampleText = stringResource(R.string.test_voice_default_text)
-                        filteredVoices.forEachIndexed { index, v ->
-                            VoiceRow(
-                                voice = v,
-                                isSelected = state.selected?.name == v.name,
-                                showSettings = ttsEngine != TtsEngine.SYSTEM,
-                                preview = state.preview,
-                                onSelect = { onAction(VoiceSelectionAction.VoiceSelected(v, selectedLanguage)) },
-                                onPreview = { onAction(VoiceSelectionAction.PreviewToggled(v, sampleText)) },
-                                onSettings = { editingVoice = v }
+                if (filteredVoices.isEmpty()) {
+                    item(key = "empty") {
+                        SettingsGroup(title = stringResource(titleRes, selectedLanguage ?: "")) {
+                            Text(
+                                stringResource(emptyRes),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(16.dp)
                             )
-                            if (index < filteredVoices.lastIndex) {
-                                SettingsGroupDivider()
+                        }
+                    }
+                } else {
+                    item(key = "voices-header") {
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = topCardShape,
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                        ) {
+                            Text(
+                                text = stringResource(titleRes, selectedLanguage ?: ""),
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp, bottom = 4.dp),
+                            )
+                        }
+                    }
+                    itemsIndexed(
+                        items = filteredVoices,
+                        key = { index, v -> v.name ?: "voice-$index" }
+                    ) { index, v ->
+                        val isLast = index == filteredVoices.lastIndex
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = if (isLast) bottomCardShape else RectangleShape,
+                            color = MaterialTheme.colorScheme.surfaceContainer,
+                        ) {
+                            Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                                VoiceRow(
+                                    voice = v,
+                                    isSelected = state.selected?.name == v.name,
+                                    showSettings = ttsEngine != TtsEngine.SYSTEM,
+                                    preview = state.preview,
+                                    onSelect = { onAction(VoiceSelectionAction.VoiceSelected(v, selectedLanguage)) },
+                                    onPreview = { onAction(VoiceSelectionAction.PreviewToggled(v, sampleText)) },
+                                    onSettings = { editingVoice = v }
+                                )
+                                if (!isLast) {
+                                    SettingsGroupDivider()
+                                }
                             }
                         }
                     }
@@ -354,17 +404,18 @@ private fun VoiceFilterChips(
     onLanguageSelected: (String?) -> Unit,
     onGenderSelected: (String?) -> Unit
 ) {
-    val scrollState = rememberScrollState()
-    Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(scrollState),
+    LazyRow(
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        FilterChip(
-            selected = selectedLanguage == null,
-            onClick = { onLanguageSelected(null) },
-            label = { Text(stringResource(R.string.voice_all_languages)) }
-        )
-        languages.forEach { language ->
+        item(key = "all-languages") {
+            FilterChip(
+                selected = selectedLanguage == null,
+                onClick = { onLanguageSelected(null) },
+                label = { Text(stringResource(R.string.voice_all_languages)) }
+            )
+        }
+        items(items = languages, key = { it }) { language ->
             FilterChip(
                 selected = selectedLanguage == language,
                 onClick = { onLanguageSelected(language) },
