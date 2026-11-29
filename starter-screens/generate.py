@@ -30,6 +30,9 @@ LANGUAGES = {"en": ("en-US", 1), "da": ("da-DK", 2), "de": ("de-DE", 3)}
 SIZES = (4, 6, 8)
 WARNINGS = set()
 ERRORS = set()
+# Words that are genuinely the same spoken word in the language; their labels tell them apart
+# ("sie (Einzahl)", "sie (Mehrzahl)"). Any other spoken duplicate on a Page fails the build.
+HOMOPHONES = {"de": {"sie", "ihr", "wenn", "über"}, "en": {"her"}}
 
 FITZGERALD = {
     "pronoun": "#FFF176", "verb": "#A5D6A7", "descriptor": "#81D4FA", "noun": "#FFB74D",
@@ -195,11 +198,13 @@ class ScreenBuilder:
             order.append(ids)
         button_ids = [b["id"] for b in buttons]
         assert len(set(button_ids)) == len(button_ids), f"'{name}' repeats a button id"
+        # Words that sound alike can't be told apart by a listener, so compare what is spoken.
         # Folders look and act differently from words, so a folder may share a word's label.
         duplicates = set()
         for kind in (True, False):
-            labels = [b["label"] for b in buttons if ("ext_wingmate_word_type" in b) == kind]
-            duplicates |= {label for label in labels if labels.count(label) > 1}
+            spoken = [b.get("vocalization", b["label"]).casefold() for b in buttons if ("ext_wingmate_word_type" in b) == kind]
+            duplicates |= {text for text in spoken if spoken.count(text) > 1}
+        duplicates -= HOMOPHONES.get(self.lang, set())
         if duplicates:
             ERRORS.add(f"{self.lang} {self.size}x{self.size} '{name}' repeats {sorted(duplicates)}")
         pictures = [b["image_id"] for b in buttons if "image_id" in b]

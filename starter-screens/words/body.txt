@@ -41,12 +41,14 @@ body_parts | bones | N | bones | knogler | Knochen | bone
 body_parts | heart | N | heart | hjerte | Herz | heart organ
 body_parts | lungs | N | lungs | lunger | Lunge | lung
 body_parts | brain | N | brain | hjerne | Gehirn
-body_parts | stomach_inside | N | stomach (inside) | mavesæk | Magen | stomach
+body_parts | stomach_inside | N | stomach | mavesæk | Magen | stomach
 body_parts | muscles | N | muscles | muskler | Muskeln | muscle
 body_parts | blood | N | blood | blod | Blut
 body_parts | private_parts | N | private parts | kønsdele | Intimbereich | genitals
 body_parts | left | D | left | venstre | links
 body_parts | right | D | right | højre | rechts
+health | cant_breathe | S | I can't breathe | jeg kan ikke trække vejret | ich bekomme keine Luft | can't breathe
+health | call_ambulance | S | call an ambulance | ring 112 | ruf einen Krankenwagen | ambulance
 health | hurt
 health | sick
 health | itchy
@@ -62,7 +64,7 @@ health | cough | V | cough | hoste | husten
 health | sneeze | V | sneeze | nyse | niesen
 health | runny_nose | N | runny nose | snotnæse | laufende Nase
 health | throw_up | V | throw up | kaste op | sich übergeben | vomit
-health | feel_sick | D | nauseous | dårlig | übel | nausea
+health | feel_sick | D | nauseous | har kvalme | übel | nausea
 health | dizzy | D | dizzy | svimmel | schwindelig
 health | diarrhea | N | diarrhea | diarré | Durchfall
 health | constipated | D | constipated | forstoppet | Verstopfung | constipation
@@ -78,14 +80,12 @@ health | seizure | N | seizure | anfald | Anfall | epilepsy
 health | tired_body | D | exhausted | udmattet | erschöpft
 health | sore | D | sore | øm | wund
 health | swollen | D | swollen | hævet | geschwollen
-health | broken_bone | N | broken bone | brækket | gebrochen | fracture
+health | broken_bone | N | broken bone | knoglebrud | Knochenbruch | fracture
 health | feel_better | D | better | bedre | besser
 health | feel_worse | D | worse | værre | schlechter
 health | pain_scale | N | how much it hurts | hvor ondt det gør | wie stark es wehtut | pain scale
-health | little_pain | D | a little pain | lidt ondt | ein bisschen weh | little pain
-health | lots_of_pain | D | a lot of pain | meget ondt | sehr weh | severe pain
-health | cant_breathe | S | I can't breathe | jeg kan ikke trække vejret | ich bekomme keine Luft | breathe
-health | call_ambulance | S | call an ambulance | ring 112 | ruf einen Krankenwagen | ambulance
+health | little_pain | D | a little pain | lidt ondt | tut ein bisschen weh | little pain
+health | lots_of_pain | D | a lot of pain | meget ondt | tut sehr weh | severe pain
 hygiene | brush_teeth
 hygiene | wash
 hygiene | toothpaste | N | toothpaste | tandpasta | Zahnpasta

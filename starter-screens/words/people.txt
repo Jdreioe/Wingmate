@@ -32,11 +32,11 @@ jobs | teacher
 jobs | police
 jobs | firefighter | N | firefighter | brandmand | Feuerwehrmann
 jobs | police_officer | N | police officer | politibetjent | Polizist
-jobs | dentist_job | N | dentist | tandlæge | Zahnärztin | dentist
+jobs | dentist_job | N | dentist | tandlæge | Zahnarzt | dentist
 jobs | vet | N | vet | dyrlæge | Tierarzt
 jobs | pharmacist | N | pharmacist | apoteker | Apotheker
 jobs | paramedic | N | paramedic | ambulanceredder | Sanitäter
-jobs | caregiver | N | caregiver | plejer | Pflegerin | carer
+jobs | caregiver | N | caregiver | plejer | Pfleger | carer
 jobs | pedagogue | N | childcare worker | pædagog | Erzieher | educator
 jobs | speech_therapist | N | speech therapist | talepædagog | Logopäde | speech therapist
 jobs | occupational_therapist | N | occupational therapist | ergoterapeut | Ergotherapeut

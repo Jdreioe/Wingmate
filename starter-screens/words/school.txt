@@ -67,7 +67,7 @@ classroom | test | N | test | prøve | Test | exam
 classroom | project | N | project | projekt | Projekt
 classroom | group_work | N | group work | gruppearbejde | Gruppenarbeit
 classroom | presentation | N | presentation | fremlæggelse | Vortrag
-classroom | field_trip | N | field trip | udflugt | Klassenfahrt | excursion
+classroom | field_trip | N | field trip | udflugt | Ausflug | excursion
 classroom | assistant | N | teaching assistant | støttepædagog | Schulbegleiter | teaching assistant
 classroom | raise_hand | V | raise hand | række hånden op | sich melden | raise hand
 classroom | listen_teacher | V | pay attention | høre efter | aufpassen | listen
@@ -82,6 +82,6 @@ classroom | quiet_please | S | quiet, please | stille, tak | Ruhe, bitte | silen
 classroom | line_up | V | line up | stille op på række | sich aufstellen | queue
 classroom | correct | D | correct | korrekt | korrekt
 classroom | mistake_noun | N | mistake | fejl | Fehler | error
-classroom | grade | N | grade | karakter | Note | mark
+classroom | grade | N | grade | karakter | Note | school grade
 classroom | school_bus | N | school bus | skolebus | Schulbus
 classroom | after_school | N | after-school club | SFO | Hort | after school club

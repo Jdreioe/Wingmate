@@ -5,7 +5,7 @@ size_shape | long
 size_shape | short
 size_shape | huge | D | huge | kæmpe | riesig | giant
 size_shape | tiny | D | tiny | bitte lille | winzig
-size_shape | tall | D | tall | høj | groß (Höhe) | tall
+size_shape | tall | D | tall | høj | hoch | tall
 size_shape | low | D | low | lav | niedrig
 size_shape | wide | D | wide | bred | breit
 size_shape | narrow | D | narrow | smal | schmal
@@ -41,15 +41,15 @@ senses | warm | D | warm | lun | warm
 senses | cool_temp | D | cool | kølig | kühl | cold
 senses | freezing | D | freezing | iskold | eiskalt | very cold
 senses | boiling | D | boiling hot | skoldhed | kochend heiß | very hot
-senses | smooth | D | smooth | glat | glatt
+senses | smooth | D | smooth | jævn | glatt
 senses | rough | D | rough | ru | rau
 senses | sticky | D | sticky | klistret | klebrig
-senses | slippery | D | slippery | glat (fedtet) | rutschig | slippery
+senses | slippery | D | slippery | glat | rutschig | slippery
 senses | fluffy | D | fluffy | blød og luftig | flauschig | fluffy
 senses | sharp | D | sharp | skarp | scharf (Messer) | sharp
 senses | bright | D | bright | lys | hell
 senses | dark | D | dark | mørk | dunkel
-senses | noisy | D | noisy | larmende | laut (Lärm) | noisy
+senses | noisy | D | noisy | larmende | lärmend | noisy
 senses | silent | D | silent | lydløs | still
 senses | smells_good | D | smells good | dufter godt | riecht gut | smell
 senses | smells_bad | D | smells bad | lugter grimt | riecht schlecht | bad smell
@@ -129,7 +129,7 @@ amount | less | D | less | mindre end | weniger | less
 amount | most | D | most | flest | am meisten
 amount | least | D | least | færrest | am wenigsten
 personality | kind | D | kind | venlig | freundlich
-personality | mean_person | D | mean | ond | gemein | mean
+personality | mean_person | D | mean | led | gemein | mean
 personality | brave | D | brave | modig | mutig
 personality | clever | D | smart | klog | schlau | intelligent
 personality | silly_person | D | goofy | tosset | albern (Person) | silly
@@ -170,22 +170,22 @@ more_describing | broken_adj | D | broken down | gået i stykker | kaputtgegange
 more_describing | working | D | working | virker | funktioniert | working
 more_describing | locked | D | locked | låst | abgeschlossen
 more_describing | free | D | free | gratis | kostenlos
-more_describing | full_up | D | full up | proppet | voll gestopft | full
+more_describing | full_up | D | full up | proppet | vollgestopft | full
 more_describing | real | D | real | ægte | echt
-more_describing | pretend_adj | D | pretend | på lege | zum Spielen | toy
+more_describing | pretend_adj | D | pretend | for sjov | nur gespielt | toy
 more_describing | special | D | special | særlig | besonders
 more_describing | normal | D | normal | normal | normal
 more_describing | strange_adj | D | strange | underlig | seltsam | strange
 more_describing | famous | D | famous | berømt | berühmt
 more_describing | popular | D | popular | populær | beliebt
-more_describing | quick_adj | D | quick | rask | flott | quick
+more_describing | quick_adj | D | quick | kvik | fix | quick
 more_describing | gentle | D | gentle | blid | sanft
 more_describing | rough_play | D | wild | vild | wild
 more_describing | calm_adj | D | peaceful | fredeligt | friedlich
 more_describing | scary_adj | D | spooky | uhyggeligt | gespenstisch | ghost
 more_describing | magic_adj | D | magical | magisk | magisch
 more_describing | shiny | D | shiny | skinnende | glänzend
-more_describing | sparkly | D | sparkly | glimtende | glitzernd | glitter
+more_describing | sparkly | D | sparkly | glitrende | glitzernd | glitter
 more_describing | invisible | D | invisible | usynlig | unsichtbar
 more_describing | visible | D | visible | synlig | sichtbar
 more_describing | hollow | D | hollow | hul | hohl

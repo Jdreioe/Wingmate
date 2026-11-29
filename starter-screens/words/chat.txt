@@ -27,7 +27,7 @@ manners | thank_you
 manners | sorry
 manners | thanks_a_lot | S | thanks a lot | tusind tak | vielen Dank | thank you
 manners | youre_welcome | S | you're welcome | selv tak | gern geschehen | welcome
-manners | excuse_me | S | excuse me | undskyld mig | Entschuldigung, darf ich | excuse me
+manners | excuse_me | S | excuse me | undskyld mig | Entschuldigen Sie bitte | excuse me
 manners | no_thank_you | S | no, thank you | nej tak | nein, danke | no thanks
 manners | yes_please | S | yes, please | ja tak | ja, bitte | yes please
 manners | may_i | Q | may I? | må jeg? | darf ich? | permission
@@ -37,8 +37,8 @@ manners | bless_you | S | bless you | prosit | Gesundheit | sneeze
 manners | no_problem | S | no problem | det er ok | kein Problem | ok
 manners | my_fault | S | it was my fault | det var min skyld | das war meine Schuld | fault
 manners | its_okay | S | it's okay | det gør ikke noget | macht nichts | ok
-manners | after_you | S | after you | værsgo | nach dir | after
-manners | here_you_go | S | here you go | her | bitte schön | give
+manners | after_you | S | after you | efter dig | nach dir | after
+manners | here_you_go | S | here you go | værsgo | bitte schön | give
 opinions | like_it
 opinions | dont_like_it
 opinions | love_you
@@ -99,8 +99,8 @@ repair | ask_me | S | ask me | spørg mig | frag mich | ask
 repair | yes_or_no | S | ask me a yes or no question | spørg mig om noget med ja eller nej | stell mir eine Ja-Nein-Frage | yes no
 repair | wrong_word | S | wrong button | forkert knap | falscher Knopf | wrong
 repair | start_over | S | start over | start forfra | nochmal von vorne | restart
-repair | its_on_my_talker | S | look at my talker | kig på min taleenhed | schau auf meinen Talker | look
-repair | i_use_talker | S | I talk with this device | jeg taler med denne enhed | ich spreche mit diesem Gerät | communication device
+repair | its_on_my_talker | S | look at my talker | kig på min talemaskine | schau auf meinen Talker | look
+repair | i_use_talker | S | I talk with this device | jeg taler med denne talemaskine | ich spreche mit diesem Gerät | communication device
 repair | almost | S | almost | næsten | fast | almost
 repair | close_guess | S | you're close | du er tæt på | du bist nah dran | near
 repair | spell_it | S | I'll spell it | jeg staver det | ich buchstabiere es | spell

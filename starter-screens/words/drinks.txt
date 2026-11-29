@@ -21,7 +21,7 @@ more_drinks | beer | N | beer | øl | Bier
 more_drinks | wine | N | wine | vin | Wein
 more_drinks | soup_drink | N | broth | suppe at drikke | Brühe zum Trinken | broth
 more_drinks | energy_drink | N | sports drink | sportsdrik | Sportgetränk | energy drink
-more_drinks | thickened_drink | N | thickened drink | fortykket drik | angedickter Trank | thickener
+more_drinks | thickened_drink | N | thickened drink | fortykket drik | angedicktes Getränk | thickener
 more_drinks | sip | V | sip | tage en tår | einen Schluck nehmen | sip
 more_drinks | spill | V | spill | spilde | verschütten
 more_drinks | refill | V | more to drink | mere at drikke | nachschenken | pour

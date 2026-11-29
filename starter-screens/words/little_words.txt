@@ -15,7 +15,7 @@ position | next_to | O | next to | ved siden af | neben
 position | between | O | between | imellem | zwischen
 position | around | O | around | rundt om | um herum | around
 position | through | O | through | igennem | durch
-position | inside_of | O | inside | inden i | in drin | inside
+position | inside_of | O | inside | inden i | drinnen | inside
 position | outside_of | O | outside of | uden for | außerhalb | outside
 position | at | O | at | ved | bei
 position | to | O | to | til | zu
@@ -53,11 +53,11 @@ connecting | also | D | also | også | auch
 connecting | too_also | D | too | for | zu (sehr) | too
 connecting | very | D | very | meget | sehr
 connecting | really | D | really | virkelig | wirklich
-connecting | just | D | just | bare | nur mal | just
-connecting | maybe_word | D | perhaps | måske (ord) | vielleicht (Wort) | maybe
+connecting | just | D | just | bare | nur | just
+connecting | maybe_word | D | perhaps | måske | vielleicht | maybe
 connecting | probably | D | probably | nok (sikkert) | wahrscheinlich | probably
-connecting | of_course_word | D | of course | selvfølgelig (ord) | natürlich (Wort) | of course
-connecting | please_word | O | please | tak (bede om) | bitte (Wort) | please
+connecting | of_course_word | D | of course | selvfølgelig (ord) | natürlich | of course
+connecting | please_word | O | please | vær sød at | bitte (Wort) | please
 connecting | not_word | O | don't | lad være | nicht (Verbot) | do not
 connecting | yes_word | O | yes indeed | jo | doch | yes
 connecting | what_about | Q | what about | hvad med | was ist mit | what
@@ -70,8 +70,8 @@ how_often | before
 how_often | after
 how_often | fast
 how_often | slow
-how_often | always_word | D | always | altid (ord) | immer (Wort) | always
-how_often | never_word | D | never | aldrig (ord) | nie (Wort) | never
+how_often | always_word | D | always | altid | immer | always
+how_often | never_word | D | never | aldrig | nie | never
 how_often | sometimes_word | D | sometimes | sommetider | manchmal (Wort) | sometimes
 how_often | usually | D | usually | plejer | normalerweise
 how_often | once | D | once | én gang | einmal
@@ -79,8 +79,8 @@ how_often | twice | D | twice | to gange | zweimal
 how_often | next | D | next | næste | nächste
 how_often | last | D | last | sidste | letzte
 how_often | almost_word | D | almost | næsten (ord) | fast (Wort) | almost
-how_often | quickly | D | quickly | hurtigt | schnell (Wort) | quick
-how_often | slowly | D | slowly | langsomt | langsam (Wort) | slow
+how_often | quickly | D | quickly | hurtigt | zügig | quick
+how_often | slowly | D | slowly | langsomt | gemächlich | slow
 how_often | carefully | D | carefully | forsigtigt | vorsichtig
 how_often | well | D | well | godt (måde) | gut (Art) | well
 how_often | badly | D | badly | dårligt (måde) | schlecht (Art) | bad
@@ -110,11 +110,11 @@ pronouns | us | P | us | os | uns
 pronouns | them | P | them | dem | sie (Akkusativ) | them
 pronouns | him | P | him | ham | ihn
 pronouns | her_object | P | her (object) | hende | sie (Objekt) | her
-pronouns | you_all | P | you all | I | ihr | you
+pronouns | you_all | P | you all | I | ihr | you all
 pronouns | yourself | P | yourself | dig selv | dich selbst
 pronouns | itself | P | itself | sig selv | sich selbst
 pronouns | this_one | P | this one | den her | dieser hier
-pronouns | that_one | P | that one | den der | jener
+pronouns | that_one | P | that one | den der | der da
 pronouns | these | P | these | de her | diese hier
 pronouns | those | P | those | de der | die da
 pronouns | who_rel | P | who | som | der (Relativ) | who

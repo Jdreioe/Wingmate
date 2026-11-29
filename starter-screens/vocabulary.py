@@ -39,7 +39,7 @@ WORDS = {
     "see": (V, "see", "se", "sehen"),
     "feel": (V, "feel", "føle", "fühlen", "feel (emotion)"),
     "can": (V, "can", "kan", "kann"),
-    "need": (V, "need", "skal", "muss"),
+    "need": (V, "need", "har brug for", "brauche"),
     "get": (V, "get", "få", "holen"),
     "put": (V, "put", "sætte", "legen", "place"),
     "make": (V, "make", "lave", "machen"),
@@ -192,7 +192,7 @@ WORDS = {
     "tired": (D, "tired", "træt", "müde"),
     "sick": (D, "sick", "syg", "krank", "ill"),
     "hurt": (D, "it hurts", "det gør ondt", "es tut weh", "pain"),
-    "bored": (D, "bored", "keder mig", "langweilig"),
+    "bored": (D, "bored", "keder mig", "gelangweilt"),
     "excited": (D, "excited", "spændt", "aufgeregt"),
     "calm": (D, "calm", "rolig", "ruhig"),
     "worried": (D, "worried", "bekymret", "besorgt"),
@@ -237,6 +237,7 @@ WORDS = {
     "cards": (N, "cards", "kort", "Karten", "playing cards"),
     "video": (N, "video", "video", "Video"),
     # --- Actions ---
+    "must": (V, "must", "skal", "muss", "have to"),
     "sleep": (V, "sleep", "sove", "schlafen"),
     "wash": (V, "wash", "vaske", "waschen"),
     "brush_teeth": (V, "brush teeth", "børste tænder", "Zähne putzen", "brush teeth"),
@@ -301,7 +302,7 @@ WORDS = {
     "arm": (N, "arm", "arm", "Arm"),
     "hand": (N, "hand", "hånd", "Hand"),
     "fingers": (N, "fingers", "fingre", "Finger", "finger"),
-    "tummy": (N, "stomach", "mave", "Bauch", "belly"),
+    "tummy": (N, "belly", "mave", "Bauch", "belly"),
     "back": (N, "back", "ryg", "Rücken"),
     "bottom": (N, "bottom", "numse", "Po", "buttocks"),
     "leg": (N, "leg", "ben", "Bein"),
@@ -529,11 +530,11 @@ TOPICS = {
         "girl", "man", "woman", "aunt", "uncle", "neighbor", "police",
     ]),
     "food": ("Food", "Mad", "Essen", "food", [
-        "apple", "banana", "bread", "cookie", "ice_cream", "pizza", "fries", "yogurt",
+        "water", "milk", "juice", "apple", "banana", "bread", "cookie", "ice_cream", "pizza", "fries", "yogurt",
         "sandwich", "cheese", "pasta", "rice", "soup", "chicken_food", "fish_food", "meatballs",
         "sausage", "potato", "egg", "butter", "cereal", "oatmeal", "vegetables", "carrot",
         "cucumber", "tomato", "salad", "orange_fruit", "grapes", "strawberry", "pear", "cake",
-        "chocolate", "candy", "chips", "meat", "water", "milk", "juice", "breakfast",
+        "chocolate", "candy", "chips", "meat", "breakfast",
         "lunch", "dinner", "snack",
     ]),
     "drinks": ("Drinks", "Drikkevarer", "Getränke", "drinks", [
@@ -545,8 +546,8 @@ TOPICS = {
         "hungry", "thirsty", "bored", "excited", "calm", "worried", "surprised", "frustrated",
         "proud", "shy", "silly", "nervous", "lonely", "confused",
     ]),
-    "actions": ("Actions", "Handlinger", "Tätigkeiten", "actions", [
-        "sleep", "wash", "brush_teeth", "sit", "stand_up", "come", "give", "take",
+    "actions": ("Actions", "Handlinger", "Tunwörter", "actions", [
+        "must", "sleep", "wash", "brush_teeth", "sit", "stand_up", "come", "give", "take",
         "open", "close", "listen", "say", "think", "know", "find", "hug",
         "laugh", "cry", "throw", "catch", "push", "turn_on", "turn_off", "wake_up",
         "buy",
@@ -607,7 +608,7 @@ TOPICS = {
         "sun", "rain", "snow", "wind", "clouds", "storm", "hot", "cold",
         "umbrella", "rainbow",
     ]),
-    "describing": ("Describing", "Beskrive", "Beschreiben", "adjectives", [
+    "describing": ("Describing", "Beskrivende ord", "Eigenschaften", "adjectives", [
         "fast", "slow", "loud", "quiet", "wet", "dry", "clean", "dirty",
         "soft", "hard", "new", "old", "easy", "difficult", "broken", "full",
         "empty", "same", "different", "nice", "yucky", "tasty", "funny", "scary",
@@ -630,7 +631,7 @@ TOPIC_PAGE_SETTINGS = {
     "numbers": {"returnBehavior": "stay"},
 }
 
-MORE_TOPICS = ("More topics", "Flere emner", "Mehr Themen", "more")
+MORE_TOPICS = ("More topics", "Flere emner", "Mehr Themen", "folder")
 MORE_WORDS = ("More words", "Flere ord", "Mehr Wörter", "vocabulary")
 KEYBOARD = ("Keyboard", "Tastatur", "Tastatur", "keyboard")
 NEXT_PAGE = ("next page", "næste side", "nächste Seite", "next")

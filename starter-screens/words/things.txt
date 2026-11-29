@@ -96,11 +96,11 @@ tech | email | N | email | mail | E-Mail
 tech | message_text | N | text message | sms | Nachricht | message
 tech | photo | N | photo | billede (foto) | Foto | photograph
 tech | video_call | N | video call | videoopkald | Videoanruf
-tech | my_talker | N | my talker | min taleenhed | mein Talker | communication device
+tech | my_talker | N | my talker | min talemaskine | mein Talker | communication device
 tech | volume | N | volume | lydstyrke | Lautstärke
 tech | louder | D | louder | højere | lauter
 tech | quieter | D | quieter | lavere | leiser
-tech | battery_low | D | battery low | strøm snart væk | Akku leer | low battery
+tech | battery_low | D | battery low | batteriet er næsten tomt | Akku leer | low battery
 tech | broken_device | D | not working | virker ikke | geht nicht | broken
 tech | call | V | call | ringe | anrufen | phone call
 tech | charge | V | charge | lade op | aufladen

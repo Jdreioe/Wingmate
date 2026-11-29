@@ -146,7 +146,7 @@ bugs | centipede | N | centipede | skolopender | Tausendfüßler
 bugs | spider_web | N | spider web | spindelvæv | Spinnennetz | cobweb
 bugs | sting | V | sting | stikke | stechen
 bugs | buzz | V | buzz | summe | summen
-more_animals | animal | N | animal | dyr (et) | Tier | animal
+more_animals | animal | N | animal | dyr | Tier | animal
 more_animals | baby_animal | N | baby animal | dyreunge | Tierbaby
 more_animals | dog_breed | N | big dog | stor hund | großer Hund | dog
 more_animals | small_dog | N | small dog | lille hund | kleiner Hund | puppy

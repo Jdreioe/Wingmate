@@ -40,7 +40,7 @@ money | crown | N | krone | krone | Krone | danish krone
 money | euro | N | euro | euro | Euro
 money | dollar | N | dollar | dollar | Dollar
 money | price | N | price | pris | Preis
-money | buy_money | V | buy | købe (penge) | kaufen (Geld) | buy
+money | buy_money | V | buy | købe | kaufen | buy
 money | sell | V | sell | sælge | verkaufen
 money | save_money | V | save money | spare op | sparen | save money
 money | spend | V | spend | bruge penge | ausgeben | spend money

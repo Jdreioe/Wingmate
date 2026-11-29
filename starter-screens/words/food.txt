@@ -91,7 +91,7 @@ meals | mashed_potatoes | N | mashed potatoes | kartoffelmos | Kartoffelbrei | m
 meals | boiled_potatoes | N | boiled potatoes | kogte kartofler | Salzkartoffeln | boiled potatoes
 meals | gravy | N | gravy | sovs | Soße | sauce
 meals | roast_pork | N | roast pork | flæskesteg | Schweinebraten
-meals | fish_sticks | N | fish sticks | fiskefrikadeller | Fischstäbchen | fish fingers
+meals | fish_sticks | N | fish sticks | fiskepinde | Fischstäbchen | fish fingers
 meals | chicken_nuggets | N | chicken nuggets | kyllingenuggets | Chicken Nuggets
 meals | salad_bowl | N | salad bowl | salatskål | Salatschüssel
 meals | wrap | N | wrap | wrap | Wrap
@@ -109,7 +109,7 @@ breakfast_foods | oatmeal
 breakfast_foods | egg
 breakfast_foods | butter
 breakfast_foods | toast | N | toast | ristet brød | Toastbrot | toast
-breakfast_foods | rye_bread | N | rye bread | rugbrød | Vollkornbrot
+breakfast_foods | rye_bread | N | rye bread | rugbrød | Roggenbrot
 breakfast_foods | bread_roll | N | bread roll | bolle | Brötchen
 breakfast_foods | croissant | N | croissant | croissant | Croissant
 breakfast_foods | muesli | N | muesli | müsli | Müsli
@@ -135,7 +135,7 @@ snacks | candy
 snacks | ice_cream
 snacks | chips
 snacks | popcorn | N | popcorn | popcorn | Popcorn
-snacks | pretzel | N | pretzel | kringle | Brezel
+snacks | pretzel | N | pretzel | saltkringle | Brezel
 snacks | crackers | N | crackers | saltkiks | Cracker | cracker
 snacks | nuts | N | nuts | nødder | Nüsse | nut
 snacks | peanuts | N | peanuts | jordnødder | Erdnüsse | peanut
@@ -176,7 +176,7 @@ meat_fish | cod | N | cod | torsk | Kabeljau
 meat_fish | herring | N | herring | sild | Hering
 meat_fish | shrimp | N | shrimp | rejer | Garnelen | prawn
 meat_fish | mussels | N | mussels | muslinger | Muscheln | mussel
-meat_fish | crab | N | crab | krabbe | Krebs
+meat_fish | crab | N | crab | krabbe | Krabbe
 meat_fish | tofu | N | tofu | tofu | Tofu
 meat_fish | veggie_burger | N | veggie burger | grøntsagsbøf | Gemüsebratling | vegetable burger
 dairy | cheese
@@ -214,9 +214,9 @@ ingredients | sauce | N | sauce | sauce | Sauce
 ingredients | tomato_sauce | N | tomato sauce | tomatsauce | Tomatensoße
 ingredients | soy_sauce | N | soy sauce | sojasauce | Sojasoße
 ingredients | stock | N | broth | bouillon | Brühe
-ingredients | nut_free | D | nut-free | nøddefri | nussfrei | nuts
-ingredients | gluten_free | D | gluten-free | glutenfri | glutenfrei | gluten
-ingredients | lactose_free | D | lactose-free | laktosefri | laktosefrei | lactose
+ingredients | nut_free | D | nut-free | nøddefri | nussfrei | nut-free
+ingredients | gluten_free | D | gluten-free | glutenfri | glutenfrei | gluten-free
+ingredients | lactose_free | D | lactose-free | laktosefri | laktosefrei | lactose-free
 ingredients | vegetarian | D | vegetarian | vegetarisk | vegetarisch
 ingredients | vegan | D | vegan | vegansk | vegan
 ingredients | spicy | D | spicy | stærk | scharf
@@ -227,7 +227,7 @@ ingredients | bitter | D | bitter | bitter | bitter
 cooking | cook
 cooking | bake | V | bake | bage | backen
 cooking | fry | V | fry | stege | braten
-cooking | boil | V | boil | koge | kochen lassen | boil
+cooking | boil | V | boil | koge | aufkochen | boil
 cooking | cut | V | cut | skære | schneiden
 cooking | chop | V | chop | hakke | hacken
 cooking | peel | V | peel | skrælle | schälen
@@ -237,7 +237,7 @@ cooking | pour | V | pour | hælde | gießen
 cooking | spread | V | spread | smøre | streichen | spread butter
 cooking | grate | V | grate | rive | reiben
 cooking | taste | V | taste | smage | probieren
-cooking | heat_up | V | heat up | varme | aufwärmen | heat
+cooking | heat_up | V | heat up | varme op | aufwärmen | heat
 cooking | microwave_it | V | microwave | varme i mikroovn | in der Mikrowelle erwärmen | microwave
 cooking | grill | V | grill | grille | grillen
 cooking | weigh | V | weigh | veje | wiegen
@@ -264,7 +264,7 @@ more_food | french_toast | N | French toast | arme riddere | armer Ritter
 more_food | apple_pie | N | apple pie | æblekage | Apfelkuchen
 more_food | cheesecake | N | cheesecake | cheesecake | Käsekuchen
 more_food | chocolate_cake | N | chocolate cake | chokoladekage | Schokoladenkuchen
-more_food | cream_puff | N | cream puff | flødebolle | Schokokuss | cream puff
+more_food | cream_puff | N | chocolate marshmallow | flødebolle | Schokokuss | cream puff
 more_food | rice_porridge | N | porridge | grød | Brei | porridge
 more_food | yogurt_drink | N | drinking yogurt | drikkeyoghurt | Trinkjoghurt | yogurt
 more_food | sandwich_cheese | N | cheese sandwich | ostemad | Käsebrot | cheese sandwich

@@ -34,7 +34,7 @@ clock | time_word | N | time | tid | Zeit | time
 clock | hour | N | hour | time | Stunde
 clock | minute | N | minute | minut | Minute
 clock | second_time | N | second | sekund | Sekunde | second time
-clock | oclock | N | o'clock | klokken | Uhr (Zeit) | o'clock
+clock | oclock | N | o'clock | klokken | Uhrzeit | o'clock
 clock | half_past | N | half past | halv | halb (Uhrzeit) | half past
 clock | quarter | N | quarter | kvarter | Viertel
 clock | noon | N | noon | middag | Mittag
@@ -86,7 +86,7 @@ celebrations | presents | N | presents | gaver | Geschenke | gift
 celebrations | cake_party | N | party food | festmad | Partyessen | party food
 celebrations | decorations | N | decorations | pynt | Dekoration
 celebrations | candles_cake | N | birthday candles | fødselsdagslys | Geburtstagskerzen | birthday candle
-celebrations | flag_party | N | Danish flags | dannebrogsflag | Fähnchen | flag
+celebrations | flag_party | N | flags | dannebrogsflag | Fähnchen | flag
 celebrations | invitation | N | invitation | invitation | Einladung
 celebrations | guests | N | guests | gæster | Gäste | guest
 celebrations | dress_up | V | dress up | klæde sig ud | sich verkleiden | disguise

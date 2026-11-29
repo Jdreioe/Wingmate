@@ -39,7 +39,7 @@ town | church | N | church | kirke | Kirche
 town | street | N | street | gade | Straße
 town | road | N | road | vej | Weg
 town | crossing | N | crosswalk | fodgængerovergang | Zebrastreifen | pedestrian crossing
-town | traffic_light | N | traffic light | lyskryds | Ampel
+town | traffic_light | N | traffic light | trafiklys | Ampel
 town | sidewalk | N | sidewalk | fortov | Gehweg | pavement
 town | town_square | N | square | torv | Platz | square
 town | city | N | city | by | Stadt
