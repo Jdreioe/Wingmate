@@ -11,6 +11,10 @@ import io.github.jdreioe.wingmate.application.BoardSetUseCase
 import io.github.jdreioe.wingmate.application.RemoteScreenActions
 import io.github.jdreioe.wingmate.application.EditingAccessController
 import io.github.jdreioe.wingmate.application.KeyboardPreset
+import io.github.jdreioe.wingmate.application.StarterScreenInstallResult
+import io.github.jdreioe.wingmate.application.StarterScreenInstaller
+import io.github.jdreioe.wingmate.application.StarterScreenLanguage
+import io.github.jdreioe.wingmate.application.StarterScreenSize
 import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
 import io.github.jdreioe.wingmate.domain.obf.SpeechScreenImport
 import io.github.jdreioe.wingmate.domain.obf.ScreenKind
@@ -25,6 +29,7 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 enum class BoardWorkspaceMode { Run, Edit }
 
@@ -75,7 +80,12 @@ internal data class CreateBoardSetDraft(
     val columnsText: String = "8",
     val template: BoardSetTemplate = BoardSetTemplate.Blank,
     val keyboardPreset: KeyboardPreset = KeyboardPreset.Qwerty,
-)
+    val starterSize: StarterScreenSize = StarterScreenSize.Grid6x6,
+    val starterLanguage: StarterScreenLanguage = StarterScreenLanguage.forLocale(Locale.getDefault().toLanguageTag()),
+) {
+    /** A starter vocabulary brings its own localized name, so only the other templates need one. */
+    val canCreate: Boolean get() = template == BoardSetTemplate.Starter || name.isNotBlank()
+}
 
 internal data class SpeechImportDraft(
     val name: String = "",
@@ -92,6 +102,8 @@ internal data class BoardSetManagerState(
     val boardSets: List<ObfBoardSet> = emptyList(),
     val isLoading: Boolean = true,
     val isCreating: Boolean = false,
+    /** A starter vocabulary is downloading, which takes longer than creating a Screen. */
+    val isDownloadingStarter: Boolean = false,
     val showCreateDialog: Boolean = false,
     val showSpeechImport: Boolean = false,
     val speechDraft: SpeechImportDraft = SpeechImportDraft(),
@@ -124,6 +136,8 @@ internal sealed interface BoardSetManagerAction {
         val suggestedName: String? = null,
     ) : BoardSetManagerAction
     data class CreateKeyboardPresetSelected(val preset: KeyboardPreset) : BoardSetManagerAction
+    data class CreateStarterSizeSelected(val size: StarterScreenSize) : BoardSetManagerAction
+    data class CreateStarterLanguageSelected(val language: StarterScreenLanguage) : BoardSetManagerAction
     data object SpeechImportClicked : BoardSetManagerAction
     data object SpeechImportDismissed : BoardSetManagerAction
     data class SpeechNameChanged(val name: String) : BoardSetManagerAction
@@ -152,6 +166,8 @@ internal sealed interface BoardSetManagerAction {
         val template: BoardSetTemplate,
         val keyboardPreset: KeyboardPreset,
         val defaultBoardName: String,
+        val starterSize: StarterScreenSize = StarterScreenSize.Grid6x6,
+        val starterLanguage: StarterScreenLanguage = StarterScreenLanguage.English,
     ) : BoardSetManagerAction
 }
 
@@ -179,6 +195,7 @@ internal interface BoardSetManagerOperations {
     suspend fun createBoardSet(name: String, rows: Int, columns: Int, rootBoardName: String): ObfBoardSet
     suspend fun createCalculatorBoardSet(name: String): ObfBoardSet
     suspend fun createKeyboardBoardSet(name: String, preset: KeyboardPreset): ObfBoardSet
+    suspend fun installStarterScreen(size: StarterScreenSize, language: StarterScreenLanguage): StarterScreenInstallResult
 }
 
 internal class DefaultBoardSetManagerOperations(
@@ -187,6 +204,7 @@ internal class DefaultBoardSetManagerOperations(
     private val importService: BoardImportService?,
     private val editingAccessController: EditingAccessController?,
     private val remoteScreenActions: RemoteScreenActions? = null,
+    private val starterScreenInstaller: StarterScreenInstaller? = null,
 ) : BoardSetManagerOperations {
     override suspend fun listBoardSets() = useCase.listBoardSets()
     override suspend fun getBoardSet(id: String) = useCase.getBoardSet(id)
@@ -227,6 +245,9 @@ internal class DefaultBoardSetManagerOperations(
     override suspend fun createCalculatorBoardSet(name: String) = useCase.createCalculatorBoardSet(name)
     override suspend fun createKeyboardBoardSet(name: String, preset: KeyboardPreset) =
         useCase.createKeyboardBoardSet(name, preset)
+
+    override suspend fun installStarterScreen(size: StarterScreenSize, language: StarterScreenLanguage) =
+        starterScreenInstaller?.install(size, language) ?: StarterScreenInstallResult.DownloadFailed
 }
 
 internal class BoardSetManagerViewModel(
@@ -262,7 +283,14 @@ internal class BoardSetManagerViewModel(
                 keyboardPreset = savedStateHandle.get<String>(CREATE_KEYBOARD_PRESET)
                     ?.let { runCatching { KeyboardPreset.valueOf(it) }.getOrNull() }
                     ?: KeyboardPreset.Qwerty,
-            ),
+            ).let { draft ->
+                draft.copy(
+                    starterSize = savedStateHandle.get<String>(CREATE_STARTER_SIZE)
+                        ?.let { runCatching { StarterScreenSize.valueOf(it) }.getOrNull() } ?: draft.starterSize,
+                    starterLanguage = savedStateHandle.get<String>(CREATE_STARTER_LANGUAGE)
+                        ?.let { runCatching { StarterScreenLanguage.valueOf(it) }.getOrNull() } ?: draft.starterLanguage,
+                )
+            },
             showSettings = savedStateHandle[SHOW_SETTINGS] ?: false,
             deleteTargetId = savedStateHandle[DELETE_TARGET_ID],
             pendingProtectedDeleteId = savedStateHandle[PENDING_DELETE_ID],
@@ -307,6 +335,12 @@ internal class BoardSetManagerViewModel(
             }
             is BoardSetManagerAction.CreateKeyboardPresetSelected -> updateCreateDraft(
                 _state.value.createDraft.copy(keyboardPreset = action.preset)
+            )
+            is BoardSetManagerAction.CreateStarterSizeSelected -> updateCreateDraft(
+                _state.value.createDraft.copy(starterSize = action.size)
+            )
+            is BoardSetManagerAction.CreateStarterLanguageSelected -> updateCreateDraft(
+                _state.value.createDraft.copy(starterLanguage = action.language)
             )
             BoardSetManagerAction.SpeechImportClicked -> {
                 savedStateHandle[SHOW_SPEECH_IMPORT] = true
@@ -483,6 +517,7 @@ internal class BoardSetManagerViewModel(
     }
 
     private fun createBoardSet(action: BoardSetManagerAction.CreateSubmitted) {
+        if (action.template == BoardSetTemplate.Starter) return installStarterScreen(action)
         dismissCreateDialog()
         _state.update { it.copy(isCreating = true) }
         viewModelScope.launch {
@@ -510,6 +545,38 @@ internal class BoardSetManagerViewModel(
                 fail(BoardSetManagerMessage.Resource(R.string.board_sets_create_error))
             }
             _state.update { it.copy(isCreating = false) }
+        }
+    }
+
+    private fun installStarterScreen(action: BoardSetManagerAction.CreateSubmitted) {
+        dismissCreateDialog()
+        _state.update { it.copy(isCreating = true, isDownloadingStarter = true) }
+        viewModelScope.launch {
+            val result = runCatching { operations.installStarterScreen(action.starterSize, action.starterLanguage) }
+                .getOrElse { error ->
+                    if (error is kotlinx.coroutines.CancellationException) throw error
+                    StarterScreenInstallResult.DownloadFailed
+                }
+            when (result) {
+                is StarterScreenInstallResult.Installed -> {
+                    showCreatedBoardSet(result.boardSet)
+                    _state.update {
+                        it.copy(
+                            status = LibraryStatus.Done(
+                                BoardSetManagerMessage.Resource(
+                                    if (result.missingSymbols > 0) R.string.starter_installed_some_symbols_online
+                                    else R.string.starter_installed
+                                )
+                            )
+                        )
+                    }
+                }
+                StarterScreenInstallResult.DownloadFailed ->
+                    fail(BoardSetManagerMessage.Resource(R.string.starter_download_failed))
+                is StarterScreenInstallResult.ImportFailed ->
+                    fail(BoardSetManagerMessage.Resource(result.code.messageRes()))
+            }
+            _state.update { it.copy(isCreating = false, isDownloadingStarter = false) }
         }
     }
 
@@ -557,6 +624,8 @@ internal class BoardSetManagerViewModel(
         savedStateHandle[CREATE_COLUMNS] = draft.columnsText
         savedStateHandle[CREATE_TEMPLATE] = draft.template.name
         savedStateHandle[CREATE_KEYBOARD_PRESET] = draft.keyboardPreset.name
+        savedStateHandle[CREATE_STARTER_SIZE] = draft.starterSize.name
+        savedStateHandle[CREATE_STARTER_LANGUAGE] = draft.starterLanguage.name
         _state.update { it.copy(createDraft = draft) }
     }
 
@@ -607,6 +676,8 @@ internal class BoardSetManagerViewModel(
         const val CREATE_COLUMNS = "board_set_manager.create.columns"
         const val CREATE_TEMPLATE = "board_set_manager.create.template"
         const val CREATE_KEYBOARD_PRESET = "board_set_manager.create.keyboard_preset"
+        const val CREATE_STARTER_SIZE = "board_set_manager.create.starter_size"
+        const val CREATE_STARTER_LANGUAGE = "board_set_manager.create.starter_language"
         const val SHOW_SETTINGS = "board_set_manager.dialog.settings"
         const val DELETE_TARGET_ID = "board_set_manager.dialog.delete_target_id"
         const val PENDING_DELETE_ID = "board_set_manager.dialog.pending_delete_id"

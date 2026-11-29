@@ -41,6 +41,9 @@ import io.github.jdreioe.wingmate.domain.obf.ObfButtonShape
 import io.github.jdreioe.wingmate.domain.obf.ObfKeyboardLayout
 import io.github.jdreioe.wingmate.domain.obf.WordType
 import io.github.jdreioe.wingmate.application.KeyboardPreset
+import io.github.jdreioe.wingmate.application.StarterScreenLanguage
+import io.github.jdreioe.wingmate.application.StarterScreenSize
+import java.util.Locale
 import io.github.jdreioe.wingmate.domain.PhraseRecordingService
 import io.github.jdreioe.wingmate.infrastructure.ImageCacher
 import kotlinx.coroutines.launch
@@ -93,6 +96,7 @@ internal enum class BoardSetTemplate {
     Blank,
     Calculator,
     Keyboard,
+    Starter,
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -105,6 +109,8 @@ internal fun CreateBoardSetDialog(
     onColumnsChange: (String) -> Unit,
     onTemplateSelected: (BoardSetTemplate, suggestedName: String?) -> Unit,
     onKeyboardPresetSelected: (KeyboardPreset) -> Unit,
+    onStarterSizeSelected: (StarterScreenSize) -> Unit,
+    onStarterLanguageSelected: (StarterScreenLanguage) -> Unit,
     onCreate: () -> Unit,
 ) {
     val calculatorName = stringResource(R.string.calculator_default_name)
@@ -115,7 +121,7 @@ internal fun CreateBoardSetDialog(
         title = { Text(stringResource(R.string.board_dialog_new_set)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
+                if (draft.template != BoardSetTemplate.Starter) OutlinedTextField(
                     value = draft.name,
                     onValueChange = onNameChange,
                     label = { Text(stringResource(R.string.board_dialog_set_name)) },
@@ -137,6 +143,42 @@ internal fun CreateBoardSetDialog(
                         selected = draft.template == BoardSetTemplate.Keyboard,
                         onClick = { onTemplateSelected(BoardSetTemplate.Keyboard, keyboardName) },
                         label = { Text(stringResource(R.string.board_dialog_template_keyboard)) }
+                    )
+                    FilterChip(
+                        selected = draft.template == BoardSetTemplate.Starter,
+                        onClick = { onTemplateSelected(BoardSetTemplate.Starter, null) },
+                        label = { Text(stringResource(R.string.board_dialog_template_starter)) }
+                    )
+                }
+                if (draft.template == BoardSetTemplate.Starter) {
+                    Text(stringResource(R.string.board_dialog_starter_size), style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StarterScreenSize.entries.forEach { size ->
+                            FilterChip(
+                                selected = draft.starterSize == size,
+                                onClick = { onStarterSizeSelected(size) },
+                                label = { Text("${size.cells}×${size.cells}") }
+                            )
+                        }
+                    }
+                    Text(stringResource(R.string.board_dialog_starter_language), style = MaterialTheme.typography.labelLarge)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StarterScreenLanguage.entries.forEach { language ->
+                            FilterChip(
+                                selected = draft.starterLanguage == language,
+                                onClick = { onStarterLanguageSelected(language) },
+                                // Language names stay in their own language, as in language pickers.
+                                label = { Text(Locale.forLanguageTag(language.code).let { it.getDisplayLanguage(it) }.replaceFirstChar(Char::uppercase)) }
+                            )
+                        }
+                    }
+                    Text(
+                        stringResource(
+                            if (draft.starterSize == StarterScreenSize.Grid4x4) R.string.board_dialog_starter_note_small
+                            else R.string.board_dialog_starter_note_large
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 if (draft.template == BoardSetTemplate.Keyboard) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -177,8 +219,10 @@ internal fun CreateBoardSetDialog(
         confirmButton = {
             TextButton(
                 onClick = onCreate,
-                enabled = draft.name.isNotBlank()
-            ) { Text(stringResource(R.string.board_dialog_create)) }
+                enabled = draft.canCreate
+            ) {
+                Text(stringResource(if (draft.template == BoardSetTemplate.Starter) R.string.board_dialog_download else R.string.board_dialog_create))
+            }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }

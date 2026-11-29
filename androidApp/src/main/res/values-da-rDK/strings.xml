@@ -216,6 +216,16 @@
     <string name="board_dialog_template_calculator">Lommeregner</string>
     <string name="calculator_default_name">Lommeregner</string>
     <string name="board_dialog_template_keyboard">Tastatur</string>
+    <string name="board_dialog_template_starter">Startordforråd</string>
+    <string name="board_dialog_starter_size">Størrelse</string>
+    <string name="board_dialog_starter_language">Sprog</string>
+    <string name="board_dialog_starter_note_small">Ca. 450 ord med symboler. Hentes én gang fra GitHub (ca. 5 MB) og virker derefter uden internet.</string>
+    <string name="board_dialog_starter_note_large">Ca. 2.700 ord med symboler. Hentes én gang fra GitHub (ca. 30 MB) og virker derefter uden internet.</string>
+    <string name="board_dialog_download">Hent</string>
+    <string name="starter_downloading">Henter startordforrådet og dets symboler. Det kan tage et par minutter.</string>
+    <string name="starter_installed">Startordforrådet er installeret</string>
+    <string name="starter_installed_some_symbols_online">Startordforrådet er installeret. Nogle symboler kunne ikke gemmes og hentes, når der er internet.</string>
+    <string name="starter_download_failed">Startordforrådet kunne ikke hentes. Tjek internetforbindelsen, og prøv igen.</string>
     <string name="board_native_keyboard_title">Tastatur</string>
     <string name="board_native_keyboard_hint">Skriv et ord eller en sætning</string>
     <string name="board_native_keyboard_return">Tilbage til tavlen</string>
