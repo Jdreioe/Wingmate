@@ -706,13 +706,16 @@
 "editing_access.delete_digit" = "Ziffer löschen";
 "editing_access.unavailable" = "Sicherer Speicher ist auf diesem Gerät nicht verfügbar.";
 "elevenlabs.clear" = "Schlüssel entfernen";
-"elevenlabs.configured" = "Der ElevenLabs-Schlüssel ist sicher auf diesem Gerät gespeichert.";
 "elevenlabs.description" = "Verwende Stimmen aus deinem ElevenLabs-Konto, einschließlich persönlicher Stimmklone. Internet erforderlich. Text wird an ElevenLabs gesendet und die Nutzung wird auf dein Kontingent angerechnet.";
 "elevenlabs.error" = "Die Anfrage konnte nicht abgeschlossen werden. Prüfe deine Verbindung, die API-Schlüsselberechtigungen und die verfügbaren Stimmen und versuche es erneut.";
 "elevenlabs.help" = "Erstelle in ElevenLabs einen API-Schlüssel mit Lesezugriff auf Stimmen und Zugriff auf Text to Speech und füge ihn hier ein. Füge zuerst Bibliotheksstimmen hinzu oder erstelle eine persönliche Stimme in deinem ElevenLabs-Konto.";
 "elevenlabs.key" = "ElevenLabs-API-Schlüssel";
 "elevenlabs.save" = "Sicher speichern und prüfen";
 "elevenlabs.setup" = "ElevenLabs einrichten";
+"elevenlabs.usage.title" = "Abo-Nutzung";
+"elevenlabs.usage.credits" = "%1$@ / %2$@ Credits";
+"elevenlabs.usage.resets" = "Zurücksetzung am %@";
+"elevenlabs.usage.unavailable" = "Nutzung nicht verfügbar";
 "interaction.paused_status" = "Ruhemodus: Verweilauswahl und Auswahltaste sind pausiert";
 "interaction.rest_mode" = "Ruhemodus";
 "interaction.resume" = "Eingabe fortsetzen";

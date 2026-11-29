@@ -1,6 +1,7 @@
 package io.github.jdreioe.wingmate.infrastructure
 
 import io.github.jdreioe.wingmate.domain.ConfigRepository
+import io.github.jdreioe.wingmate.domain.ElevenLabsSubscriptionUsage
 import io.github.jdreioe.wingmate.domain.ElevenLabsVoiceCatalogPort
 import io.github.jdreioe.wingmate.domain.OperationalLogger
 import io.github.jdreioe.wingmate.domain.Voice
@@ -17,6 +18,11 @@ class ElevenLabsVoiceCatalog(
     private val client = HttpClient {
         followRedirects = false
         install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true; explicitNulls = false }) }
+    }
+
+    override suspend fun loadSubscriptionUsage(): ElevenLabsSubscriptionUsage? {
+        val config = configRepo.getElevenLabsSpeechConfig() ?: return null
+        return ElevenLabsTtsClient.getSubscriptionUsage(client, config)
     }
 
     /** The catalog for the saved key, or empty when there is no key or loading fails. */

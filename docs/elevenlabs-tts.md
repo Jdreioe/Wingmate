@@ -11,6 +11,12 @@ before switching engines. Failed verification restores the previous key and
 engine. Voice discovery does not spend synthesis credits or verify the key's
 Text to Speech permission, so that permission must also be enabled.
 
+In Settings → Speech → Set up ElevenLabs, **Subscription usage** shows credits used,
+the included allowance, and the reset date when ElevenLabs provides one. This is
+the subscription total. The API key can have its own limit that isn't shown here.
+If usage is unavailable, check the key's read access for user information in
+ElevenLabs. Speech and voice discovery work with their existing permissions.
+
 Choose a voice in the voice picker, then select your language. Account voices
 include personal clones and saved library voices. Add or manage those voices in
 ElevenLabs, then refresh Wingmate's picker.

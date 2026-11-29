@@ -183,6 +183,8 @@ class VoiceUseCase(
 
     suspend fun loadElevenLabsCatalog(): List<Voice> = elevenLabs.load()
 
+    suspend fun loadElevenLabsSubscriptionUsage(): ElevenLabsSubscriptionUsage? = elevenLabs.loadSubscriptionUsage()
+
     /** Stores a downloaded ElevenLabs catalog; an empty one keeps the cached voices. */
     suspend fun saveElevenLabsCatalog(list: List<Voice>): List<Voice> {
         if (list.isNotEmpty()) {

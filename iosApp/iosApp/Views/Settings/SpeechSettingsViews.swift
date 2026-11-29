@@ -302,10 +302,12 @@ struct ElevenLabsSetupView: View {
         NavigationStack {
             Form {
                 Section("elevenlabs.setup") {
+                    if speech.elevenLabsConfigured {
+                        ElevenLabsUsageRow(loadUsage: speech.loadElevenLabsSubscriptionUsage)
+                    }
                     Text("elevenlabs.description")
                     Text("elevenlabs.help")
                     Link("elevenlabs.key", destination: URL(string: "https://elevenlabs.io/app/settings/api-keys")!)
-                    if speech.elevenLabsConfigured { Text("elevenlabs.configured") }
                     SecureField("elevenlabs.key", text: $apiKey)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -344,6 +346,63 @@ struct ElevenLabsSetupView: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("common.done", action: onClose).disabled(busy) } }
             .interactiveDismissDisabled(busy)
             .task { await speech.refreshElevenLabsConfiguration() }
+        }
+    }
+}
+
+private struct ElevenLabsUsageRow: View {
+    private enum State {
+        case loading
+        case unavailable
+        case loaded(ElevenLabsSubscriptionUsage)
+    }
+
+    let loadUsage: @MainActor () async throws -> ElevenLabsSubscriptionUsage?
+    @State private var state = State.loading
+    @State private var attempt = 0
+
+    var body: some View {
+        Group {
+            switch state {
+            case .loading:
+                ProgressView()
+            case .unavailable:
+                HStack {
+                    Text("elevenlabs.usage.unavailable")
+                    Spacer()
+                    Button("common.retry") { attempt += 1 }
+                }
+            case .loaded(let usage):
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("elevenlabs.usage.title").font(.subheadline.weight(.medium))
+                    Text(String.localizedStringWithFormat(
+                        NSLocalizedString("elevenlabs.usage.credits", comment: ""),
+                        usage.creditsUsed.formatted(),
+                        usage.includedCredits.formatted()
+                    ))
+                    if let reset = usage.resetAtEpochSeconds {
+                        let date = Date(timeIntervalSince1970: Double(reset.int64Value))
+                        Text(String.localizedStringWithFormat(
+                            NSLocalizedString("elevenlabs.usage.resets", comment: ""),
+                            date.formatted(date: .abbreviated, time: .omitted)
+                        ))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .task(id: attempt) {
+            state = .loading
+            do {
+                let usage = try await loadUsage()
+                guard !Task.isCancelled else { return }
+                state = usage.map(State.loaded) ?? .unavailable
+            } catch {
+                guard !Task.isCancelled, !error.isNativeCancellation else { return }
+                state = .unavailable
+            }
         }
     }
 }

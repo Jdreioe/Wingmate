@@ -248,3 +248,9 @@ data class ElevenLabsSpeechConfig(val apiKey: String = "") {
 
 @Serializable
 data class ElevenLabsSpeechConfigStatus(val credentialConfigured: Boolean = false)
+
+data class ElevenLabsSubscriptionUsage(
+    val creditsUsed: Long,
+    val includedCredits: Long,
+    val resetAtEpochSeconds: Long?,
+)

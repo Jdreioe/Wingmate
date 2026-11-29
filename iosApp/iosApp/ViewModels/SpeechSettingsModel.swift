@@ -13,6 +13,7 @@ protocol SpeechSettingsService {
     func isAzureConfigured() async throws -> Bool
     func isGoogleConfigured() async throws -> Bool
     func isElevenLabsConfigured() async throws -> Bool
+    func loadElevenLabsSubscriptionUsage() async throws -> ElevenLabsSubscriptionUsage?
     func saveGoogleApiKey(_ apiKey: String) async throws
     func clearGoogleApiKey() async throws
     func saveElevenLabsApiKey(_ apiKey: String) async throws
@@ -49,6 +50,10 @@ struct SharedSpeechSettingsService: SpeechSettingsService {
 
     func isElevenLabsConfigured() async throws -> Bool {
         try await resolveSpeechFacade().getElevenLabsSpeechConfig().credentialConfigured
+    }
+
+    func loadElevenLabsSubscriptionUsage() async throws -> ElevenLabsSubscriptionUsage? {
+        try await resolveSpeechFacade().loadElevenLabsSubscriptionUsage()
     }
 
     func saveGoogleApiKey(_ apiKey: String) async throws {
@@ -209,6 +214,10 @@ final class SpeechSettingsModel: ObservableObject {
         await refreshAzureConfiguration()
         await refreshGoogleConfiguration()
         await refreshElevenLabsConfiguration()
+    }
+
+    func loadElevenLabsSubscriptionUsage() async throws -> ElevenLabsSubscriptionUsage? {
+        try await service.loadElevenLabsSubscriptionUsage()
     }
 
     func saveGoogleApiKey(_ apiKey: String) async throws {

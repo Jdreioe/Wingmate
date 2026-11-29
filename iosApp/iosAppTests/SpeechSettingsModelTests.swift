@@ -262,6 +262,7 @@ private final class FakeSpeechSettingsService: SpeechSettingsService {
 
     func isGoogleConfigured() async throws -> Bool { googleConfigured }
     func isElevenLabsConfigured() async throws -> Bool { elevenLabsConfigured }
+    func loadElevenLabsSubscriptionUsage() async throws -> ElevenLabsSubscriptionUsage? { nil }
     func saveGoogleApiKey(_ apiKey: String) async throws { try await saveGoogleHandler(apiKey) }
     func clearGoogleApiKey() async throws { try await clearGoogleHandler() }
     func saveElevenLabsApiKey(_ apiKey: String) async throws { try await saveElevenLabsHandler(apiKey) }

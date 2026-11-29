@@ -648,7 +648,10 @@
     <string name="elevenlabs_key">ElevenLabs API key</string>
     <string name="elevenlabs_help">Create an API key in ElevenLabs with Voices read and Text to Speech access, then paste it here. Add library voices or create a personal voice in your ElevenLabs account first.</string>
     <string name="elevenlabs_clear">Remove key</string>
-    <string name="elevenlabs_configured">ElevenLabs key is stored securely on this device.</string>
+    <string name="elevenlabs_subscription_usage">Subscription usage</string>
+    <string name="elevenlabs_usage_credits">%1$s / %2$s credits</string>
+    <string name="elevenlabs_usage_resets">Resets %1$s</string>
+    <string name="elevenlabs_usage_unavailable">Usage unavailable</string>
     <string name="elevenlabs_error">Could not complete the request. Check your connection, API key permissions, and available voices, then retry.</string>
     <string name="voice_elevenlabs_title_with_lang">ElevenLabs voices (%1$s)</string>
     <string name="voice_no_elevenlabs_match">No matching ElevenLabs voices. Set up your API key and refresh.</string>
