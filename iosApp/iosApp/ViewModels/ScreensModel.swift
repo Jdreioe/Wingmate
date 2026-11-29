@@ -6,6 +6,8 @@ import Shared
 @MainActor
 final class ScreensModel: ObservableObject {
     @Published private(set) var isCreatingBoardSet: Bool = false
+    /// A starter vocabulary is downloading, which takes longer than creating a Screen.
+    @Published private(set) var isDownloadingStarter: Bool = false
     @Published var boardSets: [BoardSetInfo] = []
     @Published var selectedBoardSetId: String? = nil
     @Published var selectedBoardId: String? = nil
@@ -472,6 +474,35 @@ final class ScreensModel: ObservableObject {
         } catch {
             if error.isNativeCancellation || Task.isCancelled { return }
             boardStatusMessage = NSLocalizedString("boardset.error.create_failed", comment: "")
+        }
+    }
+
+    /// Downloads and installs a starter vocabulary of `cells`×`cells` in `languageCode` (`en`, `da`, `de`).
+    func installStarterScreen(cells: Int, languageCode: String) async {
+        isCreatingBoardSet = true
+        isDownloadingStarter = true
+        defer {
+            isCreatingBoardSet = false
+            isDownloadingStarter = false
+        }
+        do {
+            let installed = try await service.installStarterScreen(cells: Int32(cells), languageCode: languageCode)
+            let set = boardSetInfo(from: installed.boardSet)
+            await loadBoardSets()
+            selectedBoardSetId = set.id
+            selectedBoardId = set.rootBoardId
+            await loadSelectedBoard()
+            boardStatusMessage = NSLocalizedString(
+                installed.missingSymbols > 0 ? "boardset.starter.installed_some_online" : "boardset.starter.installed",
+                comment: ""
+            )
+        } catch {
+            if error.isNativeCancellation || Task.isCancelled { return }
+            boardStatusMessage = NSLocalizedString(
+                error.nativeFailure?.kind == NativeFailureKind.persistence
+                    ? "boardset.error.create_failed" : "boardset.starter.download_failed",
+                comment: ""
+            )
         }
     }
 

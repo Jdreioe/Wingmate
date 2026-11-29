@@ -84,8 +84,10 @@ extension SymbolBoardWorkspaceView {
                     .ignoresSafeArea()
                 VStack(spacing: 12) {
                     ProgressView()
-                    Text("boardset.creating")
+                    Text(LocalizedStringKey(model.screens.isDownloadingStarter ? "boardset.starter.downloading" : "boardset.creating"))
                         .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 24)
                 }
             }
         }

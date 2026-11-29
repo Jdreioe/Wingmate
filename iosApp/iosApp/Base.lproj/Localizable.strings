@@ -590,6 +590,16 @@
 "boardset.create_blank" = "Blank board";
 "boardset.create_keyboard_qwerty" = "QWERTY keyboard";
 "boardset.create_keyboard_alphabetical" = "Alphabetical keyboard";
+"boardset.create_starter" = "Starter vocabulary";
+"boardset.starter.size" = "Size";
+"boardset.starter.language" = "Language";
+"boardset.starter.note_small" = "About 450 words with symbols. It downloads once from GitHub (about 5 MB) and then works offline.";
+"boardset.starter.note_large" = "About 2,700 words with symbols. It downloads once from GitHub (about 30 MB) and then works offline.";
+"boardset.starter.download" = "Download";
+"boardset.starter.downloading" = "Downloading the starter vocabulary and its symbols. This can take a few minutes.";
+"boardset.starter.installed" = "Starter vocabulary installed.";
+"boardset.starter.installed_some_online" = "Starter vocabulary installed. Some symbols could not be saved and will load when you are online.";
+"boardset.starter.download_failed" = "The starter vocabulary could not be downloaded. Check the internet connection and try again.";
 "boardset.keyboard_layout" = "Keyboard layer";
 "boardset.keyboard_symbols" = "Symbols";
 "boardset.cell.keyboard_action" = "Keyboard behavior";

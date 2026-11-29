@@ -149,14 +149,37 @@ extension SymbolBoardWorkspaceView {
     var createBoardsetSheet: some View {
         NavigationStack {
             Form {
-                Section("boardset.name") {
-                    TextField(NSLocalizedString("boardset.name_placeholder", comment: ""), text: $createBoardsetName)
+                if createBoardsetKind != .starter {
+                    Section("boardset.name") {
+                        TextField(NSLocalizedString("boardset.name_placeholder", comment: ""), text: $createBoardsetName)
+                    }
                 }
                 Section("boardset.create_kind") {
                     Picker("boardset.create_kind", selection: $createBoardsetKind) {
                         Text("boardset.create_blank").tag(BoardSetCreationKind.blank)
                         Text("boardset.create_keyboard_qwerty").tag(BoardSetCreationKind.qwerty)
                         Text("boardset.create_keyboard_alphabetical").tag(BoardSetCreationKind.alphabetical)
+                        Text("boardset.create_starter").tag(BoardSetCreationKind.starter)
+                    }
+                }
+                if createBoardsetKind == .starter {
+                    Section {
+                        Picker("boardset.starter.size", selection: $createStarterSize) {
+                            ForEach([4, 6, 8], id: \.self) { cells in
+                                Text("\(cells)×\(cells)").tag(cells)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        Picker("boardset.starter.language", selection: $createStarterLanguage) {
+                            // Language names stay in their own language, as in language pickers.
+                            ForEach(["da", "en", "de"], id: \.self) { code in
+                                Text((Locale(identifier: code).localizedString(forLanguageCode: code) ?? code).capitalized).tag(code)
+                            }
+                        }
+                    } header: {
+                        Text("boardset.starter.size")
+                    } footer: {
+                        Text(LocalizedStringKey(createStarterSize == 4 ? "boardset.starter.note_small" : "boardset.starter.note_large"))
                     }
                 }
                 if createBoardsetKind == .blank {
@@ -178,10 +201,12 @@ extension SymbolBoardWorkspaceView {
                     }
                 }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("common.save") {
+                    Button(LocalizedStringKey(createBoardsetKind == .starter ? "boardset.starter.download" : "common.save")) {
                         showCreateBoardsetSheet = false
                         Task {
-                            if createBoardsetKind == .blank {
+                            if createBoardsetKind == .starter {
+                                await model.screens.installStarterScreen(cells: createStarterSize, languageCode: createStarterLanguage)
+                            } else if createBoardsetKind == .blank {
                                 await model.screens.createBoardSet(name: createBoardsetName, rows: createBoardsetRows, columns: createBoardsetColumns)
                             } else {
                                 await model.screens.createKeyboardBoardSet(name: createBoardsetName, preset: createBoardsetKind.rawValue)

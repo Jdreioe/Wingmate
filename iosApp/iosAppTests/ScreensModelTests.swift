@@ -19,6 +19,23 @@ final class ScreensModelTests: XCTestCase {
         )
     }
 
+    func testStarterInstallReportsOfflineAndSelectsTheInstalledScreen() async {
+        let service = FakeScreensService()
+        service.starterDownloadFails = true
+        let model = makeModel(service: service)
+
+        await model.installStarterScreen(cells: 6, languageCode: "da")
+        XCTAssertEqual(model.boardStatusMessage, NSLocalizedString("boardset.starter.download_failed", comment: ""))
+        XCTAssertFalse(model.isCreatingBoardSet)
+
+        service.starterDownloadFails = false
+        await model.installStarterScreen(cells: 6, languageCode: "da")
+        XCTAssertEqual(service.starterRequests, ["6-da", "6-da"])
+        XCTAssertEqual(model.selectedBoardSetId, "starter-1")
+        XCTAssertEqual(model.boardStatusMessage, NSLocalizedString("boardset.starter.installed", comment: ""))
+        XCTAssertFalse(model.isDownloadingStarter)
+    }
+
     func testLoadBoardSetsSortsByUpdatedAtSelectsNewestAndLoadsRootPage() async {
         let service = FakeScreensService()
         let older = FakeScreensService.makeBoardSet(id: "set-old", name: "Older", rootBoardId: "b-old", boardIds: ["b-old"], updatedAt: 1_000)
@@ -699,6 +716,15 @@ private final class FakeScreensService: ScreensService {
     }
     func createKeyboardBoardSet(name: String, preset: String) async throws -> Shared.ObfBoardSet {
         Self.makeBoardSet(id: "kb-1", name: name, rootBoardId: "home", boardIds: ["home"], updatedAt: 1)
+    }
+    var starterDownloadFails = false
+    var starterRequests: [String] = []
+    func installStarterScreen(cells: Int32, languageCode: String) async throws -> Shared.StarterScreenInstallResultInstalled {
+        starterRequests.append("\(cells)-\(languageCode)")
+        if starterDownloadFails { throw URLError(.notConnectedToInternet) }
+        let set = Self.makeBoardSet(id: "starter-1", name: "Kerneord 6×6", rootBoardId: "home", boardIds: ["home"], updatedAt: 9_000)
+        boardSets.append(set)
+        return Shared.StarterScreenInstallResultInstalled(boardSet: set, missingSymbols: 0)
     }
     func createBoard(boardSetId: String, name: String, rows: Int32, columns: Int32) async throws -> Shared.ObfBoard {
         Self.makeBoard(id: "new-page", name: name)

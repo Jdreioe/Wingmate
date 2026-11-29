@@ -87,6 +87,8 @@ enum BoardSetCreationKind: String, CaseIterable, Identifiable {
     case blank
     case qwerty
     case alphabetical
+    /// A downloadable core vocabulary (see `starter-screens/` in the repository).
+    case starter
 
     var id: String { rawValue }
 }
