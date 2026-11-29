@@ -498,6 +498,7 @@ private fun SettingsRouteContent(
         SettingsRoute.ElevenLabsSetup -> ElevenLabsSetupScreen(
             onDone = { onAction(SettingsAction.ElevenLabsSetupCompleted) },
             onBack = { onAction(SettingsAction.BackClicked) },
+            showVoiceCreation = true,
         )
         SettingsRoute.GoogleSetup -> GoogleTtsSetupScreen(
             onDone = { onAction(SettingsAction.GoogleSetupCompleted) },

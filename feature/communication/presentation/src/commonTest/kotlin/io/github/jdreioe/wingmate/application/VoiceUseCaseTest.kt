@@ -33,6 +33,11 @@ class VoiceUseCaseTest {
                 override suspend fun list(): List<Voice> = listOf(elevenLabsVoice)
                 override suspend fun load(): List<Voice> = listOf(elevenLabsVoice)
                 override suspend fun loadSubscriptionUsage() = null
+                override suspend fun designVoice(description: String) = error("Unexpected design request")
+                override suspend fun saveDesignedVoice(name: String, description: String, previewId: String) =
+                    error("Unexpected save request")
+                override suspend fun cloneVoice(name: String, recordingBase64: String, extension: String) =
+                    error("Unexpected clone request")
             },
             featureUsageReporter = NoopFeatureUsageReporter(),
         )

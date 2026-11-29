@@ -291,6 +291,7 @@ struct ElevenLabsSetupView: View {
     @State private var apiKey = ""
     @State private var busy = false
     @State private var failed = false
+    @State private var voiceCreation: ElevenLabsVoiceCreation?
 
     init(speech: SpeechSettingsModel, onClose: @escaping () -> Void, onSaved: (() -> Void)? = nil) {
         self.speech = speech
@@ -304,6 +305,10 @@ struct ElevenLabsSetupView: View {
                 Section("elevenlabs.setup") {
                     if speech.elevenLabsConfigured {
                         ElevenLabsUsageRow(loadUsage: speech.loadElevenLabsSubscriptionUsage)
+                        if onSaved == nil {
+                            Button("elevenlabs.creation.design") { voiceCreation = .design }.disabled(busy)
+                            Button("elevenlabs.creation.clone") { voiceCreation = .clone }.disabled(busy)
+                        }
                     }
                     Text("elevenlabs.description")
                     Text("elevenlabs.help")
@@ -346,6 +351,9 @@ struct ElevenLabsSetupView: View {
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("common.done", action: onClose).disabled(busy) } }
             .interactiveDismissDisabled(busy)
             .task { await speech.refreshElevenLabsConfiguration() }
+            .sheet(item: $voiceCreation) { mode in
+                ElevenLabsVoiceCreationView(mode: mode)
+            }
         }
     }
 }

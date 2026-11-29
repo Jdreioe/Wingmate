@@ -20,4 +20,7 @@ interface GoogleVoiceCatalogPort : CloudVoiceCatalog
 /** Domain port for reading the saved ElevenLabs account's voices and subscription usage. */
 interface ElevenLabsVoiceCatalogPort : CloudVoiceCatalog {
     suspend fun loadSubscriptionUsage(): ElevenLabsSubscriptionUsage?
+    suspend fun designVoice(description: String): List<ElevenLabsVoicePreview>
+    suspend fun saveDesignedVoice(name: String, description: String, previewId: String)
+    suspend fun cloneVoice(name: String, recordingBase64: String, extension: String): ElevenLabsCloneResult
 }

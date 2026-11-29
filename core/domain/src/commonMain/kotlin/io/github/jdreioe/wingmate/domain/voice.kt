@@ -254,3 +254,13 @@ data class ElevenLabsSubscriptionUsage(
     val includedCredits: Long,
     val resetAtEpochSeconds: Long?,
 )
+
+data class ElevenLabsVoicePreview(val id: String, val audioBase64: String)
+
+data class ElevenLabsCloneResult(val requiresVerification: Boolean)
+
+object ElevenLabsVoiceCreationLimits {
+    val maxRecordingBytes = 10 * 1024 * 1024
+    val minDescriptionLength = 20
+    val maxDescriptionLength = 1000
+}

@@ -4,6 +4,9 @@ import io.github.jdreioe.wingmate.domain.ConfigRepository
 import io.github.jdreioe.wingmate.domain.ElevenLabsSpeechConfig
 import io.github.jdreioe.wingmate.domain.ElevenLabsSpeechConfigStatus
 import io.github.jdreioe.wingmate.domain.ElevenLabsSubscriptionUsage
+import io.github.jdreioe.wingmate.domain.ElevenLabsCloneResult
+import io.github.jdreioe.wingmate.domain.ElevenLabsVoiceCreationLimits
+import io.github.jdreioe.wingmate.domain.ElevenLabsVoicePreview
 import io.github.jdreioe.wingmate.infrastructure.ElevenLabsRequestException
 import io.github.jdreioe.wingmate.domain.GoogleSpeechConfig
 import io.github.jdreioe.wingmate.domain.GoogleSpeechConfigStatus
@@ -195,6 +198,43 @@ class SpeechFacade(
     @Throws(NativeFailure::class, CancellationException::class)
     suspend fun loadElevenLabsSubscriptionUsage(): ElevenLabsSubscriptionUsage? =
         nativeCall(NativeFailureKind.Network) { voiceUseCase.loadElevenLabsSubscriptionUsage() }
+
+    @Throws(NativeFailure::class, CancellationException::class)
+    suspend fun designElevenLabsVoice(description: String): List<ElevenLabsVoicePreview> = elevenLabsCreationCall {
+        voiceUseCase.designElevenLabsVoice(validatedVoiceDescription(description))
+    }
+
+    @Throws(NativeFailure::class, CancellationException::class)
+    suspend fun saveDesignedElevenLabsVoice(name: String, description: String, previewId: String) = elevenLabsCreationCall {
+        if (name.isBlank() || previewId.isBlank()) throw NativeFailure(NativeFailureKind.Validation)
+        voiceUseCase.saveDesignedElevenLabsVoice(name.trim(), validatedVoiceDescription(description), previewId)
+    }
+
+    @Throws(NativeFailure::class, CancellationException::class)
+    suspend fun cloneElevenLabsVoice(
+        name: String,
+        recordingBase64: String,
+        fileExtension: String,
+    ): ElevenLabsCloneResult = elevenLabsCreationCall {
+        if (name.isBlank()) throw NativeFailure(NativeFailureKind.Validation)
+        voiceUseCase.cloneElevenLabsVoice(name.trim(), recordingBase64, fileExtension)
+    }
+
+    private fun validatedVoiceDescription(description: String): String = description.trim().also {
+        val limits = ElevenLabsVoiceCreationLimits
+        if (it.length !in limits.minDescriptionLength..limits.maxDescriptionLength) {
+            throw NativeFailure(NativeFailureKind.Validation)
+        }
+    }
+
+    private suspend inline fun <T> elevenLabsCreationCall(block: () -> T): T = nativeCall(NativeFailureKind.Network) {
+        try {
+            block()
+        } catch (error: ElevenLabsRequestException) {
+            if (error.rejectedCredential || error.statusCode == 422) throw NativeFailure(NativeFailureKind.Validation)
+            throw NativeFailure(NativeFailureKind.Network)
+        }
+    }
 
     /**
      * Securely stores a candidate key only if ElevenLabs accepts it for voice discovery.
