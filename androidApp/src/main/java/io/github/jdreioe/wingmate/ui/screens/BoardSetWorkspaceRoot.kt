@@ -200,8 +200,10 @@ internal fun BoardSetWorkspaceRoot(
         if (workspaceViewModel.state.value.savedGraph != null) return@LaunchedEffect
         try {
             val graph = withContext(Dispatchers.Default) {
-                useCase.loadBoardSetGraph(boardSetId)?.takeIf { it.boardSet.kind == ScreenKind.User }
-            }?.withHomeFieldsBottomLeft()
+                useCase.loadBoardSetGraph(boardSetId)
+                    ?.takeIf { it.boardSet.kind == ScreenKind.User }
+                    ?.withHomeFieldsBottomLeft()
+            }
             val requiresUnlock = graph != null &&
                 initialMode == BoardWorkspaceMode.Edit &&
                 !graph.boardSet.isLocked &&

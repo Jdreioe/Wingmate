@@ -191,7 +191,8 @@ struct SystemVoicePickerList: View {
     let query: String
     let primaryLanguage: String
 
-    @State private var voices: [AVSpeechSynthesisVoice] = []
+    @State private var allGroups: [LanguageGroup]
+    @State private var isLoadingVoices: Bool
     @State private var choices: [String: String] = SystemVoicePreferences.all
     @State private var personalVoiceStatus: AVSpeechSynthesizer.PersonalVoiceAuthorizationStatus =
         AVSpeechSynthesizer.personalVoiceAuthorizationStatus
@@ -203,15 +204,27 @@ struct SystemVoicePickerList: View {
         var id: String { code }
     }
 
+    init(query: String, primaryLanguage: String) {
+        self.query = query
+        self.primaryLanguage = primaryLanguage
+        if let cached = SystemTtsManager.shared.cachedSystemVoicesSnapshot {
+            _allGroups = State(initialValue: Self.buildGroups(from: cached, primaryLanguage: primaryLanguage))
+            _isLoadingVoices = State(initialValue: false)
+        } else {
+            _allGroups = State(initialValue: [])
+            _isLoadingVoices = State(initialValue: true)
+        }
+    }
+
     var body: some View {
         List {
             if personalVoiceStatus == .notDetermined {
                 Section {
                     Button {
                         AVSpeechSynthesizer.requestPersonalVoiceAuthorization { status in
-                            DispatchQueue.main.async {
+                            Task { @MainActor in
                                 personalVoiceStatus = status
-                                reload()
+                                await reloadAsync(forceRefresh: true)
                             }
                         }
                     } label: {
@@ -222,7 +235,18 @@ struct SystemVoicePickerList: View {
                 }
             }
 
-            ForEach(groups) { group in
+            if isLoadingVoices && allGroups.isEmpty {
+                Section {
+                    HStack {
+                        Spacer()
+                        ProgressView()
+                        Spacer()
+                    }
+                    .padding(.vertical, 12)
+                }
+            }
+
+            ForEach(filteredGroups) { group in
                 Section(header: Text(group.title)) {
                     row(
                         title: NSLocalizedString("voice.system.default", comment: ""),
@@ -251,9 +275,13 @@ struct SystemVoicePickerList: View {
                 Text("voice.system_tts.settings_info")
             }
         }
-        .onAppear(perform: reload)
+        .task {
+            await reloadAsync(forceRefresh: false)
+        }
         .onReceive(NotificationCenter.default.publisher(for: AVSpeechSynthesizer.availableVoicesDidChangeNotification)) { _ in
-            reload()
+            Task { @MainActor in
+                await reloadAsync(forceRefresh: true)
+            }
         }
     }
 
@@ -313,14 +341,38 @@ struct SystemVoicePickerList: View {
         choices = SystemVoicePreferences.all
     }
 
-    private func reload() {
-        voices = AVSpeechSynthesisVoice.speechVoices()
+    @MainActor
+    private func reloadAsync(forceRefresh: Bool) async {
         choices = SystemVoicePreferences.all
         personalVoiceStatus = AVSpeechSynthesizer.personalVoiceAuthorizationStatus
+        if allGroups.isEmpty {
+            isLoadingVoices = true
+        }
+        let loaded = await SystemTtsManager.shared.loadSystemVoices(forceRefresh: forceRefresh)
+        guard !Task.isCancelled else { return }
+        allGroups = Self.buildGroups(from: loaded, primaryLanguage: primaryLanguage)
+        isLoadingVoices = false
     }
 
-    private var groups: [LanguageGroup] {
+    private var filteredGroups: [LanguageGroup] {
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !q.isEmpty else { return allGroups }
+        return allGroups.compactMap { group in
+            if group.title.lowercased().contains(q) {
+                return group
+            }
+            let matching = group.voices.filter {
+                $0.name.lowercased().contains(q) || $0.language.lowercased().contains(q)
+            }
+            guard !matching.isEmpty else { return nil }
+            return LanguageGroup(code: group.code, title: group.title, voices: matching)
+        }
+    }
+
+    private static func buildGroups(
+        from voices: [AVSpeechSynthesisVoice],
+        primaryLanguage: String
+    ) -> [LanguageGroup] {
         let primaryCode = SystemVoicePreferences.languageCode(of: primaryLanguage)
 
         func rank(_ v: AVSpeechSynthesisVoice) -> Int {
@@ -336,11 +388,7 @@ struct SystemVoicePickerList: View {
         let grouped = Dictionary(grouping: voices) { SystemVoicePreferences.languageCode(of: $0.language) }
         return grouped.compactMap { code, list -> LanguageGroup? in
             let title = Locale.current.localizedString(forLanguageCode: code)?.capitalized ?? code
-            let filtered = q.isEmpty || title.lowercased().contains(q)
-                ? list
-                : list.filter { $0.name.lowercased().contains(q) || $0.language.lowercased().contains(q) }
-            guard !filtered.isEmpty else { return nil }
-            let sorted = filtered.sorted {
+            let sorted = list.sorted {
                 let (r0, r1) = (rank($0), rank($1))
                 return r0 != r1 ? r0 < r1 : $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
             }

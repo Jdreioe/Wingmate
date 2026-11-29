@@ -17,9 +17,16 @@ class AndroidBoardSetRepository(context: Context) : BoardSetRepository {
     private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
     private val mutex = Mutex()
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true }
+    private var cachedRaw: String? = null
+    private var cachedBoardSets: List<ObfBoardSet>? = null
+    private var cachedById: Map<String, ObfBoardSet> = emptyMap()
 
-    override suspend fun getBoardSet(id: String): ObfBoardSet? =
-        readBoardSets().firstOrNull { it.id == id }
+    override suspend fun getBoardSet(id: String): ObfBoardSet? = withContext(Dispatchers.IO) {
+        mutex.withLock {
+            decodeBoardSetsLocked()
+            cachedById[id]
+        }
+    }
 
     override suspend fun saveBoardSet(boardSet: ObfBoardSet) = updateBoardSets { boardSets ->
         boardSets.filterNot { it.id == boardSet.id } + boardSet
@@ -33,35 +40,61 @@ class AndroidBoardSetRepository(context: Context) : BoardSetRepository {
     }
 
     private suspend fun readBoardSets(): List<ObfBoardSet> = withContext(Dispatchers.IO) {
-        mutex.withLock { decodeBoardSets() }
+        mutex.withLock { decodeBoardSetsLocked() }
     }
 
     private suspend fun updateBoardSets(transform: (List<ObfBoardSet>) -> List<ObfBoardSet>) {
         withContext(Dispatchers.IO) {
             mutex.withLock {
+                val updated = transform(decodeBoardSetsLocked())
                 val encoded = json.encodeToString(
                     ListSerializer(ObfBoardSet.serializer()),
-                    transform(decodeBoardSets())
+                    updated
                 )
                 if (!preferences.edit().putString(BOARD_SETS_KEY, encoded).commit()) {
                     throw PersistenceException(PersistenceError.Io)
                 }
+                cacheLocked(preferences.getString(BOARD_SETS_KEY, null) ?: encoded, updated)
             }
         }
     }
 
-    private fun decodeBoardSets(): List<ObfBoardSet> {
+    private fun decodeBoardSetsLocked(): List<ObfBoardSet> {
         val encoded = try {
             preferences.getString(BOARD_SETS_KEY, null)
         } catch (error: ClassCastException) {
+            clearCacheLocked()
             throw PersistenceException(PersistenceError.CorruptOrUnsupported, error)
-        } ?: return emptyList()
-        return try {
+        }
+        if (encoded == null) {
+            clearCacheLocked()
+            return emptyList()
+        }
+        val existing = cachedBoardSets
+        if (existing != null && encoded === cachedRaw) {
+            return existing
+        }
+        val decoded = try {
             json.decodeFromString(ListSerializer(ObfBoardSet.serializer()), encoded)
         } catch (error: Exception) {
+            clearCacheLocked()
             quarantine(encoded)
             throw PersistenceException(PersistenceError.CorruptOrUnsupported, error)
         }
+        cacheLocked(encoded, decoded)
+        return decoded
+    }
+
+    private fun cacheLocked(raw: String, boardSets: List<ObfBoardSet>) {
+        cachedRaw = raw
+        cachedBoardSets = boardSets
+        cachedById = boardSets.associateBy { it.id }
+    }
+
+    private fun clearCacheLocked() {
+        cachedRaw = null
+        cachedBoardSets = null
+        cachedById = emptyMap()
     }
 
     private fun quarantine(encoded: String) {

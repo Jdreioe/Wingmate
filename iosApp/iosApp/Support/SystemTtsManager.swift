@@ -11,9 +11,112 @@ final class SystemTtsManager: NSObject, AVSpeechSynthesizerDelegate, IosDeviceSp
     /// The utterances of the request in progress and how to report its end.
     private var request: (utterances: [AVSpeechUtterance], onFinished: (KotlinBoolean) -> Void)?
 
+    private let voiceCacheLock = NSLock()
+    private var cachedVoices: [AVSpeechSynthesisVoice]?
+    private var voiceLoadTask: Task<[AVSpeechSynthesisVoice], Never>?
+    private var voiceCacheGeneration: UInt64 = 0
+    private var voicesObserver: NSObjectProtocol?
+
     private override init() {
         super.init()
         synth.delegate = self
+        voicesObserver = NotificationCenter.default.addObserver(
+            forName: AVSpeechSynthesizer.availableVoicesDidChangeNotification,
+            object: nil,
+            queue: nil
+        ) { [weak self] _ in
+            self?.invalidateVoiceCache()
+        }
+    }
+
+    deinit {
+        if let voicesObserver {
+            NotificationCenter.default.removeObserver(voicesObserver)
+        }
+    }
+
+    private enum VoiceLoadAction {
+        case cached([AVSpeechSynthesisVoice])
+        case join(Task<[AVSpeechSynthesisVoice], Never>)
+        case started(Task<[AVSpeechSynthesisVoice], Never>, UInt64)
+    }
+
+    private func withVoiceCacheLock<T>(_ body: () -> T) -> T {
+        voiceCacheLock.lock()
+        defer { voiceCacheLock.unlock() }
+        return body()
+    }
+
+    /// Returns the already-cached voice catalog without triggering a blocking AVFoundation query.
+    var cachedSystemVoicesSnapshot: [AVSpeechSynthesisVoice]? {
+        withVoiceCacheLock { cachedVoices }
+    }
+
+    func invalidateVoiceCache() {
+        withVoiceCacheLock {
+            voiceCacheGeneration &+= 1
+            cachedVoices = nil
+            voiceLoadTask = nil
+        }
+    }
+
+    /// Pre-loads the system voice catalog on a background thread so opening Voice settings
+    /// or speaking for the first time does not stall the UI thread.
+    func warmUpVoices() {
+        if cachedSystemVoicesSnapshot != nil { return }
+        Task.detached(priority: .utility) { [weak self] in
+            _ = await self?.loadSystemVoices(forceRefresh: false)
+        }
+    }
+
+    /// Loads installed system voices off the main thread, coalescing concurrent callers.
+    func loadSystemVoices(forceRefresh: Bool = false) async -> [AVSpeechSynthesisVoice] {
+        let action: VoiceLoadAction = withVoiceCacheLock {
+            if forceRefresh {
+                voiceCacheGeneration &+= 1
+                cachedVoices = nil
+                voiceLoadTask = nil
+            } else if let cached = cachedVoices {
+                return .cached(cached)
+            } else if let existing = voiceLoadTask {
+                return .join(existing)
+            }
+            let generation = voiceCacheGeneration
+            let task = Task.detached(priority: .userInitiated) {
+                AVSpeechSynthesisVoice.speechVoices()
+            }
+            voiceLoadTask = task
+            return .started(task, generation)
+        }
+
+        switch action {
+        case .cached(let voices):
+            return voices
+        case .join(let existing):
+            return await existing.value
+        case .started(let task, let loadGeneration):
+            let loaded = await task.value
+            withVoiceCacheLock {
+                if voiceCacheGeneration == loadGeneration {
+                    cachedVoices = loaded
+                    voiceLoadTask = nil
+                }
+            }
+            return loaded
+        }
+    }
+
+    private func availableVoicesSnapshot() -> [AVSpeechSynthesisVoice] {
+        if let cached = cachedSystemVoicesSnapshot {
+            return cached
+        }
+        let loaded = AVSpeechSynthesisVoice.speechVoices()
+        return withVoiceCacheLock {
+            if cachedVoices == nil {
+                cachedVoices = loaded
+            }
+            return cachedVoices ?? loaded
+        }
     }
 
     func speak(
@@ -120,7 +223,7 @@ final class SystemTtsManager: NSObject, AVSpeechSynthesizerDelegate, IosDeviceSp
         guard !raw.isEmpty else { return nil }
 
         let candidates = normalizedLanguageCandidates(from: raw)
-        let allVoices = AVSpeechSynthesisVoice.speechVoices()
+        let allVoices = availableVoicesSnapshot()
 
         // 1) Prefer exact locale matches among installed voices.
         if let exact = allVoices.first(where: { voice in

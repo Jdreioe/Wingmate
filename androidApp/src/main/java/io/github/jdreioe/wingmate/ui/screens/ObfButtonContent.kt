@@ -105,6 +105,8 @@ import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.IntSize
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.roundToInt
 import androidx.compose.material.icons.Icons
@@ -124,7 +126,6 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontWeight
-import io.github.jdreioe.wingmate.ui.toComposeImageBitmap
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.Canvas
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -309,19 +310,62 @@ internal fun ObfButtonContent(
     
     // Spec priority: data → path → url → symbol (extracted zip bytes count as path).
     val imageSources = remember(image) { obfImageSources(image) }
-    val imageBitmap = remember(imageSources, extractedImageBytes) {
+    val localBitmapCacheKey = remember(imageSources, extractedImageBytes, image?.id) {
         imageSources.firstNotNullOfOrNull { source ->
             when (source) {
-                is ObfMediaSource.Data -> runCatching {
-                    val base64 = source.value.substringAfter("base64,", source.value)
-                    Base64Decoder.decode(base64).toComposeImageBitmap()
-                }.getOrNull()
-                is ObfMediaSource.Path -> extractedImageBytes?.toComposeImageBitmap()
+                is ObfMediaSource.Data -> {
+                    val value = source.value
+                    "data:${value.length}:${value.take(32)}:${value.takeLast(32)}"
+                }
+                is ObfMediaSource.Path -> extractedImageBytes?.let { bytes ->
+                    "path:${image?.id.orEmpty()}:${source.value}:${ObfBitmapCache.fastBytesFingerprint(bytes)}"
+                }
                 is ObfMediaSource.Url, is ObfMediaSource.Symbol -> null
             }
         }
     }
-    val imageModel = if (imageBitmap == null) {
+    val cachedLocalBitmap = remember(localBitmapCacheKey) {
+        localBitmapCacheKey?.let { ObfBitmapCache.get(it) }
+    }
+    val localDecodeState by produceState(
+        initialValue = LocalBitmapDecodeState(
+            bitmap = cachedLocalBitmap,
+            finished = localBitmapCacheKey == null || cachedLocalBitmap != null
+        ),
+        key1 = localBitmapCacheKey,
+        key2 = imageSources,
+        key3 = extractedImageBytes
+    ) {
+        if (localBitmapCacheKey == null) {
+            value = LocalBitmapDecodeState(bitmap = null, finished = true)
+            return@produceState
+        }
+        val hit = ObfBitmapCache.get(localBitmapCacheKey)
+        if (hit != null) {
+            value = LocalBitmapDecodeState(bitmap = hit, finished = true)
+            return@produceState
+        }
+        value = LocalBitmapDecodeState(bitmap = null, finished = false)
+        val decoded = withContext(Dispatchers.Default) {
+            imageSources.firstNotNullOfOrNull { source ->
+                when (source) {
+                    is ObfMediaSource.Data -> runCatching {
+                        val base64 = source.value.substringAfter("base64,", source.value)
+                        val bytes = Base64Decoder.decode(base64)
+                        ObfBitmapCache.decodeAndCache(localBitmapCacheKey, bytes)
+                    }.getOrNull()
+                    is ObfMediaSource.Path -> extractedImageBytes?.let { bytes ->
+                        ObfBitmapCache.decodeAndCache(localBitmapCacheKey, bytes)
+                    }
+                    is ObfMediaSource.Url, is ObfMediaSource.Symbol -> null
+                }
+            }
+        }
+        value = LocalBitmapDecodeState(bitmap = decoded, finished = true)
+    }
+    val imageBitmap = cachedLocalBitmap ?: localDecodeState.bitmap
+    val isDecodingLocalBitmap = localBitmapCacheKey != null && imageBitmap == null && !localDecodeState.finished
+    val imageModel = if (imageBitmap == null && !isDecodingLocalBitmap) {
         imageSources.firstNotNullOfOrNull { source ->
             when (source) {
                 is ObfMediaSource.Url -> source.value
@@ -331,7 +375,10 @@ internal fun ObfButtonContent(
             }
         }
     } else null
-    val symbolUnavailable = imageSources.any { it is ObfMediaSource.Symbol } && imageBitmap == null && imageModel == null
+    val symbolUnavailable = imageSources.any { it is ObfMediaSource.Symbol } &&
+        imageBitmap == null &&
+        !isDecodingLocalBitmap &&
+        imageModel == null
     val symbolSet = (imageSources.firstOrNull { it is ObfMediaSource.Symbol } as? ObfMediaSource.Symbol)?.value?.set
     
     Card(
@@ -477,7 +524,7 @@ internal fun ObfButtonContent(
                 modifier = Modifier.fillMaxSize()
             ) {
                 val showImg = effectiveBoardSettings.showSymbols &&
-                    (imageBitmap != null || !imageModel.isNullOrBlank() || symbolUnavailable)
+                    (imageBitmap != null || isDecodingLocalBitmap || !imageModel.isNullOrBlank() || symbolUnavailable)
                 val showLbl = effectiveBoardSettings.showLabels &&
                     !(displayLabel.isNullOrBlank() && displayVocalization.isNullOrBlank())
 
@@ -740,6 +787,11 @@ internal fun ObfButton.isHomeNavigation(homeBoardId: String?): Boolean =
     resolvedActions().any { it.trim().equals(":home", ignoreCase = true) } ||
         (homeBoardId != null && loadBoard?.id == homeBoardId)
 
+private data class LocalBitmapDecodeState(
+    val bitmap: ImageBitmap?,
+    val finished: Boolean,
+)
+
 @Composable
 internal fun BoardSymbolImage(
     bitmap: ImageBitmap?,
@@ -754,13 +806,15 @@ internal fun BoardSymbolImage(
             contentScale = ContentScale.Fit,
             modifier = modifier
         )
-    } else {
+    } else if (!model.isNullOrBlank()) {
         AsyncImage(
             model = model,
             contentDescription = contentDescription,
             contentScale = ContentScale.Fit,
             modifier = modifier
         )
+    } else {
+        Spacer(modifier = modifier)
     }
 }
 

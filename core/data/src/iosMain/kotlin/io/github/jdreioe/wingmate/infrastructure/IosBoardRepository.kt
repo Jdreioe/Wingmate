@@ -2,6 +2,7 @@ package io.github.jdreioe.wingmate.infrastructure
 
 import io.github.jdreioe.wingmate.domain.BoardRepository
 import io.github.jdreioe.wingmate.domain.obf.ObfBoard
+import kotlin.concurrent.Volatile
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
@@ -17,9 +18,20 @@ class IosBoardRepository : BoardRepository {
         encode = { json.encodeToString(serializer, it) },
         decode = { json.decodeFromString(serializer, it) },
     )
+    @Volatile
+    private var boardIndex: Pair<List<ObfBoard>, Map<String, ObfBoard>>? = null
 
     override suspend fun getBoard(id: String): ObfBoard? {
-        return store.read(::emptyList).firstOrNull { it.id == id }
+        val boards = store.read(::emptyList)
+        val cached = boardIndex
+        val byId = if (cached != null && cached.first === boards) {
+            cached.second
+        } else {
+            boards.associateBy { it.id }.also { map ->
+                boardIndex = boards to map
+            }
+        }
+        return byId[id]
     }
 
     override suspend fun saveBoard(board: ObfBoard) {

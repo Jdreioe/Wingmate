@@ -96,6 +96,9 @@ internal suspend fun AndroidSpeechService.ensureTts(enginePackageName: String? =
             
         }
         tts = null
+        cachedTtsVoicesByName = null
+        appliedTtsVoiceName = null
+        appliedTtsLanguageTag = null
     }
 
     val initialization = CompletableDeferred<Boolean>()
@@ -141,6 +144,9 @@ internal suspend fun AndroidSpeechService.ensureTts(enginePackageName: String? =
             tts = null
             activeTtsEnginePackage = null
             ttsInitialization = null
+            cachedTtsVoicesByName = null
+            appliedTtsVoiceName = null
+            appliedTtsLanguageTag = null
         }
         runCatching { created.shutdown() }
         error("Device text-to-speech failed to initialize")
@@ -284,21 +290,38 @@ internal suspend fun AndroidSpeechService.playSegmentsWithPlatformTts(
     }
 }
 
-internal fun AndroidSpeechService.applyPlatformVoiceSettings(
+internal suspend fun AndroidSpeechService.applyPlatformVoiceSettings(
     ttsEngine: TextToSpeech,
     languageTag: String,
     requestedVoiceName: String?,
 ) {
-    val locale = Locale.forLanguageTag(languageTag)
-    runCatching { ttsEngine.setLanguage(locale) }
-
-    if (requestedVoiceName.isNullOrBlank()) {
+    val normalizedVoiceName = requestedVoiceName?.takeIf { it.isNotBlank() }
+    if (appliedTtsLanguageTag == languageTag && appliedTtsVoiceName == normalizedVoiceName) {
         return
     }
 
-    val availableVoices = runCatching { ttsEngine.voices }.getOrNull().orEmpty()
-    val selectedVoice = availableVoices.firstOrNull { it.name == requestedVoiceName } ?: return
-    runCatching { ttsEngine.setVoice(selectedVoice) }
+    val locale = Locale.forLanguageTag(languageTag)
+    runCatching { ttsEngine.setLanguage(locale) }
+
+    if (normalizedVoiceName == null) {
+        appliedTtsLanguageTag = languageTag
+        appliedTtsVoiceName = null
+        return
+    }
+
+    val voicesByName = cachedTtsVoicesByName ?: withContext(Dispatchers.IO) {
+        runCatching { ttsEngine.voices }.getOrNull().orEmpty().associateBy { it.name }
+    }.also { discovered ->
+        if (discovered.isNotEmpty() && tts === ttsEngine) {
+            cachedTtsVoicesByName = discovered
+        }
+    }
+    val selectedVoice = voicesByName[normalizedVoiceName]
+    if (selectedVoice != null) {
+        runCatching { ttsEngine.setVoice(selectedVoice) }
+    }
+    appliedTtsLanguageTag = languageTag
+    appliedTtsVoiceName = normalizedVoiceName
 }
 
 internal fun AndroidSpeechService.shouldUseDefaultAzureVoice(voice: Voice?): Boolean {

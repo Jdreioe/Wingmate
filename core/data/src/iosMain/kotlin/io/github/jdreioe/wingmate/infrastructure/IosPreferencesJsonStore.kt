@@ -19,6 +19,9 @@ internal class IosPreferencesJsonStore<T>(
     private val synchronize: () -> Boolean = { defaults.synchronize() },
 ) {
     private val mutex = Mutex()
+    private var hasCachedValue = false
+    private var cachedRaw: String? = null
+    private var cachedValue: T? = null
 
     suspend fun read(defaultValue: () -> T): T = withContext(Dispatchers.Default) {
         mutex.withLock { readLocked().valueOr(defaultValue) }
@@ -53,22 +56,33 @@ internal class IosPreferencesJsonStore<T>(
     suspend fun remove() = withContext(Dispatchers.Default) {
         mutex.withLock {
             defaults.removeObjectForKey(key)
+            clearCacheLocked()
             if (!synchronize()) throw PersistenceException(PersistenceError.Io)
         }
     }
 
+    @Suppress("UNCHECKED_CAST")
     private fun readLocked(): PersistenceRead<T> {
         val raw = defaults.stringForKey(key)
         if (raw == null) {
+            clearCacheLocked()
             return if (defaults.objectForKey(key) == null) {
                 PersistenceRead.Absent
             } else {
                 PersistenceRead.Failed(PersistenceError.CorruptOrUnsupported)
             }
         }
+        if (hasCachedValue && raw == cachedRaw) {
+            return PersistenceRead.Loaded(cachedValue as T)
+        }
         return try {
-            PersistenceRead.Loaded(decode(raw))
+            val decoded = decode(raw)
+            cachedRaw = raw
+            cachedValue = decoded
+            hasCachedValue = true
+            PersistenceRead.Loaded(decoded)
         } catch (error: Exception) {
+            clearCacheLocked()
             quarantine(raw)
             PersistenceRead.Failed(PersistenceError.CorruptOrUnsupported, error)
         }
@@ -86,8 +100,18 @@ internal class IosPreferencesJsonStore<T>(
             if (previous == null) defaults.removeObjectForKey(key)
             else defaults.setObject(previous, forKey = key)
             defaults.synchronize()
+            clearCacheLocked()
             throw PersistenceException(PersistenceError.Io)
         }
+        cachedRaw = raw
+        cachedValue = value
+        hasCachedValue = true
+    }
+
+    private fun clearCacheLocked() {
+        hasCachedValue = false
+        cachedRaw = null
+        cachedValue = null
     }
 
     private fun quarantine(raw: String) {

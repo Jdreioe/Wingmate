@@ -68,6 +68,34 @@ class IosPreferencesJsonStoreTest {
         assertEquals(40, store.read(::emptyList).toSet().size)
     }
 
+    @Test
+    fun repeatedReadsReuseCachedValueWithoutRedecodingUntilUnderlyingDataChanges() = runBlocking {
+        defaults.setObject("[\"a\",\"b\"]", forKey = "items")
+        var decodeCalls = 0
+        val store = IosPreferencesJsonStore(
+            key = "items",
+            encode = { json.encodeToString(serializer, it) },
+            decode = {
+                decodeCalls++
+                json.decodeFromString(serializer, it)
+            },
+            defaults = defaults,
+        )
+
+        assertEquals(listOf("a", "b"), store.read(::emptyList))
+        assertEquals(listOf("a", "b"), store.read(::emptyList))
+        assertEquals(listOf("a", "b"), store.read(::emptyList))
+        assertEquals(1, decodeCalls)
+
+        store.update(::emptyList) { it + "c" }
+        assertEquals(listOf("a", "b", "c"), store.read(::emptyList))
+        assertEquals(1, decodeCalls)
+
+        defaults.setObject("[\"external\"]", forKey = "items")
+        assertEquals(listOf("external"), store.read(::emptyList))
+        assertEquals(2, decodeCalls)
+    }
+
     private fun store(synchronize: () -> Boolean = { defaults.synchronize() }) =
         IosPreferencesJsonStore(
             key = "items",

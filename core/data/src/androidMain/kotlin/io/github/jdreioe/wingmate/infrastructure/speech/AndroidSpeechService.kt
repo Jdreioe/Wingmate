@@ -85,6 +85,9 @@ class AndroidSpeechService(
     internal var tts: TextToSpeech? = null
     internal var ttsInitialization: CompletableDeferred<Boolean>? = null
     internal var activeTtsEnginePackage: String? = null
+    internal var cachedTtsVoicesByName: Map<String, android.speech.tts.Voice>? = null
+    internal var appliedTtsVoiceName: String? = null
+    internal var appliedTtsLanguageTag: String? = null
 
     // MediaPlayer based playback for Azure synthesized audio
     internal var mediaPlayer: MediaPlayer? = null

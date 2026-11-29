@@ -3,10 +3,18 @@ package io.github.jdreioe.wingmate
 import android.app.Application
 import com.hojmoseit.wingmate.BuildConfig
 import io.github.jdreioe.wingmate.application.RemoteScreenActions
+import io.github.jdreioe.wingmate.domain.BoardRepository
+import io.github.jdreioe.wingmate.domain.BoardSetRepository
 import io.github.jdreioe.wingmate.infrastructure.OpenSymbolsClient
+import io.github.jdreioe.wingmate.infrastructure.SystemVoiceProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import org.koin.core.context.GlobalContext
 
 class WingmateApplication : Application() {
+    private val warmUpScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     override fun onCreate() {
         super.onCreate()
@@ -24,6 +32,16 @@ class WingmateApplication : Application() {
 
         // Remote Screens sync on start and then every 45 s while the app process lives.
         runCatching { GlobalContext.get().get<RemoteScreenActions>().startAutoSync() }
+        // Warm up system TTS voice discovery off the main thread so Voice settings open instantly.
+        runCatching { GlobalContext.get().get<SystemVoiceProvider>().warmUp() }
+        // Overlap Screen/Page JSON decoding with Activity and Compose startup so large
+        // symbol-heavy boards are already cached in memory when the workspace renders.
+        warmUpScope.launch {
+            runCatching { GlobalContext.get().get<BoardSetRepository>().listBoardSets() }
+        }
+        warmUpScope.launch {
+            runCatching { GlobalContext.get().get<BoardRepository>().listBoards() }
+        }
 
         val openSymbolsProxyUrl = sequenceOf(
             BuildConfig.OPENSYMBOLS_PROXY_URL,

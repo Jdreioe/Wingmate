@@ -83,6 +83,7 @@ final class IosViewModel: ObservableObject {
 
     func start() async {
         Self.startDependencies()
+        SystemTtsManager.shared.warmUpVoices()
         communication.startObserving()
 
         // Load selected voice and languages for welcome gating and UI.

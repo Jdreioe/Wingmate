@@ -74,7 +74,8 @@ class BoardSetUseCase(
 
     suspend fun loadBoardSetGraph(boardSetId: String): BoardSetGraph? {
         val boardSet = boardSetRepository.getBoardSet(boardSetId) ?: return null
-        val boards = boardSet.boardIds.mapNotNull { boardRepository.getBoard(it) }
+        val boardsById = boardRepository.listBoards().associateBy { it.id }
+        val boards = boardSet.boardIds.mapNotNull { boardsById[it] }
         return BoardSetGraph(boardSet = boardSet, boards = boards)
     }
 
@@ -96,9 +97,12 @@ class BoardSetUseCase(
             updatedAt = now,
             remoteLink = previousSet?.remoteLink,
         )
-        val previousBoards = previousSet?.boardIds
-            ?.mapNotNull { boardRepository.getBoard(it) }
-            .orEmpty()
+        val previousBoards = if (previousSet == null || previousSet.boardIds.isEmpty()) {
+            emptyList()
+        } else {
+            val allById = boardRepository.listBoards().associateBy { it.id }
+            previousSet.boardIds.mapNotNull { allById[it] }
+        }
         val newBoardIds = canonicalGraph.boards.map { it.id }.toSet()
         val removedBoardIds = previousSet?.boardIds.orEmpty().filterNot { it in newBoardIds }
 
