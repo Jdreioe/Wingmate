@@ -25,6 +25,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
@@ -255,6 +260,7 @@ internal fun ElevenLabsVoiceCreationDialog(
                             OutlinedTextField(
                                 value = description,
                                 onValueChange = ::updateDescription,
+                                visualTransformation = voiceDesignTraitHighlight(),
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text(stringResource(R.string.elevenlabs_voice_description)) },
                                 placeholder = { Text(stringResource(R.string.elevenlabs_description_example)) },
@@ -414,6 +420,27 @@ private val voiceDesignTraits = listOf(
     VoiceDesignTrait(R.string.elevenlabs_trait_english, R.string.elevenlabs_prompt_english, prepend = true),
     VoiceDesignTrait(R.string.elevenlabs_trait_german, R.string.elevenlabs_prompt_german, prepend = true),
 )
+
+@Composable
+private fun voiceDesignTraitHighlight(): VisualTransformation {
+    val labels = voiceDesignTraits.map { stringResource(it.label) }
+    val phrases = voiceDesignTraits.map { stringResource(it.prompt) }
+    val style = SpanStyle(
+        color = MaterialTheme.colorScheme.onSecondaryContainer,
+        background = MaterialTheme.colorScheme.secondaryContainer,
+    )
+    return remember(labels, phrases, style) {
+        VisualTransformation { text ->
+            val highlighted = buildAnnotatedString {
+                append(text)
+                ElevenLabsVoiceDesignPrompt.highlightTraits(text.text, labels, phrases).forEach {
+                    addStyle(style, it.start, it.endExclusive)
+                }
+            }
+            TransformedText(highlighted, OffsetMapping.Identity)
+        }
+    }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

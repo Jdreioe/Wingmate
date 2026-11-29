@@ -33,7 +33,8 @@ ElevenLabs, then refresh Wingmate's picker.
 
 In **Speech and language** settings, choose **Design voice** to describe
 a voice, listen to generated previews, and save one to your account. Tap trait
-chips to add suggestions to the editable description. Choose
+chips to add suggestions to the editable description. Wingmate highlights the
+traits it recognizes in that description. Choose
 **Clone voice** to record in Wingmate or import an MP3, WAV, or M4A recording up
 to 10 MB. You can play the sample before uploading. Wingmate sends the recording
 to ElevenLabs only after you confirm permission and choose to clone it. You can find ready voices in the existing picker. If ElevenLabs asks for

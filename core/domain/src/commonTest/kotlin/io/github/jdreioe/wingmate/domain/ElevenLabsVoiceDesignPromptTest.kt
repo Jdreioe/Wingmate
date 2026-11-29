@@ -18,6 +18,28 @@ class ElevenLabsVoiceDesignPromptTest {
     }
 
     @Test
+    fun highlightsWholeTraitsAcrossCaseAndPreservesUtf16Offsets() {
+        val text = "🎙️ WARM and steady pace, with a calm delivery. Warmhearted."
+        val matches = ElevenLabsVoiceDesignPrompt.highlightTraits(
+            text, labels = listOf("warm", "steady pace", "calm"), chipPhrases = emptyList(),
+        )
+        assertEquals(listOf("WARM", "steady pace", "calm"), matches.map {
+            text.substring(it.start, it.endExclusive)
+        })
+    }
+
+    @Test
+    fun highlightsInsertedPhraseOnlyWhenItHasNoRecognizedLabel() {
+        val deep = "A lower-pitched voice with a full, resonant sound."
+        val warm = "A warm and approachable tone."
+        val text = "$deep $warm"
+        val matches = ElevenLabsVoiceDesignPrompt.highlightTraits(
+            text, labels = listOf("deep", "warm"), chipPhrases = listOf(deep, warm),
+        )
+        assertEquals(listOf(deep, "warm"), matches.map { text.substring(it.start, it.endExclusive) })
+    }
+
+    @Test
     fun skipsDuplicatesAndKeepsThePromptWithinTheProviderLimit() {
         assertNull(ElevenLabsVoiceDesignPrompt.addTrait("A WARM TONE.", "A warm tone.", prepend = false))
         val full = "x".repeat(ElevenLabsVoiceCreationLimits.maxDescriptionLength)

@@ -1,6 +1,7 @@
 import AVFoundation
 import Shared
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 enum ElevenLabsVoiceCreation: String, Identifiable {
@@ -208,10 +209,16 @@ struct ElevenLabsVoiceCreationView: View {
 
     private var designFields: some View {
         Section {
-            TextField("elevenlabs.creation.description", text: $description,
-                      prompt: Text("elevenlabs.creation.example"), axis: .vertical)
-                .lineLimit(2...4)
-                .disabled(busy)
+            VoiceDesignPromptField(
+                text: $description,
+                labels: Self.voiceDesignTraits.map {
+                    NSLocalizedString("elevenlabs.trait.\($0.key)", comment: "Voice trait")
+                },
+                phrases: Self.voiceDesignTraits.map {
+                    NSLocalizedString("elevenlabs.prompt.\($0.key)", comment: "Voice design prompt")
+                },
+                editable: !busy
+            )
                 .onChange(of: description) {
                     previews = []
                     selected = nil
@@ -353,6 +360,100 @@ struct ElevenLabsVoiceCreationView: View {
             return Recording(name: url.lastPathComponent, fileExtension: fileExtension, base64: data.base64EncodedString())
         } catch {
             return nil
+        }
+    }
+}
+
+private struct VoiceDesignPromptField: View {
+    @Binding var text: String
+    let labels: [String]
+    let phrases: [String]
+    let editable: Bool
+    @ScaledMetric(relativeTo: .body) private var editorHeight: CGFloat = 88
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("elevenlabs.creation.description")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
+            VoiceDesignHighlightedEditor(text: $text, labels: labels, phrases: phrases, editable: editable)
+                .frame(height: editorHeight)
+                .overlay(alignment: .topLeading) {
+                    if text.isEmpty {
+                        Text("elevenlabs.creation.example")
+                            .foregroundStyle(.secondary)
+                            .allowsHitTesting(false)
+                            .accessibilityHidden(true)
+                    }
+                }
+        }
+    }
+}
+
+private struct VoiceDesignHighlightedEditor: UIViewRepresentable {
+    @Binding var text: String
+    let labels: [String]
+    let phrases: [String]
+    let editable: Bool
+
+    func makeCoordinator() -> Coordinator { Coordinator(editor: self) }
+
+    func makeUIView(context: Context) -> UITextView {
+        let view = UITextView()
+        view.delegate = context.coordinator
+        view.font = .preferredFont(forTextStyle: .body)
+        view.adjustsFontForContentSizeCategory = true
+        view.backgroundColor = .clear
+        view.textContainerInset = .zero
+        view.textContainer.lineFragmentPadding = 0
+        view.accessibilityLabel = NSLocalizedString("elevenlabs.creation.description", comment: "")
+        return view
+    }
+
+    func updateUIView(_ view: UITextView, context: Context) {
+        context.coordinator.editor = self
+        view.isEditable = editable
+        guard view.markedTextRange == nil, view.text != text else { return }
+        view.text = text
+        view.selectedRange = NSRange(location: text.utf16.count, length: 0)
+        context.coordinator.highlight(view)
+    }
+
+    @MainActor
+    final class Coordinator: NSObject, UITextViewDelegate {
+        var editor: VoiceDesignHighlightedEditor
+        private var isHighlighting = false
+
+        init(editor: VoiceDesignHighlightedEditor) { self.editor = editor }
+
+        func textViewDidChange(_ view: UITextView) {
+            guard !isHighlighting, view.markedTextRange == nil else { return }
+            if editor.text != view.text { editor.text = view.text }
+            highlight(view)
+        }
+
+        func highlight(_ view: UITextView) {
+            let storage = view.textStorage
+            guard storage.length > 0 else { return }
+            isHighlighting = true
+            defer { isHighlighting = false }
+            let matches = ElevenLabsVoiceDesignPrompt.shared.highlightTraits(
+                description: storage.string, labels: editor.labels, chipPhrases: editor.phrases
+            )
+
+            storage.beginEditing()
+            storage.removeAttribute(.backgroundColor, range: NSRange(location: 0, length: storage.length))
+            for match in matches {
+                let start = Int(match.start)
+                storage.addAttribute(
+                    .backgroundColor,
+                    value: UIColor.systemTeal.withAlphaComponent(0.22),
+                    range: NSRange(location: start, length: Int(match.endExclusive) - start)
+                )
+            }
+            storage.endEditing()
+            view.typingAttributes.removeValue(forKey: .backgroundColor)
         }
     }
 }
