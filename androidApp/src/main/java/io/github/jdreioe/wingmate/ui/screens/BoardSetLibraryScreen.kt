@@ -19,9 +19,14 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.unit.sp
+import coil3.compose.AsyncImage
+import org.koin.core.context.GlobalContext
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
@@ -918,6 +923,51 @@ internal fun ScreenLibraryPreview(
     val defaultCellColor = MaterialTheme.colorScheme.surface
     val defaultTextColor = MaterialTheme.colorScheme.onSurface
     val outlineColor = MaterialTheme.colorScheme.outlineVariant
+    val fileStorage = remember { GlobalContext.getOrNull()?.getOrNull<FileStorage>() }
+    val localBitmapsState by produceState(
+        initialValue = Pair(emptyMap<String, ImageBitmap>(), false),
+        key1 = board,
+        key2 = fileStorage,
+    ) {
+        if (board == null) {
+            value = emptyMap<String, ImageBitmap>() to true
+            return@produceState
+        }
+        val bitmaps = withContext(Dispatchers.IO) {
+            val visibleImageIds = board.buttons
+                .asSequence()
+                .filterNot { it.hidden }
+                .mapNotNull { it.imageId }
+                .toSet()
+            buildMap {
+                for (image in board.images) {
+                    if (image.id !in visibleImageIds) continue
+                    val bitmap = obfImageSources(image).firstNotNullOfOrNull { source ->
+                        when (source) {
+                            is ObfMediaSource.Data -> runCatching {
+                                val base64 = source.value.substringAfter("base64,", source.value)
+                                Base64Decoder.decode(base64).decodeSampledBitmap(128)?.asImageBitmap()
+                            }.getOrNull()
+                            is ObfMediaSource.Path -> try {
+                                fileStorage?.loadBytes(source.value)
+                                    ?.takeIf { it.isNotEmpty() }
+                                    ?.decodeSampledBitmap(128)
+                                    ?.asImageBitmap()
+                            } catch (cancelled: CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                null
+                            }
+                            is ObfMediaSource.Url, is ObfMediaSource.Symbol -> null
+                        }
+                    }
+                    if (bitmap != null) put(image.id, bitmap)
+                }
+            }
+        }
+        value = bitmaps to true
+    }
+    val (localBitmaps, localBitmapsLoaded) = localBitmapsState
 
     BoxWithConstraints(
         modifier = modifier
@@ -934,6 +984,7 @@ internal fun ScreenLibraryPreview(
             val cellWidth = ((gridWidth - gap * (grid.columns - 1)).coerceAtLeast(0.dp)) / grid.columns
             val cellHeight = ((gridHeight - gap * (grid.rows - 1)).coerceAtLeast(0.dp)) / grid.rows
             val buttonsById = remember(board) { board.buttons.associateBy { it.id } }
+            val imagesById = remember(board) { board.images.associateBy { it.id } }
             val fields = remember(grid) { grid.fieldItems() }
 
             fields.forEach { field ->
@@ -957,6 +1008,16 @@ internal fun ScreenLibraryPreview(
                 val label = resolveObfLocalizedString(board.strings, board.locale, button.label)
                     ?.trim()
                     .orEmpty()
+                val image = button.imageId?.let { imagesById[it] }
+                val imageSources = remember(image) { obfImageSources(image) }
+                val localBitmap = image?.id?.let { localBitmaps[it] }
+                val hasPendingLocalSource = !localBitmapsLoaded &&
+                    imageSources.any { it is ObfMediaSource.Data || it is ObfMediaSource.Path }
+                val remoteUrl = remember(imageSources, localBitmap, hasPendingLocalSource) {
+                    if (localBitmap != null || hasPendingLocalSource) null
+                    else imageSources.firstNotNullOfOrNull { (it as? ObfMediaSource.Url)?.value }
+                }
+                val hasSymbol = localBitmap != null || !remoteUrl.isNullOrBlank()
                 val corner = (minOf(tileWidth, tileHeight) / 6f).coerceAtMost(6.dp)
                 Box(
                     modifier = Modifier
@@ -967,7 +1028,42 @@ internal fun ScreenLibraryPreview(
                         .padding(horizontal = 2.dp, vertical = 1.dp),
                     contentAlignment = Alignment.Center,
                 ) {
-                    if (label.isNotEmpty()) {
+                    if (hasSymbol) {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            if (localBitmap != null) {
+                                Image(
+                                    bitmap = localBitmap,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                                )
+                            } else {
+                                AsyncImage(
+                                    model = remoteUrl,
+                                    contentDescription = null,
+                                    contentScale = ContentScale.Fit,
+                                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                                )
+                            }
+                            if (label.isNotEmpty() && tileHeight >= 30.dp) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontSize = 8.sp,
+                                        lineHeight = 9.sp,
+                                    ),
+                                    color = labelColor,
+                                    textAlign = TextAlign.Center,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    } else if (label.isNotEmpty()) {
                         Text(
                             text = label,
                             style = MaterialTheme.typography.labelSmall,
