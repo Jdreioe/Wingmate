@@ -245,7 +245,7 @@ private fun VoiceSelectionContent(
 
         when (state) {
             VoiceSelectionUiState.Loading -> item(key = "loading") {
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                DelayedLoadingIndicator(Modifier.fillMaxWidth().padding(vertical = 24.dp))
             }
             VoiceSelectionUiState.LoadFailed -> item(key = "load-failed") {
                 Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -473,7 +473,7 @@ private fun LanguageSelectionContent(
 ) {
     val ready = when (state) {
         LanguageSelectionUiState.Loading -> {
-            Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            DelayedLoadingIndicator(modifier.fillMaxSize())
             return
         }
         LanguageSelectionUiState.LoadFailed -> {

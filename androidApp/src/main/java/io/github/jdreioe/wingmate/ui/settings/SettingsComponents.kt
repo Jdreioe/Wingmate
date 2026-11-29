@@ -20,6 +20,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -29,11 +30,17 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
 
 @Composable
 internal fun SettingsGroup(
@@ -246,5 +253,26 @@ internal fun ScaleSlider(label: String, value: Float, onValueChange: (Float) -> 
             steps = 14,
             modifier = Modifier.fillMaxWidth()
         )
+    }
+}
+
+/**
+ * Waits [delayMillis] before showing a spinner so fast local/cached loads appear seamlessly
+ * without a brief loading-spiral flash, while slower network fetches still show progress.
+ */
+@Composable
+internal fun DelayedLoadingIndicator(
+    modifier: Modifier = Modifier,
+    delayMillis: Long = 200L,
+) {
+    var visible by remember(delayMillis) { mutableStateOf(false) }
+    LaunchedEffect(delayMillis) {
+        delay(delayMillis)
+        visible = true
+    }
+    Box(modifier = modifier, contentAlignment = Alignment.Center) {
+        if (visible) {
+            CircularProgressIndicator()
+        }
     }
 }
