@@ -1,5 +1,9 @@
 package io.github.jdreioe.wingmate.ui
 
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -39,6 +43,39 @@ class SettingsContentTest {
 
         composeRule.onNodeWithText(stringOf(R.string.ui_settings_title)).assertIsDisplayed()
         composeRule.onNodeWithText(stringOf(R.string.ui_settings_speech_title)).assertIsDisplayed()
+    }
+
+    @Test
+    fun loadingShowsProgressOnlyWhenTheWaitPersists() {
+        val loading = mutableStateOf(true)
+        composeRule.mainClock.autoAdvance = false
+        composeRule.setPhoneContent {
+            AppTheme {
+                SettingsContent(
+                    state = SettingsUiState(isLoading = loading.value),
+                    editingAccessState = EditingAccessState(supported = false),
+                    editingAccessAvailable = false,
+                    onBackToWelcome = null,
+                    onAction = {},
+                    onGuessPronunciation = { null },
+                )
+            }
+        }
+        val spinner = composeRule.onNode(
+            SemanticsMatcher.expectValue(SemanticsProperties.ProgressBarRangeInfo, ProgressBarRangeInfo.Indeterminate),
+        )
+
+        spinner.assertDoesNotExist()
+        composeRule.mainClock.advanceTimeBy(100)
+        spinner.assertDoesNotExist()
+        composeRule.runOnIdle { loading.value = false }
+        composeRule.mainClock.advanceTimeBy(300)
+        spinner.assertDoesNotExist()
+        composeRule.onNodeWithText(stringOf(R.string.ui_settings_speech_title)).assertIsDisplayed()
+
+        composeRule.runOnIdle { loading.value = true }
+        composeRule.mainClock.advanceTimeBy(300)
+        spinner.assertIsDisplayed()
     }
 
     @Test
