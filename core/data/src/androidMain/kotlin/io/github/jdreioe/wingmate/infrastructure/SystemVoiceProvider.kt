@@ -71,12 +71,12 @@ class AndroidSystemVoiceProvider : SystemVoiceProvider {
 
     /**
      * Get available system TTS voices, serving a fresh in-memory or disk-cached catalog immediately
-     * (48-hour TTL) and coalescing concurrent discovery calls.
+     * (48-hour TTL) unless [forceRefresh] is set, and coalescing concurrent discovery calls.
      */
-    override suspend fun getSystemVoices(): List<Voice> {
+    override suspend fun getSystemVoices(forceRefresh: Boolean): List<Voice> {
         val existing: Pair<List<Voice>?, CompletableDeferred<List<Voice>>?> = synchronized(cacheLock) {
             val cached = cachedVoices
-            if (cached != null && isCacheFresh(cachedAtEpochMillis)) {
+            if (!forceRefresh && cached != null && isCacheFresh(cachedAtEpochMillis)) {
                 cached to null
             } else {
                 val running = inFlight
@@ -94,7 +94,7 @@ class AndroidSystemVoiceProvider : SystemVoiceProvider {
 
         val deferred = synchronized(cacheLock) { inFlight }
         return try {
-            val fromDisk = readFreshDiskCache()
+            val fromDisk = if (forceRefresh) null else readFreshDiskCache()
             val resolved = if (fromDisk != null) {
                 synchronized(cacheLock) {
                     cachedVoices = fromDisk.first

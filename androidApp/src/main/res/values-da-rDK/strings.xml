@@ -33,6 +33,7 @@
     <string name="communication_speech_fallback">Stemmen i skyen var ikke tilgængelig, så enhedens stemme læste op i stedet.</string>
     <string name="startup_load_failed">Wingmate kunne ikke indlæse dine indstillinger. Din eksisterende konfiguration er ikke blevet ændret.</string>
     <string name="voice_load_failed">Stemmerne kunne ikke indlæses. Kontrollér din forbindelse eller enhedens stemmeindstillinger, og prøv igen.</string>
+    <string name="voice_refresh">Opdater stemmer</string>
     <string name="voice_save_failed">Stemmen kunne ikke gemmes. Din nuværende kommunikationsopsætning blev bevaret; tryk på stemmen for at prøve igen.</string>
     <string name="backup_picker_failed">Filvælgeren kunne ikke åbnes. Prøv igen.</string>
     <string name="backup_create_failed">Sikkerhedskopien kunne ikke oprettes. Dine data blev ikke ændret; prøv igen.</string>

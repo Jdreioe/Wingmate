@@ -33,7 +33,7 @@ import kotlinx.coroutines.withContext
 internal interface VoiceSelectionOperations {
     suspend fun settings(): Settings
     suspend fun updateSettings(transform: (Settings) -> Settings)
-    suspend fun systemVoices(): List<Voice>
+    suspend fun systemVoices(forceRefresh: Boolean = false): List<Voice>
     suspend fun refreshCloudVoices(engine: TtsEngine): List<Voice>
     suspend fun cachedVoices(engine: TtsEngine): List<Voice>
     /** True when the persisted cloud catalog for [engine] is still within its freshness TTL. */
@@ -61,8 +61,8 @@ internal class DefaultVoiceSelectionOperations(
         withContext(Dispatchers.Default) { settingsUseCase.update(transform(settingsUseCase.get())) }
     }
 
-    override suspend fun systemVoices(): List<Voice> =
-        systemVoiceProvider?.getSystemVoices() ?: listOf(
+    override suspend fun systemVoices(forceRefresh: Boolean): List<Voice> =
+        systemVoiceProvider?.getSystemVoices(forceRefresh) ?: listOf(
             Voice(name = "system-default", displayName = "System Default", primaryLanguage = "en-US", gender = "Unknown")
         )
 
@@ -134,6 +134,7 @@ internal sealed interface VoiceSelectionUiState {
         val preferredLanguage: String,
         val saveFailed: Boolean = false,
         val preview: VoicePreview = VoicePreview.Idle,
+        val isRefreshing: Boolean = false,
     ) : VoiceSelectionUiState
 }
 
@@ -147,6 +148,7 @@ internal sealed interface VoicePreview {
 internal sealed interface VoiceSelectionAction {
     /** Sent each time the page is shown; reloads because the engine may have changed. */
     data object Load : VoiceSelectionAction
+    data object Refresh : VoiceSelectionAction
 
     /** [filterLanguage] is the language chip in use, preferred when the voice supports several. */
     data class VoiceSelected(val voice: Voice, val filterLanguage: String?) : VoiceSelectionAction
@@ -185,6 +187,7 @@ internal class VoiceSelectionViewModel(
     fun onAction(action: VoiceSelectionAction) {
         when (action) {
             VoiceSelectionAction.Load -> load()
+            VoiceSelectionAction.Refresh -> refresh()
             is VoiceSelectionAction.VoiceSelected -> select(action.voice, action.filterLanguage)
             is VoiceSelectionAction.VoiceSettingsSaved -> saveVoiceSettings(action.voice)
             is VoiceSelectionAction.PreviewToggled -> togglePreview(action.voice, action.text)
@@ -266,35 +269,55 @@ internal class VoiceSelectionViewModel(
             }
         }
 
-        var refreshFailed = false
-        val fromCloud = try {
-            operations.refreshCloudVoices(engine)
+        val voices = try {
+            refreshCloudCatalog(engine)
         } catch (failure: CancellationException) {
             throw failure
         } catch (_: Exception) {
-            refreshFailed = true
-            emptyList()
-        }
-        if (!refreshFailed && fromCloud.isNotEmpty()) {
-            operations.markCloudCatalogRefreshed(engine)
-        }
-
-        val merged = (fromCloud + if (refreshFailed) cached else operations.cachedVoices(engine))
-            .distinctBy { it.name }
-        if (merged.isEmpty() && refreshFailed) {
-            mutableState.value = VoiceSelectionUiState.LoadFailed
-            return
+            if (cached.isEmpty()) {
+                mutableState.value = VoiceSelectionUiState.LoadFailed
+                return
+            }
+            cached
         }
         val currentReady = mutableState.value as? VoiceSelectionUiState.Ready
         mutableState.value = VoiceSelectionUiState.Ready(
             engine = engine,
-            voices = merged,
-            languages = merged.languages(engine),
+            voices = voices,
+            languages = voices.languages(engine),
             selected = currentReady?.takeIf { it.engine == engine }?.selected ?: selected,
             preferredLanguage = preferredLanguage,
             saveFailed = currentReady?.takeIf { it.engine == engine }?.saveFailed ?: false,
             preview = currentReady?.takeIf { it.engine == engine }?.preview ?: VoicePreview.Idle,
         )
+    }
+
+    private fun refresh() {
+        val ready = state.value as? VoiceSelectionUiState.Ready ?: return
+        if (loadJob?.isActive == true) return
+        loadJob = viewModelScope.launch {
+            updateReady { it.copy(isRefreshing = true) }
+            try {
+                val voices = if (ready.engine == TtsEngine.SYSTEM) {
+                    operations.systemVoices(forceRefresh = true)
+                } else {
+                    refreshCloudCatalog(ready.engine)
+                }
+                updateReady { it.copy(voices = voices, languages = voices.languages(it.engine)) }
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (_: Exception) {
+                // Keep the visible catalog available for selection and retry.
+            } finally {
+                updateReady { it.copy(isRefreshing = false) }
+            }
+        }
+    }
+
+    private suspend fun refreshCloudCatalog(engine: TtsEngine): List<Voice> {
+        val refreshed = operations.refreshCloudVoices(engine)
+        if (refreshed.isNotEmpty()) operations.markCloudCatalogRefreshed(engine)
+        return (refreshed + operations.cachedVoices(engine)).distinctBy { it.name }
     }
 
     private fun select(voice: Voice, filterLanguage: String?) {

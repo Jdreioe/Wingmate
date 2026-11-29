@@ -33,6 +33,7 @@
     <string name="communication_speech_fallback">The cloud voice was unavailable, so your device voice spoke instead.</string>
     <string name="startup_load_failed">Wingmate could not load your settings. Your existing configuration has not been changed.</string>
     <string name="voice_load_failed">Voices could not be loaded. Check your connection or device voice settings, then retry.</string>
+    <string name="voice_refresh">Refresh voices</string>
     <string name="voice_save_failed">The voice could not be saved. Your current communication setup was kept; tap the voice to retry.</string>
     <string name="backup_picker_failed">The file picker could not be opened. Try again.</string>
     <string name="backup_create_failed">The backup could not be created. Your data was not changed; try again.</string>

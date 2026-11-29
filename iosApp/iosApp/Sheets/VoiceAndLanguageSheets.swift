@@ -5,6 +5,7 @@ import AVFoundation
 struct VoiceSelectionSheet: View {
     @State private var voices: [Shared.Voice] = []
     @State private var loading = true
+    @State private var refreshing = false
     @State private var error: String? = nil
     @State private var selected: Shared.Voice?
     @State private var query: String = ""
@@ -67,12 +68,16 @@ struct VoiceSelectionSheet: View {
                             query: query,
                             primaryLanguage: primaryLanguage ?? current?.primaryLanguage ?? Locale.current.identifier
                         )
-                    } else if loading { 
-                        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) 
-                    } else if let err = error { 
-                        HStack(spacing: 4) { Text("common.error"); Text(err) }.padding() 
+                    } else if loading {
+                        ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
                     } else {
                         List {
+                            if let error, voices.isEmpty {
+                                HStack(spacing: 4) {
+                                    Text("common.error")
+                                    Text(error)
+                                }
+                            }
                             ForEach(filteredVoices.indices, id: \.self) { idx in
                                 let v = filteredVoices[idx]
                                 Button {
@@ -87,6 +92,7 @@ struct VoiceSelectionSheet: View {
                                 .accessibilityAddTraits(v.name == selected?.name ? .isSelected : [])
                             }
                         }
+                        .refreshable { await refreshFromCloud() }
                     }
                 }
             }
@@ -96,15 +102,16 @@ struct VoiceSelectionSheet: View {
                 if !useSystemTts {
                     ToolbarItemGroup(placement: .topBarTrailing) {
                         Button { Task { await refreshFromCloud() } } label: { Image(systemName: "arrow.clockwise") }
+                            .disabled(loading || refreshing)
                         Button("common.select") { if let v = selected { onSelect(v); onClose() } }
                     }
                 }
             }
-            .onAppear { 
+            .task {
                 useSystemTts = UserDefaults.standard.bool(forKey: "use_system_tts")
                 ttsEngine = UserDefaults.standard.string(forKey: "tts_engine") ?? (useSystemTts ? "SYSTEM" : "AZURE_USER_RESOURCE")
                 if !useSystemTts {
-                    Task { await loadInitial() } 
+                    await loadInitial()
                 }
             }
         }
@@ -151,26 +158,39 @@ struct VoiceSelectionSheet: View {
         return NSLocalizedString(key, comment: "")
     }
 
+    @MainActor
     private func loadInitial() async {
-        loading = true
+        loading = voices.isEmpty
         defer { loading = false }
         do {
             let list = try await speechFacade.listVoices()
+            guard !Task.isCancelled else { return }
             voices = list
-            if list.isEmpty || ttsEngine == "ELEVENLABS" {
-                let cloud = try await refreshProviderVoices()
-                voices = cloud
-            }
-        } catch { self.error = error.localizedDescription }
+            error = nil
+        } catch {
+            guard !Task.isCancelled else { return }
+            self.error = error.localizedDescription
+        }
+        loading = voices.isEmpty
+        if voices.isEmpty || ttsEngine == "ELEVENLABS" {
+            await refreshFromCloud()
+        }
     }
 
+    @MainActor
     private func refreshFromCloud() async {
-        loading = true
-        defer { loading = false }
+        guard !refreshing else { return }
+        refreshing = true
+        defer { refreshing = false }
         do {
             let cloud = try await refreshProviderVoices()
+            guard !Task.isCancelled else { return }
             voices = cloud
-        } catch { self.error = error.localizedDescription }
+            error = nil
+        } catch {
+            guard !Task.isCancelled else { return }
+            self.error = error.localizedDescription
+        }
     }
 
     private func refreshProviderVoices() async throws -> [Shared.Voice] {
@@ -275,6 +295,7 @@ struct SystemVoicePickerList: View {
                 Text("voice.system_tts.settings_info")
             }
         }
+        .refreshable { await reloadAsync(forceRefresh: true) }
         .task {
             await reloadAsync(forceRefresh: false)
         }
