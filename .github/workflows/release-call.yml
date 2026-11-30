@@ -1,0 +1,85 @@
+name: Release Wingmate Call
+
+# Publishes the Wingmate Call extension (#439) as a GitHub release for tags like call-v0.1.0.
+# Wingmate's "Download Wingmate Call" button links to these releases.
+
+on:
+  push:
+    tags: ["call-v*.*.*"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wingmate-call-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release ${{ github.ref_name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-provider: basic
+
+      - name: Set version from tag
+        shell: bash
+        run: |
+          if [[ ! "$GITHUB_REF_NAME" =~ ^call-v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "Expected a tag such as call-v0.1.0" >&2
+            exit 1
+          fi
+          major="${BASH_REMATCH[1]}"; minor="${BASH_REMATCH[2]}"; patch="${BASH_REMATCH[3]}"
+          if (( 10#$minor > 999 || 10#$patch > 999 )); then
+            echo "Minor and patch versions must be between 0 and 999" >&2
+            exit 1
+          fi
+          echo "WINGMATE_CALL_VERSION_NAME=$major.$minor.$patch" >> "$GITHUB_ENV"
+          echo "WINGMATE_CALL_VERSION_CODE=$((10#$major * 1000000 + 10#$minor * 1000 + 10#$patch))" >> "$GITHUB_ENV"
+
+      - name: Test and lint
+        run: ./gradlew :callProtocol:testDebugUnitTest :callExtension:testDebugUnitTest :callExtension:lintRelease --console=plain
+
+      - name: Fetch Infisical secrets
+        uses: Infisical/secrets-action@d2e351f16c6ca20d17c85e6c992e04bdeb64e87d # v1.0.18
+        with:
+          method: universal
+          client-id: ${{ secrets.INFISICAL_CLIENT_ID }}
+          client-secret: ${{ secrets.INFISICAL_CLIENT_SECRET }}
+          project-slug: ${{ vars.INFISICAL_PROJECT_SLUG }}
+          env-slug: prod
+          domain: https://eu.infisical.com
+
+      - name: Build signed APK
+        run: ./gradlew :callExtension:assembleRelease --console=plain
+
+      - name: Check the APK is signed with the registered release key
+        shell: bash
+        run: |
+          apk=callExtension/build/outputs/apk/release/callExtension-release.apk
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
+          # Registered for com.hojmoseit.wingmate.call in Android developer verification.
+          expected=40e16ef9e2417b746c15272b3e50a4f81a8dd2772baf46af1ab4a345da58767b
+          actual="$("$apksigner" verify --print-certs "$apk" | grep -m1 'certificate SHA-256 digest:' | sed 's/.*digest: //')"
+          if [[ "$actual" != "$expected" ]]; then
+            echo "APK is not signed with the registered release key" >&2
+            exit 1
+          fi
+          cp "$apk" "wingmate-call-$WINGMATE_CALL_VERSION_NAME.apk"
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "wingmate-call-$WINGMATE_CALL_VERSION_NAME.apk" \
+            --title "Wingmate Call $WINGMATE_CALL_VERSION_NAME" --latest=false \
+            --notes "Lets Wingmate speak into regular phone calls on Android 14 and newer. Install this APK, then open Wingmate → Settings → Speech → Speak into phone calls to finish setup."
