@@ -121,6 +121,8 @@ data class Settings(
     // The primary locale is used by default. An empty secondary locale means it is disabled.
     val primaryLanguage: String = "en-US",
     val secondaryLanguage: String = "",
+    // The user's name, used when Wingmate introduces them in a phone call. Blank: "me".
+    val userName: String = "",
     // TTS engine selection
     val ttsEngine: TtsEngine = TtsEngine.SYSTEM,
     // UI scaling settings (multipliers)

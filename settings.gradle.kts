@@ -14,6 +14,8 @@ plugins {
 rootProject.name = "WingmateKMP"
 include(":shared")
 include(":androidApp")
+include(":callProtocol")
+include(":callExtension")
 include(":core:domain")
 include(":core:data")
 include(":core:presentation")

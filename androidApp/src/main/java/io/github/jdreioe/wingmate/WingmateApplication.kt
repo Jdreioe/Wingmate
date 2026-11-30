@@ -5,12 +5,17 @@ import com.hojmoseit.wingmate.BuildConfig
 import io.github.jdreioe.wingmate.application.RemoteScreenActions
 import io.github.jdreioe.wingmate.domain.BoardRepository
 import io.github.jdreioe.wingmate.domain.BoardSetRepository
+import io.github.jdreioe.wingmate.infrastructure.CallAudioSink
 import io.github.jdreioe.wingmate.infrastructure.OpenSymbolsClient
 import io.github.jdreioe.wingmate.infrastructure.SystemVoiceProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import io.github.jdreioe.wingmate.phonecall.WingmateCallBridge
+import org.koin.core.context.loadKoinModules
+import org.koin.dsl.bind
+import org.koin.dsl.module
 import org.koin.core.context.GlobalContext
 
 class WingmateApplication : Application() {
@@ -29,6 +34,11 @@ class WingmateApplication : Application() {
                 )
             )
         }
+
+        // Speak into phone calls (#438): the bridge feeds speech playback into the Wingmate Call extension.
+        val callBridge = WingmateCallBridge(this, debugBuild = BuildConfig.DEBUG)
+        loadKoinModules(module { single { callBridge } bind CallAudioSink::class })
+        callBridge.refresh()
 
         // Remote Screens sync on start and then every 45 s while the app process lives.
         runCatching { GlobalContext.get().get<RemoteScreenActions>().startAutoSync() }

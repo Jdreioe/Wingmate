@@ -351,6 +351,8 @@ internal suspend fun AndroidSpeechService.speakRecordedAudioImpl(
                         markPlaybackStarted(textForHistory ?: file.nameWithoutExtension, voice, requestId)
                         player.start()
                     }
+                    // Also speak it into an active phone call (#438).
+                    callAudioSink?.onPlaybackStarted(file)
                 } catch (_: Throwable) {
                     finalizePlayback(false)
                 }
@@ -444,6 +446,8 @@ internal fun AndroidSpeechService.startPlayback(
         markPlaybackStarted(file.nameWithoutExtension, voice, requestId)
         player.start()
     }
+    // Also speak it into an active phone call (#438).
+    callAudioSink?.onPlaybackStarted(file)
 }
 
 internal fun AndroidSpeechService.effectiveVoice(
@@ -547,6 +551,8 @@ internal suspend fun AndroidSpeechService.maybePlayFromHistoryCache(
                 markPlaybackStarted(text, v, requestId)
                 player.start()
             }
+            // Also speak it into an active phone call (#438).
+            callAudioSink?.onPlaybackStarted(file)
             CloudPlayback(v, file.absolutePath)
         } catch (_: Throwable) {
             try { player.release() } catch (_: Throwable) {}

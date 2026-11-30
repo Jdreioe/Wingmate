@@ -123,15 +123,18 @@ internal suspend fun AndroidSpeechService.ensureTts(enginePackageName: String? =
         }
 
         override fun onDone(utteranceId: String?) {
+            pendingCallSyntheses.remove(utteranceId)?.let { it.complete(true); return }
             onTtsUtteranceFinished(utteranceId)
         }
 
         override fun onError(utteranceId: String?, errorCode: Int) {
+            pendingCallSyntheses.remove(utteranceId)?.let { it.complete(false); return }
             onTtsUtteranceFinished(utteranceId, failed = true)
         }
 
         @Deprecated("Deprecated in Java")
         override fun onError(utteranceId: String?) {
+            pendingCallSyntheses.remove(utteranceId)?.let { it.complete(false); return }
             onTtsUtteranceFinished(utteranceId, failed = true)
         }
     })
@@ -157,6 +160,7 @@ internal suspend fun AndroidSpeechService.ensureTts(enginePackageName: String? =
 internal suspend fun AndroidSpeechService.speakWithPlatformTts(requestId: Long, text: String, voice: Voice?, pitch: Double?, rate: Double?) {
     // System TTS reads markup aloud, so strip SSML and audio tags.
     val cleanText = SpeechTextProcessor.stripAudioTags(text.replace(Regex("<[^>]+>"), ""))
+    if (isSpeakingIntoCall()) return speakPlatformTtsViaFile(requestId, cleanText, voice, pitch, rate)
     withContext(Dispatchers.Main) {
         val parsedVoiceId = AndroidTtsVoiceId.parse(voice?.name)
         val t = ensureTts(parsedVoiceId.enginePackageName)
@@ -201,6 +205,11 @@ internal suspend fun AndroidSpeechService.playSegmentsWithPlatformTts(
     audioRoute: AudioRouteDecision = AudioRouteDecision.SystemDefault,
 ) {
     val segments = SpeechTextProcessor.segmentsFor(TtsEngine.SYSTEM, messageSegments)
+    if (isSpeakingIntoCall()) {
+        // Pauses between segments are dropped: the call gets one rendered file.
+        val text = segments.joinToString(" ") { it.text }.trim()
+        return speakPlatformTtsViaFile(requestId, text, voice, pitch, rate, audioRoute)
+    }
     withContext(Dispatchers.Main) {
         val parsedVoiceId = AndroidTtsVoiceId.parse(voice?.name)
         val t = ensureTts(parsedVoiceId.enginePackageName)
@@ -287,6 +296,60 @@ internal suspend fun AndroidSpeechService.playSegmentsWithPlatformTts(
         } else {
             markPlaybackStarted(combinedText, voice, requestId)
         }
+    }
+}
+
+private suspend fun AndroidSpeechService.isSpeakingIntoCall(): Boolean {
+    val sink = callAudioSink ?: return false
+    return withContext(Dispatchers.IO) { runCatching { sink.isActive() }.getOrDefault(false) }
+}
+
+/**
+ * System voice during a phone call (#438): render the phrase to a temporary WAV and play it as a
+ * file, so [startPlayback] can also hand it to the Wingmate Call extension. Deleted after playback.
+ */
+private suspend fun AndroidSpeechService.speakPlatformTtsViaFile(
+    requestId: Long,
+    text: String,
+    voice: Voice?,
+    pitch: Double?,
+    rate: Double?,
+    audioRoute: AudioRouteDecision = AudioRouteDecision.SystemDefault,
+) {
+    val file = File(context.cacheDir, "tts_call_${System.nanoTime()}.wav")
+    val utteranceId = "call-synth-${System.nanoTime()}"
+    val rendered = CompletableDeferred<Boolean>()
+    pendingCallSyntheses[utteranceId] = rendered
+    try {
+        withContext(Dispatchers.Main) {
+            val parsedVoiceId = AndroidTtsVoiceId.parse(voice?.name)
+            val t = ensureTts(parsedVoiceId.enginePackageName)
+            applyPlatformVoiceSettings(
+                ttsEngine = t,
+                languageTag = voice?.primaryLanguage ?: Locale.getDefault().toLanguageTag(),
+                requestedVoiceName = parsedVoiceId.voiceName,
+            )
+            t.setPitch((pitch ?: 1.0).toFloat())
+            t.setSpeechRate((rate ?: 1.0).toFloat())
+            check(requestGeneration.get() == requestId) { "Speech request was replaced" }
+            if (t.synthesizeToFile(text, android.os.Bundle(), file, utteranceId) != TextToSpeech.SUCCESS) {
+                rendered.complete(false)
+            }
+        }
+        val ok = kotlinx.coroutines.withTimeoutOrNull(30_000) { rendered.await() } ?: false
+        if (!ok || file.length() == 0L) {
+            file.delete()
+            error("Device text-to-speech couldn't render the phrase")
+        }
+        val playbackVoice = voice ?: Voice(name = "System", primaryLanguage = Locale.getDefault().toLanguageTag())
+        try {
+            startPlayback(requestId, file, playbackVoice, deleteAfterPlayback = true, audioRoute = audioRoute)
+        } catch (failure: Throwable) {
+            file.delete()
+            throw failure
+        }
+    } finally {
+        pendingCallSyntheses.remove(utteranceId)
     }
 }
 
