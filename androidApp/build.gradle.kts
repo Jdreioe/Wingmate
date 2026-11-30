@@ -229,9 +229,8 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
-    // Debug-only call-audio probe (#436): runs a helper as the shell user via Shizuku.
-    debugImplementation("dev.rikka.shizuku:api:13.1.5")
-    debugImplementation("dev.rikka.shizuku:provider:13.1.5")
+    // Debug-only call-audio probe (#436) talks to the Wingmate Call extension.
+    debugImplementation(project(":callProtocol"))
 
     // Image loading
     implementation(libs.coil.compose)

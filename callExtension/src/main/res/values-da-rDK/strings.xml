@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Wingmate Call</string>
+    <string name="setup_open_wingmate">Wingmate Call lader Wingmate tale ind i telefonopkald. Åbn Wingmate for at gøre opsætningen færdig.</string>
+    <string name="setup_install_wingmate">Wingmate Call lader Wingmate tale ind i telefonopkald. Installér Wingmate fra Google Play for at bruge det.</string>
+    <string name="open_wingmate">Åbn Wingmate</string>
+</resources>

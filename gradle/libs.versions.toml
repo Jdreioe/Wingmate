@@ -26,9 +26,12 @@ kotlinx-serialization = "1.13.0"
 ktor = "3.6.1"
 mvikotlin = "4.4.0"
 okio = "3.18.2"
+shizuku = "13.1.5"
 xmlutil = "1.0.2.1"
 
 [libraries]
+shizuku-api = { module = "dev.rikka.shizuku:api", version.ref = "shizuku" }
+shizuku-provider = { module = "dev.rikka.shizuku:provider", version.ref = "shizuku" }
 androidx-browser = { module = "androidx.browser:browser", version.ref = "androidx-browser" }
 play-services-auth = { module = "com.google.android.gms:play-services-auth", version.ref = "play-services-auth" }
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin" }

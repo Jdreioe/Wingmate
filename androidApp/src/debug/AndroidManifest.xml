@@ -2,15 +2,11 @@
 <!-- Debug-only tools. Not merged into release builds. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
+    <!-- The probe binds the debug Wingmate Call extension (#437). -->
+    <queries>
+        <package android:name="com.hojmoseit.wingmate.call.dev" />
+    </queries>
     <application>
-        <!-- Lets the Shizuku app hand its binder to the call audio probe (#436). -->
-        <provider
-            android:name="rikka.shizuku.ShizukuProvider"
-            android:authorities="${applicationId}.shizuku"
-            android:enabled="true"
-            android:exported="true"
-            android:multiprocess="false"
-            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
         <!-- Separate launcher entry so it can be opened from the recents/home screen mid-call (#436). -->
         <activity
             android:name="io.github.jdreioe.wingmate.debug.CallAudioProbeActivity"
