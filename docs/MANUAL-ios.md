@@ -1,6 +1,6 @@
 # Wingmate til iPhone og iPad – manual til nye brugere
 
-Manualen passer til Wingmate **1.10.0** på iPhone og iPad (november 2026). Bruger du Android, så læs [manualen til Android](MANUAL-android.md).
+Manualen passer til Wingmate **1.10.1** på iPhone og iPad (november 2026). Bruger du Android, så læs [manualen til Android](MANUAL-android.md).
 
 ## Sådan bruger du manualen
 
@@ -95,9 +95,11 @@ Har du allerede Wingmate på en anden enhed, kan du hente dine ting ind allerede
    <img src="images/ios/iphone-welcome-stemmemotor.png" alt="Vælg din stemmemodel i den første opsætning (iPhone)" width="300">
 
 4. På siden **Vælg din stemme**:
-   - Har du valgt **System Tekst-til-Tale**, viser siden den stemme, Wingmate bruger til dit sprog. Står der **Systemstandard**, bruger Wingmate enhedens standardstemme til sproget. Tryk på højttaleren for at høre den. VoiceOver kalder den **Afspil prøve**.
-     Vil du have en anden stemme, så tryk **Vælg stemme** eller **Skift stemme**. Listen viser stemmerne på enheden, delt op efter sprog, med dit sprog øverst. Tryk på en stemme for at vælge den. Tryk på afspil-knappen ved siden af for at høre den. Har du lavet en personlig stemme på enheden, så tryk først **Tillad personlig stemme** øverst, hvis knappen vises. Tryk **Luk**, og tryk **Næste**.
-     Du kan også bare trykke **Næste** og vælge stemmen senere under **Indstillinger → Tale og sprog → Valgt stemme**. Mangler en stemme på listen, så se [Fejlfinding](#fejlfinding).
+   - Har du valgt **System Tekst-til-Tale**, vælger du en indbygget stemme fra iPhone eller iPad her i Wingmate. Der står **Du bruger System Tekst-til-Tale**. Siden viser den stemme, Wingmate bruger til dit sprog. Står der **Systemstandard**, bruger Wingmate enhedens almindelige stemme til sproget. Tryk på højttaleren for at høre den. VoiceOver kalder den **Afspil prøve**.
+     Vil du have en anden stemme, så tryk **Vælg stemme**. Har du allerede valgt en, hedder knappen **Skift stemme**. Så åbner et vindue, der hedder **Stemme**. Øverst kan du skrive i feltet **Søg efter stemme**. Listen er delt op efter sprog, og dit sprog står øverst. Under hvert sprog står **Systemstandard** først, og derefter stemmerne på enheden. En valgt stemme har et flueben. Tryk på en stemme for at vælge den. Tryk på afspil-knappen ved siden af for at høre den. VoiceOver kalder den også **Afspil prøve**. Under navnet kan der stå **Forbedret**, **Premium** eller **Personlig stemme**.
+     Har du lavet en personlig stemme på enheden, og har Wingmate ikke fået lov endnu, så tryk **Tillad personlig stemme** øverst, hvis knappen vises. Tryk **Luk**, og tryk **Næste**.
+     Flere stemmer henter du i iPhone- eller iPad-appen **Indstillinger** under **Tilgængelighed → Oplæst indhold → Stemmer**. I stemmelisten står der, at du også kan installere en stemme-app. Bagefter vælger du stemmen her. Wingmate bruger ikke den stemme, du kun har valgt i iPhone- eller iPad-appen **Indstillinger**.
+     Du kan også bare trykke **Næste** og vælge stemmen senere. Gå til **Indstillinger → Tale og sprog**, og tryk **Valgt stemme** under **Stemme**. Det er den samme liste. Mangler en stemme, så se [Fejlfinding](#fejlfinding).
    - Har du valgt en stemme på nettet, så tryk **Vælg stemme**, vælg en stemme, og tryk **Vælg**. Tryk derefter **Næste**. Spørger appen om sprog, så tryk på et sprog. Så går appen selv videre.
 5. På siden **Test din stemme** trykker du **Afspil** for at høre en prøve. Tryk **Næste**.
 6. Vælg, om du vil slå **Del anonym analysedata** til. Det er slukket fra start. Tryk **Næste**.
@@ -336,15 +338,20 @@ En skærm kan følge appen med **Brug appstandard**, og en side kan følge skær
 
 En hjælper, lærer eller en i familien kan rette dine skærme fra sin egen iPhone, iPad eller Android. Wingmate gemmer stadig en kopi på din enhed, så skærmene virker, også når du er offline. Ændringer sendes videre, når der er internet.
 
-Sådan forbinder du et drev:
+Sådan forbinder du Google Drev eller OneDrive:
 
 1. Gå til **Indstillinger → Synkronisering**.
-2. Tryk **Google Drev** eller **OneDrive**, og log ind.
-3. Wingmate laver en mappe, der hedder Wingmate, og holder skærmene der synkroniseret.
+2. Under **Tilføj forbindelse** trykker du **Google Drev** eller **OneDrive**. Er redigeringskoden tændt, skal du taste den først.
+3. Et vindue fra Google eller Microsoft åbner, så du kan logge ind. Når du er logget ind, lukker vinduet, og du er tilbage i Wingmate. Lukker du vinduet uden at logge ind, bliver der ikke forbundet noget.
+4. Kontoen står under **Forbindelser**. Der står **Mappen Wingmate**, og ofte også kontoens navn. Wingmate laver mappen i drevet og holder skærmene der synkroniseret. Der ligger stadig en kopi på enheden, så skærmene virker uden internet.
+
+Før du logger ind, står der **Ingen synkroniseringsforbindelser endnu**. Vil du stoppe igen, så tryk **Afbryd forbindelse** ved kontoen.
 
 Du kan også trykke **Vælg synkroniseringsmappe**, hvis skærmene skal ligge i en mappe, du allerede synkroniserer, for eksempel i iCloud Drive.
 
-<img src="images/ios/iphone-indstillinger-synkronisering.png" alt="Synkronisering på iPhone med Vælg synkroniseringsmappe og Synkroniser nu" width="300">
+<img src="images/ios/iphone-indstillinger-synkronisering.png" alt="Synkronisering på iPhone. Billedet viser Vælg synkroniseringsmappe og Synkroniser nu, uden knapperne Google Drev og OneDrive" width="300">
+
+Når du kan logge ind, står **Google Drev** og **OneDrive** under **Tilføj forbindelse**, sammen med **Vælg synkroniseringsmappe**. De to knapper er ikke med på billedet.
 
 Vil du dele én skærm med en anden Apple-konto, gør du det fra skærmen:
 
@@ -363,7 +370,7 @@ Er der ændret begge steder på én gang, står der **Synkroniseringskonflikt**.
 
 Vil du stoppe delingen, så åbn **Fjernlagring** igen. Ejer du skærmen, trykker du **Stop deling**. Er den delt med dig, trykker du **Forlad deling**. Alle beholder deres egen kopi.
 
-Google Drev og OneDrive virker på samme måde som iCloud, når I ikke begge har en Apple-konto. Under **Fjernlagring** vælger du **Google Drev** eller **OneDrive**, logger ind og trykker **Gem i Google Drev** eller **Gem i OneDrive**. Del derefter filen i Google Drev eller OneDrive med den, der skal kunne rette den. En skolekonto i OneDrive kan kræve et ja fra skolens IT-afdeling. I oversigten **Skærme** trykker du på skyen med pilen ned (**Åbn fjernskærm**), vælger filen og trykker **Åbn**.
+Google Drev og OneDrive virker på samme måde som iCloud, når I ikke begge har en Apple-konto. Under **Fjernlagring** vælger du **Google Drev** eller **OneDrive** og logger ind. Når du er logget ind, er du tilbage i Wingmate. Tryk **Gem i Google Drev** eller **Gem i OneDrive**. Del derefter filen i Google Drev eller OneDrive med den, der skal kunne rette den. En skolekonto i OneDrive kan kræve et ja fra skolens IT-afdeling. I oversigten **Skærme** trykker du på skyen med pilen ned (**Åbn fjernskærm**), vælger filen og trykker **Åbn**.
 
 Sletter du en skærm, der ligger i Google Drev eller OneDrive, spørger Wingmate, om filen også skal væk: **Slet her og i Google Drev** (eller OneDrive) eller **Slet kun på denne enhed**.
 
@@ -402,6 +409,8 @@ Du vælger, hvad der skal tale, i opsætningen eller under **Indstillinger → T
 | **Azure Cognitive Services** | **Azure** | Naturlige stemmer fra Microsoft. Du bruger din egen nøgle. | Kræver internet. Dine ord sendes til Microsoft. Det kan koste penge. |
 | **Google Cloud Tekst-til-tale** | **Google** | Stemmer fra Google. Du bruger din egen nøgle. | Kræver internet. Dine ord sendes til Google. Det kan koste penge. |
 | **ElevenLabs** | **ElevenLabs** | Stemmer fra din ElevenLabs-konto, også en kopi af en stemme, du selv har lavet der. | Kræver internet. Dine ord sendes til ElevenLabs. Det tæller med i din konto. |
+
+Den indbyggede stemme vælger du i Wingmate. Det gør du på siden **Vælg din stemme** i opsætningen, eller senere under **Indstillinger → Tale og sprog → Valgt stemme**. Stemmen, du kun vælger i iPhone- eller iPad-appen **Indstillinger**, bruger Wingmate ikke.
 
 En stemme på enheden kræver ingen nøgle. Stemmerne på nettet kræver en nøgle, du selv laver hos Microsoft, Google eller ElevenLabs. Wingmate gemmer nøglen sikkert på enheden. Den kommer ikke med i en sikkerhedskopi.
 
@@ -533,7 +542,9 @@ Wingmate kan bruges med finger, mus, pegefelt, tastatur, kontakt og den markør,
 
 ## Fejlfinding
 
-**Appen lukkede sig selv, lige når du åbnede den første gang.** Det er rettet i denne version. Åbn appen igen. Sker det stadig, så skriv til os. Se [Giv feedback](#giv-feedback).
+**Appen lukkede sig selv, lige når du åbnede den første gang.** Det blev rettet i version 1.10.0. Åbn appen igen. Sker det stadig, så skriv til os. Se [Giv feedback](#giv-feedback).
+
+**Jeg kan ikke se Google Drev eller OneDrive, eller jeg kommer ikke tilbage til Wingmate, når jeg har logget ind.** Det er rettet i denne version. Opdatér appen. Gå til **Indstillinger → Synkronisering**. Under **Tilføj forbindelse** skal **Google Drev** og **OneDrive** stå. Når du har logget ind, står kontoen under **Forbindelser**.
 
 **Stemmen på nettet virker ikke.** Tjek, at du har internet, og at nøglen stadig virker. Wingmate bruger enhedens stemme i stedet og beholder beskeden. Er nøglen blevet ændret, så sæt den nye ind under **Indstillinger → Tale og sprog**.
 
@@ -563,6 +574,6 @@ Når du beskriver et problem, så skriv gerne om du bruger iPhone eller iPad, hv
 
 Wingmate er gratis, og koden er åben: [github.com/Jdreioe/Wingmate](https://github.com/Jdreioe/Wingmate). Licens: GPL 3.0.
 
-Manualen beskriver Wingmate, som den så ud i commit [`5fb3aa2`](https://github.com/Jdreioe/Wingmate/commit/5fb3aa22b63b83fd9f21bc4deb1eb864fec7c056) (25. november 2026). Udgivelsen er version 1.10.0 på TestFlight.
+Manualen beskriver Wingmate, som den så ud i commit [`c1d2aaa`](https://github.com/Jdreioe/Wingmate/commit/c1d2aaa0d737360a7378cec53609bc351ef3ed0a) (28. november 2026). Udgivelsen er version 1.10.1 på TestFlight.
 
 Der er ikke en udgave til computer i denne version. Den ældre computerudgave ligger under [`desktop-archive`](https://github.com/Jdreioe/Wingmate/tree/desktop-archive).
