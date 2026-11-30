@@ -9,19 +9,28 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
 import com.hojmoseit.wingmate.R
+import io.github.jdreioe.wingmate.application.SettingsStateManager
 import io.github.jdreioe.wingmate.call.protocol.CallExtensionStatus
+import io.github.jdreioe.wingmate.domain.CallIntroduction
 import io.github.jdreioe.wingmate.phonecall.CallBridgeState
 import io.github.jdreioe.wingmate.phonecall.WingmateCallBridge
 import kotlinx.coroutines.delay
@@ -60,6 +69,7 @@ internal fun PhoneCallSettingsGroup() {
             )
             val step = state.toStep()
             Text(stringResource(step.message), style = MaterialTheme.typography.bodyLarge)
+            if (state is CallBridgeState.Connected) CallIntroductionNameField()
             step.action?.let { action ->
                 Button(
                     onClick = {
@@ -77,6 +87,39 @@ internal fun PhoneCallSettingsGroup() {
             }
         }
     }
+}
+
+/** The user's name for the in-call introduction, with a preview in their primary language. */
+@Composable
+private fun CallIntroductionNameField() {
+    val settingsManager = koinInject<SettingsStateManager>()
+    val settings by settingsManager.settings.collectAsState()
+    // Local while typing; saved after a short pause so a slow save can't undo keystrokes.
+    var edited by remember { mutableStateOf<String?>(null) }
+    val name = edited ?: settings.userName
+    LaunchedEffect(edited) {
+        val value = edited ?: return@LaunchedEffect
+        delay(400)
+        runCatching { settingsManager.updateSettings { it.copy(userName = value.trim()) } }
+    }
+    OutlinedTextField(
+        value = name,
+        onValueChange = { edited = it },
+        label = { Text(stringResource(R.string.phone_call_name_label)) },
+        singleLine = true,
+        keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Text(
+        stringResource(R.string.phone_call_name_help),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Text(
+        "“${CallIntroduction.text(settings.primaryLanguage, name)}”",
+        style = MaterialTheme.typography.bodyLarge,
+        fontStyle = FontStyle.Italic,
+    )
 }
 
 private enum class StepAction(val label: Int) {

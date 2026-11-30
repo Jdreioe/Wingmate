@@ -1,5 +1,9 @@
 package io.github.jdreioe.wingmate.ui
 
+import io.github.jdreioe.wingmate.phonecall.CallBridgeState
+import io.github.jdreioe.wingmate.phonecall.WingmateCallBridge
+import io.github.jdreioe.wingmate.phonecall.speaksIntoCall
+import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
@@ -25,6 +29,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.GridView
@@ -113,6 +118,11 @@ fun PhraseScreen(
     // The view model outlives this screen (Activity-scoped), so reload on each visit.
     LaunchedEffect(viewModel) { viewModel.onAction(PhraseScreenAction.Shown) }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // Speak into phone calls (#438): offers "Introduce me" while a call is active.
+    val callBridgeState = remember(koin) {
+        koin.getOrNull<WingmateCallBridge>()?.state ?: MutableStateFlow(CallBridgeState.NotInstalled)
+    }
+    val speaksIntoCall by callBridgeState.collectAsStateWithLifecycle()
     val showFullscreen by io.github.jdreioe.wingmate.presentation.DisplayWindowBus.show.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val deleted = stringResource(R.string.phrase_deleted)
@@ -142,6 +152,7 @@ fun PhraseScreen(
     var trayHeight by remember { mutableStateOf(preferences.getFloat("keyboard-height-dp", Float.NaN).takeUnless { it.isNaN() }?.dp) }
     PhraseScreenContent(
         ui = state, onAction = viewModel::onAction, snackbarHostState = snackbar,
+        inCall = speaksIntoCall.speaksIntoCall,
         boardFeedback = rememberBoardFeedback(),
         showFullscreen = showFullscreen, keyboardTrayHeight = trayHeight,
         onKeyboardHeight = { height ->
@@ -192,6 +203,8 @@ internal fun PhraseScreenContent(
     ui: PhraseScreenState,
     boardFeedback: BoardFeedback = remember { BoardFeedback() },
     onAction: (PhraseScreenAction) -> Unit,
+    /** A phone call is active and Wingmate can speak into it. */
+    inCall: Boolean = false,
     showFullscreen: Boolean = false,
     keyboardTrayHeight: Dp? = null,
     onKeyboardHeight: (Dp) -> Unit = {},
@@ -706,6 +719,20 @@ internal fun PhraseScreenContent(
                                 modifier = Modifier.fillMaxWidth(),
                                 leading = fullscreenButton,
                             )
+                        }
+                    }
+
+                    if (inCall) {
+                        FilledTonalButton(
+                            onClick = { onAction(PhraseScreenAction.IntroduceInCall) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp)
+                                .heightIn(min = 56.dp),
+                        ) {
+                            Icon(Icons.Filled.Call, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.phone_call_introduce))
                         }
                     }
 

@@ -928,5 +928,8 @@
     <string name="phone_call_action_install_shizuku">Get Shizuku</string>
     <string name="phone_call_action_open_shizuku">Open Shizuku</string>
     <string name="phone_call_action_allow">Allow</string>
+    <string name="phone_call_introduce">Introduce me</string>
+    <string name="phone_call_name_label">Your name</string>
+    <string name="phone_call_name_help">Used when Wingmate introduces you in a call. Wingmate will say:</string>
     <string name="phone_call_speak_failed">Couldn\'t speak into the call. The phrase only played on this phone.</string>
 </resources>

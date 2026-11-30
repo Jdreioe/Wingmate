@@ -928,5 +928,8 @@
     <string name="phone_call_action_install_shizuku">Hent Shizuku</string>
     <string name="phone_call_action_open_shizuku">Åbn Shizuku</string>
     <string name="phone_call_action_allow">Tillad</string>
+    <string name="phone_call_introduce">Præsentér mig</string>
+    <string name="phone_call_name_label">Dit navn</string>
+    <string name="phone_call_name_help">Bruges, når Wingmate præsenterer dig i et opkald. Wingmate siger:</string>
     <string name="phone_call_speak_failed">Kunne ikke tale i opkaldet. Sætningen blev kun afspillet på telefonen.</string>
 </resources>

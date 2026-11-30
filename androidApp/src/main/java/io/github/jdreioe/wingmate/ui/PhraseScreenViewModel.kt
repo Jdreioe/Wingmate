@@ -114,6 +114,8 @@ internal sealed interface PhraseScreenAction {
     data class ForgetDelete(val deletionId: Long) : PhraseScreenAction
     data class CompleteWord(val word: String) : PhraseScreenAction
     data class InsertPrediction(val text: String) : PhraseScreenAction
+    /** Tell the other person in a phone call that they're talking to a speech device user (#438). */
+    data object IntroduceInCall : PhraseScreenAction
 }
 
 internal sealed interface PhraseScreenEvent {
@@ -391,6 +393,12 @@ internal class PhraseScreenViewModel(
             is PhraseScreenAction.InsertPrediction -> {
                 val result = TextEditingPolicy.insert(state.value.input.text, state.value.input.selection.start, action.text)
                 editInput(TextFieldValue(result.text, TextRange(result.cursor)))
+            }
+            PhraseScreenAction.IntroduceInCall -> {
+                // Spoken on its own, like a single Button, so the Message and History stay untouched.
+                val current = state.value
+                val text = CallIntroduction.text(current.settings.primaryLanguage, current.settings.userName)
+                operations.communicate(CommunicationAction.SpeakPart(MessagePart(text), current.voice))
             }
         }
     }

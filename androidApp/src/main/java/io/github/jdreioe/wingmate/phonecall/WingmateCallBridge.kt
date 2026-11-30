@@ -3,6 +3,7 @@ package io.github.jdreioe.wingmate.phonecall
 import android.content.ComponentName
 import android.content.Context
 import android.content.ServiceConnection
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -31,6 +32,10 @@ sealed interface CallBridgeState {
     data object Connecting : CallBridgeState
     data class Connected(val status: CallExtensionStatus) : CallBridgeState
 }
+
+/** True while Wingmate can speak into an active call, e.g. to show the "Introduce me" button. */
+val CallBridgeState.speaksIntoCall: Boolean
+    get() = this == CallBridgeState.Connected(CallExtensionStatus.READY)
 
 /**
  * Wingmate's side of the Wingmate Call extension (#438): keeps a binding to the extension and
@@ -62,6 +67,14 @@ class WingmateCallBridge(
 
     @Volatile private var extension: ICallExtension? = null
     @Volatile private var boundPackage: String? = null
+
+    init {
+        // Calls start and end in the phone app; follow them so the UI updates without polling.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            context.getSystemService(AudioManager::class.java)
+                ?.addOnModeChangedListener(control) { refreshNow() }
+        }
+    }
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, service: IBinder) {
