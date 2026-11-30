@@ -19,15 +19,23 @@ internal object AllowedCallers {
         "C0:64:9A:9D:08:E4:BB:A1:D6:85:FD:DA:9B:77:72:9F:3E:89:D5:5C:41:D9:F0:DB:11:D0:21:BC:69:FB:2D:58",
     )
 
+    /** Wingmate release builds installed outside Play, signed with the upload key (Infisical `WINGMATE_KEYSTORE_*`). */
+    private val wingmateUploadKey = AllowedCaller(
+        "com.hojmoseit.wingmate",
+        "19:3E:55:87:8E:75:0F:F5:50:C9:9A:41:7D:9B:B0:35:19:2A:71:01:81:B6:5D:F4:12:1A:1A:6F:62:84:51:FF",
+    )
+
     /** Local debug builds of Wingmate, signed with the maintainer's debug keystore. */
     private val wingmateDebug = AllowedCaller(
         "com.hojmoseit.wingmate.dev",
         "cd65eec388da1fecdded45864aa7b96e0a3b2babd00460287598a753af9e31e8",
     )
 
-    /** Release builds of the extension only trust Wingmate from Play. */
-    fun forBuild(debug: Boolean): List<AllowedCaller> =
-        if (debug) listOf(wingmatePlay, wingmateDebug) else listOf(wingmatePlay)
+    /** Release builds of the extension only trust release-signed Wingmate. */
+    fun forBuild(debug: Boolean): List<AllowedCaller> {
+        val release = listOf(wingmatePlay, wingmateUploadKey)
+        return if (debug) release + wingmateDebug else release
+    }
 }
 
 /**
