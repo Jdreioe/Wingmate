@@ -912,4 +912,21 @@
     <string name="word_finder_stop_description">Stop word finder guidance</string>
     <string name="word_finder_next_step_description">Next step for %1$s</string>
     <string name="word_finder_target_description">Target word</string>
+    <!-- Speak into phone calls (#438) -->
+    <string name="phone_call_title">Speak into phone calls</string>
+    <string name="phone_call_intro">Lets the person you call hear Wingmate in regular phone calls. You keep hearing it too. Calls in apps like WhatsApp aren\'t supported. Needs the free Wingmate Call app and Shizuku.</string>
+    <string name="phone_call_unsupported_android">Needs Android 14 or newer.</string>
+    <string name="phone_call_not_installed">Step 1: Download and install Wingmate Call.</string>
+    <string name="phone_call_connecting">Connecting to Wingmate Call…</string>
+    <string name="phone_call_shizuku_missing">Step 2: Install Shizuku from Google Play. Wingmate Call uses it to reach the phone call.</string>
+    <string name="phone_call_shizuku_not_running">Step 3: Open Shizuku and start it with wireless debugging. Do this again after restarting the phone.</string>
+    <string name="phone_call_shizuku_permission">Step 4: Allow Wingmate Call to use Shizuku.</string>
+    <string name="phone_call_ready">Ready. In your next phone call, the other person also hears what Wingmate says.</string>
+    <string name="phone_call_in_call">On. The other person in this call hears what Wingmate says.</string>
+    <string name="phone_call_update_wingmate">This version of Wingmate Call needs a newer Wingmate. Update Wingmate.</string>
+    <string name="phone_call_action_download">Download Wingmate Call</string>
+    <string name="phone_call_action_install_shizuku">Get Shizuku</string>
+    <string name="phone_call_action_open_shizuku">Open Shizuku</string>
+    <string name="phone_call_action_allow">Allow</string>
+    <string name="phone_call_speak_failed">Couldn\'t speak into the call. The phrase only played on this phone.</string>
 </resources>

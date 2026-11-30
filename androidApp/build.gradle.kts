@@ -229,8 +229,8 @@ dependencies {
     implementation("androidx.compose.material:material-icons-extended")
     debugImplementation("androidx.compose.ui:ui-tooling")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
-    // Debug-only call-audio probe (#436) talks to the Wingmate Call extension.
-    debugImplementation(project(":callProtocol"))
+    // Binder interface to the Wingmate Call extension (#438).
+    implementation(project(":callProtocol"))
 
     // Image loading
     implementation(libs.coil.compose)

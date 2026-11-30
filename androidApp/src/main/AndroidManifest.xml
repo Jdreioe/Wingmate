@@ -1,6 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <queries>
+        <!-- Wingmate Call extension and Shizuku, for Speak into phone calls (#438). -->
+        <package android:name="com.hojmoseit.wingmate.call" />
+        <package android:name="com.hojmoseit.wingmate.call.dev" />
+        <package android:name="moe.shizuku.privileged.api" />
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>

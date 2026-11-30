@@ -107,6 +107,13 @@ class AndroidSpeechService(
             })
         }
     }
+    /** Wingmate Call bridge, when the app registered one (#438). Looked up per use so it can arrive late. */
+    internal val callAudioSink: CallAudioSink?
+        get() = GlobalContext.getOrNull()?.getOrNull<CallAudioSink>()
+
+    /** System-voice renders for phone calls in progress, keyed by utterance id. */
+    internal val pendingCallSyntheses = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.CompletableDeferred<Boolean>>()
+
     internal val focusChangeListener = AudioManager.OnAudioFocusChangeListener { change ->
         // For simplicity: on full loss, stop playback; on other changes we ignore/duck handled by system
         if (change == AudioManager.AUDIOFOCUS_LOSS) {
@@ -517,6 +524,7 @@ class AndroidSpeechService(
         state = SpeechPlaybackState(requestGeneration.get(), SpeechPlaybackStatus.PAUSED)
         updatePlaybackState(PlaybackState.STATE_PAUSED)
         abandonAudioFocus()
+        callAudioSink?.onPlaybackStopped()
     }
 
     override suspend fun stop() {
@@ -539,6 +547,7 @@ class AndroidSpeechService(
         }
         pendingTtsUtterances.set(0)
         abandonAudioFocus()
+        callAudioSink?.onPlaybackStopped()
         
         // Reset state
         isPlaying = false

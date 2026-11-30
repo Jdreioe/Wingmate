@@ -119,6 +119,8 @@ internal fun SpeechSection(
         ElevenLabsSettingsGroup(elevenLabsUsage, onRefreshElevenLabsUsage)
     }
 
+    PhoneCallSettingsGroup()
+
     SettingsGroup(title = stringResource(R.string.phrase_screen_voice_settings)) {
         SettingsNavRow(
             title = stringResource(R.string.voice_select_title),
