@@ -138,6 +138,11 @@ android {
         disable += "Instantiatable"
     }
 
+    androidResources {
+        // Google Play rejected the Kannada resources bundled by a dependency.
+        localeFilters += listOf("en", "da", "da-rDK")
+    }
+
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
