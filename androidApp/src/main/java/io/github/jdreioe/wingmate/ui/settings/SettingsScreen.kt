@@ -494,6 +494,7 @@ private fun SettingsRouteContent(
         SettingsRoute.ElevenLabsSetup -> ElevenLabsSetupScreen(
             onDone = { onAction(SettingsAction.ElevenLabsSetupCompleted) },
             onBack = { onAction(SettingsAction.BackClicked) },
+            onCredentialCleared = { onAction(SettingsAction.ElevenLabsCredentialCleared) },
         )
         SettingsRoute.GoogleSetup -> GoogleTtsSetupScreen(
             onDone = { onAction(SettingsAction.GoogleSetupCompleted) },
@@ -535,6 +536,9 @@ private fun CategoryContent(
                 ttsEngine = settings.ttsEngine,
                 onTtsEngineChange = { engine -> onAction(SettingsAction.TtsEngineSelected(engine)) },
                 googleCredentialConfigured = state.googleCredentialConfigured,
+                elevenLabsCredentialConfigured = state.elevenLabsCredentialConfigured,
+                elevenLabsUsage = state.elevenLabsUsage,
+                onRefreshElevenLabsUsage = { onAction(SettingsAction.ElevenLabsUsageRefreshRequested) },
                 onOpenElevenLabsSetup = { onAction(SettingsAction.ElevenLabsSetupOpened) },
                 onOpenGoogleSetup = { onAction(SettingsAction.GoogleSetupOpened) },
                 onClearGoogleCredentials = { onAction(SettingsAction.GoogleCredentialsCleared) },

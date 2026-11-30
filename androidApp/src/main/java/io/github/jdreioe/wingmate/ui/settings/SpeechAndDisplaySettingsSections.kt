@@ -32,6 +32,9 @@ internal fun SpeechSection(
     ttsEngine: TtsEngine,
     onTtsEngineChange: (TtsEngine) -> Unit,
     googleCredentialConfigured: Boolean,
+    elevenLabsCredentialConfigured: Boolean,
+    elevenLabsUsage: ElevenLabsUsageState,
+    onRefreshElevenLabsUsage: () -> Unit,
     onOpenElevenLabsSetup: () -> Unit,
     onOpenGoogleSetup: () -> Unit,
     onClearGoogleCredentials: () -> Unit,
@@ -110,6 +113,10 @@ internal fun SpeechSection(
         }
 
         Spacer(Modifier.height(12.dp))
+    }
+
+    if (ttsEngine == TtsEngine.ELEVENLABS && elevenLabsCredentialConfigured) {
+        ElevenLabsSettingsGroup(elevenLabsUsage, onRefreshElevenLabsUsage)
     }
 
     SettingsGroup(title = stringResource(R.string.phrase_screen_voice_settings)) {

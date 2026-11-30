@@ -232,6 +232,37 @@ final class SpeechSettingsModelTests: XCTestCase {
         XCTAssertFalse(ok)
         XCTAssertNil(model.lastFailureKind)
     }
+    func testElevenLabsUsageRemainsVisibleDuringRefreshAndClearsWithKey() async throws {
+        let service = FakeSpeechSettingsService()
+        service.elevenLabsConfigured = true
+        service.elevenLabsUsage = ElevenLabsSubscriptionUsage(
+            creditsUsed: 4, includedCredits: 10, resetAtEpochSeconds: nil, refreshPeriod: nil
+        )
+        service.clearElevenLabsHandler = { service.elevenLabsConfigured = false }
+        let model = SpeechSettingsModel(service: service, defaults: defaults)
+        await model.refreshElevenLabsConfiguration()
+        model.applyEngineFromSettings(useSystemTts: true, ttsEngine: "SYSTEM")
+        XCTAssertNil(model.refreshElevenLabsUsage())
+        model.applyEngineFromSettings(useSystemTts: false, ttsEngine: "ELEVENLABS")
+        let initial = try XCTUnwrap(model.refreshElevenLabsUsage())
+        await initial.value
+
+        service.elevenLabsUsage = nil
+        let refresh = try XCTUnwrap(model.refreshElevenLabsUsage())
+        guard case let .loaded(cached) = model.elevenLabsUsage else {
+            return XCTFail("Expected cached usage while the request is pending")
+        }
+        XCTAssertEqual(cached.creditsUsed, 4)
+        await refresh.value
+        guard case .loaded = model.elevenLabsUsage else {
+            return XCTFail("Expected cached usage after the refresh returned no value")
+        }
+
+        try await model.clearElevenLabsApiKey()
+        guard case .loading = model.elevenLabsUsage else {
+            return XCTFail("Expected usage to be cleared along with the key")
+        }
+    }
 }
 
 private enum FakeSpeechError: Error {
@@ -242,6 +273,7 @@ private final class FakeSpeechSettingsService: SpeechSettingsService {
     var azureConfigured = false
     var googleConfigured = false
     var elevenLabsConfigured = false
+    var elevenLabsUsage: ElevenLabsSubscriptionUsage?
     var azureError: Error? = nil
     var storedVoice: Shared.Voice? = nil
     var languagePrefs = LanguagePreferencesSnapshot(primaryLanguage: "en-US", secondaryLanguage: "en-US")
@@ -262,6 +294,7 @@ private final class FakeSpeechSettingsService: SpeechSettingsService {
 
     func isGoogleConfigured() async throws -> Bool { googleConfigured }
     func isElevenLabsConfigured() async throws -> Bool { elevenLabsConfigured }
+    func loadElevenLabsSubscriptionUsage() async throws -> ElevenLabsSubscriptionUsage? { elevenLabsUsage }
     func saveGoogleApiKey(_ apiKey: String) async throws { try await saveGoogleHandler(apiKey) }
     func clearGoogleApiKey() async throws { try await clearGoogleHandler() }
     func saveElevenLabsApiKey(_ apiKey: String) async throws { try await saveElevenLabsHandler(apiKey) }

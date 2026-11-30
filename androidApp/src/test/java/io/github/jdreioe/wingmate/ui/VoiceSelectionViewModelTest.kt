@@ -241,6 +241,47 @@ class VoiceSelectionViewModelTest {
         assertEquals(listOf(cachedVoice), ready.voices)
         assertEquals(0, refreshCalls)
     }
+
+    @Test
+    fun `manual refresh bypasses a fresh cache and keeps voices visible while offline`() = runTest {
+        val cachedVoice = Voice(name = "cached", primaryLanguage = "en-US")
+        val freshVoice = Voice(name = "fresh", primaryLanguage = "da-DK")
+        var request = CompletableDeferred<List<Voice>>()
+        var refreshCalls = 0
+        val operations = object : VoiceSelectionOperations by FakeVoiceSelectionOperations(
+            settings = Settings(ttsEngine = TtsEngine.ELEVENLABS),
+        ) {
+            var catalog = listOf(cachedVoice)
+            override suspend fun cachedVoices(engine: TtsEngine): List<Voice> = catalog
+            override fun isCloudCatalogFresh(engine: TtsEngine): Boolean = true
+            override suspend fun refreshCloudVoices(engine: TtsEngine): List<Voice> {
+                refreshCalls++
+                return request.await().also { catalog = it }
+            }
+        }
+        val viewModel = VoiceSelectionViewModel(operations)
+        viewModel.onAction(VoiceSelectionAction.Load)
+
+        viewModel.onAction(VoiceSelectionAction.Refresh)
+        viewModel.onAction(VoiceSelectionAction.Refresh)
+
+        val refreshing = viewModel.state.value as VoiceSelectionUiState.Ready
+        assertTrue(refreshing.isRefreshing)
+        assertEquals(listOf(cachedVoice), refreshing.voices)
+        assertEquals(1, refreshCalls)
+
+        request.completeExceptionally(IllegalStateException("offline"))
+        assertEquals(refreshing.copy(isRefreshing = false), viewModel.state.value)
+
+        request = CompletableDeferred()
+        viewModel.onAction(VoiceSelectionAction.Refresh)
+        request.complete(listOf(freshVoice))
+
+        val updated = viewModel.state.value as VoiceSelectionUiState.Ready
+        assertEquals(listOf(freshVoice), updated.voices)
+        assertEquals(listOf("da-DK"), updated.languages)
+        assertEquals(false, updated.isRefreshing)
+    }
 }
 
 internal class FakeVoiceSelectionOperations(
@@ -259,7 +300,7 @@ internal class FakeVoiceSelectionOperations(
         check(!settingsWriteFails) { "write failed" }
         settings = transform(settings)
     }
-    override suspend fun systemVoices(): List<Voice> = system
+    override suspend fun systemVoices(forceRefresh: Boolean): List<Voice> = system
     override suspend fun refreshCloudVoices(engine: TtsEngine): List<Voice> {
         check(!refreshFails) { "offline" }
         return refreshed

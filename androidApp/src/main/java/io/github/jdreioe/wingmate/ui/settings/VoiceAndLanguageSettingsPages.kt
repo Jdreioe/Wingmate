@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -39,6 +40,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -53,8 +55,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -89,6 +93,7 @@ private fun rememberVoiceSelectionOperations(): VoiceSelectionOperations {
  * Setup passes [engineToSave] so the engine is saved together with the chosen voice.
  */
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 internal fun VoiceSelectionPage(
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -117,14 +122,29 @@ internal fun VoiceSelectionPage(
             }
         }
     }
-    VoiceSelectionContent(state = state, onAction = viewModel::onAction, modifier = modifier)
+    val ready = state as? VoiceSelectionUiState.Ready
+    val refreshLabel = stringResource(R.string.voice_refresh)
+    val refresh = { viewModel.onAction(VoiceSelectionAction.Refresh) }
+    PullToRefreshBox(
+        isRefreshing = ready?.isRefreshing == true,
+        onRefresh = refresh,
+        modifier = modifier.fillMaxSize().semantics {
+            if (ready?.isRefreshing == false) {
+                customActions = listOf(CustomAccessibilityAction(refreshLabel) {
+                    refresh()
+                    true
+                })
+            }
+        },
+    ) {
+        VoiceSelectionContent(state = state, onAction = viewModel::onAction)
+    }
 }
 
 @Composable
 private fun VoiceSelectionContent(
     state: VoiceSelectionUiState,
     onAction: (VoiceSelectionAction) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     val ready = state as? VoiceSelectionUiState.Ready
     val ttsEngine = ready?.engine ?: TtsEngine.SYSTEM
@@ -178,7 +198,7 @@ private fun VoiceSelectionContent(
     val sampleText = stringResource(R.string.test_voice_default_text)
 
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 24.dp, bottom = 32.dp),
     ) {
         item(key = "controls") {

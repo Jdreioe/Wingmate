@@ -180,6 +180,16 @@ class VoiceUseCase(
 
     suspend fun loadElevenLabsCatalog(): List<Voice> = elevenLabs.load()
 
+    suspend fun loadElevenLabsSubscriptionUsage(): ElevenLabsSubscriptionUsage? = elevenLabs.loadSubscriptionUsage()
+
+    suspend fun designElevenLabsVoice(description: String) = elevenLabs.designVoice(description)
+
+    suspend fun saveDesignedElevenLabsVoice(name: String, description: String, previewId: String) =
+        elevenLabs.saveDesignedVoice(name, description, previewId)
+
+    suspend fun cloneElevenLabsVoice(name: String, recordingBase64: String, extension: String) =
+        elevenLabs.cloneVoice(name, recordingBase64, extension)
+
     /** Stores a downloaded ElevenLabs catalog; an empty one keeps the cached voices. */
     suspend fun saveElevenLabsCatalog(list: List<Voice>): List<Voice> {
         saveProviderCatalog(VoiceProvider.ELEVENLABS, list)

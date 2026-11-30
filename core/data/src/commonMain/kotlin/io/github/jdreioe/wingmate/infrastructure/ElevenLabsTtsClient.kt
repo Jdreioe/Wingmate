@@ -5,7 +5,11 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.HttpRedirect
 import io.ktor.client.plugins.pluginOrNull
+import io.ktor.client.plugins.timeout
 import io.ktor.client.request.*
+import io.ktor.client.request.forms.MultiPartFormDataContent
+import io.ktor.client.request.forms.formData
+import kotlin.io.encoding.Base64
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.*
 import kotlinx.serialization.SerialName
@@ -18,6 +22,7 @@ import kotlinx.serialization.json.Json
  * Eleven v4 Turbo understands audio tags such as `[whispers]` or `[laughs]` in the text.
  */
 object ElevenLabsTtsClient {
+    private const val VOICE_CREATION_TIMEOUT_MS = 90_000L
     private const val BASE_URL = "https://api.elevenlabs.io"
     const val MODEL_ID = "eleven_v4_turbo"
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true }
@@ -57,6 +62,105 @@ object ElevenLabsTtsClient {
             check(!page.hasMore || (!token.isNullOrBlank() && seenTokens.add(token))) { "Invalid ElevenLabs catalog pagination" }
         } while (token != null)
         return voices.distinctBy { it.name }
+    }
+
+    suspend fun getSubscriptionUsage(
+        client: HttpClient,
+        config: ElevenLabsSpeechConfig,
+    ): ElevenLabsSubscriptionUsage {
+        val apiKey = key(client, config)
+        val response = client.get("$BASE_URL/v1/user/subscription") {
+            header("xi-api-key", apiKey)
+        }
+        if (!response.status.isSuccess()) throw ElevenLabsRequestException(response.status.value)
+        val subscription = json.decodeFromString<ElevenLabsSubscriptionDto>(response.bodyAsText())
+        check(subscription.creditsUsed >= 0 && subscription.includedCredits >= 0) {
+            "Invalid ElevenLabs subscription usage"
+        }
+        return ElevenLabsSubscriptionUsage(
+            creditsUsed = subscription.creditsUsed,
+            includedCredits = subscription.includedCredits,
+            resetAtEpochSeconds = subscription.resetAtEpochSeconds?.takeIf { it > 0 },
+            refreshPeriod = when (subscription.refreshPeriod) {
+                "monthly_period" -> ElevenLabsCreditRefreshPeriod.MONTHLY
+                "3_month_period" -> ElevenLabsCreditRefreshPeriod.QUARTERLY
+                "6_month_period" -> ElevenLabsCreditRefreshPeriod.SEMIANNUALLY
+                "annual_period" -> ElevenLabsCreditRefreshPeriod.ANNUALLY
+                else -> null
+            },
+        )
+    }
+
+    suspend fun designVoice(
+        client: HttpClient,
+        config: ElevenLabsSpeechConfig,
+        description: String,
+    ): List<ElevenLabsVoicePreview> {
+        val apiKey = key(client, config)
+        val response = client.post("$BASE_URL/v1/text-to-voice/design") {
+            timeout { requestTimeoutMillis = VOICE_CREATION_TIMEOUT_MS }
+            parameter("output_format", "mp3_22050_32")
+            header("xi-api-key", apiKey)
+            contentType(ContentType.Application.Json)
+            setBody(json.encodeToString(ElevenLabsDesignRequest(description)))
+        }
+        if (!response.status.isSuccess()) throw ElevenLabsRequestException(response.status.value)
+        val result = json.decodeFromString<ElevenLabsDesignResponse>(response.bodyAsText())
+        return result.previews.map { ElevenLabsVoicePreview(it.id, it.audioBase64) }
+            .filter { it.id.isNotBlank() && it.audioBase64.isNotBlank() }
+            .distinctBy { it.id }
+            .also { check(it.isNotEmpty()) { "ElevenLabs returned no previews" } }
+    }
+
+    suspend fun saveDesignedVoice(
+        client: HttpClient,
+        config: ElevenLabsSpeechConfig,
+        name: String,
+        description: String,
+        previewId: String,
+    ) {
+        val apiKey = key(client, config)
+        val response = client.post("$BASE_URL/v1/text-to-voice") {
+            timeout { requestTimeoutMillis = VOICE_CREATION_TIMEOUT_MS }
+            header("xi-api-key", apiKey)
+            contentType(ContentType.Application.Json)
+            setBody(json.encodeToString(ElevenLabsSaveDesignRequest(name, description, previewId)))
+        }
+        if (!response.status.isSuccess()) throw ElevenLabsRequestException(response.status.value)
+    }
+
+    suspend fun cloneVoice(
+        client: HttpClient,
+        config: ElevenLabsSpeechConfig,
+        name: String,
+        recordingBase64: String,
+        extension: String,
+    ): ElevenLabsCloneResult {
+        val apiKey = key(client, config)
+        val maxBytes = ElevenLabsVoiceCreationLimits.maxRecordingBytes
+        require(recordingBase64.length <= ((maxBytes + 2) / 3) * 4)
+        val recording = Base64.decode(recordingBase64)
+        require(recording.isNotEmpty() && recording.size <= maxBytes)
+        val contentType = when (extension) {
+            "mp3" -> "audio/mpeg"
+            "wav" -> "audio/wav"
+            "m4a" -> "audio/mp4"
+            else -> throw IllegalArgumentException("Unsupported recording format")
+        }
+        val response = client.post("$BASE_URL/v1/voices/add") {
+            timeout { requestTimeoutMillis = VOICE_CREATION_TIMEOUT_MS }
+            header("xi-api-key", apiKey)
+            setBody(MultiPartFormDataContent(formData {
+                append("name", name)
+                append("files", recording, Headers.build {
+                    append(HttpHeaders.ContentType, contentType)
+                    append(HttpHeaders.ContentDisposition, "filename=recording.$extension")
+                })
+            }))
+        }
+        if (!response.status.isSuccess()) throw ElevenLabsRequestException(response.status.value)
+        val result = json.decodeFromString<ElevenLabsCloneResponse>(response.bodyAsText())
+        return ElevenLabsCloneResult(result.requiresVerification)
     }
 
     suspend fun synthesizeSegments(
@@ -126,6 +230,14 @@ class ElevenLabsRequestException(val statusCode: Int) : IllegalStateException(
 }
 
 @Serializable
+private data class ElevenLabsSubscriptionDto(
+    @SerialName("character_count") val creditsUsed: Long,
+    @SerialName("character_limit") val includedCredits: Long,
+    @SerialName("next_character_count_reset_unix") val resetAtEpochSeconds: Long? = null,
+    @SerialName("character_refresh_period") val refreshPeriod: String? = null,
+)
+
+@Serializable
 private data class ElevenLabsVoicesResponse(
     val voices: List<ElevenLabsVoiceDto> = emptyList(),
     @SerialName("has_more") val hasMore: Boolean = false,
@@ -146,3 +258,30 @@ private data class ElevenLabsSynthesisRequest(
 )
 @Serializable
 private data class ElevenLabsVoiceSettings(val speed: Double)
+
+@Serializable
+private data class ElevenLabsDesignRequest(
+    @SerialName("voice_description") val description: String,
+    @SerialName("auto_generate_text") val autoGenerateText: Boolean = true,
+)
+
+@Serializable
+private data class ElevenLabsDesignResponse(val previews: List<ElevenLabsPreviewDto>)
+
+@Serializable
+private data class ElevenLabsPreviewDto(
+    @SerialName("generated_voice_id") val id: String,
+    @SerialName("audio_base_64") val audioBase64: String,
+)
+
+@Serializable
+private data class ElevenLabsSaveDesignRequest(
+    @SerialName("voice_name") val name: String,
+    @SerialName("voice_description") val description: String,
+    @SerialName("generated_voice_id") val previewId: String,
+)
+
+@Serializable
+private data class ElevenLabsCloneResponse(
+    @SerialName("requires_verification") val requiresVerification: Boolean,
+)

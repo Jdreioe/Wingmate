@@ -85,7 +85,8 @@ fun androidModule(
     single { AndroidAudioPreviewRouter(context) }
     single<SpeechAudioRouter> { get<AndroidAudioPreviewRouter>() }
     single<SpeechService> { AndroidSpeechService(get(), get(), get()) }
-    singleOf(::AndroidPhraseRecordingService) { bind<PhraseRecordingService>() }
+    single { AndroidPhraseRecordingService(context) }
+    single<PhraseRecordingService> { get<AndroidPhraseRecordingService>() }
     singleOf(::AndroidSystemVoiceProvider) { bind<SystemVoiceProvider>() }
     singleOf(::AndroidSqlConfigRepository) { bind<ConfigRepository>() }
     singleOf(::AndroidPreferencesCommunicationSessionDataSource) { bind<CommunicationSessionDataSource>() }

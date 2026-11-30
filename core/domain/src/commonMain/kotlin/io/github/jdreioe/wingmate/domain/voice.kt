@@ -248,3 +248,101 @@ data class ElevenLabsSpeechConfig(val apiKey: String = "") {
 
 @Serializable
 data class ElevenLabsSpeechConfigStatus(val credentialConfigured: Boolean = false)
+
+data class ElevenLabsSubscriptionUsage(
+    val creditsUsed: Long,
+    val includedCredits: Long,
+    val resetAtEpochSeconds: Long?,
+    val refreshPeriod: ElevenLabsCreditRefreshPeriod? = null,
+) {
+    val creditsRemaining: Long
+        get() = (includedCredits - creditsUsed).coerceAtLeast(0)
+
+    val estimatedSpeechMinutesRemaining: Double
+        get() = creditsRemaining / ELEVENLABS_CREDITS_PER_SPEECH_MINUTE
+
+    fun pace(nowEpochSeconds: Long, periodStartEpochSeconds: Long): ElevenLabsUsagePace? {
+        val reset = resetAtEpochSeconds ?: return null
+        if (includedCredits <= 0L || nowEpochSeconds !in periodStartEpochSeconds until reset) return null
+
+        val expectedRemaining = (reset - nowEpochSeconds).toDouble() / (reset - periodStartEpochSeconds)
+        val actualUsed = creditsUsed.toDouble() / includedCredits
+        return ElevenLabsUsagePace(
+            expectedRemainingFraction = expectedRemaining,
+            isAhead = actualUsed > 1 - expectedRemaining + ELEVENLABS_PACE_TOLERANCE,
+        )
+    }
+}
+
+enum class ElevenLabsCreditRefreshPeriod(val months: Int) {
+    MONTHLY(1), QUARTERLY(3), SEMIANNUALLY(6), ANNUALLY(12),
+}
+
+data class ElevenLabsUsagePace(val expectedRemainingFraction: Double, val isAhead: Boolean)
+
+private const val ELEVENLABS_PACE_TOLERANCE = 0.05
+
+// 130 words/minute, six characters per word including spaces, and 0.5 credits per Turbo API character.
+private const val ELEVENLABS_CREDITS_PER_SPEECH_MINUTE = 130 * 6 * 0.5
+
+data class ElevenLabsVoicePreview(val id: String, val audioBase64: String)
+
+data class ElevenLabsCloneResult(val requiresVerification: Boolean)
+
+data class ElevenLabsVoiceTraitMatch(val start: Int, val endExclusive: Int)
+
+object ElevenLabsVoiceDesignPrompt {
+    /** Returns null when the trait is already present or the resulting prompt is too long. */
+    fun addTrait(description: String, trait: String, prepend: Boolean): String? {
+        val text = description.trim()
+        val phrase = trait.trim()
+        if (phrase.isEmpty() || text.contains(phrase, ignoreCase = true)) return null
+
+        val result = when {
+            text.isEmpty() -> phrase
+            prepend -> "$phrase $text"
+            text.last() in ".!?。！？…" -> "$text $phrase"
+            else -> "$text. $phrase"
+        }
+        return result.takeIf { it.length <= ElevenLabsVoiceCreationLimits.maxDescriptionLength }
+    }
+
+    /** UTF-16 ranges, with exact chip phrases as a fallback when their label is absent. */
+    fun highlightTraits(
+        description: String,
+        labels: List<String>,
+        chipPhrases: List<String>,
+    ): List<ElevenLabsVoiceTraitMatch> {
+        val words = findMatches(description, labels)
+        val phrases = findMatches(description, chipPhrases).filter { phrase ->
+            words.none { word -> word.start < phrase.endExclusive && phrase.start < word.endExclusive }
+        }
+        return (words + phrases).distinct().sortedBy { it.start }
+    }
+
+    private fun findMatches(text: String, traits: List<String>): List<ElevenLabsVoiceTraitMatch> = buildList {
+        for (trait in traits) {
+            if (trait.isBlank()) continue
+            var from = 0
+            while (true) {
+                val start = text.indexOf(trait, startIndex = from, ignoreCase = true)
+                if (start < 0) break
+                val end = start + trait.length
+                val beginsWord = !trait.first().isWordCharacter() ||
+                    text.getOrNull(start - 1)?.isWordCharacter() != true
+                val endsWord = !trait.last().isWordCharacter() ||
+                    text.getOrNull(end)?.isWordCharacter() != true
+                if (beginsWord && endsWord) add(ElevenLabsVoiceTraitMatch(start, end))
+                from = end
+            }
+        }
+    }
+
+    private fun Char.isWordCharacter() = isLetterOrDigit() || this == '_'
+}
+
+object ElevenLabsVoiceCreationLimits {
+    val maxRecordingBytes = 10 * 1024 * 1024
+    val minDescriptionLength = 20
+    val maxDescriptionLength = 1000
+}

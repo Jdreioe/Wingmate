@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import io.github.jdreioe.wingmate.application.BackupRestoreResult
 import io.github.jdreioe.wingmate.application.EditingAccessState
 import io.github.jdreioe.wingmate.application.FeatureUsageEvents
+import io.github.jdreioe.wingmate.domain.ElevenLabsSubscriptionUsage
 import io.github.jdreioe.wingmate.domain.PronunciationEntry
 import io.github.jdreioe.wingmate.domain.Settings
 import io.github.jdreioe.wingmate.domain.StartupMode
@@ -11,6 +12,7 @@ import io.github.jdreioe.wingmate.domain.TtsEngine
 import io.github.jdreioe.wingmate.domain.obf.BoardActivationBehavior
 import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
 import io.github.jdreioe.wingmate.infrastructure.ArasaacDownloadProgress
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -49,6 +51,7 @@ class SettingsViewModelTest {
         val operations = FakeSettingsOperations().apply {
             settings = Settings(ttsEngine = TtsEngine.GOOGLE_CLOUD, gridColumns = 5)
             googleConfigured = true
+            elevenLabsConfigured = true
             boardSets += boardSet("set-1")
         }
         val viewModel = SettingsViewModel(SavedStateHandle(), operations)
@@ -61,7 +64,73 @@ class SettingsViewModelTest {
         assertEquals(TtsEngine.GOOGLE_CLOUD, state.settings.ttsEngine)
         assertEquals(5, state.settings.gridColumns)
         assertTrue(state.googleCredentialConfigured)
+        assertTrue(state.elevenLabsCredentialConfigured)
         assertEquals(listOf("set-1"), state.boardSets.map { it.id })
+    }
+
+    @Test
+    fun `ElevenLabs tools follow saved and removed credentials`() = runTest {
+        val viewModel = SettingsViewModel(SavedStateHandle(), FakeSettingsOperations())
+        viewModel.onAction(SettingsAction.Initialize)
+        assertFalse(viewModel.state.value.elevenLabsCredentialConfigured)
+
+        viewModel.onAction(SettingsAction.ElevenLabsSetupCompleted)
+        assertTrue(viewModel.state.value.elevenLabsCredentialConfigured)
+
+        viewModel.onAction(SettingsAction.ElevenLabsSetupOpened)
+        viewModel.onAction(SettingsAction.ElevenLabsCredentialCleared)
+        viewModel.onAction(SettingsAction.BackClicked)
+        assertEquals(SettingsRoute.Category(SettingsTab.Speech), viewModel.state.value.route)
+        assertFalse(viewModel.state.value.elevenLabsCredentialConfigured)
+    }
+
+    @Test
+    fun `settings prefetches ElevenLabs usage and keeps it visible while refreshing`() = runTest {
+        val first = ElevenLabsSubscriptionUsage(creditsUsed = 4, includedCredits = 10, resetAtEpochSeconds = null)
+        val operations = FakeSettingsOperations().apply {
+            settings = Settings(ttsEngine = TtsEngine.ELEVENLABS)
+            elevenLabsConfigured = true
+            loadElevenLabsUsage = { first }
+        }
+        val viewModel = SettingsViewModel(SavedStateHandle(), operations)
+        viewModel.onAction(SettingsAction.Initialize)
+        assertEquals(SettingsRoute.Home, viewModel.state.value.route)
+        assertEquals(ElevenLabsUsageState.Loaded(first), viewModel.state.value.elevenLabsUsage)
+
+        val response = CompletableDeferred<ElevenLabsSubscriptionUsage?>()
+        operations.loadElevenLabsUsage = { response.await() }
+        viewModel.onAction(SettingsAction.ElevenLabsUsageRefreshRequested)
+        assertEquals(ElevenLabsUsageState.Loaded(first), viewModel.state.value.elevenLabsUsage)
+
+        val updated = first.copy(creditsUsed = 5)
+        response.complete(updated)
+        assertEquals(ElevenLabsUsageState.Loaded(updated), viewModel.state.value.elevenLabsUsage)
+
+        viewModel.onAction(SettingsAction.ElevenLabsCredentialCleared)
+        assertEquals(ElevenLabsUsageState.Loading, viewModel.state.value.elevenLabsUsage)
+    }
+
+    @Test
+    fun `ElevenLabs usage only loads while ElevenLabs is selected`() = runTest {
+        var requests = 0
+        val operations = FakeSettingsOperations().apply {
+            settings = Settings(ttsEngine = TtsEngine.SYSTEM)
+            elevenLabsConfigured = true
+            loadElevenLabsUsage = {
+                requests++
+                null
+            }
+        }
+        val viewModel = SettingsViewModel(SavedStateHandle(), operations)
+        viewModel.onAction(SettingsAction.Initialize)
+        assertEquals(0, requests)
+
+        viewModel.onAction(SettingsAction.TtsEngineSelected(TtsEngine.ELEVENLABS))
+        assertEquals(1, requests)
+
+        viewModel.onAction(SettingsAction.TtsEngineSelected(TtsEngine.GOOGLE_CLOUD))
+        viewModel.onAction(SettingsAction.ElevenLabsUsageRefreshRequested)
+        assertEquals(1, requests)
     }
 
     @Test
@@ -311,6 +380,8 @@ class SettingsViewModelTest {
         var loadError: Exception? = null
         var failNextUpdate = false
         var googleConfigured = false
+        var elevenLabsConfigured = false
+        var loadElevenLabsUsage: suspend () -> ElevenLabsSubscriptionUsage? = { null }
         val boardSets = mutableListOf<ObfBoardSet>()
         var sentenceCachingResult: ObfBoardSet? = null
         var downloadResult = ArasaacDownloadProgress(completed = 0, total = 0)
@@ -330,6 +401,10 @@ class SettingsViewModelTest {
         }
 
         override suspend fun googleCredentialConfigured(): Boolean = googleConfigured
+
+        override suspend fun elevenLabsCredentialConfigured(): Boolean = elevenLabsConfigured
+
+        override suspend fun elevenLabsUsage(): ElevenLabsSubscriptionUsage? = loadElevenLabsUsage()
 
         override suspend fun clearGoogleCredentials() {
             googleConfigured = false

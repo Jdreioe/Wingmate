@@ -9,6 +9,8 @@ struct SpeechSettingsView: View {
     @State private var showAzureSetup = false
     @State private var showGoogleSetup = false
     @State private var showElevenLabsSetup = false
+    @State private var showElevenLabsUsage = false
+    @State private var voiceCreation: ElevenLabsVoiceCreation?
 
     private var languages: [String] {
         speech.availableLanguages.isEmpty ? [speech.primaryLanguage] : speech.availableLanguages
@@ -35,7 +37,11 @@ struct SpeechSettingsView: View {
             Section("settings.tts.title") {
                 Picker("settings.speech.engine", selection: Binding(
                     get: { speech.ttsEngine },
-                    set: { speech.setTtsEngine($0) }
+                    set: { engine in
+                        let changed = speech.ttsEngine != engine
+                        speech.setTtsEngine(engine)
+                        if changed { speech.refreshElevenLabsUsage() }
+                    }
                 )) {
                     Text("settings.speech.engine.system").tag("SYSTEM")
                     Text("settings.speech.engine.azure").tag("AZURE_USER_RESOURCE")
@@ -65,6 +71,10 @@ struct SpeechSettingsView: View {
                         )
                     }
                 }
+            }
+
+            if speech.ttsEngine == "ELEVENLABS" && speech.elevenLabsConfigured {
+                elevenLabsSection
             }
 
             Section("toolbar.voice") {
@@ -117,9 +127,50 @@ struct SpeechSettingsView: View {
         .sheet(isPresented: $showElevenLabsSetup) {
             ElevenLabsSetupView(speech: speech, onClose: { showElevenLabsSetup = false })
         }
+        .sheet(isPresented: $showElevenLabsUsage) {
+            ElevenLabsUsageSheet(speech: speech)
+        }
+        .sheet(item: $voiceCreation, onDismiss: { speech.refreshElevenLabsUsage() }) { mode in
+            ElevenLabsVoiceCreationView(mode: mode)
+        }
         .sheet(isPresented: $showGoogleSetup) {
             GoogleTtsSetupView(speech: speech, onClose: { showGoogleSetup = false })
         }
+    }
+
+    private var elevenLabsSection: some View {
+        Section("ElevenLabs") {
+            Button("elevenlabs.usage.title") {
+                showElevenLabsUsage = true
+                if case .loaded = speech.elevenLabsUsage { return }
+                speech.refreshElevenLabsUsage()
+            }
+            Button("elevenlabs.creation.design") { voiceCreation = .design }
+            Button("elevenlabs.creation.clone") { voiceCreation = .clone }
+        }
+    }
+}
+
+private struct ElevenLabsUsageSheet: View {
+    @ObservedObject var speech: SpeechSettingsModel
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                ElevenLabsUsageRow(state: speech.elevenLabsUsage) {
+                    speech.refreshElevenLabsUsage()
+                }
+            }
+            .navigationTitle("elevenlabs.usage.title")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("common.done") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 
@@ -305,7 +356,6 @@ struct ElevenLabsSetupView: View {
                     Text("elevenlabs.description")
                     Text("elevenlabs.help")
                     Link("elevenlabs.key", destination: URL(string: "https://elevenlabs.io/app/settings/api-keys")!)
-                    if speech.elevenLabsConfigured { Text("elevenlabs.configured") }
                     SecureField("elevenlabs.key", text: $apiKey)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -345,5 +395,109 @@ struct ElevenLabsSetupView: View {
             .interactiveDismissDisabled(busy)
             .task { await speech.refreshElevenLabsConfiguration() }
         }
+    }
+}
+
+private struct ElevenLabsUsageRow: View {
+    let state: ElevenLabsUsageState
+    let onRetry: () -> Void
+
+    var body: some View {
+        Group {
+            switch state {
+            case .loading:
+                ProgressView()
+            case .unavailable:
+                HStack {
+                    Text("elevenlabs.usage.unavailable")
+                    Spacer()
+                    Button("common.retry", action: onRetry)
+                }
+            case .loaded(let usage):
+                let fraction = usage.includedCredits > 0
+                    ? Double(usage.creditsRemaining) / Double(usage.includedCredits) : nil
+                let pace = usagePace(usage)
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(String.localizedStringWithFormat(
+                            NSLocalizedString("elevenlabs.usage.credits_left", comment: ""),
+                            usage.creditsRemaining.formatted(),
+                            usage.includedCredits.formatted()
+                        ))
+                        Spacer()
+                        if let fraction {
+                            VStack(alignment: .trailing, spacing: 2) {
+                                Text(fraction.formatted(.percent.precision(.fractionLength(0))))
+                                if let pace {
+                                    let label: LocalizedStringKey = pace.isAhead
+                                        ? "elevenlabs.usage.ahead_of_pace" : "elevenlabs.usage.on_pace"
+                                    Text(label)
+                                        .font(.footnote)
+                                        .foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                    }
+                    if let fraction {
+                        usageBar(remainingFraction: fraction, pace: pace)
+                    }
+                    estimatedSpeechTime(minutes: usage.estimatedSpeechMinutesRemaining)
+                    if let reset = usage.resetAtEpochSeconds {
+                        let date = Date(timeIntervalSince1970: Double(reset.int64Value))
+                        Text(String.localizedStringWithFormat(
+                            NSLocalizedString("elevenlabs.usage.resets", comment: ""),
+                            date.formatted(date: .abbreviated, time: .omitted)
+                        ))
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+    }
+
+    private func usagePace(_ usage: ElevenLabsSubscriptionUsage) -> ElevenLabsUsagePace? {
+        guard let reset = usage.resetAtEpochSeconds, let period = usage.refreshPeriod else { return nil }
+        let resetDate = Date(timeIntervalSince1970: Double(reset.int64Value))
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        guard let start = calendar.date(byAdding: .month, value: -Int(period.months), to: resetDate),
+              let startSeconds = Int64(exactly: start.timeIntervalSince1970.rounded(.towardZero)) else { return nil }
+        return usage.pace(
+            nowEpochSeconds: Int64(Date().timeIntervalSince1970),
+            periodStartEpochSeconds: startSeconds
+        )
+    }
+
+    private func usageBar(remainingFraction: Double, pace: ElevenLabsUsagePace?) -> some View {
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.primary.opacity(0.12))
+                    .frame(height: 8)
+                Capsule().fill(Color.accentColor)
+                    .frame(width: width * CGFloat(remainingFraction), height: 8)
+                if let pace {
+                    Capsule().fill(Color.primary)
+                        .frame(width: 2, height: 12)
+                        .padding(.leading, max(0, width - 2) * CGFloat(pace.expectedRemainingFraction))
+                }
+            }
+            .frame(height: geometry.size.height)
+        }
+        .frame(height: 12)
+        .accessibilityHidden(true)
+    }
+
+    private func estimatedSpeechTime(minutes: Double) -> some View {
+        let showHours = minutes >= 60
+        let duration = showHours
+            ? (minutes / 60).formatted(.number.precision(.fractionLength(0...1)))
+            : minutes.formatted(.number.precision(.fractionLength(0)))
+        let key = showHours ? "elevenlabs.usage.speech_hours_left" : "elevenlabs.usage.speech_minutes_left"
+        return Text(String.localizedStringWithFormat(NSLocalizedString(key, comment: ""), duration))
+            .font(.footnote)
+            .foregroundStyle(.secondary)
     }
 }

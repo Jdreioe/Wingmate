@@ -7,10 +7,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -23,7 +23,11 @@ import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 
 @Composable
-fun ElevenLabsSetupScreen(onDone: () -> Unit, onBack: () -> Unit) {
+fun ElevenLabsSetupScreen(
+    onDone: () -> Unit,
+    onBack: () -> Unit,
+    onCredentialCleared: () -> Unit = {},
+) {
     val facade = koinInject<SpeechFacade>()
     val scope = rememberCoroutineScope()
     val uri = LocalUriHandler.current
@@ -50,14 +54,18 @@ fun ElevenLabsSetupScreen(onDone: () -> Unit, onBack: () -> Unit) {
             onClick = { uri.openUri("https://elevenlabs.io/app/settings/api-keys") },
             opensBrowser = true,
         )
-        if (configured) Text(stringResource(R.string.elevenlabs_configured))
         OutlinedTextField(value = key, onValueChange = { key = it; failed = false }, enabled = !busy,
             label = { Text(stringResource(R.string.elevenlabs_key)) }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password), visualTransformation = PasswordVisualTransformation(), singleLine = true, modifier = Modifier.fillMaxWidth())
         if (failed) Text(stringResource(R.string.elevenlabs_error), color = MaterialTheme.colorScheme.error)
         if (configured) SetupActionButton(label = stringResource(R.string.elevenlabs_clear), enabled = !busy, onClick = {
             scope.launch {
                 busy = true; failed = false
-                try { facade.clearElevenLabsSpeechConfig(); configured = false; key = "" }
+                try {
+                    facade.clearElevenLabsSpeechConfig()
+                    configured = false
+                    key = ""
+                    onCredentialCleared()
+                }
                 catch (e: CancellationException) { throw e }
                 catch (_: Exception) { failed = true }
                 finally { busy = false }

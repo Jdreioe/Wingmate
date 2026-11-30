@@ -3,6 +3,7 @@ package io.github.jdreioe.wingmate.infrastructure
 import io.github.jdreioe.wingmate.domain.*
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.*
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.http.*
 import kotlinx.coroutines.runBlocking
 import kotlin.test.*
@@ -36,6 +37,115 @@ class ElevenLabsTtsClientTest {
             assertContains(voices.first().supportedLanguages.orEmpty(), "da-DK")
             assertEquals(voices, voices.forTtsEngine(TtsEngine.ELEVENLABS))
             assertTrue(voices.forTtsEngine(TtsEngine.GOOGLE_CLOUD).isEmpty())
+        }
+    }
+
+    @Test
+    fun subscriptionUsageReadsThePlanCountsAndOptionalReset() = runBlocking {
+        val responses = listOf(
+            """{"character_count":12000,"character_limit":10000,"next_character_count_reset_unix":1798761600,"character_refresh_period":"3_month_period","tier":"starter"}""",
+            """{"character_count":4000,"character_limit":10000,"next_character_count_reset_unix":null}""",
+        ).iterator()
+        val client = HttpClient(MockEngine { request ->
+            assertEquals(HttpMethod.Get, request.method)
+            assertEquals("https://api.elevenlabs.io/v1/user/subscription", request.url.toString())
+            assertEquals("private-key", request.headers["xi-api-key"])
+            respond(responses.next(), headers = headersOf(HttpHeaders.ContentType, "application/json"))
+        }) { followRedirects = false }
+        client.use {
+            val overage = ElevenLabsTtsClient.getSubscriptionUsage(it, config)
+            assertEquals(
+                ElevenLabsSubscriptionUsage(12000, 10000, 1798761600, ElevenLabsCreditRefreshPeriod.QUARTERLY),
+                overage,
+            )
+            assertEquals(0L, overage.creditsRemaining)
+            assertEquals(0.0, overage.estimatedSpeechMinutesRemaining)
+
+            val usage = ElevenLabsTtsClient.getSubscriptionUsage(it, config)
+            assertEquals(ElevenLabsSubscriptionUsage(4000, 10000, null), usage)
+            assertEquals(6000L, usage.creditsRemaining)
+            assertEquals(15.38, usage.estimatedSpeechMinutesRemaining, absoluteTolerance = 0.01)
+        }
+    }
+
+    @Test
+    fun usagePaceComparesCreditsWithElapsedTimeAndIgnoresSmallDifferences() {
+        val quota = ElevenLabsSubscriptionUsage(60, 100, resetAtEpochSeconds = 200)
+        assertEquals(ElevenLabsUsagePace(0.5, true), quota.pace(nowEpochSeconds = 150, periodStartEpochSeconds = 100))
+        assertEquals(ElevenLabsUsagePace(0.5, false), quota.copy(creditsUsed = 53).pace(150, 100))
+        assertNull(quota.pace(nowEpochSeconds = 200, periodStartEpochSeconds = 100))
+        assertNull(quota.copy(includedCredits = 0).pace(150, 100))
+    }
+
+    @Test
+    fun refusedSubscriptionRequestKeepsTheProviderBodyPrivate() = runBlocking {
+        val client = HttpClient(MockEngine {
+            respond("private-key", HttpStatusCode.Forbidden)
+        }) { followRedirects = false }
+        client.use {
+            val failure = assertFailsWith<ElevenLabsRequestException> {
+                ElevenLabsTtsClient.getSubscriptionUsage(it, config)
+            }
+            assertEquals(403, failure.statusCode)
+            assertFalse(failure.message.orEmpty().contains("private-key"))
+        }
+    }
+
+    @Test
+    fun designGeneratesPlayablePreviewsAndSavesTheChosenId() = runBlocking {
+        val description = "A warm Danish voice with a steady pace."
+        var saveCalls = 0
+        val client = HttpClient(MockEngine { request ->
+            assertEquals(HttpMethod.Post, request.method)
+            assertEquals("api.elevenlabs.io", request.url.host)
+            assertEquals("private-key", request.headers["xi-api-key"])
+            val body = request.body.toByteArray().decodeToString()
+            assertContains(body, description)
+            when (request.url.encodedPath) {
+                "/v1/text-to-voice/design" -> {
+                    assertContains(body, "\"auto_generate_text\":true")
+                    respond("""{"previews":[{"generated_voice_id":"a","audio_base_64":"AQID"},{"generated_voice_id":"b","audio_base_64":"BAUG"}]}""")
+                }
+                "/v1/text-to-voice" -> {
+                    saveCalls++
+                    assertContains(body, "\"generated_voice_id\":\"b\"")
+                    assertContains(body, "\"voice_name\":\"My voice\"")
+                    respond("""{"voice_id":"new"}""")
+                }
+                else -> error("Unexpected endpoint")
+            }
+        }) {
+            followRedirects = false
+            install(HttpTimeout)
+        }
+        client.use {
+            val previews = ElevenLabsTtsClient.designVoice(it, config, description)
+            assertEquals(listOf(ElevenLabsVoicePreview("a", "AQID"), ElevenLabsVoicePreview("b", "BAUG")), previews)
+            assertEquals(0, saveCalls)
+            ElevenLabsTtsClient.saveDesignedVoice(it, config, "My voice", description, previews.last().id)
+            assertEquals(1, saveCalls)
+        }
+    }
+
+    @Test
+    fun cloneUploadsTheRecordingAndPreservesTheVerificationRequirement() = runBlocking {
+        val client = HttpClient(MockEngine { request ->
+            assertEquals(HttpMethod.Post, request.method)
+            assertEquals("https://api.elevenlabs.io/v1/voices/add", request.url.toString())
+            assertEquals("private-key", request.headers["xi-api-key"])
+            val body = request.body.toByteArray().decodeToString()
+            assertContains(body, """name="files"""")
+            assertContains(body, "filename=recording.mp3")
+            assertContains(body, "audio/mpeg")
+            assertContains(body, "abc")
+            assertContains(body, "My voice")
+            respond("""{"voice_id":"clone","requires_verification":true}""")
+        }) {
+            followRedirects = false
+            install(HttpTimeout)
+        }
+        client.use {
+            assertTrue(ElevenLabsTtsClient.cloneVoice(it, config, "My voice", "YWJj", "mp3").requiresVerification)
         }
     }
 

@@ -166,6 +166,11 @@ struct SettingsView: View {
             await model.refreshSettings()
             await model.screens.loadBoardSets()
         }
+        .task {
+            await model.speech.refreshElevenLabsConfiguration()
+            guard !Task.isCancelled else { return }
+            model.speech.refreshElevenLabsUsage()
+        }
     }
 
     @ViewBuilder
