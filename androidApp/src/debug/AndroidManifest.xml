@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug-only tools. Not merged into release builds. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <!-- Lets the Shizuku app hand its binder to the call audio probe (#436). -->
+        <provider
+            android:name="rikka.shizuku.ShizukuProvider"
+            android:authorities="${applicationId}.shizuku"
+            android:enabled="true"
+            android:exported="true"
+            android:multiprocess="false"
+            android:permission="android.permission.INTERACT_ACROSS_USERS_FULL" />
+        <!-- Separate launcher entry so it can be opened from the recents/home screen mid-call (#436). -->
+        <activity
+            android:name="io.github.jdreioe.wingmate.debug.CallAudioProbeActivity"
+            tools:targetApi="31"
+            android:exported="true"
+            android:label="Call audio probe"
+            android:taskAffinity="io.github.jdreioe.wingmate.debug.callaudioprobe">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>
