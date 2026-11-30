@@ -62,13 +62,8 @@ internal fun PhoneCallSettingsGroup() {
             modifier = Modifier.padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text(
-                stringResource(R.string.phone_call_intro),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
             val step = state.toStep()
-            Text(stringResource(step.message), style = MaterialTheme.typography.bodyLarge)
+            step.message?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyLarge) }
             if (state is CallBridgeState.Connected) CallIntroductionNameField()
             step.action?.let { action ->
                 Button(
@@ -111,14 +106,10 @@ private fun CallIntroductionNameField() {
         modifier = Modifier.fillMaxWidth(),
     )
     Text(
-        stringResource(R.string.phone_call_name_help),
-        style = MaterialTheme.typography.bodyMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
-    Text(
         "“${CallIntroduction.text(settings.primaryLanguage, name)}”",
-        style = MaterialTheme.typography.bodyLarge,
+        style = MaterialTheme.typography.bodyMedium,
         fontStyle = FontStyle.Italic,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
 
@@ -129,16 +120,16 @@ private enum class StepAction(val label: Int) {
     AllowShizuku(R.string.phone_call_action_allow),
 }
 
-private class Step(val message: Int, val action: StepAction? = null)
+private class Step(val message: Int?, val action: StepAction? = null)
 
 private fun CallBridgeState.toStep(): Step = when (this) {
     CallBridgeState.UnsupportedAndroid -> Step(R.string.phone_call_unsupported_android)
-    CallBridgeState.NotInstalled -> Step(R.string.phone_call_not_installed, StepAction.DownloadExtension)
+    CallBridgeState.NotInstalled -> Step(null, StepAction.DownloadExtension)
     CallBridgeState.Connecting -> Step(R.string.phone_call_connecting)
     is CallBridgeState.Connected -> when (status) {
-        CallExtensionStatus.SHIZUKU_NOT_INSTALLED -> Step(R.string.phone_call_shizuku_missing, StepAction.InstallShizuku)
+        CallExtensionStatus.SHIZUKU_NOT_INSTALLED -> Step(null, StepAction.InstallShizuku)
         CallExtensionStatus.SHIZUKU_NOT_RUNNING -> Step(R.string.phone_call_shizuku_not_running, StepAction.OpenShizuku)
-        CallExtensionStatus.SHIZUKU_PERMISSION_REQUIRED -> Step(R.string.phone_call_shizuku_permission, StepAction.AllowShizuku)
+        CallExtensionStatus.SHIZUKU_PERMISSION_REQUIRED -> Step(null, StepAction.AllowShizuku)
         CallExtensionStatus.NOT_IN_CALL -> Step(R.string.phone_call_ready)
         CallExtensionStatus.READY -> Step(R.string.phone_call_in_call)
         CallExtensionStatus.UNKNOWN -> Step(R.string.phone_call_update_wingmate)
