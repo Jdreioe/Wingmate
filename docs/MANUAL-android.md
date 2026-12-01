@@ -1,6 +1,6 @@
 # Wingmate til Android – manual til nye brugere
 
-Manualen passer til Wingmate **1.10.0** på Android (november 2026). Bruger du iPhone eller iPad, så læs [manualen til iPhone og iPad](MANUAL-ios.md).
+Manualen passer til Wingmate **1.11.0** på Android (november 2026). Bruger du iPhone eller iPad, så læs [manualen til iPhone og iPad](MANUAL-ios.md).
 
 ## Sådan bruger du manualen
 
@@ -20,13 +20,16 @@ Manualen er til dig, der bruger Wingmate, og til familie, hjælpere, lærere og 
 - [Skærme](#skærme)
   - [Opret eller importér en skærm](#opret-eller-importér-en-skærm)
   - [Kommunikér med en skærm](#kommunikér-med-en-skærm)
+  - [Find ord](#find-ord)
   - [Rediger sider og knapper](#rediger-sider-og-knapper)
+  - [Skjul knapper](#skjul-knapper)
   - [Symboler, billeder, farver og størrelse](#symboler-billeder-farver-og-størrelse)
   - [Sider og navigation](#sider-og-navigation)
   - [Skærm- og sideindstillinger](#skærm--og-sideindstillinger)
   - [Del skærme](#del-skærme)
 - [Låsning af redigering](#låsning-af-redigering)
 - [Stemmer](#stemmer)
+- [Tal i telefonopkald](#tal-i-telefonopkald)
 - [Import og eksport](#import-og-eksport)
 - [Sikkerhedskopi](#sikkerhedskopi)
 - [Indstillinger](#indstillinger)
@@ -176,20 +179,38 @@ Enhedens egen stemme og Google viser ikke de særlige knapper. De kan ikke bruge
 
 ## Skærme
 
-En **skærm** er et sæt sider med et navn. Der er knapper på siderne, og én side er startsiden. Oversigten hedder **Skærme**.
+En **skærm** er et sæt sider med et navn. Der er knapper på siderne, og én side er startsiden. Oversigten hedder **Skærme**. En skærm med mange symboler åbner hurtigt.
 
 ### Opret eller importér en skærm
 
 Sådan laver du en ny skærm:
 
-1. Tryk **Ny skærm** i oversigten **Skærme**.
+1. Tryk **Ny skærm** i oversigten **Skærme**. Er listen tom, kan du også trykke **Opret skærm** midt på siden.
 2. Skriv et **Skærmnavn**.
-3. Vælg en skabelon: **Tom**, **Lommeregner** eller **Tastatur** (layout **QWERTY** eller **Alfabetisk**).
+3. Vælg en skabelon: **Tom**, **Lommeregner**, **Tastatur** (layout **QWERTY** eller **Alfabetisk**) eller **Startordforråd**. **Startordforråd** er beskrevet lige under.
 4. Til en tom skærm vælger du, hvor mange **Rækker** og **Kolonner** der skal være.
 5. Tryk **Opret**. Startsiden på en ny, tom skærm hedder **Hjem**.
 
-<!-- SCREENSHOT: New screen dialog on Android, showing template choices Tom, Lommeregner and Tastatur, plus name and grid size fields for a blank screen. -->
-<img src="images/ny-skaerm-skabelon.png" alt="Dialog til ny skærm med skabeloner" width="300">
+<!-- SCREENSHOT: New screen dialog on Android, showing template choices Tom, Lommeregner, Tastatur and Startordforråd. -->
+<img src="images/ny-skaerm-skabelon.png" alt="Dialog til ny skærm med skabeloner, herunder Startordforråd" width="300">
+
+Du kan også starte med et færdigt ordforråd:
+
+1. Tryk **Ny skærm**.
+2. Vælg skabelonen **Startordforråd**. Skærmen hedder **Kerneord 4×4**, **Kerneord 6×6** eller **Kerneord 8×8**, alt efter størrelsen.
+3. Vælg **Størrelse**. Fra start er **6×6** valgt.
+   - **4×4** har cirka 450 ord og store knapper. Filen er cirka 5 MB.
+   - **6×6** og **8×8** har cirka 2.700 ord. Filerne er cirka 30 MB. **8×8** lægger de samme ord på færre sider.
+4. Vælg **Sprog**. Sprogene står på deres eget sprog: **Dansk**, **English** og **Deutsch**. Er telefonen sat til dansk, er **Dansk** valgt fra start.
+5. Wingmate viser forsiden, før der bliver hentet noget. Under billedet står der, hvor mange sider og ord der er. Fra start, med **6×6** på dansk, står der «Viser forsiden. 135 sider, ca. 2743 ord.» For **4×4** på dansk står der «Viser forsiden. 39 sider, ca. 450 ord.»
+6. Tryk **Hent**. Der står **Henter startordforrådet og dets symboler. Det kan tage et par minutter.** Symbolerne gemmes på enheden. Bagefter virker skærmen uden internet, og du kan rette den, som du retter enhver anden skærm.
+
+<!-- SCREENSHOT: New screen dialog with Startordforråd selected, size and language chips, and a preview of the home page. -->
+<img src="images/ny-skaerm-startordforraad.png" alt="Startordforråd med størrelse, sprog og forhåndsvisning af forsiden" width="300">
+
+Virker forhåndsvisningen ikke, står der **Forhåndsvisningen kræver internet.** Tryk **Prøv igen**. Kan skærmen ikke hentes, står der **Startordforrådet kunne ikke hentes. Tjek internetforbindelsen, og prøv igen.** Der bliver ikke gemt en halv skærm.
+
+Når det er gået godt, står der **Startordforrådet er installeret**. Mangler nogle symboler, står der, at de hentes, når der er internet.
 
 Har du en tavlefil fra en anden ASK-app, kan du hente den ind. Tryk på pilene ↑↓ øverst til højre i oversigten (**Importer skærm**), og vælg filen. Filen ender på `.obf` (én side) eller `.obz` (flere sider og billeder). Filer med adgangskode kan ikke hentes ind. Gem dem først uden adgangskode.
 
@@ -216,7 +237,7 @@ Tryk på en skærms navn eller på forhåndsvisningen for at åbne den. Kortet v
 
 Åbn en skærm, og tryk på knapperne. En knap kan læse op, lægge tekst i beskedlinjen eller åbne en anden side. Det afhænger af, hvordan knappen er sat op.
 
-Skærmen fylder siden. Øverst til venstre er **Menu**. Her finder du **Rediger skærm**, **Vis skjulte knapper midlertidigt**, **Eksportér**, **Udskriv (PDF)**, **Tilbage til skærme**, **Skift til Skriv** og **App-indstillinger**.
+Skærmen fylder siden. Øverst til venstre er **Menu**. Her finder du **Find ord**, **Rediger skærm**, **Vis skjulte knapper midlertidigt**, **Eksportér**, **Udskriv (PDF)**, **Tilbage til skærme**, **Skift til Skriv** og **App-indstillinger**.
 
 Har skærmen flere sider, står **Forrige side** og **Startside** øverst til højre. På en bred skærm står navnet ved siden af ikonet.
 
@@ -229,12 +250,37 @@ Ved siden af beskeden er der knapper, du selv kan vælge. Fra start er det ofte 
 - ⌫ (**Slet sidste**) fjerner den sidste del af beskeden. På en staveside fjerner den det sidste tegn. TalkBack siger **Slet sidste ord**.
 - Skraldespanden (**Slet alt**) sletter hele beskeden. TalkBack siger **Ryd sætningen**.
 
-Er **Stryg mellem sider** tændt under **Tilgængelighed**, kan du også stryge: mod venstre for at gå til næste side, og mod højre for at gå til forrige side. Fra den sidste side kommer du ikke til den første ved at stryge, og omvendt. Strygning virker ikke, mens **Vælg ved berøring** er tændt.
+Er **Stryg mellem sider** tændt under **Tilgængelighed**, kan du også stryge: mod venstre for at gå til næste side, og mod højre for at gå til forrige side. Fra den sidste side kommer du ikke til den første ved at stryge, og omvendt. Strygning virker ikke, mens **Vælg ved berøring** eller **Berøringsslip** er tændt.
 
 Vil du se de skjulte knapper et øjeblik, så tryk **Menu**, og vælg **Vis skjulte knapper midlertidigt**.
 
 <!-- SCREENSHOT: An open Screen filling the page: Menu at the top, a grid of buttons, and a message bar with a symbol chip you can tap to say that word again, plus Afspil beside it. -->
 <img src="images/skaerm-kommunikation.png" alt="En skærm i brug med symboler i beskedlinjen" width="300">
+
+### Find ord
+
+**Find ord** viser vejen hen til et ord på den skærm, du har åben. Det er til dig, der leder, og til en hjælper, der skal vise, hvor ordet ligger.
+
+1. Åbn skærmen.
+2. Tryk **Menu**, og vælg **Find ord**.
+3. Skriv ordet i feltet **Søg efter et ord…**.
+4. Tryk på det ord, du vil hen til.
+
+Under ordet står vejen, for eksempel «Kerneord 4×4 → Mad → banan». Står der **Fra startsiden**, starter vejen fra startsiden, også selv om du står et andet sted. Står der **Skjult**, er ordet eller en knap på vejen skjult. Skjulte ord kommer kun med, mens du redigerer, eller når du har valgt **Vis skjulte knapper midlertidigt**.
+
+<!-- SCREENSHOT: Find ord dialog with a search and at least one result showing the path through the Screen. -->
+<img src="images/find-ord.png" alt="Find ord med en søgning og vejen hen til ordet" width="300">
+
+Så kommer der en linje øverst. Den hedder **Finder …** og fortæller, hvilket trin du er på, for eksempel «Trin 1 af 2: Tryk på Mad». Den knap, du skal trykke på, er markeret. Tryk på den, så går Wingmate videre til næste trin. På det sidste trin er det selve ordet. Tryk på det, så bliver det sagt, ligesom når du bruger skærmen normalt. Vejledningen stopper af sig selv.
+
+Er du ikke på den rigtige side, tryk **Gå til trin**. Tryk **Stop**, hvis du vil afbryde. Skærmen bliver ikke ændret, og ordet bliver ikke slettet.
+
+<!-- SCREENSHOT: Word Finder guidance banner above a Screen, telling which button to press, with Stop visible. -->
+<img src="images/find-ord-vejledning.png" alt="Trinvis vejledning øverst på skærmen" width="300">
+
+Du kan også bruge **Find ord**, mens du redigerer. Der er et forstørrelsesglas øverst, og **Find ord** ligger også under skærmens navn.
+
+Står der **Ingen matchende ord fundet**, så findes ordet ikke på skærmen. Tryk krydset i søgefeltet (**Ryd søgning**) for at starte forfra. Tryk **Luk** for at lukke vinduet.
 
 ### Rediger sider og knapper
 
@@ -253,18 +299,39 @@ Mens du redigerer, retter du direkte på siden:
 - Tryk på et tomt felt for at lave en ny knap. Skriv fx `Ja` under **Etiket**, og tryk **Gem**.
 - Tryk én gang på en knap for at vælge den. Så kan du trække i kanten for at ændre størrelsen, eller trykke på skraldespanden (**Fjern**). Tryk på knappen igen for at åbne **Rediger felt**.
 - Du kan også holde fingeren på knappen og vælge **Rediger**, **Tilpas størrelse** eller **Fjern**, eller trække knappen til et andet felt.
-- Øverst står **Redigerer:** og skærmens navn. Tryk på navnet for at vælge **Omdøb skærm** eller **Skærmindstillinger**.
+- Øverst står **Redigerer:** og skærmens navn. Tryk på navnet for at vælge **Find ord**, **Omdøb skærm**, **Skærmindstillinger**, **Skjul alle i skærmen** eller **Vis alle i skærmen**.
 - Under navnet ligger siderne. Tryk på en side for at vise den. Tryk igen på den side, du allerede er på, for at vælge **Sideindstillinger**, **Tilpas sidens størrelse**, **Brug som startside** eller **Slet side**. Startsiden har et lille hus.
 - Tryk **Tilføj side** for at lave en ny side.
 - **Tilpas sidens størrelse** ændrer antal rækker og kolonner. Skal siden gøres mindre, skal de knapper, der ikke kan være der, først flyttes.
 - Den buede pil øverst (**Fortryd**) tager det sidste trin tilbage.
+- **Skjul** og forstørrelsesglasset (**Find ord**) ligger øverst, ved siden af **Fortryd** og **Færdig**. Se [Skjul knapper](#skjul-knapper) og [Find ord](#find-ord).
 - Skjulte knapper vises, mens du redigerer.
 - Ved siden af beskedlinjen vælger du, hvilke knapper der skal være der, når du bruger skærmen. Tryk på en knap for at skifte den eller fjerne den. Tryk på plusset (**Tilføj knap til beskedlinjen**) for at lægge en til. Du kan have op til fire: **Afspil**, **Parkér beskeden**, **Slet sidste** og **Slet alt**.
 
 Når du er færdig, trykker du **Færdig**. Vælg **Gem ændringer**, **Kassér** eller **Fortsæt redigering**.
 
-<!-- SCREENSHOT: A Screen in edit mode, title “Redigerer: …”, page chips, empty cells with a selected button or the add control, and Færdig. -->
+<!-- SCREENSHOT: A Screen in edit mode, title “Redigerer: …”, page chips, the Skjul control, empty cells, and Færdig. -->
 <img src="images/skaerm-redigering.png" alt="Skærm i redigering direkte på siden" width="300">
+
+### Skjul knapper
+
+**Skjul** gemmer knapper, mens du bruger skærmen. De bliver liggende på deres plads, så du kan vise dem igen senere. Det er den samme indstilling som **Skjult i brugstilstand** på den enkelte knap.
+
+1. Åbn skærmen til redigering.
+2. Tryk **Skjul** øverst.
+3. Der står **Tryk på en knap for at skjule eller vise den**. Tryk på en knap for at skjule den. Tryk igen for at vise den. En knap, der vises, har et øje. En skjult knap har et øje med en streg over.
+
+<!-- SCREENSHOT: Edit mode with Skjul turned on, the hint “Tryk på en knap for at skjule eller vise den”, and the buttons to hide or show every button on the page. -->
+<img src="images/skaerm-skjul.png" alt="Skjul er tændt, så knapper kan skjules enkeltvis" width="300">
+
+Du kan også skjule eller vise mange på én gang:
+
+- **Skjul alle på siden** og **Vis alle på siden**
+- Har skærmen flere sider, er der også **Skjul alle i skærmen** og **Vis alle i skærmen**
+
+Wingmate spørger, før den skjuler eller viser alle. Tryk knappen med det samme navn for at gøre det, eller **Annuller** for at lade være. **Skjul alle i skærmen** og **Vis alle i skærmen** ligger også under skærmens navn øverst, der hvor der står **Redigerer:**.
+
+En skjult knap vises, mens du redigerer, og når du vælger **Vis skjulte knapper midlertidigt**. Den vises ikke, når du bare bruger skærmen. **Fortryd** tager det sidste skjul tilbage. Tryk **Skjul** igen for at stoppe.
 
 ### Symboler, billeder, farver og størrelse
 
@@ -273,7 +340,7 @@ Når du redigerer en knap (vinduet hedder **Rediger felt**), kan du blandt andet
 - **Etiket** – teksten, der står på knappen.
 - **Udtale (valgfri)** – det, der skal siges, hvis det skal være noget andet end etiketten.
 - **Billede** – søg efter et symbol, eller vælg et foto fra enheden. Søgeskærmen hedder **Søg efter symboler**, og du skriver i feltet **Søg efter piktogram...**. Symbolerne kommer fra OpenSymbols. Det er en samling af billeder, blandt andet fra ARASAAC og Mulberry.
-- **Feltfarve**, **Knapform** (**Rundet**, **Firkantet**, **Pille**, **Taleboble**, **Tankeboble**) og **Ordtype**. Ordtype kan være **Automatisk**, eller du vælger selv: **Stedord**, **Udsagnsord**, **Beskrivende ord**, **Navneord**, **Socialt ord** eller **Andet**.
+- **Feltfarve**, **Knapform** (**Rundet**, **Firkantet**, **Pille**, **Taleboble**, **Tankeboble**) og **Ordtype**. Ordtype kan være **Automatisk**, eller du vælger selv: **Stedord**, **Udsagnsord**, **Beskrivende ord**, **Navneord**, **Spørgeord**, **Socialt ord** eller **Andet**.
 - **Skjult i brugstilstand** – knappen er der stadig, når du redigerer, men den vises ikke, når du bruger skærmen.
 - **Sprog** for den enkelte knap, hvis den skal siges på et andet sprog end det normale.
 
@@ -312,6 +379,11 @@ Har du tændt flere handlinger, kan du ændre rækkefølgen med **Flyt handling 
 
 Du kan også bestemme, hvad der sker, når du har trykket på en almindelig knap. Under **Efter valg** vælger du **Bliv på denne side**, **Gå tilbage til forrige side** eller **Gå til startsiden**. Du kan sætte det for hele appen under **Indstillinger → Skærm og layout** og vælge noget andet for en enkelt skærm eller side.
 
+Sender siden dig videre efter et tryk, kommer der en knap **Bliv her** øverst til højre, ved siden af **Forrige side** og **Startside**. Tryk på den, hvis du vil blive på siden og vælge flere knapper. Den bliver ved med at være tændt, så længe du bliver på siden. Skifter du side, slukker den igen. Er siden sat til **Bliv på denne side**, er knappen der ikke.
+
+<!-- SCREENSHOT: An open Screen whose page would navigate away after a button press, with the Bliv her toggle visible beside Forrige side and Startside. -->
+<img src="images/bliv-her.png" alt="Knappen Bliv her øverst på en side, der ellers sender dig videre" width="300">
+
 ### Skærm- og sideindstillinger
 
 Åbn skærmen til redigering (se [Rediger sider og knapper](#rediger-sider-og-knapper)). Tryk på **Redigerer:** og skærmens navn øverst, og vælg **Skærmindstillinger**. Til **Sideindstillinger** trykker du på den side, du allerede er på, og vælger **Sideindstillinger**. Her kan du blandt andet:
@@ -322,7 +394,11 @@ Du kan også bestemme, hvad der sker, når du har trykket på en almindelig knap
 - vælge **Aktivering af knap**: **Læs op og tilføj**, **Tilføj uden oplæsning** eller **Læs op uden at tilføje**
 - vælge **Efter valg** (bliv, forrige side eller startside)
 - vælge **Sidebaggrund** og et **Baggrundsbillede** under **Sideindstillinger**. Billedet kan fylde hele siden (**Fyld siden**) eller vises helt (**Hele billedet**).
+- give knapperne mere luft, så de passer i et fysisk skærmgitter. Under **Afstand til skærmgitter** finder du **Mellemrum mellem knapper** og **Ydre margen**. Mellemrummet er afstanden mellem knapperne. Margenen er afstanden ud til kanten. Fra start står der **Standard**.
 - tænde **Forudindlæs tale**. Så laver Wingmate lyden til alle knapper på forhånd med den stemme, du har valgt på nettet. Det koster hos den, der leverer stemmen, og det fylder på enheden. Det er slukket fra start.
+
+<!-- SCREENSHOT: Screen settings showing the group Afstand til skærmgitter with Mellemrum mellem knapper and Ydre margen. -->
+<img src="images/skaerm-afstand.png" alt="Afstand til skærmgitter under Skærmindstillinger" width="300">
 
 En skærm kan følge appen med **Brug appstandard**, og en side kan følge skærmen med **Brug skærmindstilling**. **Nulstil skærmindstillinger** og **Nulstil sidetilpasninger** fjerner dine egne valg.
 
@@ -411,17 +487,51 @@ Derefter vælger du en stemme i **Vælg stemme**. Under **Sprog** vælger du et 
 
 ElevenLabs kan ikke ændre tonehøjde her, og hastigheden kan blive ignoreret. Vil du have ElevenLabs til at tale langsommere, så skriv et engelsk ord i firkantede klammer foran teksten, for eksempel `[slowly]`.
 
+Er ElevenLabs sat op, finder du tre knapper under **Indstillinger → Tale og sprog**, i gruppen **ElevenLabs**:
+
+- **Forbrug** viser, hvor meget der er tilbage på kontoen, og hvornår det nulstilles. Kan Wingmate ikke hente det, står der **Forbrug utilgængeligt**. Tryk **Prøv igen**. Nøglen skal have læseadgang til brugeren, før forbruget kan vises.
+- **Design stemme** laver nye stemmer ud fra en tekst, du skriver under **Beskriv stemmen**. Du kan trykke på forslag som **Varm**, **Tydelig** eller **Dansk**. Tryk **Lav stemmeprøver**, hør dem, vælg én, giv den et navn under **Stemmens navn**, og tryk **Gem**. Så står der **Stemmen er tilføjet i ElevenLabs**.
+- **Klon stemme** bruger en optagelse af en stemme. Tryk **Optag**, eller tryk **Vælg optagelse**, og vælg en MP3-, WAV- eller M4A-fil. Sæt flueben i **Jeg har tilladelse til at klone stemmen og sende optagelsen til ElevenLabs.** Giv stemmen et navn, og tryk **Klon stemme**. Skal stemmen bekræftes, står der **Bekræft stemmen i ElevenLabs, før du bruger den.** Tryk **Åbn ElevenLabs**.
+
+På siden **Vælg stemme** kan du trække listen ned for at hente stemmerne igen. TalkBack kalder det **Opdater stemmer**.
+
 Er stemmen på nettet ikke til at få fat i, læser enhedens stemme op i stedet. Wingmate siger, at stemmen på nettet ikke var tilgængelig. Beskeden bliver ikke slettet.
 
 Under **Udtaleordbog** kan du lære Wingmate, hvordan navne og ord skal siges. Ordbogen virker ikke med ElevenLabs.
 
 Vil du vide mere om nøgler og stemmer, så se [elevenlabs-tts.md](elevenlabs-tts.md) og [google-cloud-tts.md](google-cloud-tts.md) (på engelsk).
 
-<!-- SCREENSHOT: Settings → Tale og sprog, with the speech engine options (System, Azure, Google, ElevenLabs) and a selected voice visible. -->
+<!-- SCREENSHOT: Settings → Tale og sprog, with Talemotor and the group Tal i telefonopkald. -->
 <img src="images/indstillinger-tale.png" alt="Indstillinger for tale og sprog" width="300">
 
 <!-- SCREENSHOT: Voice picker (Vælg stemme) filtered to a language, with at least one voice selected and the preview/play control visible. -->
 <img src="images/vaelg-stemme.png" alt="Stemmelisten Vælg stemme" width="300">
+
+## Tal i telefonopkald
+
+På Android 14 eller nyere kan Wingmate tale med ind i et almindeligt telefonopkald. Den, du ringer til, hører den samme oplæsning, som du hører på telefonen. Det gælder både **Skrivning** og **Skærme**.
+
+Det kræver to ekstra ting. **Wingmate Call** er en lille app, der kun bruges til opkald. **Shizuku** er en hjælpe-app, som giver Wingmate Call lov til at sende lyden ind i opkaldet. En almindelig app må ikke det selv.
+
+Du sætter det op under **Indstillinger → Tale og sprog**, i gruppen **Tal i telefonopkald**. Wingmate viser ét trin ad gangen:
+
+1. Tryk **Hent Wingmate Call**. Wingmate Call ligger ikke i Google Play. Knappen åbner siden, hvor du henter appen. Installér den, og gå tilbage til Wingmate.
+
+   <!-- SCREENSHOT: Settings → Tale og sprog, group Tal i telefonopkald, showing the first step Hent Wingmate Call. -->
+   <img src="images/telefonopkald.png" alt="Tal i telefonopkald, første trin er Hent Wingmate Call" width="300">
+
+2. Skriv dit navn under **Dit navn**, når feltet vises. Under feltet står den sætning, Wingmate kan sige til den, du ringer til. På dansk er det «Du taler med … igennem en talemaskine. Det tager lige lidt ekstra tid.» Lader du feltet stå tomt, siger den «mig».
+3. Tryk **Hent Shizuku**, og installér Shizuku fra Google Play.
+4. Start Shizuku. Wingmate siger **Start Shizuku med trådløs fejlretning.** Tryk **Åbn Shizuku**, og følg det, Shizuku selv viser. Gå derefter tilbage til Wingmate.
+5. Tryk **Tillad Shizuku**, og sig ja til tilladelsen.
+
+Når det er klart, står der **Klar**. Er du i et opkald, står der **Til i dette opkald**. Så bliver det, Wingmate læser op, også sagt ind i opkaldet.
+
+I **Skrivning** kommer der en knap **Præsentér mig**, mens du er i opkaldet. Den siger sætningen med dit navn, så den anden ved, at du bruger en talemaskine. Beskeden, du er i gang med, bliver ikke ændret.
+
+Kan lyden ikke komme ind i opkaldet, bliver sætningen kun afspillet på telefonen, og der står **Kunne ikke tale i opkaldet. Sætningen blev kun afspillet på telefonen.**
+
+Har telefonen Android 13 eller ældre, står der **Kræver Android 14 eller nyere.** Resten af Wingmate virker stadig. Passer Wingmate Call ikke til din udgave af Wingmate, står der **Opdatér Wingmate for at bruge denne version af Wingmate Call.**
 
 ## Import og eksport
 
@@ -487,9 +597,9 @@ Du kan søge med **Søg i Indstillinger**. **Udtaleordbog** er sit eget punkt p�
 
 | Afsnit | Her finder du blandt andet |
 | --- | --- |
-| **Tale og sprog** | Hvad der taler, stemme og sprog. Hastighed for stemmer på nettet |
+| **Tale og sprog** | Hvad der taler, stemme og sprog. Hastighed for stemmer på nettet. **Tal i telefonopkald** |
 | **Skærm og layout** | Etiketter og symboler, knappernes opstilling, kontrast, **Ordtypefarver**, skrift- og knapstørrelse, beskedlinje |
-| **Tilgængelighed** | Berøring og tid, betjening, lyd og markering |
+| **Tilgængelighed** | Berøring og tid, **Berøringsslip**, betjening, lyd, forhåndsvisning i hovedtelefoner og markering |
 | **Synkronisering** | Google Drev, OneDrive eller en mappe til skærme. Skærmene virker stadig offline |
 | **Privatliv** | **Vis talehistorik**, **Sandsynlige næste beskeder (eksperimentel)**, gemte sætninger, anonym rapportering |
 | **System og data** | **Åbn ved opstart**, redigeringskode, sikkerhedskopi, hentning af ARASAAC-symboler, **Velkomstskærm** |
@@ -514,18 +624,23 @@ Tider står i millisekunder (ms). 1000 ms er 1 sekund.
 - **Hold for at vælge (ms)** – knappen vælges først, når du har holdt fingeren nede så længe. `0` slår det fra.
 - **Dwell-valg (ms)** – knappen vælges, når markøren bliver stående på den, uden at du klikker. `0` slår det fra.
 - **Vælg ved berøring** – knappen vælges, så snart du rører den, ikke når du slipper. Knapfelterne ruller ikke længere, og **Stryg mellem sider** virker ikke. **Hold for at vælge (ms)** gælder stadig, hvis det er tændt.
-- **Stryg mellem sider** – stryg mod venstre for at gå til næste side, og mod højre for at gå til forrige side.
+- **Berøringsslip (glid for at rette)** – glid fingeren hen over knapperne for at høre dem. Slip på den knap, du vil vælge. Glid væk, hvis du vil fortryde. Knapperne ruller ikke, og **Stryg mellem sider** virker ikke, mens det er tændt.
+- **Stryg mellem sider** – stryg mod venstre for at gå til næste side, og mod højre for at gå til forrige side. Det virker ikke sammen med **Vælg ved berøring** eller **Berøringsslip**.
 - **Markeringsde-bounce (ms)** – ignorerer hurtige tryk på den samme knap lige efter hinanden.
 - **Markeringsfremhævning (ms)** og **Markeringslyd** – en kort ramme og en lyd, når en knap er valgt.
 - **Auditiv bekræftelse** – Wingmate hvisker knappens tekst, når du rører knappen eller holder markøren over den.
+- **Send forhåndsvisninger til hovedtelefoner** – er slukket fra start. Slå den til, hvis hvisket fra **Auditiv bekræftelse** skal spille i tilsluttede hovedtelefoner eller øresnegl, mens den besked, der bliver læst op, kommer ud af højttaleren.
 - **Valgtast** – vælg en tast: **Space**, **Enter**, **F8** eller **F9**. Når du trykker på den, vælges den knap, markøren eller tastaturet står på.
 - **Tast til hviletilstand** – vælg en tast, der sætter **Dwell-valg** og **Valgtast** på pause. Når **Dwell-valg** eller **Valgtast** er tændt, er der også en pause-/afspil-knap nederst til venstre. TalkBack kalder den **Hviletilstand** eller **Genoptag input**. Almindelige tryk virker stadig, mens der hviles. Tryk på knappen eller på hviletasten for at starte igen. Bruger du **Valgtast**, kan du også holde den nede i 2 sekunder.
 - **Fremhævelse af markør** – behold den almindelige markør, eller læg en tydelig ring eller et omrids ovenpå. Under **Markørtype** er valgene **System**, **Ring** og **Outline**.
 
 Wingmate kan bruges med finger, mus, pegefelt, tastatur, kontakt og den markør, systemet stiller til rådighed. Det gælder også øjen- og hovedstyring, når systemet giver en markør. Se [HEAD_EYE_TRACKING.md](HEAD_EYE_TRACKING.md) (på engelsk).
 
-<!-- SCREENSHOT: Settings → Tilgængelighed, showing Hold for at vælge, Dwell-valg, Vælg ved berøring and Stryg mellem sider. -->
-<img src="images/indstillinger-tilgaengelighed.png" alt="Tilgængelighedsindstillinger" width="300">
+<!-- SCREENSHOT: Settings → Tilgængelighed, showing Vælg ved berøring, Berøringsslip (glid for at rette) and Stryg mellem sider. -->
+<img src="images/indstillinger-tilgaengelighed.png" alt="Tilgængelighed med Berøringsslip" width="300">
+
+<!-- SCREENSHOT: Settings → Tilgængelighed, Feedback group, with Auditiv bekræftelse and Send forhåndsvisninger til hovedtelefoner. -->
+<img src="images/indstillinger-hovedtelefoner.png" alt="Send forhåndsvisninger til hovedtelefoner under Tilgængelighed" width="300">
 
 ## Fejlfinding
 
@@ -543,6 +658,12 @@ Wingmate kan bruges med finger, mus, pegefelt, tastatur, kontakt og den markør,
 
 **Søgningen finder ingen symboler, eller den er langsom.** Søgningen kræver net, medmindre symbolerne allerede ligger på enheden. Har du søgt mange gange lige efter hinanden, beder appen dig vente og prøve igen. Hent ARASAAC ned under **Indstillinger → System og data → Offline-symboler**, så virker det uden net.
 
+**Startordforrådet kan ikke vises eller hentes.** Forhåndsvisningen og selve hentningen kræver internet. Står der **Forhåndsvisningen kræver internet**, så tryk **Prøv igen**, når du er på nettet. Der bliver ikke gemt en halv skærm, hvis hentningen fejler.
+
+**Find ord finder ikke ordet.** Ordet skal ligge på den skærm, du har åben. Skjulte ord kommer kun med, mens du redigerer, eller når **Vis skjulte knapper midlertidigt** er valgt.
+
+**Lyden kommer ikke ind i telefonopkaldet.** Du skal have Android 14 eller nyere, Wingmate Call og Shizuku, og der skal stå **Til i dette opkald**, mens du taler. Står der **Kunne ikke tale i opkaldet**, blev sætningen kun afspillet på telefonen. Tjek, at Shizuku kører, og at du har trykket **Tillad Shizuku**.
+
 **Appen er på et andet sprog end forventet.** Appen bruger enhedens sprog, hvis det findes i Wingmate. Dansk findes.
 
 ## Giv feedback
@@ -557,6 +678,6 @@ Når du beskriver et problem, så skriv gerne hvilken telefon eller tablet og hv
 
 Wingmate er gratis, og koden er åben: [github.com/Jdreioe/Wingmate](https://github.com/Jdreioe/Wingmate). Licens: GPL 3.0.
 
-Manualen beskriver Wingmate, som den så ud i commit [`5fb3aa2`](https://github.com/Jdreioe/Wingmate/commit/5fb3aa22b63b83fd9f21bc4deb1eb864fec7c056) (25. november 2026). Udgivelsen er `v1.10.0` på Google Play.
+Manualen beskriver Wingmate, som den så ud i commit [`73fd885`](https://github.com/Jdreioe/Wingmate/commit/73fd885ec229ff2944058e1b932e8f9f9d26ea12) (30. november 2026). Udgivelsen er `v1.11.0` på Google Play.
 
 Der er ikke en udgave til computer i denne version. Den ældre computerudgave ligger under [`desktop-archive`](https://github.com/Jdreioe/Wingmate/tree/desktop-archive).
