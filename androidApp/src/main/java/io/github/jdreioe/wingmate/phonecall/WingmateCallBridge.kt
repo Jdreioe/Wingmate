@@ -4,6 +4,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.ServiceConnection
 import android.media.AudioManager
+import android.media.AudioRecordingConfiguration
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -19,6 +20,7 @@ import io.github.jdreioe.wingmate.infrastructure.CallAudioSink
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.Future
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -39,8 +41,9 @@ val CallBridgeState.speaksIntoCall: Boolean
 
 /**
  * Wingmate's side of the Wingmate Call extension (#438): keeps a binding to the extension and
- * sends every phrase Wingmate plays into an active cellular call. Wingmate keeps playing the
- * phrase locally as usual, so the user hears it too.
+ * sends every phrase Wingmate plays into an active phone call or any app using the microphone
+ * (Zoom, WhatsApp, Meet, Teams, Voice Recorder, etc.). Wingmate keeps playing the phrase locally
+ * as usual, so the user hears it too.
  *
  * Phrase audio goes to the extension as a file descriptor only; nothing about it is logged.
  */
@@ -64,15 +67,26 @@ class WingmateCallBridge(
     private val speaker = Executors.newSingleThreadExecutor()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val phraseGeneration = AtomicLong()
+    private val refreshPending = AtomicBoolean(false)
 
     @Volatile private var extension: ICallExtension? = null
     @Volatile private var boundPackage: String? = null
 
     init {
-        // Calls start and end in the phone app; follow them so the UI updates without polling.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            context.getSystemService(AudioManager::class.java)
-                ?.addOnModeChangedListener(control) { refreshNow() }
+        // Calls and other apps using the microphone start and stop outside Wingmate; follow both
+        // audio mode changes (cellular / VoIP calls) and active recordings so the UI updates
+        // without polling.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val audioManager = context.getSystemService(AudioManager::class.java)
+            audioManager?.addOnModeChangedListener(control) { refreshNow() }
+            audioManager?.registerAudioRecordingCallback(
+                object : AudioManager.AudioRecordingCallback() {
+                    override fun onRecordingConfigChanged(configs: List<AudioRecordingConfiguration>) {
+                        refresh()
+                    }
+                },
+                mainHandler,
+            )
         }
     }
 
@@ -95,13 +109,20 @@ class WingmateCallBridge(
 
     /** Re-reads whether the extension is installed and what it needs. Safe from any thread. */
     fun refresh() {
-        control.execute(::refreshNow)
+        if (!refreshPending.compareAndSet(false, true)) return
+        control.execute {
+            refreshPending.set(false)
+            refreshNow()
+        }
     }
 
     fun requestShizukuPermission() {
         val ext = extension ?: return
         control.execute { runCatching { ext.requestShizukuPermission() } }
     }
+
+    override val isLikelyActive: Boolean
+        get() = _state.value.speaksIntoCall
 
     override fun isActive(): Boolean =
         runCatching { extension?.status == CallExtensionStatus.READY.code }.getOrDefault(false)

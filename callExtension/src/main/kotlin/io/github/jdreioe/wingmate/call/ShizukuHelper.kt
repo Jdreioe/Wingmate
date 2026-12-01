@@ -15,7 +15,9 @@ internal class ShizukuHelper(packageName: String) {
         .daemon(false)
         .processNameSuffix("call_audio")
         .debuggable(BuildConfig.DEBUG)
-        .version(BuildConfig.VERSION_CODE)
+        // Combine APK versionCode with the internal helper protocol version so Shizuku replaces a
+        // surviving helper process even when dev builds keep versionCode = 1.
+        .version(BuildConfig.VERSION_CODE * 100 + HELPER_PROTOCOL_VERSION)
 
     private val mainHandler = Handler(Looper.getMainLooper())
     @Volatile private var helper: ICallAudioHelper? = null
@@ -53,5 +55,9 @@ internal class ShizukuHelper(packageName: String) {
     fun release() {
         mainHandler.post { runCatching { Shizuku.unbindUserService(args, connection, true) } }
         helper = null
+    }
+
+    private companion object {
+        const val HELPER_PROTOCOL_VERSION = 2
     }
 }

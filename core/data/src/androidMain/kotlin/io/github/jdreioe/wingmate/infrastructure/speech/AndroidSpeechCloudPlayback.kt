@@ -311,7 +311,10 @@ internal suspend fun AndroidSpeechService.speakRecordedAudioImpl(
                 } else {
                     ttsAudioAttributes
                 }
-                requestAudioFocus(attributes)
+                val sendToCall = audioRoute.shouldSendToCall()
+                if (!sendToCall || callAudioSink?.isLikelyActive != true) {
+                    requestAudioFocus(attributes)
+                }
                 player.setOnCompletionListener {
                     finalizePlayback(true)
                 }
@@ -351,8 +354,8 @@ internal suspend fun AndroidSpeechService.speakRecordedAudioImpl(
                         markPlaybackStarted(textForHistory ?: file.nameWithoutExtension, voice, requestId)
                         player.start()
                     }
-                    // Also speak it into an active phone call (#438).
-                    callAudioSink?.onPlaybackStarted(file)
+                    // Also speak it into an active call or app (#438), except private previews.
+                    if (sendToCall) callAudioSink?.onPlaybackStarted(file)
                 } catch (_: Throwable) {
                     finalizePlayback(false)
                 }
@@ -415,7 +418,10 @@ internal fun AndroidSpeechService.startPlayback(
     } else {
         ttsAudioAttributes
     }
-    requestAudioFocus(attributes)
+    val sendToCall = audioRoute.shouldSendToCall()
+    if (!sendToCall || callAudioSink?.isLikelyActive != true) {
+        requestAudioFocus(attributes)
+    }
 
     player.setOnCompletionListener { mp ->
         try {
@@ -446,8 +452,8 @@ internal fun AndroidSpeechService.startPlayback(
         markPlaybackStarted(file.nameWithoutExtension, voice, requestId)
         player.start()
     }
-    // Also speak it into an active phone call (#438).
-    callAudioSink?.onPlaybackStarted(file)
+    // Also speak it into an active call or app (#438), except private previews.
+    if (sendToCall) callAudioSink?.onPlaybackStarted(file)
 }
 
 internal fun AndroidSpeechService.effectiveVoice(
@@ -519,8 +525,9 @@ internal suspend fun AndroidSpeechService.maybePlayFromHistoryCache(
         } else {
             ttsAudioAttributes
         }
-        if (!requestAudioFocus(attributes)) {
-            // Even if focus fails, try to play; but Android Auto may ignore without focus
+        val sendToCall = audioRoute.shouldSendToCall()
+        if (!sendToCall || callAudioSink?.isLikelyActive != true) {
+            requestAudioFocus(attributes)
         }
         player.setOnCompletionListener { mp ->
             try {
@@ -551,8 +558,8 @@ internal suspend fun AndroidSpeechService.maybePlayFromHistoryCache(
                 markPlaybackStarted(text, v, requestId)
                 player.start()
             }
-            // Also speak it into an active phone call (#438).
-            callAudioSink?.onPlaybackStarted(file)
+            // Also speak it into an active call or app (#438), except private previews.
+            if (sendToCall) callAudioSink?.onPlaybackStarted(file)
             CloudPlayback(v, file.absolutePath)
         } catch (_: Throwable) {
             try { player.release() } catch (_: Throwable) {}

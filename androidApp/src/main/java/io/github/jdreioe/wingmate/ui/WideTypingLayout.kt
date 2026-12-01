@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -119,6 +120,8 @@ internal fun WideTypingLayout(
     actions: @Composable (rowModifier: (Int) -> Modifier) -> Unit,
     settings: Settings,
     modifier: Modifier = Modifier,
+    inCall: Boolean = false,
+    onIntroduceInCall: (() -> Unit)? = null,
 ) {
     Row(modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -148,6 +151,8 @@ internal fun WideTypingLayout(
                 onSwapHeld = onSwapHeld,
                 actions = actions,
                 settings = settings,
+                inCall = inCall,
+                onIntroduceInCall = onIntroduceInCall,
             )
         }
     }
@@ -170,6 +175,8 @@ private fun WideTypingPanel(
     /** The Action grid; give each row the modifier, so Earlier and More stop at whole rows. */
     actions: @Composable (rowModifier: (Int) -> Modifier) -> Unit,
     settings: Settings,
+    inCall: Boolean = false,
+    onIntroduceInCall: (() -> Unit)? = null,
 ) {
     val controlScale = settings.playbackIconScale.coerceIn(0.75f, 1.5f)
     val actionRow = 56.dp * settings.inputFieldScale.coerceIn(0.75f, 2f)
@@ -256,7 +263,7 @@ private fun WideTypingPanel(
             // back onto the whole item at or above the current top, keeping the user's place.
             // Keyed on the held text (a longer one wraps and moves the rows too) and on the viewport
             // (a taller one clamps the end of the scroll mid-item, e.g. when the keyboard hides).
-            LaunchedEffect(roomy, heldMessage, scroll.viewportSize) {
+            LaunchedEffect(roomy, inCall, heldMessage, scroll.viewportSize) {
                 withFrameNanos { }
                 val top = scroll.value.toFloat()
                 val tops = items.tops()
@@ -279,6 +286,25 @@ private fun WideTypingPanel(
             ) {
                 if (!roomy) {
                     Row(items.item("app").fillMaxWidth(), horizontalArrangement = Arrangement.End, content = appActions)
+                }
+                if (inCall && onIntroduceInCall != null) {
+                    FilledTonalButton(
+                        onClick = onIntroduceInCall,
+                        modifier = items.item("introduce")
+                            .fillMaxWidth()
+                            .heightIn(min = 56.dp)
+                            .typingAccessTarget(
+                                "typing:introduce-in-call",
+                                enabled = true,
+                                shape = ButtonDefaults.filledTonalShape,
+                                action = onIntroduceInCall,
+                            )
+                            .selectOnTouchDown(settings.selectOnTouchDown, onIntroduceInCall),
+                    ) {
+                        Icon(Icons.Filled.Call, contentDescription = null)
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.phone_call_introduce))
+                    }
                 }
                 if (heldMessage != null) {
                     // Swap is its own stop, so a long held Message never leaves it half shown.

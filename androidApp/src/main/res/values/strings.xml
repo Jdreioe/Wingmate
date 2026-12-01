@@ -912,13 +912,13 @@
     <string name="word_finder_stop_description">Stop word finder guidance</string>
     <string name="word_finder_next_step_description">Next step for %1$s</string>
     <string name="word_finder_target_description">Target word</string>
-    <!-- Speak into phone calls (#438) -->
-    <string name="phone_call_title">Speak into phone calls</string>
+    <!-- Speak into calls and apps (#438) -->
+    <string name="phone_call_title">Speak into calls and apps</string>
     <string name="phone_call_unsupported_android">Needs Android 14 or newer.</string>
     <string name="phone_call_connecting">Connecting…</string>
     <string name="phone_call_shizuku_not_running">Start Shizuku with wireless debugging.</string>
     <string name="phone_call_ready">Ready</string>
-    <string name="phone_call_in_call">On in this call</string>
+    <string name="phone_call_in_call">Active in this call or app</string>
     <string name="phone_call_update_wingmate">Update Wingmate to use this version of Wingmate Call.</string>
     <string name="phone_call_action_download">Download Wingmate Call</string>
     <string name="phone_call_action_install_shizuku">Get Shizuku</string>
@@ -926,5 +926,5 @@
     <string name="phone_call_action_allow">Allow Shizuku</string>
     <string name="phone_call_introduce">Introduce me</string>
     <string name="phone_call_name_label">Your name</string>
-    <string name="phone_call_speak_failed">Couldn\'t speak into the call. The phrase only played on this phone.</string>
+    <string name="phone_call_speak_failed">Couldn\'t speak into the call or app. The phrase only played on this phone.</string>
 </resources>

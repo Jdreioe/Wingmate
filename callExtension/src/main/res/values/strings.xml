@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Wingmate Call</string>
-    <string name="setup_open_wingmate">Wingmate Call lets Wingmate speak into phone calls. Open Wingmate to finish setting it up.</string>
-    <string name="setup_install_wingmate">Wingmate Call lets Wingmate speak into phone calls. Install Wingmate from Google Play to use it.</string>
+    <string name="setup_open_wingmate">Wingmate Call lets Wingmate speak into phone calls and other apps. Open Wingmate to finish setting it up.</string>
+    <string name="setup_install_wingmate">Wingmate Call lets Wingmate speak into phone calls and other apps. Install Wingmate from Google Play to use it.</string>
     <string name="open_wingmate">Open Wingmate</string>
 </resources>

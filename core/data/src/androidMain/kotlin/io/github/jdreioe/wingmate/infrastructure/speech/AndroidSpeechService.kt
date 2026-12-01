@@ -18,6 +18,7 @@ import android.net.Network
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
+import io.github.jdreioe.wingmate.domain.AudioOutputRoute
 import io.github.jdreioe.wingmate.domain.AudioRouteDecision
 import io.github.jdreioe.wingmate.domain.SpeechService
 import io.github.jdreioe.wingmate.domain.SpeechPlaybackState
@@ -110,6 +111,10 @@ class AndroidSpeechService(
     /** Wingmate Call bridge, when the app registered one (#438). Looked up per use so it can arrive late. */
     internal val callAudioSink: CallAudioSink?
         get() = GlobalContext.getOrNull()?.getOrNull<CallAudioSink>()
+
+    /** Private auditory-fishing previews must never leak into an active call or recording app. */
+    internal fun AudioRouteDecision.shouldSendToCall(): Boolean =
+        route != AudioOutputRoute.HeadphonesOrEarpiece && !duckAudio
 
     /** System-voice renders for phone calls in progress, keyed by utterance id. */
     internal val pendingCallSyntheses = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.CompletableDeferred<Boolean>>()
