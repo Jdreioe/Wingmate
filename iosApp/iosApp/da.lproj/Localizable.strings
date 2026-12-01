@@ -898,3 +898,15 @@
 "word_finder.stop_description" = "Stop ordvejledning";
 "word_finder.next_step_description" = "Næste trin til %@";
 "word_finder.target_description" = "Målord";
+
+/* Speak into calls and apps */
+"settings.speech.calls.title" = "Tal i opkald og apps";
+"settings.speech.calls.unsupported_ios" = "Kræver iOS 18.2 eller nyere.";
+"settings.speech.calls.service_disabled" = "Slå Tilføj lyd i opkald til i iOS-indstillinger.";
+"settings.speech.calls.permission_denied" = "Tillad Wingmate under Tilføj lyd i opkald.";
+"settings.speech.calls.ready" = "Klar";
+"settings.speech.calls.in_call" = "Aktiv i dette opkald eller denne app";
+"settings.speech.calls.action.open_settings" = "Åbn iOS-indstillinger";
+"settings.speech.calls.action.allow" = "Tillad tale i opkald";
+"settings.speech.calls.name_label" = "Dit navn";
+"typing.call.introduce" = "Præsentér mig";

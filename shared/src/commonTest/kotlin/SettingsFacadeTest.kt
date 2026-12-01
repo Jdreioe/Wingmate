@@ -179,6 +179,19 @@ class SettingsFacadeTest {
     }
 
     @Test
+    fun userNameIsTrimmedAndPersisted() = runBlocking {
+        val facade = facade()
+
+        assertEquals("", facade.getSettings().userName)
+
+        facade.updateUserName("  Alex  ")
+        assertEquals("Alex", facade.getSettings().userName)
+
+        facade.updateUserName("   ")
+        assertEquals("", facade.getSettings().userName)
+    }
+
+    @Test
     fun editingAccessCodeIsRejectedWhenMalformedOrStillLocked() = runBlocking {
         val facade = facade()
 

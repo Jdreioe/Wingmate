@@ -235,6 +235,9 @@ struct TypingWorkspaceView: View {
                         wideTopSpeechControls
                             .frame(width: min(220, size.width * 0.3))
                     }
+                    if model.callAudio.isSpeakingIntoCall {
+                        callIntroduceButton
+                    }
                     if let held = model.communication.heldMessageText {
                         HeldMessageRow(model: model, heldText: held)
                     }
@@ -384,6 +387,9 @@ struct TypingWorkspaceView: View {
             }
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: 8) {
+                    if model.callAudio.isSpeakingIntoCall {
+                        callIntroduceButton
+                    }
                     if let held = model.communication.heldMessageText {
                         wideHeldMessageCard(heldText: held)
                     }
@@ -516,6 +522,27 @@ struct TypingWorkspaceView: View {
         .accessibilityHidden(model.settings.scanningEnabled && !model.settings.scanPlaybackAreaEnabled)
     }
 
+    private var callIntroduceButton: some View {
+        let targetId = "typing:call_introduce"
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        let action: () -> Void = { model.communication.introduceInCall() }
+        return Button(action: action) {
+            Label("typing.call.introduce", systemImage: "phone.fill")
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Color.accentColor)
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .background(shape.fill(Color.accentColor.opacity(0.14)))
+                .contentShape(shape)
+        }
+        .buttonStyle(CommunicationButtonStyle(touchDown: model.settings.selectOnTouchDown))
+        .accessibilityLabel(Text("typing.call.introduce"))
+        .accessibilityHidden(model.settings.scanningEnabled && !model.settings.scanPlaybackAreaEnabled)
+        .onAppear { model.settings.registerAccessTarget(targetId, action: action) }
+        .onDisappear { model.settings.unregisterAccessTarget(targetId) }
+        .onHover { if $0 { model.settings.accessEnter(targetId) } else { model.settings.accessExit(targetId) } }
+        .accessTargetFocus(model: model, targetId: targetId)
+    }
+
     // MARK: - Rows
 
     @ViewBuilder
@@ -565,6 +592,9 @@ struct TypingWorkspaceView: View {
                 .frame(height: 56)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
                 .accessibilityHidden(model.settings.scanningEnabled && !model.settings.scanPlaybackAreaEnabled)
+            }
+            if model.callAudio.isSpeakingIntoCall {
+                callIntroduceButton
             }
             if let held = model.communication.heldMessageText {
                 HeldMessageRow(model: model, heldText: held)

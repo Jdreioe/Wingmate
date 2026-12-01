@@ -540,6 +540,7 @@ private final class StubScreensAppSettingsService: AppSettingsService {
     func updateFeatureUsageReportingEnabled(_ enabled: Bool) async throws {}
     func updateStartupUsesScreens(_ enabled: Bool) async throws {}
     func updateStartupBoardSetId(_ id: String?) async throws {}
+    func updateUserName(_ userName: String) async throws {}
     func speechPolicySpeaksSelection(policy: String, behavior: String) -> Bool { true }
 }
 

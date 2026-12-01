@@ -205,7 +205,7 @@ internal suspend fun AndroidSpeechService.playSegmentsWithPlatformTts(
     audioRoute: AudioRouteDecision = AudioRouteDecision.SystemDefault,
 ) {
     val segments = SpeechTextProcessor.segmentsFor(TtsEngine.SYSTEM, messageSegments)
-    if (isSpeakingIntoCall()) {
+    if (audioRoute.shouldSendToCall() && isSpeakingIntoCall()) {
         // Pauses between segments are dropped: the call gets one rendered file.
         val text = segments.joinToString(" ") { it.text }.trim()
         return speakPlatformTtsViaFile(requestId, text, voice, pitch, rate, audioRoute)

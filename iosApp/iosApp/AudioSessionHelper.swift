@@ -2,6 +2,12 @@ import Foundation
 import AVFAudio
 import Shared
 
+/// Platform-version-safe representation of `AVAudioSession.MicrophoneInjectionMode`.
+enum AudioMicrophoneInjectionPreference: Equatable {
+    case none
+    case spokenAudio
+}
+
 /// Thin seam over `AVAudioSession` so iOS audio-preview routing can be unit-tested without hardware.
 protocol AudioSessionBackend {
     var currentOutputPortTypes: [AVAudioSession.Port] { get }
@@ -13,6 +19,7 @@ protocol AudioSessionBackend {
     ) throws
     func overrideOutputAudioPort(_ portOverride: AVAudioSession.PortOverride) throws
     func setActive(_ active: Bool, options: AVAudioSession.SetActiveOptions) throws
+    func setPreferredMicrophoneInjection(_ preference: AudioMicrophoneInjectionPreference) throws
 }
 
 final class SystemAudioSessionBackend: AudioSessionBackend {
@@ -45,14 +52,25 @@ final class SystemAudioSessionBackend: AudioSessionBackend {
     func setActive(_ active: Bool, options: AVAudioSession.SetActiveOptions) throws {
         try session.setActive(active, options: options)
     }
+
+    func setPreferredMicrophoneInjection(_ preference: AudioMicrophoneInjectionPreference) throws {
+        guard #available(iOS 18.2, *) else { return }
+        let mode: AVAudioSession.MicrophoneInjectionMode = preference == .spokenAudio ? .spokenAudio : .none
+        try session.setPreferredMicrophoneInjectionMode(mode)
+    }
 }
 
-/// iOS `SpeechAudioRouter` backed by `AVAudioSession` (#406).
+/// iOS `SpeechAudioRouter` backed by `AVAudioSession` (#406, #436).
 ///
 /// Keeps standard `.playback` untouched when the preference is disabled or when only a single
 /// audio output exists. When headphones/earpiece and the built-in speaker are both available and
 /// the Communicator enables private preview routing, previews stay on headphones/earpiece while
 /// primary spoken Messages override output to the speaker, restoring cleanly after each utterance.
+///
+/// When "Add Audio in Calls" is granted (iOS 18.2+), primary spoken Messages set preferred
+/// microphone injection to `.spokenAudio` and mix cleanly with active Phone, FaceTime, and VoIP
+/// calls, while private auditory-fishing previews always force `.none` so previews never leak
+/// into a call.
 final class IosAudioSessionRouter: NSObject, SpeechAudioRouter {
     static let shared = IosAudioSessionRouter()
     static let duckedPreviewVolume: Float = 0.55
@@ -70,6 +88,10 @@ final class IosAudioSessionRouter: NSObject, SpeechAudioRouter {
     private let dispatchOffMainThread: Bool
     private let lock = NSLock()
     private var routeModified = false
+    private var callAudioGranted = false
+    private var callAudioAvailable = false
+    private var privatePreviewActive = false
+    private var mixWithOthersActive = false
 
     init(
         backend: any AudioSessionBackend = SystemAudioSessionBackend(),
@@ -80,6 +102,25 @@ final class IosAudioSessionRouter: NSObject, SpeechAudioRouter {
         self.hasBuiltInSpeaker = hasBuiltInSpeaker
         self.dispatchOffMainThread = dispatchOffMainThread
         super.init()
+    }
+
+    /// Synchronizes iOS "Add Audio in Calls" state from `CallAudioManager` (#436).
+    func updateCallAudioState(granted: Bool, callAvailable: Bool) {
+        runSessionWork {
+            self.lock.lock()
+            self.callAudioGranted = granted
+            self.callAudioAvailable = granted && callAvailable
+            let suppressInjection = self.privatePreviewActive
+            self.lock.unlock()
+
+            let targetPreference: AudioMicrophoneInjectionPreference =
+                (granted && !suppressInjection) ? .spokenAudio : .none
+            do {
+                try self.backend.setPreferredMicrophoneInjection(targetPreference)
+            } catch {
+                // Best effort: system may reject before a session is configured or on simulator.
+            }
+        }
     }
 
     func currentCapabilities() -> AudioOutputCapabilities {
@@ -99,14 +140,23 @@ final class IosAudioSessionRouter: NSObject, SpeechAudioRouter {
     func restoreRoute() {
         runSessionWork {
             self.lock.lock()
-            let shouldRestore = self.routeModified
+            let shouldRestore = self.routeModified || self.privatePreviewActive
             self.routeModified = false
+            self.privatePreviewActive = false
+            let callGranted = self.callAudioGranted
+            let inCall = self.callAudioAvailable
             self.lock.unlock()
             guard shouldRestore else { return }
 
             do {
                 try self.backend.overrideOutputAudioPort(.none)
-                try self.backend.setCategory(.playback, mode: .default, options: [])
+                try self.backend.setCategory(
+                    .playback,
+                    mode: .default,
+                    options: inCall ? [.mixWithOthers] : []
+                )
+                self.setMixWithOthersActive(inCall)
+                self.applyMicrophoneInjection(callGranted ? .spokenAudio : .none)
                 try self.backend.setActive(true, options: [])
             } catch {
                 print("AudioSessionHelper restore error: \(error.localizedDescription)")
@@ -124,16 +174,29 @@ final class IosAudioSessionRouter: NSObject, SpeechAudioRouter {
 
     func activateDefaultPlayback(respectActiveOverride: Bool = true) {
         runSessionWork {
-            if respectActiveOverride {
-                self.lock.lock()
-                let isOverridden = self.routeModified
-                self.lock.unlock()
-                if isOverridden { return }
+            self.lock.lock()
+            let isOverridden = self.routeModified
+            let callGranted = self.callAudioGranted
+            let inCall = self.callAudioAvailable
+            let needsOptionReset = !inCall && self.mixWithOthersActive
+            if !respectActiveOverride || !isOverridden {
+                self.privatePreviewActive = false
             }
+            self.lock.unlock()
+
+            if respectActiveOverride && isOverridden {
+                return
+            }
+
             do {
-                if self.backend.currentCategory != .playback {
+                if inCall {
+                    try self.backend.setCategory(.playback, mode: .default, options: [.mixWithOthers])
+                    self.setMixWithOthersActive(true)
+                } else if self.backend.currentCategory != .playback || needsOptionReset {
                     try self.backend.setCategory(.playback, mode: .default, options: [])
+                    self.setMixWithOthersActive(false)
                 }
+                self.applyMicrophoneInjection(callGranted ? .spokenAudio : .none)
                 try self.backend.setActive(true, options: [])
             } catch {
                 print("AudioSessionHelper error: \(error.localizedDescription)")
@@ -149,7 +212,35 @@ final class IosAudioSessionRouter: NSObject, SpeechAudioRouter {
 
     private func applyRoute(_ decision: AudioRouteDecision) {
         runSessionWork {
+            let isPrivatePreview = decision.route == .headphonesorearpiece || decision.duckAudio
+            self.lock.lock()
+            let callGranted = self.callAudioGranted
+            let inCall = self.callAudioAvailable
+            self.privatePreviewActive = isPrivatePreview
+            self.lock.unlock()
+
+            let injectionPreference: AudioMicrophoneInjectionPreference =
+                (callGranted && !isPrivatePreview) ? .spokenAudio : .none
+
             do {
+                if inCall {
+                    // During an active call, keep `.playback` with `.mixWithOthers` so Wingmate
+                    // never hijacks the call's audio route via `.playAndRecord`. Private previews
+                    // stay local by forcing microphone injection off (`.none`).
+                    let options: AVAudioSession.CategoryOptions = decision.duckAudio
+                        ? [.mixWithOthers, .duckOthers]
+                        : [.mixWithOthers]
+                    try self.backend.setCategory(.playback, mode: .default, options: options)
+                    try self.backend.overrideOutputAudioPort(.none)
+                    self.setMixWithOthersActive(true)
+                    self.applyMicrophoneInjection(injectionPreference)
+                    try self.backend.setActive(true, options: [])
+                    self.setRouteModified(isPrivatePreview || decision.requiresRouteOverride)
+                    return
+                }
+
+                self.setMixWithOthersActive(false)
+
                 switch decision.route {
                 case .speaker:
                     try self.backend.setCategory(
@@ -158,6 +249,7 @@ final class IosAudioSessionRouter: NSObject, SpeechAudioRouter {
                         options: [.defaultToSpeaker, .allowBluetooth, .allowBluetoothA2DP]
                     )
                     try self.backend.overrideOutputAudioPort(.speaker)
+                    self.applyMicrophoneInjection(injectionPreference)
                     try self.backend.setActive(true, options: [])
                     self.setRouteModified(true)
 
@@ -172,6 +264,7 @@ final class IosAudioSessionRouter: NSObject, SpeechAudioRouter {
                         try self.backend.setCategory(.playback, mode: .default, options: [])
                     }
                     try self.backend.overrideOutputAudioPort(.none)
+                    self.applyMicrophoneInjection(.none)
                     try self.backend.setActive(true, options: [])
                     self.setRouteModified(true)
 
@@ -179,12 +272,14 @@ final class IosAudioSessionRouter: NSObject, SpeechAudioRouter {
                     if decision.duckAudio {
                         try self.backend.setCategory(.playback, mode: .default, options: [.duckOthers])
                         try self.backend.overrideOutputAudioPort(.none)
+                        self.applyMicrophoneInjection(.none)
                         try self.backend.setActive(true, options: [])
                         self.setRouteModified(true)
                     } else {
                         if self.backend.currentCategory != .playback {
                             try self.backend.setCategory(.playback, mode: .default, options: [])
                         }
+                        self.applyMicrophoneInjection(injectionPreference)
                         try self.backend.setActive(true, options: [])
                     }
 
@@ -192,21 +287,37 @@ final class IosAudioSessionRouter: NSObject, SpeechAudioRouter {
                     if self.backend.currentCategory != .playback {
                         try self.backend.setCategory(.playback, mode: .default, options: [])
                     }
+                    self.applyMicrophoneInjection(injectionPreference)
                     try self.backend.setActive(true, options: [])
                 }
             } catch {
                 // Fall back gracefully to standard playback so speech never fails or drops.
                 print("AudioSessionHelper route fallback: \(error.localizedDescription)")
                 try? self.backend.overrideOutputAudioPort(.none)
-                try? self.backend.setCategory(.playback, mode: .default, options: [])
+                try? self.backend.setCategory(
+                    .playback,
+                    mode: .default,
+                    options: inCall ? [.mixWithOthers] : []
+                )
+                self.applyMicrophoneInjection(injectionPreference)
                 try? self.backend.setActive(true, options: [])
             }
         }
     }
 
+    private func applyMicrophoneInjection(_ preference: AudioMicrophoneInjectionPreference) {
+        try? backend.setPreferredMicrophoneInjection(preference)
+    }
+
     private func setRouteModified(_ value: Bool) {
         lock.lock()
         routeModified = value
+        lock.unlock()
+    }
+
+    private func setMixWithOthersActive(_ value: Bool) {
+        lock.lock()
+        mixWithOthersActive = value
         lock.unlock()
     }
 

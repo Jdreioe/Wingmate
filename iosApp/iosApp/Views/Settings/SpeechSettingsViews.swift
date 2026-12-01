@@ -4,6 +4,7 @@ import Shared
 struct SpeechSettingsView: View {
     @ObservedObject var settings: AppSettingsModel
     @ObservedObject var speech: SpeechSettingsModel
+    @ObservedObject var callAudio: CallAudioManager
     let onSecondaryLanguageChanged: () -> Void
     @State private var showVoicePicker = false
     @State private var showAzureSetup = false
@@ -104,6 +105,12 @@ struct SpeechSettingsView: View {
                     }
                 }
             }
+
+            CallAudioSettingsSection(
+                settings: settings,
+                callAudio: callAudio,
+                primaryLanguage: speech.primaryLanguage
+            )
         }
         .navigationTitle(Text("settings.category.speech"))
         .navigationBarTitleDisplayMode(.inline)
@@ -148,6 +155,89 @@ struct SpeechSettingsView: View {
             Button("elevenlabs.creation.design") { voiceCreation = .design }
             Button("elevenlabs.creation.clone") { voiceCreation = .clone }
         }
+    }
+}
+
+/// Settings → Speak into calls and apps (#436). Guides the user through enabling iOS
+/// "Add Audio in Calls" and granting Wingmate permission, plus setting their name for
+/// the in-call introduction.
+private struct CallAudioSettingsSection: View {
+    @ObservedObject var settings: AppSettingsModel
+    @ObservedObject var callAudio: CallAudioManager
+    let primaryLanguage: String
+
+    var body: some View {
+        Section("settings.speech.calls.title") {
+            switch callAudio.status {
+            case .unsupportedIos:
+                Text("settings.speech.calls.unsupported_ios")
+                    .foregroundStyle(.secondary)
+            case .serviceDisabled:
+                Text("settings.speech.calls.service_disabled")
+                Button("settings.speech.calls.action.open_settings") {
+                    Task { await callAudio.openSystemSettings() }
+                }
+            case .permissionRequired:
+                Button("settings.speech.calls.action.allow") {
+                    Task { await callAudio.requestPermission() }
+                }
+                .disabled(callAudio.isRequestingPermission)
+            case .permissionDenied:
+                Text("settings.speech.calls.permission_denied")
+                Button("settings.speech.calls.action.open_settings") {
+                    Task { await callAudio.openSystemSettings() }
+                }
+            case .ready:
+                Text("settings.speech.calls.ready")
+                    .foregroundStyle(.secondary)
+                CallIntroductionNameRows(settings: settings, primaryLanguage: primaryLanguage)
+            case .inCall:
+                Label("settings.speech.calls.in_call", systemImage: "phone.fill")
+                    .foregroundStyle(Color.accentColor)
+                CallIntroductionNameRows(settings: settings, primaryLanguage: primaryLanguage)
+            }
+        }
+        .onAppear {
+            callAudio.refresh()
+        }
+    }
+}
+
+private struct CallIntroductionNameRows: View {
+    @ObservedObject var settings: AppSettingsModel
+    let primaryLanguage: String
+    @State private var editedName: String? = nil
+
+    private var displayedName: String {
+        editedName ?? settings.userName
+    }
+
+    var body: some View {
+        TextField(
+            "settings.speech.calls.name_label",
+            text: Binding(
+                get: { displayedName },
+                set: { editedName = $0 }
+            )
+        )
+        .textInputAutocapitalization(.words)
+        .task(id: editedName) {
+            guard let editedName else { return }
+            do {
+                try await Task.sleep(nanoseconds: 400_000_000)
+            } catch {
+                return
+            }
+            let trimmed = editedName.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed != settings.userName {
+                _ = settings.setUserName(trimmed)
+            }
+        }
+
+        Text("“\(CallIntroduction.shared.text(languageTag: primaryLanguage, userName: displayedName))”")
+            .font(.footnote)
+            .italic()
+            .foregroundStyle(.secondary)
     }
 }
 

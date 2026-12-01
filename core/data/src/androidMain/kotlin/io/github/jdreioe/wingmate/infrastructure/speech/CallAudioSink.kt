@@ -9,7 +9,14 @@ import java.io.File
  */
 interface CallAudioSink {
     /**
-     * True when a phrase played now would reach a phone call. Makes Wingmate render system-voice
+     * Non-blocking best-effort hint of whether Wingmate is currently speaking into a call or app.
+     * Safe to read on the main thread (e.g. to avoid taking VoIP audio focus).
+     */
+    val isLikelyActive: Boolean
+        get() = false
+
+    /**
+     * True when a phrase played now would reach a call or app. Makes Wingmate render system-voice
      * speech to a file first, since only files can be sent. Blocking binder call; not on the main thread.
      */
     fun isActive(): Boolean

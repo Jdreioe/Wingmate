@@ -912,13 +912,13 @@
     <string name="word_finder_stop_description">Stop ordvejledning</string>
     <string name="word_finder_next_step_description">Næste trin til %1$s</string>
     <string name="word_finder_target_description">Målord</string>
-    <!-- Speak into phone calls (#438) -->
-    <string name="phone_call_title">Tal i telefonopkald</string>
+    <!-- Speak into calls and apps (#438) -->
+    <string name="phone_call_title">Tal i opkald og apps</string>
     <string name="phone_call_unsupported_android">Kræver Android 14 eller nyere.</string>
     <string name="phone_call_connecting">Forbinder…</string>
     <string name="phone_call_shizuku_not_running">Start Shizuku med trådløs fejlretning.</string>
     <string name="phone_call_ready">Klar</string>
-    <string name="phone_call_in_call">Til i dette opkald</string>
+    <string name="phone_call_in_call">Aktiv i dette opkald eller denne app</string>
     <string name="phone_call_update_wingmate">Opdatér Wingmate for at bruge denne version af Wingmate Call.</string>
     <string name="phone_call_action_download">Hent Wingmate Call</string>
     <string name="phone_call_action_install_shizuku">Hent Shizuku</string>
@@ -926,5 +926,5 @@
     <string name="phone_call_action_allow">Tillad Shizuku</string>
     <string name="phone_call_introduce">Præsentér mig</string>
     <string name="phone_call_name_label">Dit navn</string>
-    <string name="phone_call_speak_failed">Kunne ikke tale i opkaldet. Sætningen blev kun afspillet på telefonen.</string>
+    <string name="phone_call_speak_failed">Kunne ikke tale i opkaldet eller appen. Sætningen blev kun afspillet på telefonen.</string>
 </resources>

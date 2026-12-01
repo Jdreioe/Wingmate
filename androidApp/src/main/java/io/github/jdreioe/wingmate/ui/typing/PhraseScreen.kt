@@ -656,6 +656,8 @@ internal fun PhraseScreenContent(
                             },
                             settings = settings,
                             modifier = Modifier.fillMaxSize(),
+                            inCall = inCall,
+                            onIntroduceInCall = { onAction(PhraseScreenAction.IntroduceInCall) },
                         )
                         return@Column
                     }

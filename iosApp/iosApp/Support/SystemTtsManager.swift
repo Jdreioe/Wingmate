@@ -20,6 +20,9 @@ final class SystemTtsManager: NSObject, AVSpeechSynthesizerDelegate, IosDeviceSp
     private override init() {
         super.init()
         synth.delegate = self
+        // Share the app's AVAudioSession so microphone injection (.spokenAudio) and
+        // private preview routing apply consistently to System voices (#406, #436).
+        synth.usesApplicationAudioSession = true
         voicesObserver = NotificationCenter.default.addObserver(
             forName: AVSpeechSynthesizer.availableVoicesDidChangeNotification,
             object: nil,

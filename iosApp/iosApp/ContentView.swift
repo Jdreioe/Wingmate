@@ -219,8 +219,13 @@ struct ContentView: View {
                 hingePosture: $hingePosture
             )
             // Editing access relocks whenever Wingmate leaves the foreground, in either workspace.
+            // Refresh call-audio permission when returning from iOS Settings (#436).
             .onChange(of: scenePhase) { _, phase in
-                if phase != .active { model.editingAccess.lock() }
+                if phase == .active {
+                    model.callAudio.refresh()
+                } else {
+                    model.editingAccess.lock()
+                }
             }
             .onKeyPress(phases: [.down, .up]) { press -> KeyPress.Result in
                 guard !shouldShowWelcomeFlow else { return .ignored }

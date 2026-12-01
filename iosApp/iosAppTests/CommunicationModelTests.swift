@@ -70,6 +70,27 @@ final class CommunicationModelTests: XCTestCase {
         XCTAssertNotNil(model.typingTray)
     }
 
+    func testIntroduceInCallSpeaksLocalizedIntroductionWithoutChangingMessage() async {
+        let service = FakeCommunicationService()
+        let settings = AppSettingsModel(service: StubAppSettingsService())
+        _ = await settings.setUserName("Alex").value
+        let speech = SpeechSettingsModel(
+            service: StubSpeechService(),
+            defaults: UserDefaults(suiteName: "CommunicationModelTests.\(UUID().uuidString)")!
+        )
+        let model = makeModel(service: service, settings: settings, speech: speech)
+        model.startObserving()
+        service.emitSession(FakeCommunicationService.makeSessionState(text: "Draft message", isLoaded: true))
+
+        model.introduceInCall()
+
+        XCTAssertEqual(
+            service.spokenTexts,
+            [CallIntroduction.shared.text(languageTag: speech.primaryLanguage, userName: "Alex")]
+        )
+        XCTAssertEqual(model.input, "Draft message")
+    }
+
     func testLoadHistoryReversesOrderAndRespectsVisibilityAndLikelyNext() async {
         let service = FakeCommunicationService()
         let p1 = Shared.Phrase(id: "1", text: "First", name: nil, backgroundColor: nil, imageUrl: nil, parentId: nil, linkedBoardId: nil, createdAt: 1, recordingPath: nil, isGridItem: nil, isHidden: false)
@@ -214,8 +235,10 @@ private final class FakeCommunicationService: CommunicationService {
     func activatePhrase(phrase: Shared.Phrase, start: Int32, endExclusive: Int32, activationBehavior: Shared.BoardActivationBehavior?) -> Shared.NativePhraseActivation {
         Shared.NativePhraseActivation(cursor: start, shouldSpeak: true)
     }
+    var spokenTexts: [String] = []
+
     func speakMessage(voice: Shared.Voice?, cacheAudio: Bool) {}
-    func speakText(_ text: String, voice: Shared.Voice?) {}
+    func speakText(_ text: String, voice: Shared.Voice?) { spokenTexts.append(text) }
     func previewText(_ text: String, voice: Shared.Voice?, rateOverride: KotlinDouble?, languageTag: String?) {}
     func cancelPreview() {}
     func speakMessagePart(index: Int32, voice: Shared.Voice?) {}
@@ -305,6 +328,7 @@ private final class StubAppSettingsService: AppSettingsService {
     func updateFeatureUsageReportingEnabled(_ enabled: Bool) async throws {}
     func updateStartupUsesScreens(_ enabled: Bool) async throws {}
     func updateStartupBoardSetId(_ id: String?) async throws {}
+    func updateUserName(_ userName: String) async throws {}
     func speechPolicySpeaksSelection(policy: String, behavior: String) -> Bool { true }
 }
 

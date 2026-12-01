@@ -1,2 +1,3 @@
 "NSFaceIDUsageDescription" = "Wingmate verwendet Face ID, um zu bestätigen, dass du es bist, bevor die Bearbeitung entsperrt wird.";
 "NSMicrophoneUsageDescription" = "Wingmate nimmt Audio für gespeicherte Phrasen und zum Klonen von Stimmen auf.";
+"NSMicrophoneInjectionUsageDescription" = "Wingmate fügt deine gesprochenen Nachrichten zu Telefonanrufen und Anruf-Apps hinzu.";

@@ -139,7 +139,7 @@ class CallAudioProbeActivity : ComponentActivity() {
                             onClick = ::speakViaExtension,
                             enabled = clipsReady && extension != null && !speakingViaExtension,
                             modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
-                        ) { Text("6. Speak clip 1 into the call") }
+                        ) { Text("6. Speak clip 1 into active call or app") }
                         Button(
                             onClick = { log = audioState() },
                             modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
@@ -317,11 +317,23 @@ class CallAudioProbeActivity : ComponentActivity() {
             AudioManager.MODE_IN_COMMUNICATION -> "IN_COMMUNICATION"
             AudioManager.MODE_RINGTONE -> "RINGTONE"
             AudioManager.MODE_CALL_SCREENING -> "CALL_SCREENING"
+            5 -> "CALL_REDIRECT"
+            6 -> "COMMUNICATION_REDIRECT"
             else -> audioManager.mode.toString()
+        }
+        val recordings = runCatching { audioManager.activeRecordingConfigurations }.getOrDefault(emptyList())
+        val recSummary = if (recordings.isEmpty()) {
+            "none"
+        } else {
+            recordings.joinToString { cfg ->
+                val silenced = if (cfg.isClientSilenced) " (silenced)" else ""
+                "src=${cfg.clientAudioSource}$silenced"
+            }
         }
         fun volume(stream: Int) = "${audioManager.getStreamVolume(stream)}/${audioManager.getStreamMaxVolume(stream)}"
         return buildString {
             append("Audio mode: $mode\n")
+            append("Active recordings: $recSummary\n")
             append("Communication device: ${audioManager.communicationDevice?.type ?: "none"}\n")
             append("Volumes: music ${volume(AudioManager.STREAM_MUSIC)}, ")
             append("call ${volume(AudioManager.STREAM_VOICE_CALL)}, ")

@@ -109,6 +109,80 @@ final class IosAudioSessionRouterTests: XCTestCase {
         XCTAssertEqual(backend.lastCategory, .playback)
         XCTAssertEqual(backend.lastOverride, .none)
     }
+
+    func testActiveCallInjectsPrimarySpeechWithMixWithOthersAndBlocksPrivatePreviews() {
+        let backend = FakeAudioSessionBackend(outputs: [.bluetoothA2DP])
+        let router = IosAudioSessionRouter(
+            backend: backend,
+            hasBuiltInSpeaker: true,
+            dispatchOffMainThread: false
+        )
+
+        router.updateCallAudioState(granted: true, callAvailable: true)
+        XCTAssertEqual(backend.lastInjectionPreference, .spokenAudio)
+
+        // Primary message during a call stays on `.playback` + `.mixWithOthers` + `.spokenAudio`
+        // rather than switching to `.playAndRecord` + `.speaker`, so the call route is never disrupted.
+        router.prepareRoute(decision: AudioRouteDecision(
+            route: .speaker,
+            duckAudio: false,
+            requiresRouteOverride: true
+        ))
+        XCTAssertEqual(backend.lastCategory, .playback)
+        XCTAssertTrue(backend.lastOptions.contains(.mixWithOthers))
+        XCTAssertEqual(backend.lastOverride, .none)
+        XCTAssertEqual(backend.lastInjectionPreference, .spokenAudio)
+
+        // Private auditory-fishing preview MUST disable microphone injection so it stays local.
+        router.prepareRoute(decision: AudioRouteDecision(
+            route: .headphonesorearpiece,
+            duckAudio: false,
+            requiresRouteOverride: true
+        ))
+        XCTAssertEqual(backend.lastCategory, .playback)
+        XCTAssertTrue(backend.lastOptions.contains(.mixWithOthers))
+        XCTAssertEqual(backend.lastInjectionPreference, .none)
+
+        // A live call-state update mid-preview must not leak `.spokenAudio` before `restoreRoute`.
+        router.updateCallAudioState(granted: true, callAvailable: true)
+        XCTAssertEqual(backend.lastInjectionPreference, .none)
+
+        // Restoring after preview re-enables `.spokenAudio` for the next committed Message.
+        router.restoreRoute()
+        XCTAssertEqual(backend.lastInjectionPreference, .spokenAudio)
+        XCTAssertTrue(backend.lastOptions.contains(.mixWithOthers))
+
+        // Once the call ends, default playback clears `.mixWithOthers` while keeping `.spokenAudio` ready.
+        router.updateCallAudioState(granted: true, callAvailable: false)
+        router.activateDefaultPlayback(respectActiveOverride: false)
+        XCTAssertEqual(backend.lastCategory, .playback)
+        XCTAssertFalse(backend.lastOptions.contains(.mixWithOthers))
+        XCTAssertEqual(backend.lastInjectionPreference, .spokenAudio)
+    }
+
+    func testDuckedPreviewDisablesMicrophoneInjectionAndRestoresIt() {
+        let backend = FakeAudioSessionBackend(outputs: [.builtInSpeaker])
+        let router = IosAudioSessionRouter(
+            backend: backend,
+            hasBuiltInSpeaker: true,
+            dispatchOffMainThread: false
+        )
+
+        router.updateCallAudioState(granted: true, callAvailable: true)
+        router.prepareRoute(decision: AudioRouteDecision(
+            route: .systemdefault,
+            duckAudio: true,
+            requiresRouteOverride: false
+        ))
+
+        XCTAssertEqual(backend.lastInjectionPreference, .none)
+        XCTAssertTrue(backend.lastOptions.contains(.duckOthers))
+        XCTAssertTrue(backend.lastOptions.contains(.mixWithOthers))
+
+        router.restoreRoute()
+        XCTAssertEqual(backend.lastInjectionPreference, .spokenAudio)
+        XCTAssertFalse(backend.lastOptions.contains(.duckOthers))
+    }
 }
 
 private enum FakeAudioSessionError: Error {
@@ -121,6 +195,7 @@ private final class FakeAudioSessionBackend: AudioSessionBackend {
     var lastCategory: AVAudioSession.Category = .playback
     var lastOptions: AVAudioSession.CategoryOptions = []
     var lastOverride: AVAudioSession.PortOverride = .none
+    var lastInjectionPreference: AudioMicrophoneInjectionPreference = .none
     var failSpeakerOverride = false
 
     init(outputs: [AVAudioSession.Port]) {
@@ -145,4 +220,8 @@ private final class FakeAudioSessionBackend: AudioSessionBackend {
     }
 
     func setActive(_ active: Bool, options: AVAudioSession.SetActiveOptions) throws {}
+
+    func setPreferredMicrophoneInjection(_ preference: AudioMicrophoneInjectionPreference) throws {
+        lastInjectionPreference = preference
+    }
 }
