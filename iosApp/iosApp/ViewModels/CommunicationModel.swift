@@ -562,6 +562,15 @@ final class CommunicationModel: ObservableObject {
         service.speakText(text, voice: speech.selectedVoice)
     }
 
+    /// Speaks the call introduction on its own, leaving the active Message and History untouched (#436).
+    func introduceInCall() {
+        let text = CallIntroduction.shared.text(
+            languageTag: speech.primaryLanguage,
+            userName: settings.userName
+        )
+        speak(text)
+    }
+
     /// Speaks an auditory-fishing preview, replacing any earlier preview without
     /// interrupting committed speech or recording History.
     func previewSpeech(_ text: String, languageTag: String? = nil) {

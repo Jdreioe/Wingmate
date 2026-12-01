@@ -185,6 +185,24 @@ final class AppSettingsModelTests: XCTestCase {
         XCTAssertTrue(model.routeAuditoryPreviewToHeadphones)
         XCTAssertEqual(model.lastFailureKind, .persistence)
     }
+
+    func testUserNameTrimsPersistsAndRollsBackOnFailure() async {
+        let service = FakeAppSettingsService()
+        let model = AppSettingsModel(service: service)
+
+        XCTAssertEqual(model.userName, "")
+
+        let saved = await model.setUserName("  Alex  ").value
+        XCTAssertTrue(saved)
+        XCTAssertEqual(model.userName, "Alex")
+        XCTAssertEqual(service.recordedMutations, ["userName:Alex"])
+
+        service.mutationError = FakeSettingsError.storage
+        let failed = await model.setUserName("Sam").value
+        XCTAssertFalse(failed)
+        XCTAssertEqual(model.userName, "Alex")
+        XCTAssertEqual(model.lastFailureKind, .persistence)
+    }
 }
 
 private enum FakeSettingsError: Error {
@@ -247,6 +265,7 @@ private final class FakeAppSettingsService: AppSettingsService {
     func updateFeatureUsageReportingEnabled(_ enabled: Bool) async throws { try await record("reporting:\(enabled)") }
     func updateStartupUsesScreens(_ enabled: Bool) async throws { try await record("startupScreens:\(enabled)") }
     func updateStartupBoardSetId(_ id: String?) async throws { try await record("startupBoard:\(id ?? "nil")") }
+    func updateUserName(_ userName: String) async throws { try await record("userName:\(userName)") }
 
     func speechPolicySpeaksSelection(policy: String, behavior: String) -> Bool {
         policy != "SentenceOnly" && behavior != "AddOnly"

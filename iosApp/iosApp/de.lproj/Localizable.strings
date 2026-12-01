@@ -895,3 +895,15 @@
 "word_finder.stop_description" = "Wortsuche beenden";
 "word_finder.next_step_description" = "Nächster Schritt für %@";
 "word_finder.target_description" = "Zielwort";
+
+/* Speak into calls and apps */
+"settings.speech.calls.title" = "In Anrufen und Apps sprechen";
+"settings.speech.calls.unsupported_ios" = "Erfordert iOS 18.2 oder neuer.";
+"settings.speech.calls.service_disabled" = "Aktiviere „Audio zu Anrufen hinzufügen“ in den iOS-Einstellungen.";
+"settings.speech.calls.permission_denied" = "Erlaube Wingmate unter „Audio zu Anrufen hinzufügen“.";
+"settings.speech.calls.ready" = "Bereit";
+"settings.speech.calls.in_call" = "Aktiv in diesem Anruf oder dieser App";
+"settings.speech.calls.action.open_settings" = "iOS-Einstellungen öffnen";
+"settings.speech.calls.action.allow" = "Sprechen in Anrufen erlauben";
+"settings.speech.calls.name_label" = "Dein Name";
+"typing.call.introduce" = "Stell mich vor";

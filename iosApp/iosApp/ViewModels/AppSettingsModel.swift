@@ -53,6 +53,7 @@ struct AppSettingsSnapshot: Equatable {
     var featureUsageReportingEnabled: Bool = false
     var historyVisible: Bool = true
     var likelyNextPageEnabled: Bool = false
+    var userName: String = ""
 }
 
 /// Protocol seam around `Shared.SettingsFacade` so `AppSettingsModel` can be unit-tested
@@ -97,6 +98,7 @@ protocol AppSettingsService {
     func updateFeatureUsageReportingEnabled(_ enabled: Bool) async throws
     func updateStartupUsesScreens(_ enabled: Bool) async throws
     func updateStartupBoardSetId(_ id: String?) async throws
+    func updateUserName(_ userName: String) async throws
     func speechPolicySpeaksSelection(policy: String, behavior: String) -> Bool
 }
 
@@ -152,7 +154,8 @@ struct SharedAppSettingsService: AppSettingsService {
             usageLoggingEnabled: settings.usageLoggingEnabled,
             featureUsageReportingEnabled: settings.featureUsageReportingEnabled,
             historyVisible: settings.historyVisible,
-            likelyNextPageEnabled: settings.likelyNextPageEnabled
+            likelyNextPageEnabled: settings.likelyNextPageEnabled,
+            userName: settings.userName
         )
     }
 
@@ -194,6 +197,7 @@ struct SharedAppSettingsService: AppSettingsService {
     func updateFeatureUsageReportingEnabled(_ enabled: Bool) async throws { try await resolveFacade().updateFeatureUsageReportingEnabled(enabled: enabled) }
     func updateStartupUsesScreens(_ enabled: Bool) async throws { try await resolveFacade().updateStartupUsesScreens(enabled: enabled) }
     func updateStartupBoardSetId(_ id: String?) async throws { try await resolveFacade().updateStartupBoardSetId(id: id) }
+    func updateUserName(_ userName: String) async throws { try await resolveFacade().updateUserName(userName: userName) }
 
     func speechPolicySpeaksSelection(policy: String, behavior: String) -> Bool {
         resolveFacade().speechPolicySpeaksSelection(policy: policy, behavior: behavior)
@@ -262,6 +266,7 @@ final class AppSettingsModel: ObservableObject {
     @Published private(set) var likelyNextPageEnabled: Bool = false
     @Published private(set) var startupUsesScreens: Bool = false
     @Published private(set) var startupBoardSetId: String? = nil
+    @Published private(set) var userName: String = ""
     @Published private(set) var lastFailureKind: NativeFailureKind? = nil
 
     private let service: any AppSettingsService
@@ -381,6 +386,7 @@ final class AppSettingsModel: ObservableObject {
         swipeBetweenPages = snapshot.swipeBetweenPages
         startupUsesScreens = snapshot.startupUsesScreens
         startupBoardSetId = snapshot.startupBoardSetId
+        userName = snapshot.userName
     }
 
     // MARK: - Settings mutations (per-key cancellation + rollback on failure)
@@ -783,6 +789,16 @@ final class AppSettingsModel: ObservableObject {
         startupBoardSetId = id
         return persistSetting(key: "startupBoardSetId", rollback: { self.startupBoardSetId = previous }) {
             try await $0.updateStartupBoardSetId(id)
+        }
+    }
+
+    @discardableResult
+    func setUserName(_ value: String) -> Task<Bool, Never> {
+        let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        let previous = userName
+        userName = trimmed
+        return persistSetting(key: "userName", rollback: { self.userName = previous }) {
+            try await $0.updateUserName(trimmed)
         }
     }
 

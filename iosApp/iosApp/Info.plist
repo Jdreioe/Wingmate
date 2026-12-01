@@ -35,6 +35,8 @@
 	</array>
 	<key>CKSharingSupported</key>
 	<true/>
+	<key>NSMicrophoneInjectionUsageDescription</key>
+	<string>Wingmate adds your spoken messages to phone calls and calling apps.</string>
 	<key>OPEN_SYMBOLS_PROXY_URL</key>
 	<string>$(OPEN_SYMBOLS_PROXY_URL)</string>
 </dict>

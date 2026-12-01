@@ -70,7 +70,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         let title = NSLocalizedString(titleLocalizationKey, comment: "").lowercased()
         let keywords: String
         switch self {
-        case .speech: keywords = "speech voice language tts azure system pronunciation audio playback"
+        case .speech: keywords = "speech voice language tts azure system pronunciation audio playback call phone facetime"
         case .display: keywords = "display layout symbols labels grid columns size scaling contrast"
         case .accessibility: keywords = "accessibility scanning dwell hold feedback sound logging"
         case .sync: keywords = "sync icloud google drive onedrive folder remote screens backup cloud"
@@ -180,6 +180,7 @@ struct SettingsView: View {
             SpeechSettingsView(
                 settings: model.settings,
                 speech: model.speech,
+                callAudio: model.callAudio,
                 onSecondaryLanguageChanged: {
                     model.communication.refreshSessionLanguageHighlights()
                 }

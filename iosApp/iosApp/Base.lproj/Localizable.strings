@@ -896,3 +896,15 @@
 "word_finder.stop_description" = "Stop word finder guidance";
 "word_finder.next_step_description" = "Next step for %@";
 "word_finder.target_description" = "Target word";
+
+/* Speak into calls and apps */
+"settings.speech.calls.title" = "Speak into calls and apps";
+"settings.speech.calls.unsupported_ios" = "Needs iOS 18.2 or newer.";
+"settings.speech.calls.service_disabled" = "Turn on Add Audio in Calls in iOS Settings.";
+"settings.speech.calls.permission_denied" = "Allow Wingmate in Add Audio in Calls.";
+"settings.speech.calls.ready" = "Ready";
+"settings.speech.calls.in_call" = "Active in this call or app";
+"settings.speech.calls.action.open_settings" = "Open iOS Settings";
+"settings.speech.calls.action.allow" = "Allow speaking into calls";
+"settings.speech.calls.name_label" = "Your name";
+"typing.call.introduce" = "Introduce me";

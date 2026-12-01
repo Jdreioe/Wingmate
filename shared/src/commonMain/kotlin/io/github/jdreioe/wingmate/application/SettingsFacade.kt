@@ -42,6 +42,8 @@ class SettingsFacade(
     @Throws(NativeFailure::class, CancellationException::class)
     suspend fun updateSecondaryLanguage(lang: String) = updateSettings { it.copy(secondaryLanguage = lang) }
     @Throws(NativeFailure::class, CancellationException::class)
+    suspend fun updateUserName(userName: String) = updateSettings { it.copy(userName = userName.trim()) }
+    @Throws(NativeFailure::class, CancellationException::class)
     suspend fun updateScanningEnabled(enabled: Boolean) = updateSettings { it.copy(scanningEnabled = enabled) }
     @Throws(NativeFailure::class, CancellationException::class)
     suspend fun updateScanPlaybackAreaEnabled(enabled: Boolean) = updateSettings { it.copy(scanPlaybackAreaEnabled = enabled) }

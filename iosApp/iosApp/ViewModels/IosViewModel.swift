@@ -19,6 +19,7 @@ final class IosViewModel: ObservableObject {
     let backup = BackupModel()
     let speech = SpeechSettingsModel()
     let settings = AppSettingsModel()
+    let callAudio = CallAudioManager()
 
     private(set) lazy var communication: CommunicationModel = CommunicationModel(
         settings: settings,
@@ -66,6 +67,9 @@ final class IosViewModel: ObservableObject {
         screens.objectWillChange
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &childModelCancellables)
+        callAudio.objectWillChange
+            .sink { [weak self] _ in self?.objectWillChange.send() }
+            .store(in: &childModelCancellables)
     }
 
     /// Starts the shared Koin graph. Later calls do nothing. The app calls this at launch,
@@ -83,6 +87,7 @@ final class IosViewModel: ObservableObject {
 
     func start() async {
         Self.startDependencies()
+        callAudio.refresh()
         SystemTtsManager.shared.warmUpVoices()
         communication.startObserving()
 
