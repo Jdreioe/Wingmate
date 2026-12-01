@@ -82,4 +82,4 @@ jobs:
         run: |
           gh release create "$GITHUB_REF_NAME" "wingmate-call-$WINGMATE_CALL_VERSION_NAME.apk" \
             --title "Wingmate Call $WINGMATE_CALL_VERSION_NAME" --latest=false \
-            --notes "Lets Wingmate speak into regular phone calls on Android 14 and newer. Install this APK, then open Wingmate → Settings → Speech → Speak into phone calls to finish setup."
+            --notes "Lets Wingmate speak into phone calls and apps using the microphone on Android 14 and newer. Install this APK, then open Wingmate → Settings → Speech → Speak into calls and apps to finish setup."
