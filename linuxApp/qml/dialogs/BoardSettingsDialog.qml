@@ -34,6 +34,9 @@ FormCard.FormCardDialog {
         for (let i = 0; i < rows.length; i++) {
             if ((draft[rows[i].key] || "inherit") !== "inherit") return true
         }
+        for (let j = 0; j < spacingRows.length; j++) {
+            if (isSpacingSet(spacingRows[j].key)) return true
+        }
         return false
     }
     readonly property bool hasCommunicationCue: effectiveToggle("showLabels") || effectiveToggle("showSymbols")
@@ -58,6 +61,14 @@ FormCard.FormCardDialog {
           options: [{ value: "Stay", text: i18n("Stay on this Page") },
                     { value: "Previous", text: i18n("Go back to the previous Page") },
                     { value: "StartPage", text: i18n("Go to the Starting Page") }] }
+    ]
+
+    // Sizes for a physical keyguard, in logical pixels. A missing or null draft value inherits; 0 is a real choice.
+    readonly property var spacingRows: [
+        { key: "cellGapDp", maxKey: "maxCellGapDp", title: i18n("Cell gap (px)"),
+          hint: i18n("Space between neighbouring Buttons") },
+        { key: "outerMarginDp", maxKey: "maxOuterMarginDp", title: i18n("Outer margin (px)"),
+          hint: i18n("Space between the Buttons and the edge of the Page") }
     ]
 
     function openFor(targetScreenId, targetBoardId, targetForPage) {
@@ -104,6 +115,16 @@ FormCard.FormCardDialog {
         return [{ value: "inherit", text: inheritText }].concat(row.options)
     }
 
+    function isSpacingSet(key) {
+        const v = draft[key]
+        return v !== undefined && v !== null
+    }
+
+    // The size shown for a spacing row: this level's choice, or what it inherits.
+    function spacingValue(key) {
+        return isSpacingSet(key) ? draft[key] : (inherited[key] || 0)
+    }
+
     function setChoice(key, value) {
         const next = Object.assign({}, draft)
         next[key] = value
@@ -114,6 +135,7 @@ FormCard.FormCardDialog {
     function resetLevel() {
         const next = {}
         for (let i = 0; i < rows.length; i++) next[rows[i].key] = "inherit"
+        for (let j = 0; j < spacingRows.length; j++) next[spacingRows[j].key] = null
         draft = next
         errorText = ""
     }
@@ -234,6 +256,64 @@ FormCard.FormCardDialog {
                 onActivated: index => {
                     dlg.setChoice(rowItem.modelData.key, model[index].value)
                     currentIndex = Qt.binding(() => indexOfValue(rowItem.chosen))
+                }
+            }
+        }
+    }
+
+    FormCard.FormTextDelegate {
+        visible: dlg.phase === "ready"
+        text: i18n("Keyguard spacing")
+        description: i18n("Match the openings of a physical keyguard. Small windows shrink the spacing while they are small, and the saved sizes return when the window grows.")
+        textItem.font.bold: true
+        descriptionItem.wrapMode: Text.WordWrap
+    }
+
+    Repeater {
+        model: dlg.phase === "ready" ? dlg.spacingRows : []
+        delegate: ColumnLayout {
+            id: spacingItem
+            required property var modelData
+            readonly property bool isSet: dlg.isSpacingSet(modelData.key)
+            readonly property int shownValue: dlg.spacingValue(modelData.key)
+            Layout.fillWidth: true
+            spacing: 0
+
+            FormCard.FormDelegateSeparator {}
+            FormCard.FormComboBoxDelegate {
+                objectName: "boardSettingSource_" + spacingItem.modelData.key
+                Layout.fillWidth: true
+                enabled: !dlg.saving && !dlg.screenLocked
+                text: spacingItem.modelData.title
+                description: spacingItem.modelData.hint
+                model: [
+                    { value: "inherit", text: dlg.forPage
+                                              ? i18n("Same as Screen (%1 px)", dlg.inherited[spacingItem.modelData.key] || 0)
+                                              : i18n("Wingmate default (%1 px)", dlg.inherited[spacingItem.modelData.key] || 0) },
+                    { value: "set", text: dlg.forPage ? i18n("Set on this Page") : i18n("Set on this Screen") }
+                ]
+                textRole: "text"
+                valueRole: "value"
+                currentIndex: spacingItem.isSet ? 1 : 0
+                onActivated: index => {
+                    // Start a new choice from the inherited size so the grid does not jump.
+                    dlg.setChoice(spacingItem.modelData.key, index === 1 ? spacingItem.shownValue : null)
+                    currentIndex = Qt.binding(() => spacingItem.isSet ? 1 : 0)
+                }
+            }
+            FormCard.FormSpinBoxDelegate {
+                id: spin
+                objectName: "boardSettingSize_" + spacingItem.modelData.key
+                Layout.fillWidth: true
+                visible: spacingItem.isSet
+                enabled: !dlg.saving && !dlg.screenLocked
+                label: spacingItem.modelData.title
+                from: 0
+                to: dlg.editor[spacingItem.modelData.maxKey] || 0
+                value: spacingItem.shownValue
+                onValueModified: {
+                    dlg.setChoice(spacingItem.modelData.key, spin.value)
+                    spin.value = Qt.binding(() => spacingItem.shownValue)
                 }
             }
         }

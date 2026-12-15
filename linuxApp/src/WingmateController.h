@@ -197,6 +197,9 @@ public:
     Q_INVOKABLE void moveCell(const QString& boardId, int fromRow, int fromCol, int toRow, int toCol);
     Q_INVOKABLE void resizeCell(const QString& boardId, int row, int col, int rowSpan, int columnSpan);
     Q_INVOKABLE bool canShrinkPageWithoutDataLoss(int newRows, int newCols) const;
+    // Page grid geometry from the shared keyguard rules: outerMargin, columnGap, rowGap,
+    // cellWidth and cellHeight in logical pixels. Null spacing uses the Qt defaults.
+    Q_INVOKABLE QVariantMap screenGridLayout(double width, double height, int columns, int rows, const QVariant& cellGapDp, const QVariant& outerMarginDp) const;
     Q_INVOKABLE void activateScreenButton(const QVariantMap& cell);
     Q_INVOKABLE void toggleButtonHidden(const QString& screenId, const QString& boardId, const QString& buttonId);
     Q_INVOKABLE void runWordFinder(const QString& screenId, const QString& query, bool includeHidden = false);
