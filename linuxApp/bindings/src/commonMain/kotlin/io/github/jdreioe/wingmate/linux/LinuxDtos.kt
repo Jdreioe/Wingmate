@@ -101,7 +101,8 @@ data class LinuxResolvedBoardSettingsDto(
 
 /**
  * The Screen or Page choices the Qt settings editor owns. Booleans are `inherit`, `on` or `off`;
- * activation and return use the shared `BoardsFacade` names, or `inherit`.
+ * activation and return use the shared `BoardsFacade` names, or `inherit`. Keyguard spacing is a
+ * size in dp (Qt logical pixels), where null inherits and 0 is an explicit choice.
  */
 @Serializable
 data class LinuxBoardSettingsChoicesDto(
@@ -112,11 +113,14 @@ data class LinuxBoardSettingsChoicesDto(
     val messageBarEditable: String = "inherit",
     val activationBehavior: String = "inherit",
     val returnBehavior: String = "inherit",
+    val cellGapDp: Int? = null,
+    val outerMarginDp: Int? = null,
 )
 
 /**
  * One inheritance level opened for editing. [inherited] is what `inherit` resolves to at this
- * level: app settings for a Screen, the Screen's effective settings for a Page.
+ * level: app settings for a Screen, the Screen's effective settings for a Page. Its keyguard
+ * spacing is never null: without a Screen value it is the Qt default.
  */
 @Serializable
 data class LinuxBoardSettingsEditorDto(
@@ -128,6 +132,22 @@ data class LinuxBoardSettingsEditorDto(
     val isLocked: Boolean,
     val choices: LinuxBoardSettingsChoicesDto,
     val inherited: LinuxResolvedBoardSettingsDto,
+    val maxCellGapDp: Int,
+    val maxOuterMarginDp: Int,
+)
+
+/**
+ * Where a Page's grid sits in a viewport, in Qt logical pixels. Button `(row, column)` with spans
+ * starts at `outerMargin + column * (cellWidth + columnGap)` and covers whole cells plus the gaps
+ * between them, so drawing, focus and pointer hit testing all share these numbers.
+ */
+@Serializable
+data class LinuxGridLayoutDto(
+    val outerMargin: Double,
+    val columnGap: Double,
+    val rowGap: Double,
+    val cellWidth: Double,
+    val cellHeight: Double,
 )
 
 @Serializable

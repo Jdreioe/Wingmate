@@ -12,6 +12,8 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -315,12 +317,11 @@ class LinuxCoreTest {
             val unknown = saveParams(setId, food, true, ""","returnBehavior":"Home"""")
             assertEquals("invalid_board_setting", errorMessage("screens.updateSettings", unknown))
 
-            // Resetting Home clears only the choices this editor owns.
+            // Resetting Home clears only the choices this editor owns, keyguard spacing included.
             save(setId, home, forPage = true)
             val homeReset = resolved(home)
             assertEquals("Previous", text(homeReset, "returnBehavior"))
-            assertEquals("8", text(homeReset, "cellGapDp"))
-            assertEquals("16", text(homeReset, "outerMarginDp"))
+            assertEquals(null, homeReset.jsonObject["cellGapDp"]?.jsonPrimitive?.intOrNull)
             assertEquals(listOf("Hold", "Clear"), homeReset.jsonObject.getValue("messageBarActions").jsonArray.map { it.jsonPrimitive.content })
 
             ok("screens.toggleLock", """{"boardSetId":"$setId"}""")
@@ -344,7 +345,6 @@ class LinuxCoreTest {
                 assertEquals("StartPage", text(foodEditor, "choices", "returnBehavior"))
                 assertEquals("Previous", text(resolved(home), "returnBehavior"))
                 assertEquals("StartPage", text(resolved(food), "returnBehavior"))
-                assertEquals("8", text(resolved(home), "cellGapDp"))
             }
             assertSettingsKept(setId, home, food)
 
@@ -360,6 +360,130 @@ class LinuxCoreTest {
         } finally {
             core.close()
             FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun keyguardSpacingInheritsKeepsZeroAndSurvivesRestartBackupAndObz() {
+        val dir = tempDir()
+        var core = newCore(dir).first
+        fun call(method: String, params: String = "{}") =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject
+        fun ok(method: String, params: String = "{}") = call(method, params).let { reply ->
+            reply["ok"] ?: error("$method failed: ${reply["error"]}")
+        }
+        fun errorMessage(method: String, params: String) =
+            call(method, params).getValue("error").jsonObject.getValue("message").jsonPrimitive.content
+        fun size(element: JsonElement, vararg path: String): Int? =
+            path.fold<String, JsonElement?>(element) { node, key -> node?.jsonObject?.get(key) }?.jsonPrimitive?.intOrNull
+        fun editor(setId: String, boardId: String, forPage: Boolean) =
+            ok("screens.settingsEditor", """{"boardSetId":"$setId","boardId":"$boardId","forPage":$forPage}""")
+        fun resolved(boardId: String) = ok("screens.snapshot", """{"boardId":"$boardId"}""").jsonObject.getValue("settings")
+        fun params(setId: String, boardId: String, forPage: Boolean, spacing: String) =
+            """{"boardSetId":"$setId","boardId":"$boardId","forPage":$forPage$spacing}"""
+        try {
+            val set = ok("screens.create", """{"name":"Keyguard","rows":2,"columns":3}""").jsonObject.getValue("boardSet")
+            val setId = set.jsonObject.getValue("id").jsonPrimitive.content
+            val home = set.jsonObject.getValue("rootBoardId").jsonPrimitive.content
+            val food = ok("screens.addPage", """{"boardSetId":"$setId","name":"Food"}""")
+                .jsonObject.getValue("board").jsonObject.getValue("id").jsonPrimitive.content
+
+            // Nothing set: the editor shows the Qt defaults as what `inherit` means.
+            val fresh = editor(setId, home, forPage = false)
+            assertEquals(null, size(fresh, "choices", "cellGapDp"))
+            assertEquals(LINUX_DEFAULT_CELL_GAP_DP, size(fresh, "inherited", "cellGapDp"))
+            assertEquals(LINUX_DEFAULT_OUTER_MARGIN_DP, size(fresh, "inherited", "outerMarginDp"))
+
+            // An explicit zero on the Screen reaches inheriting Pages and is not mistaken for `inherit`.
+            ok("screens.updateSettings", params(setId, home, false, ""","cellGapDp":0,"outerMarginDp":0"""))
+            assertEquals(0, size(editor(setId, home, forPage = false), "choices", "cellGapDp"))
+            assertEquals(0, size(editor(setId, food, forPage = true), "inherited", "outerMarginDp"))
+            assertEquals(0, size(resolved(food), "cellGapDp"))
+            assertEquals(0, size(resolved(food), "outerMarginDp"))
+
+            // The largest values on one Page win over the Screen there only.
+            ok("screens.updateSettings", params(setId, food, true, ""","cellGapDp":48,"outerMarginDp":64"""))
+            assertEquals(48, size(resolved(food), "cellGapDp"))
+            assertEquals(64, size(resolved(food), "outerMarginDp"))
+            assertEquals(0, size(resolved(home), "cellGapDp"))
+
+            // Out-of-range, fractional and text sizes are refused rather than clamped or dropped.
+            for (bad in listOf(""","cellGapDp":49""", ""","outerMarginDp":-1""", ""","cellGapDp":2.5""", ""","cellGapDp":"8"""")) {
+                assertEquals("invalid_board_setting", errorMessage("screens.updateSettings", params(setId, food, true, bad)))
+            }
+            assertEquals(48, size(resolved(food), "cellGapDp"))
+
+            val backup = """{"path":"$dir/spacing.wingmate-backup"}"""
+            ok("backup.exportToFile", backup)
+            ok("screens.updateSettings", params(setId, food, true, ""))
+            assertEquals(0, size(resolved(food), "cellGapDp"))
+            ok("backup.restoreFromFile", backup)
+
+            core.close()
+            core = newCore(dir).first
+            fun assertSpacingKept(setId: String, home: String, food: String) {
+                assertEquals(0, size(editor(setId, home, forPage = false), "choices", "cellGapDp"))
+                assertEquals(0, size(editor(setId, home, forPage = false), "choices", "outerMarginDp"))
+                assertEquals(null, size(editor(setId, home, forPage = true), "choices", "cellGapDp"))
+                assertEquals(48, size(editor(setId, food, forPage = true), "choices", "cellGapDp"))
+                assertEquals(64, size(editor(setId, food, forPage = true), "choices", "outerMarginDp"))
+            }
+            assertSpacingKept(setId, home, food)
+
+            val obz = dir / "spacing.obz"
+            ok("screens.exportObz", """{"boardSetId":"$setId","path":"$obz"}""")
+            val copy = ok("screens.importFile", """{"path":"$obz"}""").jsonObject.getValue("boardSet").jsonObject
+            val copyId = copy.getValue("id").jsonPrimitive.content
+            val pages = ok("screens.list").jsonArray
+                .single { it.jsonObject.getValue("boardSet").jsonObject.getValue("id").jsonPrimitive.content == copyId }
+                .jsonObject.getValue("pages").jsonArray
+            fun pageNamed(name: String) = pages.single { it.jsonObject.getValue("name").jsonPrimitive.content == name }
+                .jsonObject.getValue("id").jsonPrimitive.content
+            assertSpacingKept(copyId, pageNamed("Home"), pageNamed("Food"))
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun gridLayoutClampsOnlyTheCurrentWindowAndRestoresSavedSpacing() {
+        fun layout(width: Double, height: Double, gap: Int?, margin: Int?) =
+            linuxGridLayout(width, height, columns = 4, rows = 3, cellGapDp = gap, outerMarginDp = margin)
+
+        // Zero spacing: cells meet edge to edge and fill the window exactly.
+        val zero = layout(800.0, 600.0, gap = 0, margin = 0)
+        assertEquals(LinuxGridLayoutDto(0.0, 0.0, 0.0, 200.0, 200.0), zero)
+
+        // Unset spacing keeps the Qt defaults.
+        val defaults = layout(800.0, 600.0, gap = null, margin = null)
+        assertEquals(LINUX_DEFAULT_OUTER_MARGIN_DP.toDouble(), defaults.outerMargin)
+        assertEquals(LINUX_DEFAULT_CELL_GAP_DP.toDouble(), defaults.columnGap)
+
+        // Large values fit a large window as saved, shrink on a small one, and return when it grows again.
+        val large = layout(1200.0, 900.0, gap = 48, margin = 64)
+        assertEquals(LinuxGridLayoutDto(64.0, 48.0, 48.0, (1200.0 - 128 - 144) / 4, (900.0 - 128 - 96) / 3), large)
+        val small = layout(160.0, 120.0, gap = 48, margin = 64)
+        assertTrue(small.outerMargin < 64.0 && small.columnGap < 48.0 && small.rowGap < 48.0)
+        assertTrue(small.cellWidth >= 24.0 - 1e-9 && small.cellHeight >= 24.0 - 1e-9)
+        val columnsSpan = small.outerMargin * 2 + small.cellWidth * 4 + small.columnGap * 3
+        assertEquals(160.0, columnsSpan, 1e-9)
+        assertEquals(large, layout(1200.0, 900.0, gap = 48, margin = 64))
+
+        // The core call the Qt grid uses gives the same numbers; null spacing means unset.
+        val core = newCore().first
+        try {
+            val reply = json.parseToJsonElement(
+                core.callJson("screens.gridLayout", """{"width":160,"height":120,"columns":4,"rows":3,"cellGapDp":48,"outerMarginDp":64}"""),
+            ).jsonObject.getValue("ok").jsonObject
+            assertEquals(small.cellWidth, reply.getValue("cellWidth").jsonPrimitive.double)
+            assertEquals(small.rowGap, reply.getValue("rowGap").jsonPrimitive.double)
+            val unset = json.parseToJsonElement(
+                core.callJson("screens.gridLayout", """{"width":800,"height":600,"columns":4,"rows":3,"cellGapDp":null}"""),
+            ).jsonObject.getValue("ok").jsonObject
+            assertEquals(defaults.columnGap, unset.getValue("columnGap").jsonPrimitive.double)
+        } finally {
+            core.close()
         }
     }
 
