@@ -2725,6 +2725,12 @@ void WingmateController::refreshFolder() {
     syncFolder(QStringLiteral("sync.refresh"));
 }
 
+void WingmateController::resolveConflict(const QVariantMap& review, const QString& choice) {
+    auto params = QJsonObject::fromVariantMap(review);
+    params.insert(QStringLiteral("choice"), choice);
+    syncFolder(QStringLiteral("sync.resolve"), params);
+}
+
 void WingmateController::syncFolder(const QString& method, QJsonObject params) {
     if (m_folderPaused && method != QStringLiteral("sync.disconnect")) return;
     if (m_folderSyncing || !m_bootstrapped || !m_corruptStoragePath.isEmpty()) return;
@@ -2735,6 +2741,7 @@ void WingmateController::syncFolder(const QString& method, QJsonObject params) {
         m_folderSyncing = false;
         if (reply.ok) {
             const auto result = reply.data.toObject();
+            m_syncConflicts = result.value(QStringLiteral("conflicts")).toArray().toVariantList();
             m_folderConnected = result.value(QStringLiteral("connected")).toBool();
             m_folderStatus = result.value(QStringLiteral("status")).toString();
             const auto screens = result.value(QStringLiteral("screens"));

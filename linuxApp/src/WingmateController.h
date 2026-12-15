@@ -28,6 +28,7 @@ class WingmateController : public QObject {
     Q_PROPERTY(QVariantMap settings READ settings NOTIFY settingsChanged)
     Q_PROPERTY(QVariantMap typing READ typing NOTIFY typingChanged)
     Q_PROPERTY(bool folderPaused MEMBER m_folderPaused NOTIFY folderPausedChanged)
+    Q_PROPERTY(QVariantList syncConflicts MEMBER m_syncConflicts NOTIFY folderSyncChanged)
     Q_PROPERTY(QString folderStatus READ folderStatus NOTIFY folderSyncChanged)
     Q_PROPERTY(bool folderConnected READ folderConnected NOTIFY folderSyncChanged)
     Q_PROPERTY(bool folderSyncing READ folderSyncing NOTIFY folderSyncChanged)
@@ -339,6 +340,7 @@ public:
     Q_INVOKABLE void connectFolder(const QUrl& folder);
     Q_INVOKABLE void disconnectFolder();
     Q_INVOKABLE void refreshFolder();
+    Q_INVOKABLE void resolveConflict(const QVariantMap& review, const QString& choice);
     Q_INVOKABLE void restoreBackup(const QString& path);
     Q_INVOKABLE void installDesktopIntegration();
     Q_INVOKABLE void uninstallDesktopIntegration();
@@ -449,6 +451,7 @@ private:
     QVariantMap m_session;
     QVariantMap m_settings;
     QVariantMap m_typing;
+    QVariantList m_syncConflicts;
     QString m_folderStatus = QStringLiteral("Disconnected");
     bool m_folderPaused = false;
     bool m_folderConnected = false;

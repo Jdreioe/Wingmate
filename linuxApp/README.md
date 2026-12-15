@@ -37,7 +37,11 @@ In **Settings → Sync, Backup & Restore**, choose **Connect Folder** and select
 
 Wingmate checks on startup, window activation and every 45 seconds in Screens. It waits 1.5 seconds after edits, pauses during editing and defers incoming changes to the open Screen until you close it. Check Settings for errors and use **Sync Now** to retry. Missing or incomplete files are left alone. Publishing requires Linux `renameat2` support for atomic creation and exchange on the chosen filesystem.
 
-Connecting and disconnecting require Editing access. Disconnect keeps local and shared copies and remembers the last folder's sync baselines locally for reconnection. Connecting a different folder starts a new exchange of all user Screens. Restoring a backup clears the link. Concurrent edits stop sync for the affected Screen and preserve both copies. Provider sign-in and conflict resolution are outside this feature.
+Connecting and disconnecting require Editing access. Disconnect keeps local and shared copies and remembers the last folder's sync baselines locally for reconnection. Connecting a different folder starts a new exchange of all user Screens. Restoring a backup clears the link. Concurrent edits stop sync for the affected Screen and preserve both copies.
+
+In **Settings → Sync, Backup & Restore**, close the affected Screen and choose **Resolve conflict** with Editing access. Cancel leaves sync paused, even across restarts. Replace Local discards unsent edits but preserves the local lock. Overwrite Shared replaces the other edits for everyone and requires write access. Save Shared Copy keeps the local edits pending and creates a separate Screen. The next sync can publish both Screens.
+
+If either version changes during review, choose again. If storage is unavailable, restore access and use **Sync Now** to retry. Cloud sign-in is tracked separately in #483.
 
 ## Desktop build dependencies
 
