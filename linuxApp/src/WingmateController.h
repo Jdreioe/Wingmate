@@ -3,9 +3,11 @@
 #include "AudioSpeechEngine.h"
 #include "CoreBridge.h"
 
+#include <QElapsedTimer>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QObject>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QThreadPool>
@@ -13,6 +15,8 @@
 #include <QVariantList>
 #include <QVariantMap>
 #include <functional>
+
+class QKeyEvent;
 
 class WingmateController : public QObject {
     Q_OBJECT
@@ -42,6 +46,9 @@ class WingmateController : public QObject {
     Q_PROPERTY(QVariantMap starterPreview READ starterPreview NOTIFY starterPreviewChanged)
     Q_PROPERTY(QVariantList speechImportPreview READ speechImportPreview NOTIFY speechImportPreviewChanged)
     Q_PROPERTY(QStringList recentFiles READ recentFiles NOTIFY screensChanged)
+    Q_PROPERTY(bool speechAvailable READ speechAvailable CONSTANT)
+    Q_PROPERTY(bool callAudioAvailable READ callAudioAvailable CONSTANT)
+    Q_PROPERTY(bool plasmaAvailable READ plasmaAvailable CONSTANT)
     Q_PROPERTY(bool callAudioEnabled READ callAudioEnabled NOTIFY callAudioChanged)
     Q_PROPERTY(bool callAudioBusy READ callAudioBusy NOTIFY callAudioChanged)
     Q_PROPERTY(QString callAudioStatus READ callAudioStatus NOTIFY callAudioChanged)
@@ -56,6 +63,11 @@ class WingmateController : public QObject {
     Q_PROPERTY(bool quitting READ quitting NOTIFY quittingChanged)
     Q_PROPERTY(bool coreAvailable READ coreAvailable NOTIFY bootstrappedChanged)
     Q_PROPERTY(QString normalizedScanSelectKey READ normalizedScanSelectKey NOTIFY settingsChanged)
+    Q_PROPERTY(QString accessSelectKey READ accessSelectKey NOTIFY settingsChanged)
+    Q_PROPERTY(QString accessRestKey READ accessRestKey NOTIFY settingsChanged)
+    Q_PROPERTY(bool accessPaused READ accessPaused NOTIFY accessPausedChanged)
+    Q_PROPERTY(bool accessResumeHoldActive READ accessResumeHoldActive NOTIFY accessResumeHoldActiveChanged)
+    Q_PROPERTY(int accessResumeHoldMillis READ accessResumeHoldMillis CONSTANT)
     Q_PROPERTY(QString partnerOverrideText READ partnerOverrideText NOTIFY partnerOverrideTextChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(bool bootstrapped READ bootstrapped NOTIFY bootstrappedChanged)
@@ -97,6 +109,9 @@ public:
     QVariantMap starterPreview() const { return m_starterPreview; }
     QVariantList speechImportPreview() const { return m_speechImportPreview; }
     QStringList recentFiles() const { return m_recentFiles; }
+    bool speechAvailable() const { return m_speechAvailable; }
+    bool callAudioAvailable() const { return m_callAudioAvailable; }
+    bool plasmaAvailable() const;
     bool callAudioEnabled() const { return m_audio.callAudioEnabled(); }
     bool callAudioBusy() const { return m_callAudioBusy; }
     QString callAudioStatus() const { return m_audio.callAudioStatus(); }
@@ -111,6 +126,12 @@ public:
     bool quitting() const { return m_quitting; }
     bool coreAvailable() const { return m_core.isValid(); }
     QString normalizedScanSelectKey() const;
+    QString accessSelectKey() const;
+    QString accessRestKey() const;
+    bool accessPaused() const { return m_accessPaused; }
+    bool accessResumeHoldActive() const { return m_accessResumeHoldActive; }
+    // Mirrors SELECT_HOLD_RESUME_MILLIS in the shared AccessInputController; used for progress only.
+    int accessResumeHoldMillis() const { return 2000; }
     QString partnerOverrideText() const { return m_partnerOverrideText; }
     bool busy() const { return m_busy; }
     bool bootstrapped() const { return m_bootstrapped; }
@@ -137,6 +158,18 @@ public:
     Q_INVOKABLE bool isDwellAllowed(double sceneX, double sceneY, double moveThreshold, const QString& targetId = {});
     Q_INVOKABLE void releaseDwellTarget(const QString& targetId);
     Q_INVOKABLE void clearDwellLatch();
+
+    // --- Rest mode and Select key (shared AccessInputController via the core) ---
+    // DwellArea reports hover/focus targets; the Select key activates the current one through
+    // accessActivated. Rest pauses dwell and Select until resumed by control, Rest key or a held Select.
+    Q_INVOKABLE void setAccessPaused(bool paused);
+    Q_INVOKABLE void accessTargetEntered(const QString& targetId);
+    Q_INVOKABLE void accessTargetExited(const QString& targetId);
+    Q_INVOKABLE void accessTargetFocused(const QString& targetId);
+    Q_INVOKABLE void accessTargetBlurred(const QString& targetId);
+    // Drops held keys, hover/focus targets and dwell progress, e.g. on window or workspace changes.
+    Q_INVOKABLE void resetAccessInput();
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
     // --- Bootstrap & Status ---
     Q_INVOKABLE void bootstrap();
@@ -309,6 +342,10 @@ signals:
     void partnerOverrideTextChanged();
     void canUndoClearChanged();
     void corruptStoragePathChanged();
+    void accessPausedChanged();
+    void accessResumeHoldActiveChanged();
+    void accessActivated(const QString& targetId);
+    void accessInputReset();
 
 private:
     enum class Pool { Core, Speech, Network };
@@ -328,6 +365,9 @@ private:
     QString localizeCoreError(const QString& kind, const QString& rawMessage) const;
     void showBanner(const QString& msg, bool isError = false);
     void setBusy(bool b);
+    QString callAccess(const QString& method, QJsonObject params = {});
+    bool handleAccessKey(const QKeyEvent* event);
+    void setAccessResumeHoldActive(bool active);
 
     QString m_dataDir;
     AudioSpeechEngine m_audio;
@@ -364,6 +404,8 @@ private:
     QVariantMap m_starterPreview;
     QVariantList m_speechImportPreview;
     QStringList m_recentFiles;
+    const bool m_speechAvailable = m_audio.playbackAvailable();
+    const bool m_callAudioAvailable = m_audio.callRoutingAvailable();
     bool m_krunnerInstalled = false;
     bool m_krunnerIncludeHistory = false;
     bool m_hideToTrayOnClose = false;
@@ -392,6 +434,10 @@ private:
     double m_dwellLatchX = -1.0;
     double m_dwellLatchY = -1.0;
     QString m_dwellLatchTargetId;
+    QElapsedTimer m_accessClock;
+    QSet<QString> m_consumedAccessKeys;
+    bool m_accessPaused = false;
+    bool m_accessResumeHoldActive = false;
     QString m_lastClearedText;
     QString m_corruptStoragePath;
     QString m_statusBanner;

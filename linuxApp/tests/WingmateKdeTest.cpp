@@ -3,10 +3,13 @@
 #include <QtTest/QtTest>
 #include <functional>
 #include <QFileInfo>
+#include <QKeyEvent>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QScopeGuard>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 
 #include "AudioSpeechEngine.h"
@@ -83,6 +86,34 @@ private slots:
         audio.speakSystem(QStringLiteral("ignored stale"), QString(), QStringLiteral("en"), 1.0, 1.0);
         audio.setThreadSpeechRequestId(0);
         QVERIFY(!audio.isPlaying());
+    }
+
+    void selectedSystemVoiceReachesThePlayer() {
+        const auto synth = QStandardPaths::findExecutable("espeak-ng");
+        if (synth.isEmpty()) QSKIP("Requires espeak-ng");
+        QTemporaryDir tools;
+        QVERIFY(tools.isValid());
+        QVERIFY(QFile::link(synth, tools.filePath("espeak-ng")));
+        // Observe the private WAV without sending audio to the desktop.
+        QFile player(tools.filePath("pw-play"));
+        QVERIFY(player.open(QIODevice::WriteOnly));
+        player.write(R"(#!/bin/sh
+[ -s "$1" ] && : > "${0%pw-play}played"
+)");
+        player.close();
+        QVERIFY(player.setPermissions(QFile::ReadOwner | QFile::ExeOwner));
+        const auto path = qgetenv("PATH");
+        const auto restorePath = qScopeGuard([&] { qputenv("PATH", path); });
+        qputenv("PATH", tools.path().toUtf8());
+        AudioSpeechEngine audio;
+        for (const auto& voice : audio.discoverSystemVoices()) {
+            const auto entry = voice.toObject();
+            if (entry.value("language").toString() != "en-us") continue;
+            QVERIFY(audio.speakSystem("test", entry.value("name").toString(), "en-us", 1, 1));
+            QTRY_VERIFY(QFile::exists(tools.filePath("played")));
+            return;
+        }
+        QSKIP("Requires the en-us voice");
     }
 
     void shrinkGridCheckHonorsSpannedCells() {
@@ -342,6 +373,208 @@ private slots:
             }
         }
         QVERIFY(foundRow0 && foundRow1);
+    }
+
+    // Pages from Kirigami's PagePool are not QObject children of the window, so walk the item tree.
+    static QQuickItem* findItem(QQuickItem* root, const QString& objectName) {
+        if (!root) return nullptr;
+        if (root->objectName() == objectName) return root;
+        for (QQuickItem* child : root->childItems()) {
+            if (QQuickItem* found = findItem(child, objectName)) return found;
+        }
+        return nullptr;
+    }
+
+    // Sends a key through the controller's window filter; returns whether it was consumed.
+    static bool sendAccessKey(WingmateController& controller, QWindow& window, QEvent::Type type, Qt::Key key, bool autoRepeat = false) {
+        QKeyEvent event(type, key, Qt::NoModifier, QString(), autoRepeat);
+        return controller.eventFilter(&window, &event);
+    }
+
+    void selectAndRestKeysFollowSharedAccessRules() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({
+            {QStringLiteral("selectKeyBinding"), QStringLiteral("F8")},
+            {QStringLiteral("restModeKeyBinding"), QStringLiteral("F7")}
+        });
+        QTRY_COMPARE(controller.accessRestKey(), QStringLiteral("F7"));
+        QCOMPARE(controller.accessSelectKey(), QStringLiteral("F8"));
+
+        QWindow window;
+        QSignalSpy activated(&controller, &WingmateController::accessActivated);
+        controller.accessTargetFocused(QStringLiteral("speak"));
+
+        // One activation per press; key repeat and release are swallowed so the focused control never also fires.
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyPress, Qt::Key_F8));
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyPress, Qt::Key_F8, true));
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyRelease, Qt::Key_F8, true));
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyPress, Qt::Key_F8, true));
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyRelease, Qt::Key_F8));
+        QCOMPARE(activated.size(), 1);
+        QCOMPARE(activated.first().first().toString(), QStringLiteral("speak"));
+
+        // Without a target the key keeps its ordinary meaning.
+        controller.accessTargetBlurred(QStringLiteral("speak"));
+        QVERIFY(!sendAccessKey(controller, window, QEvent::KeyPress, Qt::Key_F8));
+        QVERIFY(!sendAccessKey(controller, window, QEvent::KeyRelease, Qt::Key_F8));
+        controller.accessTargetFocused(QStringLiteral("speak"));
+
+        // Rest blocks Select; a short press does not resume.
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyPress, Qt::Key_F7));
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyRelease, Qt::Key_F7));
+        QVERIFY(controller.accessPaused());
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyPress, Qt::Key_F8));
+        QVERIFY(controller.accessResumeHoldActive());
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyRelease, Qt::Key_F8));
+        QVERIFY(controller.accessPaused());
+        QVERIFY(!controller.accessResumeHoldActive());
+
+        // Leaving the window mid-hold drops the press, so a late release cannot resume.
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyPress, Qt::Key_F8));
+        QTest::qWait(2100);
+        controller.resetAccessInput();
+        QVERIFY(!controller.accessResumeHoldActive());
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyRelease, Qt::Key_F8));
+        QVERIFY(controller.accessPaused());
+
+        // A two-second hold resumes without activating the focused target.
+        controller.accessTargetFocused(QStringLiteral("speak"));
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyPress, Qt::Key_F8));
+        QTest::qWait(2100);
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyRelease, Qt::Key_F8));
+        QVERIFY(!controller.accessPaused());
+        QCOMPARE(activated.size(), 1);
+
+        // Switch scanning owns Select while it runs.
+        controller.updateSettings({{QStringLiteral("scanningEnabled"), true}});
+        QTRY_VERIFY(controller.settings().value(QStringLiteral("scanningEnabled")).toBool());
+        QVERIFY(!sendAccessKey(controller, window, QEvent::KeyPress, Qt::Key_F8));
+        QVERIFY(!sendAccessKey(controller, window, QEvent::KeyRelease, Qt::Key_F8));
+        QCOMPARE(activated.size(), 1);
+    }
+
+    void spaceSelectKeepsTypingInTextFields() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{QStringLiteral("selectKeyBinding"), QStringLiteral("Space")}});
+        QTRY_COMPARE(controller.accessSelectKey(), QStringLiteral("Space"));
+
+        QQmlApplicationEngine engine;
+        engine.loadData(R"(
+            import QtQuick
+            import QtQuick.Controls
+            Window {
+                visible: true
+                width: 300; height: 200
+                TextField { objectName: "field"; focus: true; anchors.fill: parent }
+            })");
+        QTRY_VERIFY(!engine.rootObjects().isEmpty());
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        auto* field = window->findChild<QQuickItem*>(QStringLiteral("field"));
+        QVERIFY(field);
+        QTRY_VERIFY(field->hasActiveFocus());
+
+        QSignalSpy activated(&controller, &WingmateController::accessActivated);
+        controller.accessTargetEntered(QStringLiteral("phrase"));
+        QTest::keyClick(window, Qt::Key_Space, Qt::NoModifier);
+        QTRY_COMPARE(field->property("text").toString(), QStringLiteral(" "));
+        QCOMPARE(activated.size(), 0);
+    }
+
+    void restCancelsDwellAndResumesFreshOverSpeak() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({
+            {QStringLiteral("welcomeFlowCompleted"), true},
+            {QStringLiteral("dwellToSelectMillis"), 600},
+            {QStringLiteral("dwellRearmDelayMillis"), 0},
+            {QStringLiteral("selectKeyBinding"), QStringLiteral("F8")},
+            {QStringLiteral("restModeKeyBinding"), QStringLiteral("F7")}
+        });
+        QTRY_COMPARE(controller.accessRestKey(), QStringLiteral("F7"));
+        controller.editMessageText(QStringLiteral("First message"));
+        QTRY_COMPARE(controller.session().value(QStringLiteral("activeText")).toString(), QStringLiteral("First message"));
+        controller.holdOrSwapMessage();
+        QTRY_COMPARE(controller.session().value(QStringLiteral("heldText")).toString(), QStringLiteral("First message"));
+        controller.editMessageText(QStringLiteral("Second message"));
+        QTRY_COMPARE(controller.session().value(QStringLiteral("activeText")).toString(), QStringLiteral("Second message"));
+        const auto messagesPreserved = [&] {
+            return controller.session().value(QStringLiteral("activeText")).toString() == QStringLiteral("Second message")
+                && controller.session().value(QStringLiteral("heldText")).toString() == QStringLiteral("First message");
+        };
+
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto* speak = findItem(window->contentItem(), QStringLiteral("speakButton"));
+        QVERIFY(speak);
+        QTRY_VERIFY(speak->isVisible() && speak->isEnabled());
+        auto* banner = findItem(window->contentItem(), QStringLiteral("restingBanner"));
+        QVERIFY(banner);
+        QVERIFY(!banner->isVisible());
+        QSignalSpy speakClicks(speak, SIGNAL(clicked()));
+        QQuickItem* speakDwell = nullptr;
+        for (QQuickItem* child : speak->childItems()) {
+            if (child->property("worksWhileResting").isValid()) speakDwell = child;
+        }
+        QVERIFY(speakDwell);
+        const auto dwellProgress = [&] { return speakDwell->property("progress").toDouble(); };
+
+        // Pause partway through a dwell on Speak: it must not fire while resting.
+        const QPoint overSpeak = speak->mapToScene(QPointF(speak->width() / 2, speak->height() / 2)).toPoint();
+        QTest::mouseMove(window, overSpeak);
+        QTRY_VERIFY(dwellProgress() > 0.4);
+        QTest::keyPress(window, Qt::Key_F7);
+        QTest::keyRelease(window, Qt::Key_F7);
+        QVERIFY(controller.accessPaused());
+        QCOMPARE(dwellProgress(), 0.0);
+        QTRY_VERIFY(banner->isVisible());
+        QTest::qWait(900);
+        QCOMPARE(speakClicks.size(), 0);
+
+        // Hold Select to resume with the pointer still on Speak: no activation, and dwell restarts from zero.
+        QTest::keyPress(window, Qt::Key_F8);
+        QTest::qWait(2100);
+        QTest::keyRelease(window, Qt::Key_F8);
+        QVERIFY(!controller.accessPaused());
+        QTRY_VERIFY(!banner->isVisible());
+        QTRY_VERIFY(dwellProgress() > 0.0);
+        QVERIFY(dwellProgress() < 0.9);
+        QCOMPARE(speakClicks.size(), 0);
+        QTest::mouseMove(window, QPoint(1, 1));
+        QTRY_COMPARE(dwellProgress(), 0.0);
+        QVERIFY(messagesPreserved());
+
+        // The Rest control stays reachable in Focus Mode.
+        QVERIFY(QMetaObject::invokeMethod(window, "setFocusMode", Q_ARG(QVariant, true)));
+        auto* focusRest = findItem(window->contentItem(), QStringLiteral("focusRestButton"));
+        QVERIFY(focusRest);
+        QTRY_VERIFY(focusRest->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(focusRest, "clicked"));
+        QVERIFY(controller.accessPaused());
+        auto* resume = findItem(window->contentItem(), QStringLiteral("restingResumeButton"));
+        QVERIFY(resume);
+        QTRY_VERIFY(resume->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(resume, "clicked"));
+        QVERIFY(!controller.accessPaused());
+        QCOMPARE(speakClicks.size(), 0);
+        QVERIFY(messagesPreserved());
     }
 
     void normalizedScanSelectKeyFallsBackCleanly() {
@@ -853,6 +1086,78 @@ private slots:
         QCOMPARE(activeScanPages, 1);
         QVERIFY(inactiveScanPages >= 1);
         QCOMPARE(enabledSpaceShortcuts, 1);
+    }
+
+    void buttonInspectorEditsOrderedActionsWithoutLosingImportedOnes() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{QStringLiteral("welcomeFlowCompleted"), true}});
+
+        QString screenId;
+        QString boardId;
+        QObject::connect(&controller, &WingmateController::screenCreated, &controller, [&](const QString& sid, const QString& bid) {
+            screenId = sid;
+            boardId = bid;
+        });
+        controller.createScreen(QStringLiteral("Actions"), 1, 1, QStringLiteral("Home"));
+        QTRY_VERIFY(!screenId.isEmpty());
+
+        const QStringList imported{QStringLiteral(":vendor-unfamiliar"), QStringLiteral("+ hi "), QStringLiteral(":speak")};
+        controller.upsertButtonMap({
+            {QStringLiteral("boardId"), boardId}, {QStringLiteral("row"), 0}, {QStringLiteral("col"), 0},
+            {QStringLiteral("label"), QStringLiteral("Hi")},
+            {QStringLiteral("backgroundColor"), QStringLiteral("rgb(10, 20, 30)")},
+            {QStringLiteral("actions"), imported}
+        });
+
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        QTRY_VERIFY(!engine.rootObjects().isEmpty());
+        QObject* rootObj = engine.rootObjects().first();
+        QVERIFY(QMetaObject::invokeMethod(rootObj, "openScreenPage", Q_ARG(QVariant, screenId), Q_ARG(QVariant, boardId)));
+        QTRY_VERIFY(controller.activeBoardId() == boardId);
+
+        auto savedCell = [&]() {
+            const QVariantList cells = controller.activeBoardSnapshot().value(QStringLiteral("cells")).toList();
+            return cells.isEmpty() ? QVariantMap{} : cells.first().toMap();
+        };
+        QTRY_COMPARE(savedCell().value(QStringLiteral("actions")).toStringList(), imported);
+
+        QObject* page = rootObj->property("pageStack").value<QObject*>()->property("currentItem").value<QObject*>();
+        QVERIFY(page != nullptr);
+        QObject* inspector = page->findChild<QObject*>(QStringLiteral("screenInspector"));
+        QObject* labelField = page->findChild<QObject*>(QStringLiteral("buttonLabelField"));
+        QVERIFY(inspector != nullptr && labelField != nullptr);
+        auto inspectorActions = [&]() {
+            QStringList raws;
+            for (const QVariant& item : inspector->property("actionItems").toList()) raws << item.toMap().value(QStringLiteral("raw")).toString();
+            return raws;
+        };
+
+        page->setProperty("editMode", true);
+        QVERIFY(QMetaObject::invokeMethod(page, "selectCellForEdit", Q_ARG(QVariant, 0), Q_ARG(QVariant, 0)));
+        QCOMPARE(inspectorActions(), imported);
+        QCOMPARE(inspector->property("actionItems").toList().first().toMap().value(QStringLiteral("kind")).toString(),
+                 QStringLiteral("Unsupported"));
+
+        // Label-only edit: the unfamiliar first action, insertion whitespace and colour string survive.
+        labelField->setProperty("text", QStringLiteral("Hello"));
+        QVERIFY(QMetaObject::invokeMethod(inspector, "applyCurrentButton"));
+        QTRY_COMPARE(savedCell().value(QStringLiteral("label")).toString(), QStringLiteral("Hello"));
+        QCOMPARE(savedCell().value(QStringLiteral("actions")).toStringList(), imported);
+        QCOMPARE(savedCell().value(QStringLiteral("backgroundColor")).toString(), QStringLiteral("rgb(10, 20, 30)"));
+
+        // Reorder two supported actions without dragging, then reopen the Button.
+        const QStringList reordered{QStringLiteral(":vendor-unfamiliar"), QStringLiteral(":speak"), QStringLiteral("+ hi ")};
+        QVERIFY(QMetaObject::invokeMethod(inspector, "moveAction", Q_ARG(QVariant, 2), Q_ARG(QVariant, -1)));
+        QTRY_COMPARE(savedCell().value(QStringLiteral("actions")).toStringList(), reordered);
+        QVERIFY(QMetaObject::invokeMethod(page, "selectCellForEdit", Q_ARG(QVariant, 0), Q_ARG(QVariant, 0)));
+        QCOMPARE(inspectorActions(), reordered);
+        QCOMPARE(labelField->property("text").toString(), QStringLiteral("Hello"));
     }
 
     void cloudTtsDialogOpensInsideSettingsWindowAndLocalizesErrors() {

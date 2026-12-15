@@ -6,10 +6,14 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 
-find_package(ECM 6.0.0 REQUIRED NO_MODULE)
-set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
-include(KDEInstallDirs)
-include(ECMFindQmlModule)
+include(CTest)
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    option(WINGMATE_LINUX_INTEGRATIONS "Enable Plasma services and Linux audio" ON)
+elseif(WIN32)
+    set(WINGMATE_LINUX_INTEGRATIONS OFF)
+else()
+    message(FATAL_ERROR "Wingmate desktop supports Linux and Windows")
+endif()
 
 find_package(Qt6 REQUIRED COMPONENTS
     Core
@@ -17,22 +21,23 @@ find_package(Qt6 REQUIRED COMPONENTS
     Qml
     Quick
     QuickControls2
-    DBus
     Widgets
     Svg
     PrintSupport
-    Test
 )
 find_package(KF6I18n REQUIRED)
-find_package(CURL REQUIRED)
-find_package(ZLIB REQUIRED)
-find_package(Threads REQUIRED)
-
-ecm_find_qmlmodule(org.kde.kirigami REQUIRED)
-ecm_find_qmlmodule(org.kde.kirigamiaddons.formcard REQUIRED)
-ecm_find_qmlmodule(org.kde.kirigamiaddons.settings REQUIRED)
-ecm_find_qmlmodule(org.kde.kirigamiaddons.components REQUIRED)
-ecm_find_qmlmodule(org.kde.kirigamiaddons.delegates REQUIRED)
+if(WINGMATE_LINUX_INTEGRATIONS)
+    find_package(Qt6 REQUIRED COMPONENTS DBus)
+    find_package(ECM 6.0.0 REQUIRED NO_MODULE)
+    list(APPEND CMAKE_MODULE_PATH ${ECM_MODULE_PATH})
+    include(KDEInstallDirs)
+    include(ECMFindQmlModule)
+    ecm_find_qmlmodule(org.kde.kirigami REQUIRED)
+    ecm_find_qmlmodule(org.kde.kirigamiaddons.formcard REQUIRED)
+    ecm_find_qmlmodule(org.kde.kirigamiaddons.settings REQUIRED)
+    ecm_find_qmlmodule(org.kde.kirigamiaddons.components REQUIRED)
+    ecm_find_qmlmodule(org.kde.kirigamiaddons.delegates REQUIRED)
+endif()
 
 if(CMAKE_BUILD_TYPE STREQUAL "Release" OR CMAKE_BUILD_TYPE STREQUAL "RelWithDebInfo")
     set(_default_core_variant "releaseStatic")
@@ -40,27 +45,29 @@ else()
     set(_default_core_variant "debugStatic")
 endif()
 set(WINGMATE_CORE_VARIANT "${_default_core_variant}" CACHE STRING "Kotlin/Native staticLib variant (debugStatic or releaseStatic)")
-set(WINGMATE_CORE_LIB "${CMAKE_CURRENT_SOURCE_DIR}/bindings/build/bin/linuxX64/${WINGMATE_CORE_VARIANT}/libwingmate_core.a")
-
+if(WIN32)
+    set(_core_target mingwX64)
+else()
+    set(_core_target linuxX64)
+    find_package(CURL REQUIRED)
+    find_package(ZLIB REQUIRED)
+    find_package(Threads REQUIRED)
+endif()
+set(_core_path "${CMAKE_CURRENT_SOURCE_DIR}/bindings/build/bin/${_core_target}/${WINGMATE_CORE_VARIANT}/libwingmate_core.a")
+set(WINGMATE_CORE_LIB "" CACHE FILEPATH "Override the Kotlin/Native archive or import library")
+if(NOT WINGMATE_CORE_LIB)
+    set(WINGMATE_CORE_LIB "${_core_path}")
+endif()
 if(NOT EXISTS "${WINGMATE_CORE_LIB}")
-    message(FATAL_ERROR "libwingmate_core.a not found at ${WINGMATE_CORE_LIB}. Build it first with: ./gradlew :linuxApp:bindings:linkDebugStaticLinuxX64")
+    message(STATUS "Before linking, provide ${WINGMATE_CORE_LIB} or set WINGMATE_CORE_LIB")
 endif()
 
 add_library(wingmate_kde_lib STATIC
-    src/AudioSpeechEngine.cpp
     src/AudioSpeechEngine.h
     src/CoreBridge.cpp
     src/CoreBridge.h
-    src/DesktopIntegration.cpp
-    src/DesktopIntegration.h
-    src/KRunnerAdaptor.cpp
-    src/KRunnerAdaptor.h
-    src/AppDBusAdaptor.cpp
-    src/AppDBusAdaptor.h
     src/PdfExporter.cpp
     src/PdfExporter.h
-    src/TrayManager.cpp
-    src/TrayManager.h
     src/WingmateController.cpp
     src/WingmateController.h
     src/wingmate_core_capi.h
@@ -68,27 +75,43 @@ add_library(wingmate_kde_lib STATIC
 
 target_compile_definitions(wingmate_kde_lib PUBLIC WINGMATE_VERSION="${PROJECT_VERSION}")
 target_include_directories(wingmate_kde_lib PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-target_link_options(wingmate_kde_lib INTERFACE "-Wl,--gc-sections")
 target_link_libraries(wingmate_kde_lib PUBLIC
     Qt6::Core
     Qt6::Gui
     Qt6::Qml
     Qt6::Quick
     Qt6::QuickControls2
-    Qt6::DBus
     Qt6::Widgets
     Qt6::Svg
     Qt6::PrintSupport
     KF6::I18n
     KF6::I18nQml
     "${WINGMATE_CORE_LIB}"
-    CURL::libcurl
-    ZLIB::ZLIB
-    Threads::Threads
-    resolv
-    dl
-    m
 )
+if(WIN32)
+    target_compile_options(wingmate_kde_lib PUBLIC "$<$<CXX_COMPILER_ID:MSVC>:/utf-8>")
+else()
+    target_link_options(wingmate_kde_lib INTERFACE "-Wl,--gc-sections")
+    target_link_libraries(wingmate_kde_lib PUBLIC CURL::libcurl ZLIB::ZLIB Threads::Threads resolv dl m)
+endif()
+
+if(WINGMATE_LINUX_INTEGRATIONS)
+    target_compile_definitions(wingmate_kde_lib PUBLIC WINGMATE_LINUX_INTEGRATIONS)
+    target_link_libraries(wingmate_kde_lib PUBLIC Qt6::DBus)
+    target_sources(wingmate_kde_lib PRIVATE
+        src/AudioSpeechEngine.cpp
+        src/DesktopIntegration.cpp
+        src/DesktopIntegration.h
+        src/KRunnerAdaptor.cpp
+        src/KRunnerAdaptor.h
+        src/AppDBusAdaptor.cpp
+        src/AppDBusAdaptor.h
+        src/TrayManager.cpp
+        src/TrayManager.h
+    )
+else()
+    target_sources(wingmate_kde_lib PRIVATE src/UnavailableAudio.cpp)
+endif()
 
 qt_add_executable(wingmate-kde
     src/main.cpp
@@ -104,6 +127,7 @@ qt_add_qml_module(wingmate-kde
         qml/Main.qml
         qml/components/AacTileButton.qml
         qml/components/DwellArea.qml
+        qml/components/RestAction.qml
         qml/components/MessageBar.qml
         qml/components/PhotoPicker.qml
         qml/pages/TypingPage.qml
@@ -130,21 +154,35 @@ qt_add_qml_module(wingmate-kde
 
 target_link_libraries(wingmate-kde PRIVATE wingmate_kde_lib)
 
-configure_file(
-    ${CMAKE_CURRENT_SOURCE_DIR}/data/io.github.jdreioe.wingmate.service.in
-    ${CMAKE_CURRENT_BINARY_DIR}/io.github.jdreioe.wingmate.service
-    @ONLY
-)
+if(WINGMATE_LINUX_INTEGRATIONS)
+    target_sources(wingmate-kde PRIVATE src/PlasmaStartup.cpp desktop.qrc)
+    configure_file(
+        ${CMAKE_CURRENT_SOURCE_DIR}/data/io.github.jdreioe.wingmate.service.in
+        ${CMAKE_CURRENT_BINARY_DIR}/io.github.jdreioe.wingmate.service
+        @ONLY
+    )
 
-install(TARGETS wingmate-kde ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
-install(FILES data/io.github.jdreioe.wingmate.desktop DESTINATION ${KDE_INSTALL_APPDIR})
-install(FILES data/io.github.jdreioe.wingmate.metainfo.xml DESTINATION ${KDE_INSTALL_METAINFODIR})
-install(FILES data/io.github.jdreioe.wingmate.svg DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/scalable/apps)
-install(FILES data/wingmate-krunner.desktop DESTINATION ${KDE_INSTALL_DATADIR}/krunner/dbusplugins)
-install(FILES ${CMAKE_CURRENT_BINARY_DIR}/io.github.jdreioe.wingmate.service DESTINATION ${KDE_INSTALL_DBUSSERVICEDIR})
+    install(TARGETS wingmate-kde ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
+    install(FILES data/io.github.jdreioe.wingmate.desktop DESTINATION ${KDE_INSTALL_APPDIR})
+    install(FILES data/io.github.jdreioe.wingmate.metainfo.xml DESTINATION ${KDE_INSTALL_METAINFODIR})
+    install(FILES data/io.github.jdreioe.wingmate.svg DESTINATION ${KDE_INSTALL_ICONDIR}/hicolor/scalable/apps)
+    install(FILES data/wingmate-krunner.desktop DESTINATION ${KDE_INSTALL_DATADIR}/krunner/dbusplugins)
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/io.github.jdreioe.wingmate.service DESTINATION ${KDE_INSTALL_DBUSSERVICEDIR})
+else()
+    install(TARGETS wingmate-kde RUNTIME DESTINATION bin)
+endif()
+
 ki18n_install(po)
 
-enable_testing()
-add_executable(wingmate-kde-tests tests/WingmateKdeTest.cpp)
-target_link_libraries(wingmate-kde-tests PRIVATE wingmate_kde_lib Qt6::Test)
-add_test(NAME wingmate-kde-tests COMMAND wingmate-kde-tests)
+if(BUILD_TESTING)
+    find_package(Qt6 REQUIRED COMPONENTS Test)
+    add_executable(wingmate-desktop-tests tests/DesktopTest.cpp)
+    target_link_libraries(wingmate-desktop-tests PRIVATE wingmate_kde_lib Qt6::Test)
+    add_test(NAME wingmate-desktop-tests COMMAND wingmate-desktop-tests)
+
+    if(WINGMATE_LINUX_INTEGRATIONS)
+        add_executable(wingmate-kde-tests tests/WingmateKdeTest.cpp)
+        target_link_libraries(wingmate-kde-tests PRIVATE wingmate_kde_lib Qt6::Test)
+        add_test(NAME wingmate-kde-tests COMMAND wingmate-kde-tests)
+    endif()
+endif()

@@ -82,7 +82,9 @@ Kirigami.Page {
     readonly property string currentScannedBarAction: (activeScanItem && activeScanItem.kind === "bar") ? activeScanItem.action : ""
     readonly property string currentScannedNavAction: (activeScanItem && activeScanItem.kind === "nav") ? activeScanItem.action : ""
     readonly property int currentScannedFieldIndex: (activeScanItem && activeScanItem.kind === "field") ? activeScanItem.fieldIndex : -1
+    // Rest mode stops scanning; resuming restarts it from the top.
     readonly property bool scanningActive: scanningEnabled
+                                           && !wingmate.accessPaused
                                            && activeScreenPage.isCurrentPage
                                            && !activeScreenPage.editMode
                                            && !activeScreenPage.hasOpenDialog
@@ -446,6 +448,7 @@ Kirigami.Page {
             displayHint: Kirigami.DisplayHint.KeepVisible
             onTriggered: if (activeScreenPage.appHost) activeScreenPage.appHost.openCallMicMenu(null)
         },
+        RestAction {},
         Kirigami.Action {
             text: i18n("Menu")
             icon.name: "application-menu-symbolic"
@@ -749,7 +752,7 @@ Kirigami.Page {
 
                 Controls.ToolButton {
                     id: screenCallMicDwellBtn
-                    visible: !!(wingmate.settings && wingmate.settings.dwellToSelectMillis > 0)
+                    visible: wingmate.callAudioAvailable && !!(wingmate.settings && wingmate.settings.dwellToSelectMillis > 0)
                     Layout.preferredHeight: activeScreenPage.navButtonHeight
                     icon.name: "audio-input-microphone-symbolic"
                     text: wingmate.callAudioEnabled ? i18n("Disable Call Virtual Mic") : i18n("Enable Call Virtual Mic")

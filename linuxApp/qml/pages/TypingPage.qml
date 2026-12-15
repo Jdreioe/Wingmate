@@ -73,7 +73,9 @@ Kirigami.Page {
     readonly property string currentScannedNavId: (activeScanItem && activeScanItem.kind === "nav") ? activeScanItem.id : ""
     readonly property int currentScannedPhraseIndex: (activeScanItem && activeScanItem.kind === "phrase") ? activeScanItem.phraseIndex : -1
     readonly property bool isScreensButtonScanned: !!(activeScanItem && activeScanItem.kind === "workspace" && activeScanItem.workspace === "screens")
+    // Rest mode stops scanning; resuming restarts it from the top.
     readonly property bool scanningActive: scanningEnabled
+                                           && !wingmate.accessPaused
                                            && typingRoot.isCurrentPage
                                            && !typingRoot.editPhrasesMode
                                            && !typingRoot.hasOpenDialog
@@ -444,6 +446,7 @@ Kirigami.Page {
             displayHint: Kirigami.DisplayHint.KeepVisible
             onTriggered: if (typingRoot.appHost) typingRoot.appHost.openCallMicMenu(null)
         },
+        RestAction {},
         Kirigami.Action {
             text: i18n("Menu")
             icon.name: "application-menu-symbolic"
@@ -645,7 +648,7 @@ Kirigami.Page {
         readonly property bool canMove: !typingRoot.isReadOnlyPage && !typingRoot.searchQuery.length && targetIndex >= 0
 
         Kirigami.Action {
-            text: i18n("Speak or Insert")
+            text: wingmate.speechAvailable ? i18n("Speak or Insert") : i18n("Insert")
             visible: !!phraseContextMenu.targetPhrase && !phraseContextMenu.targetPhrase.isHidden
             icon.name: "audio-speakers-symbolic"
             onTriggered: if (phraseContextMenu.targetPhrase) wingmate.activatePhrase(phraseContextMenu.targetPhrase.id)
@@ -845,7 +848,7 @@ Kirigami.Page {
 
                 Controls.ToolButton {
                     id: typingCallMicDwellBtn
-                    visible: !!(wingmate.settings && wingmate.settings.dwellToSelectMillis > 0)
+                    visible: wingmate.callAudioAvailable && !!(wingmate.settings && wingmate.settings.dwellToSelectMillis > 0)
                     icon.name: "audio-input-microphone-symbolic"
                     text: wingmate.callAudioEnabled ? i18n("Disable Call Virtual Mic") : i18n("Enable Call Virtual Mic")
                     display: Controls.AbstractButton.IconOnly

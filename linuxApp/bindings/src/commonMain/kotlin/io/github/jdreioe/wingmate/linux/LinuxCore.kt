@@ -790,6 +790,9 @@ class LinuxCore(
         "screens.upsertButton" -> stateMutex.withLock {
             requireEditingUnlocked()
             val boardId = p.str("boardId")
+            if (boardsFacade.listBoardSets().any { it.isLocked && boardId in it.boardIds }) {
+                throw IllegalArgumentException("screen_locked")
+            }
             val row = p.int("row")
             val col = p.int("col")
             val actions = p["actions"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: emptyList()
@@ -1163,6 +1166,7 @@ class LinuxCore(
                 scanningEnabled = p["scanningEnabled"]?.jsonPrimitive?.booleanOrNull ?: current.scanningEnabled,
                 scanAutoAdvanceSeconds = p["scanAutoAdvanceSeconds"]?.jsonPrimitive?.floatOrNull?.coerceIn(0.4f, 5.0f) ?: current.scanAutoAdvanceSeconds,
                 selectKeyBinding = p.strOrNull("selectKeyBinding") ?: current.selectKeyBinding,
+                restModeKeyBinding = p.strOrNull("restModeKeyBinding") ?: current.restModeKeyBinding,
                 selectionHighlightMillis = p["selectionHighlightMillis"]?.jsonPrimitive?.longOrNull?.coerceIn(0, 2_000) ?: current.selectionHighlightMillis,
                 selectionSoundEnabled = p["selectionSoundEnabled"]?.jsonPrimitive?.booleanOrNull ?: current.selectionSoundEnabled,
                 boardShowMessageBar = p["boardShowMessageBar"]?.jsonPrimitive?.booleanOrNull ?: current.boardShowMessageBar,
@@ -1298,8 +1302,35 @@ class LinuxCore(
             val eff = accessController.tick(p.long("nowMillis"), dwell)
             json.encodeToJsonElement(accessDto(eff?.targetId))
         }
+        "access.focused" -> {
+            accessController.targetFocused(p.str("targetId"), p.long("nowMillis"))
+            json.encodeToJsonElement(accessDto())
+        }
+        "access.blurred" -> {
+            accessController.targetBlurred(p.str("targetId"), p.long("nowMillis"))
+            json.encodeToJsonElement(accessDto())
+        }
         "access.setPaused" -> {
             accessController.setPaused(p.bool("paused", false), p.long("nowMillis"))
+            json.encodeToJsonElement(accessDto())
+        }
+        // Select and Rest keys use the saved bindings so every client applies one rule set.
+        "access.keyDown" -> {
+            val settings = settingsStateManager.getCurrentSettings()
+            val effect = accessController.keyDown(
+                key = p.str("key"),
+                selectBinding = settings.selectKeyBinding,
+                restModeBinding = settings.restModeKeyBinding,
+                nowMillis = p.long("nowMillis"),
+            )
+            json.encodeToJsonElement(accessDto((effect as? AccessInputEffect.Activate)?.targetId))
+        }
+        "access.keyUp" -> {
+            accessController.keyUp(p.str("key"), p.long("nowMillis"))
+            json.encodeToJsonElement(accessDto())
+        }
+        "access.clearTransientInput" -> {
+            accessController.clearTransientInput(p.long("nowMillis"))
             json.encodeToJsonElement(accessDto())
         }
 
@@ -1964,6 +1995,7 @@ private fun io.github.jdreioe.wingmate.application.IosBoardCell.toDto() = LinuxB
     imageUrl = imageUrl,
     hidden = hidden,
     actions = actions,
+    actionDetails = actions.map(::describeButtonAction),
     soundPath = soundPath,
     shape = shape,
     language = language,
