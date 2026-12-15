@@ -1,0 +1,718 @@
+package io.github.jdreioe.wingmate.linux
+
+import io.github.jdreioe.wingmate.application.BackupMediaAccess
+import io.github.jdreioe.wingmate.application.SecureEditingCredentialStorage
+import io.github.jdreioe.wingmate.domain.BoardRepository
+import io.github.jdreioe.wingmate.domain.BoardSetRepository
+import io.github.jdreioe.wingmate.domain.CategoryItem
+import io.github.jdreioe.wingmate.domain.CommunicationSessionDataSource
+import io.github.jdreioe.wingmate.domain.CommunicationSessionSnapshot
+import io.github.jdreioe.wingmate.domain.CommunicationStorageError
+import io.github.jdreioe.wingmate.domain.CommunicationStorageResult
+import io.github.jdreioe.wingmate.domain.ConfigRepository
+import io.github.jdreioe.wingmate.domain.ElevenLabsSpeechConfig
+import io.github.jdreioe.wingmate.domain.FileStorage
+import io.github.jdreioe.wingmate.domain.FileStorageWriteException
+import io.github.jdreioe.wingmate.domain.GoogleSpeechConfig
+import io.github.jdreioe.wingmate.domain.Phrase
+import io.github.jdreioe.wingmate.domain.PhraseRepository
+import io.github.jdreioe.wingmate.domain.PronunciationDictionaryRepository
+import io.github.jdreioe.wingmate.domain.PronunciationEntry
+import io.github.jdreioe.wingmate.domain.SaidText
+import io.github.jdreioe.wingmate.domain.SaidTextRepository
+import io.github.jdreioe.wingmate.domain.Settings
+import io.github.jdreioe.wingmate.domain.SettingsRepository
+import io.github.jdreioe.wingmate.domain.SpeechServiceConfig
+import io.github.jdreioe.wingmate.domain.Voice
+import io.github.jdreioe.wingmate.domain.VoiceRepository
+import io.github.jdreioe.wingmate.domain.legacyCategoryFolders
+import io.github.jdreioe.wingmate.domain.obf.ObfBoard
+import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
+import io.github.jdreioe.wingmate.platform.ShareService
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import okio.FileSystem
+import okio.Path
+import okio.Path.Companion.toPath
+import kotlin.concurrent.Volatile
+import kotlin.random.Random
+import kotlin.time.Clock
+
+@Serializable
+internal data class LinuxStateSnapshot(
+    val boards: List<ObfBoard> = emptyList(),
+    val boardSets: List<ObfBoardSet> = emptyList(),
+    val settings: Settings = Settings(),
+    val pronunciations: List<PronunciationEntry> = emptyList(),
+    val phrases: List<Phrase> = emptyList(),
+    val voices: List<Voice> = emptyList(),
+    val selectedVoice: Voice? = null,
+    val history: List<SaidText> = emptyList(),
+    val communicationSession: CommunicationSessionSnapshot = CommunicationSessionSnapshot(),
+    val recentFiles: List<String> = emptyList(),
+    val krunnerIncludeHistory: Boolean = false,
+    val hideToTrayOnClose: Boolean = false,
+    val auditoryScanningEnabled: Boolean = false,
+    val dbusExternalControlEnabled: Boolean = true,
+)
+
+@Serializable
+private data class LegacyCategoriesPayload(val categories: List<CategoryItem> = emptyList())
+
+@Serializable
+internal data class LinuxSecretsSnapshot(
+    val azureSpeechConfig: SpeechServiceConfig? = null,
+    val googleSpeechConfig: GoogleSpeechConfig? = null,
+    val elevenLabsSpeechConfig: ElevenLabsSpeechConfig? = null,
+    val editingAccessCredential: String? = null,
+)
+
+/**
+ * Local-first atomic file store for the Linux KDE desktop client.
+ * Keeps communication data in `state.json` and credentials/editing PIN in `secrets.json` (0600).
+ */
+internal class LinuxStore(
+    dataDirectory: String,
+    private val fileSystem: FileSystem = FileSystem.SYSTEM,
+    private val json: Json = Json { encodeDefaults = true; ignoreUnknownKeys = true; prettyPrint = false },
+) : BoardRepository,
+    BoardSetRepository,
+    SettingsRepository,
+    VoiceRepository,
+    SaidTextRepository,
+    CommunicationSessionDataSource,
+    ConfigRepository,
+    FileStorage,
+    SecureEditingCredentialStorage,
+    BackupMediaAccess,
+    ShareService {
+
+    val root: Path = dataDirectory.toPath()
+    val cacheDir: Path = root / "cache"
+    val speechCacheDir: Path = cacheDir / "speech"
+    val mediaDir: Path = root / "media"
+    val filesDir: Path = root / "files"
+    private val stateFile: Path = root / "state.json"
+    private val sessionFile: Path = root / "session.json"
+    private val secretsFile: Path = root / "secrets.json"
+
+    private val writeMutex = Mutex()
+    private val sessionWriteMutex = Mutex()
+    @Volatile
+    private var sessionDirty: Boolean = false
+    @Volatile
+    private var closed: Boolean = false
+    @Volatile
+    var stateCorruptBackupPath: String? = null
+        private set
+    @Volatile
+    var secretsCorruptBackupPath: String? = null
+        private set
+    @Volatile
+    private var statePersistenceBlocked: Boolean = false
+    @Volatile
+    private var secretsPersistenceBlocked: Boolean = false
+    @Volatile
+    private var state: LinuxStateSnapshot = loadState()
+    @Volatile
+    private var currentSession: CommunicationSessionSnapshot = loadSessionSnapshot(state.communicationSession)
+    @Volatile
+    private var secrets: LinuxSecretsSnapshot = loadSecrets()
+    @Volatile
+    var lastSharedBytes: ByteArray? = null
+        private set
+    @Volatile
+    var nextShareDestinationPath: String? = null
+
+    init {
+        fileSystem.createDirectories(root)
+        restrictDirectoryToOwner(root.toString())
+        fileSystem.createDirectories(cacheDir)
+        fileSystem.createDirectories(speechCacheDir)
+        fileSystem.createDirectories(mediaDir)
+        fileSystem.createDirectories(filesDir)
+        cleanupStaleTmpFiles()
+    }
+
+    private fun cleanupStaleTmpFiles() {
+        runCatching {
+            fileSystem.list(root).forEach { p ->
+                if (p.name.endsWith(".json.tmp")) {
+                    runCatching { fileSystem.delete(p) }
+                }
+            }
+        }
+    }
+
+    private fun quarantineCorruptFile(file: Path, baseName: String): String {
+        val ts = Clock.System.now().toEpochMilliseconds()
+        val backup = root / "$baseName.corrupt-$ts"
+        runCatching { fileSystem.atomicMove(file, backup) }
+        return backup.toString()
+    }
+
+    private fun loadState(): LinuxStateSnapshot {
+        if (!fileSystem.exists(stateFile)) return LinuxStateSnapshot()
+        return try {
+            val text = fileSystem.read(stateFile) { readUtf8() }
+            val loaded = json.decodeFromString<LinuxStateSnapshot>(text)
+            val legacyCats = json.decodeFromString<LegacyCategoriesPayload>(text).categories
+            if (legacyCats.isEmpty()) loaded
+            else loaded.copy(
+                phrases = loaded.phrases + legacyCategoryFolders(
+                    legacyCats,
+                    loaded.phrases,
+                    Clock.System.now().toEpochMilliseconds(),
+                ),
+            )
+        } catch (_: Throwable) {
+            stateCorruptBackupPath = quarantineCorruptFile(stateFile, "state.json")
+            statePersistenceBlocked = true
+            LinuxStateSnapshot()
+        }
+    }
+
+    private fun loadSessionSnapshot(fallback: CommunicationSessionSnapshot): CommunicationSessionSnapshot {
+        // Always attempt to load the lightweight session.json even if state.json was corrupt,
+        // so the Communicator's active or held draft is preserved for recovery.
+        if (fileSystem.exists(sessionFile)) {
+            val loaded = runCatching {
+                json.decodeFromString<CommunicationSessionSnapshot>(fileSystem.read(sessionFile) { readUtf8() })
+            }.getOrNull()
+            if (loaded != null) return loaded
+        }
+        return fallback
+    }
+
+    private fun loadSecrets(): LinuxSecretsSnapshot {
+        if (!fileSystem.exists(secretsFile)) return LinuxSecretsSnapshot()
+        return try {
+            val text = fileSystem.read(secretsFile) { readUtf8() }
+            json.decodeFromString<LinuxSecretsSnapshot>(text)
+        } catch (_: Throwable) {
+            secretsCorruptBackupPath = quarantineCorruptFile(secretsFile, "secrets.json")
+            secretsPersistenceBlocked = true
+            LinuxSecretsSnapshot()
+        }
+    }
+
+    suspend fun acknowledgeCorruptStorage() = writeMutex.withLock {
+        statePersistenceBlocked = false
+        secretsPersistenceBlocked = false
+        stateCorruptBackupPath = null
+        secretsCorruptBackupPath = null
+        sessionWriteMutex.withLock {
+            currentSession = CommunicationSessionSnapshot()
+            sessionDirty = false
+            runCatching { if (fileSystem.exists(sessionFile)) fileSystem.delete(sessionFile) }
+        }
+    }
+
+    suspend fun unblockForRestore() = writeMutex.withLock {
+        statePersistenceBlocked = false
+        secretsPersistenceBlocked = false
+        stateCorruptBackupPath = null
+        secretsCorruptBackupPath = null
+    }
+
+    suspend fun restoreCorruptBlockIfFailed(prevStateCorrupt: String?, prevSecretsCorrupt: String?) = writeMutex.withLock {
+        if (!prevStateCorrupt.isNullOrBlank()) {
+            stateCorruptBackupPath = prevStateCorrupt
+            statePersistenceBlocked = true
+        }
+        if (!prevSecretsCorrupt.isNullOrBlank()) {
+            secretsCorruptBackupPath = prevSecretsCorrupt
+            secretsPersistenceBlocked = true
+        }
+    }
+
+    suspend fun clearSeparateSessionFile() = sessionWriteMutex.withLock {
+        currentSession = state.communicationSession
+        sessionDirty = false
+        runCatching { if (fileSystem.exists(sessionFile)) fileSystem.delete(sessionFile) }
+    }
+
+    suspend fun flushSessionToDisk() = sessionWriteMutex.withLock {
+        if (closed || statePersistenceBlocked || !sessionDirty) return@withLock
+        runCatching {
+            writeSessionFileLocked(currentSession, syncDir = true)
+            sessionDirty = false
+        }
+    }
+
+    suspend fun saveSessionAndSync(snapshot: CommunicationSessionSnapshot) = sessionWriteMutex.withLock {
+        if (closed || statePersistenceBlocked) return@withLock
+        currentSession = snapshot
+        runCatching {
+            writeSessionFileLocked(snapshot, syncDir = true)
+            sessionDirty = false
+        }
+    }
+
+    suspend fun close() {
+        runCatching { flushSessionToDisk() }
+        writeMutex.withLock {
+            closed = true
+        }
+    }
+
+    fun atomicWriteBytes(targetPath: String, bytes: ByteArray, ownerOnly: Boolean = false) {
+        val target = targetPath.toPath()
+        val parent = target.parent
+        if (parent != null) {
+            fileSystem.createDirectories(parent)
+        }
+        val tmpName = ".${target.name}-${Random.nextLong().toString().replace('-', '0')}.tmp"
+        val tmp = if (parent != null) parent / tmpName else tmpName.toPath()
+        try {
+            fileSystem.write(tmp) { write(bytes) }
+            if (ownerOnly) restrictFileToOwner(tmp.toString())
+            fsyncFile(tmp.toString())
+            fileSystem.atomicMove(tmp, target)
+            if (ownerOnly) restrictFileToOwner(target.toString())
+            if (parent != null) fsyncDirectory(parent.toString())
+        } catch (t: Throwable) {
+            runCatching { fileSystem.delete(tmp) }
+            throw t
+        }
+    }
+
+    private fun writeSessionFileLocked(snapshot: CommunicationSessionSnapshot, syncDir: Boolean) {
+        if (closed) return
+        if (statePersistenceBlocked) throw IllegalStateException("storage_corrupt_blocked")
+        fileSystem.createDirectories(root)
+        restrictDirectoryToOwner(root.toString())
+        val tmp = root / "session-${Random.nextLong().toString().replace('-', '0')}.json.tmp"
+        try {
+            fileSystem.write(tmp) { writeUtf8(json.encodeToString(snapshot)) }
+            restrictFileToOwner(tmp.toString())
+            if (syncDir) fsyncFile(tmp.toString())
+            fileSystem.atomicMove(tmp, sessionFile)
+            restrictFileToOwner(sessionFile.toString())
+            if (syncDir) fsyncDirectory(root.toString())
+        } catch (t: Throwable) {
+            runCatching { fileSystem.delete(tmp) }
+            throw t
+        }
+    }
+
+    private fun commitStateLocked(updated: LinuxStateSnapshot) {
+        persistState(updated)
+        state = updated
+    }
+
+    private fun commitSecretsLocked(updated: LinuxSecretsSnapshot) {
+        persistSecrets(updated)
+        secrets = updated
+    }
+
+    private fun persistState(updated: LinuxStateSnapshot = state) {
+        if (closed) return
+        if (statePersistenceBlocked) {
+            throw IllegalStateException("storage_corrupt_blocked")
+        }
+        fileSystem.createDirectories(root)
+        restrictDirectoryToOwner(root.toString())
+        val tmp = root / "state-${Random.nextLong().toString().replace('-', '0')}.json.tmp"
+        // Merge the independent currentSession snapshot only for serialization without overwriting currentSession
+        val toSerialize = updated.copy(communicationSession = currentSession)
+        try {
+            fileSystem.write(tmp) { writeUtf8(json.encodeToString(toSerialize)) }
+            restrictFileToOwner(tmp.toString())
+            fsyncFile(tmp.toString())
+            fileSystem.atomicMove(tmp, stateFile)
+            restrictFileToOwner(stateFile.toString())
+            fsyncDirectory(root.toString())
+        } catch (t: Throwable) {
+            runCatching { fileSystem.delete(tmp) }
+            throw t
+        }
+    }
+
+    private fun persistSecrets(updated: LinuxSecretsSnapshot = secrets) {
+        if (closed) return
+        if (secretsPersistenceBlocked) {
+            throw IllegalStateException("storage_corrupt_blocked")
+        }
+        fileSystem.createDirectories(root)
+        restrictDirectoryToOwner(root.toString())
+        val tmp = root / "secrets-${Random.nextLong().toString().replace('-', '0')}.json.tmp"
+        try {
+            fileSystem.write(tmp) { writeUtf8(json.encodeToString(updated)) }
+            restrictFileToOwner(tmp.toString())
+            fsyncFile(tmp.toString())
+            fileSystem.atomicMove(tmp, secretsFile)
+            restrictFileToOwner(secretsFile.toString())
+            fsyncDirectory(root.toString())
+        } catch (t: Throwable) {
+            runCatching { fileSystem.delete(tmp) }
+            throw t
+        }
+    }
+
+    fun recentFiles(): List<String> = state.recentFiles
+
+    fun krunnerIncludeHistory(): Boolean = state.krunnerIncludeHistory
+
+    fun hideToTrayOnClose(): Boolean = state.hideToTrayOnClose
+
+    fun auditoryScanningEnabled(): Boolean = state.auditoryScanningEnabled
+
+    fun dbusExternalControlEnabled(): Boolean = state.dbusExternalControlEnabled
+
+    suspend fun setKRunnerIncludeHistory(enabled: Boolean) = writeMutex.withLock {
+        if (state.krunnerIncludeHistory == enabled) return@withLock
+        commitStateLocked(state.copy(krunnerIncludeHistory = enabled))
+    }
+
+    suspend fun setHideToTrayOnClose(enabled: Boolean) = writeMutex.withLock {
+        if (state.hideToTrayOnClose == enabled) return@withLock
+        commitStateLocked(state.copy(hideToTrayOnClose = enabled))
+    }
+
+    suspend fun setAuditoryScanningEnabled(enabled: Boolean) = writeMutex.withLock {
+        if (state.auditoryScanningEnabled == enabled) return@withLock
+        commitStateLocked(state.copy(auditoryScanningEnabled = enabled))
+    }
+
+    suspend fun setDbusExternalControlEnabled(enabled: Boolean) = writeMutex.withLock {
+        if (state.dbusExternalControlEnabled == enabled) return@withLock
+        commitStateLocked(state.copy(dbusExternalControlEnabled = enabled))
+    }
+
+    fun clearSpeechAudioCache() {
+        runCatching {
+            if (!fileSystem.exists(speechCacheDir)) return
+            fileSystem.list(speechCacheDir).forEach { p ->
+                // Preserve any active ephemeral playback file; purge all persistent cached speech recordings
+                if (!p.name.startsWith("ephemeral-")) {
+                    runCatching { fileSystem.delete(p) }
+                }
+            }
+        }
+    }
+
+    suspend fun rememberRecentFile(path: String) = writeMutex.withLock {
+        commitStateLocked(state.copy(recentFiles = (listOf(path) + state.recentFiles.filterNot { it == path }).take(10)))
+    }
+
+    // --- BoardRepository ---
+    override suspend fun getBoard(id: String): ObfBoard? = state.boards.firstOrNull { it.id == id }
+
+    // Qt renders the URL. The OBZ and Gridset exporters use the path to embed the same bytes.
+    private fun withLocalImagePaths(board: ObfBoard): ObfBoard = board.copy(
+        images = board.images.map { image ->
+            val url = image.url
+            if (url != null && url.startsWith("file://$mediaDir/")) image.copy(path = url) else image
+        },
+    )
+
+    override suspend fun saveBoard(board: ObfBoard) = writeMutex.withLock {
+        commitStateLocked(state.copy(boards = state.boards.filterNot { it.id == board.id } + withLocalImagePaths(board)))
+    }
+
+    override suspend fun saveBoards(boards: List<ObfBoard>) = writeMutex.withLock {
+        if (boards.isEmpty()) return@withLock
+        val incoming = boards.mapTo(mutableSetOf()) { it.id }
+        commitStateLocked(state.copy(boards = state.boards.filterNot { it.id in incoming } + boards.map(::withLocalImagePaths)))
+    }
+
+    override suspend fun listBoards(): List<ObfBoard> = state.boards
+
+    override suspend fun deleteBoard(id: String) = writeMutex.withLock {
+        commitStateLocked(state.copy(boards = state.boards.filterNot { it.id == id }))
+    }
+
+    // --- BoardSetRepository ---
+    override suspend fun getBoardSet(id: String): ObfBoardSet? = state.boardSets.firstOrNull { it.id == id }
+
+    override suspend fun saveBoardSet(boardSet: ObfBoardSet) = writeMutex.withLock {
+        commitStateLocked(state.copy(boardSets = state.boardSets.filterNot { it.id == boardSet.id } + boardSet))
+    }
+
+    override suspend fun listBoardSets(): List<ObfBoardSet> = state.boardSets
+
+    override suspend fun deleteBoardSet(id: String) = writeMutex.withLock {
+        commitStateLocked(state.copy(boardSets = state.boardSets.filterNot { it.id == id }))
+    }
+
+    // --- SettingsRepository ---
+    override suspend fun get(): Settings = state.settings
+
+    override suspend fun update(settings: Settings): Settings = writeMutex.withLock {
+        commitStateLocked(state.copy(settings = settings))
+        settings
+    }
+
+    // --- PronunciationDictionary helpers ---
+    fun allPronunciations(): List<PronunciationEntry> = state.pronunciations
+
+    suspend fun addPronunciationInternal(entry: PronunciationEntry) = writeMutex.withLock {
+        val next = state.pronunciations.filterNot { it.word.equals(entry.word, ignoreCase = true) } + entry
+        commitStateLocked(state.copy(pronunciations = next))
+    }
+
+    suspend fun deletePronunciationInternal(word: String) = writeMutex.withLock {
+        commitStateLocked(state.copy(pronunciations = state.pronunciations.filterNot { it.word.equals(word, ignoreCase = true) }))
+    }
+
+    suspend fun clearPronunciationsInternal() = writeMutex.withLock {
+        commitStateLocked(state.copy(pronunciations = emptyList()))
+    }
+
+    // --- PhraseRepository ---
+    // Note: getAll() clashes with PronunciationDictionaryRepository.getAll() -> split into delegates below!
+    fun allPhrases(): List<Phrase> = state.phrases
+
+    suspend fun addPhraseInternal(phrase: Phrase): Phrase = writeMutex.withLock {
+        val created = phrase.copy(
+            id = phrase.id.ifBlank { "phrase-${Random.nextLong().toString().replace('-', '0')}" },
+            createdAt = if (phrase.createdAt == 0L) Clock.System.now().toEpochMilliseconds() else phrase.createdAt,
+        )
+        commitStateLocked(state.copy(phrases = state.phrases + created))
+        created
+    }
+
+    suspend fun updatePhraseInternal(phrase: Phrase): Phrase = writeMutex.withLock {
+        val updated = state.phrases.map { if (it.id == phrase.id) phrase else it }
+        commitStateLocked(state.copy(phrases = updated))
+        phrase
+    }
+
+    suspend fun deletePhraseInternal(id: String) = writeMutex.withLock {
+        commitStateLocked(state.copy(phrases = state.phrases.filterNot { it.id == id }))
+    }
+
+    suspend fun deletePhrasesInternal(ids: List<String>) = writeMutex.withLock {
+        val set = ids.toSet()
+        commitStateLocked(state.copy(phrases = state.phrases.filterNot { it.id in set }))
+    }
+
+    suspend fun movePhraseInternal(fromIndex: Int, toIndex: Int) = writeMutex.withLock {
+        val list = state.phrases.toMutableList()
+        if (fromIndex !in list.indices) return@withLock
+        val item = list.removeAt(fromIndex)
+        list.add(toIndex.coerceIn(0, list.size), item)
+        commitStateLocked(state.copy(phrases = list))
+    }
+
+    suspend fun restorePhrasesAtIndicesInternal(entries: List<Pair<Phrase, Int>>) = writeMutex.withLock {
+        if (entries.isEmpty()) return@withLock
+        val list = state.phrases.toMutableList()
+        val existingIds = list.mapTo(mutableSetOf()) { it.id }
+        entries
+            .filter { (p, _) -> p.id.isNotBlank() && existingIds.add(p.id) }
+            .sortedBy { it.second }
+            .forEach { (p, idx) -> list.add(idx.coerceIn(0, list.size), p) }
+        commitStateLocked(state.copy(phrases = list))
+    }
+
+    // --- VoiceRepository ---
+    override suspend fun getVoices(): List<Voice> = state.voices
+
+    override suspend fun saveVoices(list: List<Voice>) = writeMutex.withLock {
+        commitStateLocked(state.copy(voices = list))
+    }
+
+    override suspend fun saveSelected(voice: Voice) = writeMutex.withLock {
+        commitStateLocked(state.copy(selectedVoice = voice))
+    }
+
+    override suspend fun getSelected(): Voice? = state.selectedVoice
+
+    // --- SaidTextRepository ---
+    override suspend fun add(item: SaidText): SaidText = writeMutex.withLock {
+        val nextId = item.id ?: ((state.history.mapNotNull { it.id }.maxOrNull() ?: 0) + 1)
+        val saved = item.copy(id = nextId)
+        commitStateLocked(state.copy(history = state.history + saved))
+        saved
+    }
+
+    override suspend fun list(): List<SaidText> = state.history
+
+    override suspend fun deleteAll() = writeMutex.withLock {
+        commitStateLocked(state.copy(history = emptyList()))
+    }
+
+    override suspend fun addAll(items: List<SaidText>) = writeMutex.withLock {
+        if (items.isEmpty()) return@withLock
+        commitStateLocked(state.copy(history = state.history + items))
+    }
+
+    // --- CommunicationSessionDataSource ---
+    override suspend fun load(): CommunicationStorageResult<CommunicationSessionSnapshot> =
+        CommunicationStorageResult.Success(currentSession)
+
+    override suspend fun save(snapshot: CommunicationSessionSnapshot): CommunicationStorageResult<Unit> = sessionWriteMutex.withLock {
+        if (statePersistenceBlocked) {
+            return@withLock CommunicationStorageResult.Failure(CommunicationStorageError.WriteFailed)
+        }
+        runCatching {
+            // Persist ONLY the tiny session.json and independent currentSession field (never touches `state`)!
+            writeSessionFileLocked(snapshot, syncDir = false)
+            currentSession = snapshot
+            sessionDirty = true
+            CommunicationStorageResult.Success(Unit)
+        }.getOrElse {
+            CommunicationStorageResult.Failure(CommunicationStorageError.WriteFailed)
+        }
+    }
+
+    // --- ConfigRepository ---
+    override suspend fun getSpeechConfig(): SpeechServiceConfig? = secrets.azureSpeechConfig
+
+    override suspend fun saveSpeechConfig(config: SpeechServiceConfig) = writeMutex.withLock {
+        val trimmed = config.copy(endpoint = config.endpoint.trim(), subscriptionKey = config.subscriptionKey.trim())
+        require(trimmed.endpoint.isNotEmpty() && trimmed.subscriptionKey.isNotEmpty()) { "Azure Speech endpoint and key are required" }
+        commitSecretsLocked(secrets.copy(azureSpeechConfig = trimmed))
+    }
+
+    override suspend fun clearSpeechConfig() = writeMutex.withLock {
+        commitSecretsLocked(secrets.copy(azureSpeechConfig = null))
+    }
+
+    override suspend fun getGoogleSpeechConfig(): GoogleSpeechConfig? = secrets.googleSpeechConfig
+
+    override suspend fun saveGoogleSpeechConfig(config: GoogleSpeechConfig) = writeMutex.withLock {
+        val trimmed = config.copy(apiKey = config.apiKey.trim())
+        require(trimmed.apiKey.isNotEmpty()) { "Google Cloud API key is required" }
+        commitSecretsLocked(secrets.copy(googleSpeechConfig = trimmed))
+    }
+
+    override suspend fun clearGoogleSpeechConfig() = writeMutex.withLock {
+        commitSecretsLocked(secrets.copy(googleSpeechConfig = null))
+    }
+
+    override suspend fun getElevenLabsSpeechConfig(): ElevenLabsSpeechConfig? = secrets.elevenLabsSpeechConfig
+
+    override suspend fun saveElevenLabsSpeechConfig(config: ElevenLabsSpeechConfig) = writeMutex.withLock {
+        val trimmed = config.copy(apiKey = config.apiKey.trim())
+        require(trimmed.apiKey.isNotEmpty()) { "ElevenLabs API key is required" }
+        commitSecretsLocked(secrets.copy(elevenLabsSpeechConfig = trimmed))
+    }
+
+    override suspend fun clearElevenLabsSpeechConfig() = writeMutex.withLock {
+        commitSecretsLocked(secrets.copy(elevenLabsSpeechConfig = null))
+    }
+
+    // --- FileStorage ---
+    private fun resolvePrivateFile(fileName: String): Path {
+        val clean = fileName.trimStart('/').replace("..", "_")
+        return filesDir / clean
+    }
+
+    override suspend fun save(fileName: String, content: String) {
+        try {
+            val target = resolvePrivateFile(fileName)
+            target.parent?.let { fileSystem.createDirectories(it) }
+            fileSystem.write(target) { writeUtf8(content) }
+        } catch (_: Throwable) {
+            throw FileStorageWriteException()
+        }
+    }
+
+    override suspend fun load(fileName: String): String? = runCatching {
+        val target = resolvePrivateFile(fileName)
+        if (fileSystem.exists(target)) fileSystem.read(target) { readUtf8() } else null
+    }.getOrNull()
+
+    override suspend fun saveBytes(fileName: String, content: ByteArray) {
+        try {
+            val target = resolvePrivateFile(fileName)
+            target.parent?.let { fileSystem.createDirectories(it) }
+            fileSystem.write(target) { write(content) }
+        } catch (_: Throwable) {
+            throw FileStorageWriteException()
+        }
+    }
+
+    override suspend fun loadBytes(fileName: String): ByteArray? = runCatching {
+        if (fileName.startsWith("file://")) return read(fileName)
+        val target = resolvePrivateFile(fileName)
+        if (fileSystem.exists(target)) fileSystem.read(target) { readByteArray() } else null
+    }.getOrNull()
+
+    override suspend fun exists(fileName: String): Boolean =
+        fileSystem.exists(resolvePrivateFile(fileName))
+
+    override suspend fun delete(fileName: String) {
+        runCatching {
+            val target = resolvePrivateFile(fileName)
+            if (fileSystem.exists(target)) fileSystem.delete(target)
+        }
+    }
+
+    // --- SecureEditingCredentialStorage ---
+    override val isSupported: Boolean = true
+
+    override suspend fun read(): String? = secrets.editingAccessCredential
+
+    override suspend fun write(value: String) = writeMutex.withLock {
+        commitSecretsLocked(secrets.copy(editingAccessCredential = value))
+    }
+
+    override suspend fun delete() = writeMutex.withLock {
+        commitSecretsLocked(secrets.copy(editingAccessCredential = null))
+    }
+
+    override fun secureRandomBytes(size: Int): ByteArray = platformSecureRandomBytes(size)
+
+    // --- BackupMediaAccess ---
+    override suspend fun read(path: String): ByteArray? = runCatching {
+        val p = fileSystem.canonicalize(path.removePrefix("file://").toPath())
+        // Imported file URLs must never cause arbitrary local files to be included in an export.
+        if (path.startsWith("file://") && p.parent != fileSystem.canonicalize(mediaDir)) return null
+        fileSystem.read(p) { readByteArray() }
+    }.getOrNull()
+
+    override suspend fun restore(archiveName: String, bytes: ByteArray): String {
+        fileSystem.createDirectories(mediaDir)
+        val safeName = archiveName.substringAfterLast('/').replace("..", "_").ifBlank { "media-${Random.nextLong()}" }
+        val target = mediaDir / safeName
+        atomicWriteBytes(target.toString(), bytes, ownerOnly = true)
+        return target.toString()
+    }
+
+    override suspend fun deleteRestored(path: String) {
+        runCatching {
+            val p = path.toPath()
+            if (fileSystem.exists(p)) fileSystem.delete(p)
+        }
+    }
+
+    // --- ShareService ---
+    override fun shareAudio(filePath: String): Boolean = false
+
+    override fun shareText(text: String): Boolean = true
+
+    override fun shareFile(fileName: String, content: ByteArray): Boolean = runCatching {
+        lastSharedBytes = content
+        val dest = nextShareDestinationPath
+        nextShareDestinationPath = null
+        if (!dest.isNullOrBlank()) {
+            atomicWriteBytes(dest, content, ownerOnly = false)
+        }
+        true
+    }.getOrDefault(false)
+
+    // --- Explicit repository facades avoiding getAll()/delete() signature clashes ---
+    fun asPhraseRepository(): PhraseRepository = object : PhraseRepository {
+        override suspend fun getAll(): List<Phrase> = allPhrases()
+        override suspend fun add(phrase: Phrase): Phrase = addPhraseInternal(phrase)
+        override suspend fun update(phrase: Phrase): Phrase = updatePhraseInternal(phrase)
+        override suspend fun delete(id: String) = deletePhraseInternal(id)
+        override suspend fun deleteAll(ids: List<String>) = deletePhrasesInternal(ids)
+        override suspend fun move(fromIndex: Int, toIndex: Int) = movePhraseInternal(fromIndex, toIndex)
+        override suspend fun restoreAtIndices(entries: List<Pair<Phrase, Int>>) = restorePhrasesAtIndicesInternal(entries)
+    }
+
+    fun asPronunciationRepository(): PronunciationDictionaryRepository = object : PronunciationDictionaryRepository {
+        override suspend fun getAll(): List<PronunciationEntry> = allPronunciations()
+        override suspend fun add(entry: PronunciationEntry) = addPronunciationInternal(entry)
+        override suspend fun delete(word: String) = deletePronunciationInternal(word)
+        override suspend fun clear() = clearPronunciationsInternal()
+    }
+}

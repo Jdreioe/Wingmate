@@ -1,0 +1,1992 @@
+package io.github.jdreioe.wingmate.linux
+
+import io.github.jdreioe.wingmate.application.AccessInputController
+import io.github.jdreioe.wingmate.application.AccessInputEffect
+import io.github.jdreioe.wingmate.application.BackupFacade
+import io.github.jdreioe.wingmate.application.BackupMediaAccess
+import io.github.jdreioe.wingmate.application.BoardSetUseCase
+import io.github.jdreioe.wingmate.application.BoardsFacade
+import io.github.jdreioe.wingmate.application.CommunicationFacade
+import io.github.jdreioe.wingmate.application.CommunicationSessionFacade
+import io.github.jdreioe.wingmate.application.EditingAccessController
+import io.github.jdreioe.wingmate.application.NativeFailure
+import io.github.jdreioe.wingmate.application.NativeFailureKind
+import io.github.jdreioe.wingmate.application.PredictionFacade
+import io.github.jdreioe.wingmate.application.PronunciationFacade
+import io.github.jdreioe.wingmate.application.SecureEditingCredentialStorage
+import io.github.jdreioe.wingmate.application.SettingsFacade
+import io.github.jdreioe.wingmate.application.SettingsStateManager
+import io.github.jdreioe.wingmate.application.SpeechFacade
+import io.github.jdreioe.wingmate.application.StarterScreenLanguage
+import io.github.jdreioe.wingmate.application.StarterScreenSize
+import io.github.jdreioe.wingmate.application.SymbolSearchFacade
+import io.github.jdreioe.wingmate.application.TypingScreenFacade
+import io.github.jdreioe.wingmate.di.sharedModules
+import io.github.jdreioe.wingmate.domain.BoardRepository
+import io.github.jdreioe.wingmate.domain.BoardSetRepository
+import io.github.jdreioe.wingmate.domain.CommunicationAction
+import io.github.jdreioe.wingmate.domain.CommunicationSession
+import io.github.jdreioe.wingmate.domain.CommunicationSessionDataSource
+import io.github.jdreioe.wingmate.domain.ConfigRepository
+import io.github.jdreioe.wingmate.domain.FileStorage
+import io.github.jdreioe.wingmate.domain.Message
+import io.github.jdreioe.wingmate.domain.MessagePart
+import io.github.jdreioe.wingmate.domain.Phrase
+import io.github.jdreioe.wingmate.domain.PhraseRepository
+import io.github.jdreioe.wingmate.domain.PronunciationDictionaryRepository
+import io.github.jdreioe.wingmate.domain.SaidTextRepository
+import io.github.jdreioe.wingmate.domain.Settings
+import io.github.jdreioe.wingmate.domain.SettingsRepository
+import io.github.jdreioe.wingmate.domain.SpeechSegment
+import io.github.jdreioe.wingmate.domain.SpeechService
+import io.github.jdreioe.wingmate.domain.SpeechServiceConfig
+import io.github.jdreioe.wingmate.domain.TextEditingPolicy
+import io.github.jdreioe.wingmate.domain.TextPredictionService
+import io.github.jdreioe.wingmate.domain.TtsEngine
+import io.github.jdreioe.wingmate.domain.Voice
+import io.github.jdreioe.wingmate.domain.VoiceProvider
+import io.github.jdreioe.wingmate.domain.VoiceRepository
+import io.github.jdreioe.wingmate.domain.isFolderPhrase
+import io.github.jdreioe.wingmate.domain.isGridPhrase
+import io.github.jdreioe.wingmate.domain.likelyNextMessages
+import io.github.jdreioe.wingmate.domain.resolvedProvider
+import io.github.jdreioe.wingmate.domain.obf.BoardActivationBehavior
+import io.github.jdreioe.wingmate.infrastructure.AzureTtsClient
+import kotlinx.coroutines.Dispatchers
+import io.github.jdreioe.wingmate.infrastructure.BoardImportResult
+import io.github.jdreioe.wingmate.infrastructure.BoardImportService
+import io.github.jdreioe.wingmate.infrastructure.OpenSymbolsClient
+import io.github.jdreioe.wingmate.platform.FilePicker
+import io.github.jdreioe.wingmate.platform.ShareService
+import io.ktor.client.HttpClient
+import io.ktor.client.request.get
+import io.ktor.client.statement.readRawBytes
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.concurrent.Volatile
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.encodeToJsonElement
+import kotlinx.serialization.json.floatOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+import kotlinx.serialization.json.put
+import okio.ByteString.Companion.toByteString
+import okio.FileSystem
+import okio.Path.Companion.toPath
+import org.koin.core.KoinApplication
+import org.koin.core.qualifier.named
+import org.koin.dsl.koinApplication
+import org.koin.dsl.module
+import kotlin.io.encoding.Base64
+import kotlin.io.encoding.ExperimentalEncodingApi
+import kotlin.time.Clock
+
+/**
+ * Isolated Linux KDE Wingmate core built directly on `:shared` Koin modules and facades.
+ * All calls enter through [callJson], returning `{"ok": ...}` or `{"error": {...}}`.
+ */
+class LinuxCore(
+    dataDirectory: String,
+    private val speechHost: LinuxSpeechHost = NoopLinuxSpeechHost,
+    private val fileSystem: FileSystem = FileSystem.SYSTEM,
+    httpClientFactory: () -> HttpClient = ::createPlatformHttpClient,
+) {
+    private val json = Json {
+        encodeDefaults = true
+        ignoreUnknownKeys = true
+    }
+
+    private val store = LinuxStore(dataDirectory, fileSystem = fileSystem)
+    private val fileAccess = LinuxFileAccess(store.cacheDir / "zips", fileSystem = fileSystem)
+    private val httpClient: HttpClient = httpClientFactory()
+    private val accessController = AccessInputController()
+    private val stateMutex = Mutex()
+    private val exportMutex = Mutex()
+    @Volatile private var systemVoices: List<Voice> = emptyList()
+    @Volatile private var lastClearedMessage: Message? = null
+    @Volatile private var editingUnlockedUntilMillis: Long = 0L
+    @Volatile private var localSpeechNotice: String? = null
+
+    private val koinApp: KoinApplication = koinApplication {
+        modules(
+            sharedModules() + module {
+                single<HttpClient> { httpClient }
+                single<FileSystem> { fileSystem }
+                single<BoardRepository> { store }
+                single<BoardSetRepository> { store }
+                single<SettingsRepository> { store }
+                single<PronunciationDictionaryRepository> { store.asPronunciationRepository() }
+                single<PhraseRepository> { store.asPhraseRepository() }
+                single<VoiceRepository> { store }
+                single<SaidTextRepository> { store }
+                single<CommunicationSessionDataSource> { store }
+                single<ConfigRepository> { store }
+                single<FileStorage> { store }
+                single<SecureEditingCredentialStorage> { store }
+                single<BackupMediaAccess> { store }
+                single<ShareService> { store }
+                single<FilePicker> { fileAccess }
+                single { SettingsStateManager(get(), Dispatchers.Default) }
+                single(named("logDir")) { store.root.toString() }
+                single<SpeechService> {
+                    LinuxSpeechService(
+                        host = speechHost,
+                        httpClient = get(),
+                        configRepository = get(),
+                        settingsRepository = get(),
+                        voiceRepository = get(),
+                        pronunciationRepository = get(),
+                        saidTextRepository = get(),
+                        speechCacheDir = store.speechCacheDir,
+                        fileSystem = fileSystem,
+                        systemVoicesProvider = { systemVoices },
+                    )
+                }
+            },
+        )
+    }
+
+    private val koin get() = koinApp.koin
+    private val communicationSession: CommunicationSession get() = koin.get()
+    private val sessionFacade: CommunicationSessionFacade get() = koin.get()
+    private val communicationFacade: CommunicationFacade get() = koin.get()
+    private val typingScreenFacade: TypingScreenFacade get() = koin.get()
+    private val boardsFacade: BoardsFacade get() = koin.get()
+    private val boardSetUseCase: BoardSetUseCase get() = koin.get()
+    private val boardImportService: BoardImportService get() = koin.get()
+    private val speechFacade: SpeechFacade get() = koin.get()
+    private val pronunciationFacade: PronunciationFacade get() = koin.get()
+    private val settingsFacade: SettingsFacade get() = koin.get()
+    private val settingsStateManager: SettingsStateManager get() = koin.get()
+    private val predictionService: TextPredictionService get() = koin.get()
+    private val symbolSearchFacade: SymbolSearchFacade get() = koin.get()
+    private val backupFacade: BackupFacade get() = koin.get()
+    private val editingAccess: EditingAccessController get() = koin.get()
+    private val phraseRepository: PhraseRepository get() = koin.get()
+    private val saidTextRepository: SaidTextRepository get() = koin.get()
+    private val speechService: SpeechService get() = koin.get()
+
+    init {
+        runBlocking {
+            OpenSymbolsClient.setProxyBaseUrl(
+                "https://wingmate-opensymbols-proxy.jdreioe.workers.dev",
+            )
+            settingsStateManager.applyLoadedSettings(store.get())
+            editingAccess.refresh()
+            val current = settingsStateManager.getCurrentSettings()
+            accessController.rearmDelayMillis = current.dwellRearmDelayMillis
+        }
+    }
+
+    fun cancelNetwork() {
+        runCatching { httpClient.close() }
+    }
+
+    fun close() {
+        runCatching {
+            val s = sessionFacade.state()
+            val snap = io.github.jdreioe.wingmate.domain.CommunicationSessionSnapshot(
+                activeMessage = s.activeMessage,
+                heldMessage = s.heldMessage,
+            )
+            // Always persist the final session (even when cleared/empty!) so cleared text never resurrects on restart
+            runBlocking {
+                store.saveSessionAndSync(snap)
+            }
+        }
+        runCatching { koin.get<kotlinx.coroutines.CoroutineScope>().coroutineContext[kotlinx.coroutines.Job]?.cancel() }
+        runCatching { runBlocking { store.close() } }
+        runCatching { httpClient.close() }
+        runCatching { koinApp.close() }
+    }
+
+    fun callJson(method: String, paramsJson: String = "{}"): String = try {
+        val params = if (paramsJson.isBlank()) JsonObject(emptyMap())
+        else json.parseToJsonElement(paramsJson).jsonObject
+        val payload: JsonElement = runBlocking { dispatch(method.trim(), params) }
+        json.encodeToString(
+            buildJsonObject {
+                put("ok", payload)
+            },
+        )
+    } catch (failure: NativeFailure) {
+        errorEnvelope(
+            kind = failure.kind.name.lowercase(),
+            message = failure.kind.defaultMessage(),
+            retryable = failure.kind == NativeFailureKind.Network || failure.kind == NativeFailureKind.Persistence,
+        )
+    } catch (failure: IllegalArgumentException) {
+        errorEnvelope("validation", failure.message ?: "Invalid request", retryable = false)
+    } catch (failure: CancellationException) {
+        errorEnvelope("cancelled", "Operation cancelled", retryable = false)
+    } catch (failure: Throwable) {
+        errorEnvelope("unexpected", failure.message ?: "Unexpected desktop error", retryable = false)
+    }
+
+    private suspend fun dispatch(method: String, p: JsonObject): JsonElement = when (method) {
+        // --- Bootstrap ---
+        "app.bootstrap" -> stateMutex.withLock { json.encodeToJsonElement(buildBootstrap()) }
+        "app.acknowledgeCorruptStorage" -> stateMutex.withLock {
+            store.acknowledgeCorruptStorage()
+            json.encodeToJsonElement(buildBootstrap())
+        }
+
+        // --- Session & Message ---
+        "session.state" -> stateMutex.withLock { json.encodeToJsonElement(sessionDto()) }
+        "session.editText" -> stateMutex.withLock {
+            sessionFacade.editText(p.str("text"))
+            json.encodeToJsonElement(sessionDto())
+        }
+        "session.replaceRange" -> stateMutex.withLock {
+            sessionFacade.replaceRange(p.int("start"), p.int("end"), p.str("replacement"))
+            json.encodeToJsonElement(sessionDto())
+        }
+        "session.appendSpace" -> stateMutex.withLock {
+            val len = sessionFacade.state().activeMessage.displayText.length
+            sessionFacade.replaceRange(len, len, " ")
+            json.encodeToJsonElement(sessionDto())
+        }
+        "session.toggleSecondaryLanguage" -> stateMutex.withLock {
+            sessionFacade.toggleSecondaryLanguage(p.int("start"), p.int("end"))
+            json.encodeToJsonElement(sessionDto())
+        }
+        "session.activatePhrase" -> {
+            val speakInline = p.bool("speakInline", true)
+            val (phrase, activation, voice, sessionSnap) = stateMutex.withLock {
+                val phraseId = p.str("phraseId")
+                val found = phraseRepository.getAll().firstOrNull { it.id == phraseId && it.isGridPhrase() && !it.isHidden }
+                    ?: readHistoryPhrases(likelyNext = false).firstOrNull { it.id == phraseId }
+                    ?: throw NativeFailure(NativeFailureKind.NotFound)
+                val tray = typingScreenFacade.tray()
+                val behavior = p.strOrNull("behavior")?.let { name ->
+                    BoardActivationBehavior.entries.firstOrNull { it.name == name }
+                } ?: tray.activationBehavior
+                val act = sessionFacade.activatePhrase(
+                    phrase = found,
+                    start = p.int("start", sessionFacade.state().activeMessage.displayText.length),
+                    endExclusive = p.int("end", sessionFacade.state().activeMessage.displayText.length),
+                    activationBehavior = behavior,
+                )
+                Quad4(found, act, resolveActiveVoice(), sessionDto())
+            }
+            if (activation.shouldSpeak && speakInline) {
+                if (!phrase.recordingPath.isNullOrBlank()) {
+                    speechService.speakRecordedAudio(phrase.recordingPath!!, phrase.text, voice)
+                } else {
+                    val spoken = phrase.name?.ifBlank { null } ?: phrase.text
+                    speakTextWithFallback(spoken, voice, recordHistory = true)
+                }
+            }
+            buildJsonObject {
+                put("cursor", activation.cursor)
+                put("shouldSpeak", activation.shouldSpeak)
+                put("spokenText", phrase.name?.ifBlank { null } ?: phrase.text)
+                put("recordingPath", phrase.recordingPath.orEmpty())
+                put("session", json.encodeToJsonElement(if (speakInline) sessionDto() else sessionSnap))
+            }
+        }
+        "session.appendScreenPart" -> stateMutex.withLock {
+            sessionFacade.appendScreenPart(
+                text = p.str("text"),
+                screenId = p.str("screenId"),
+                pageId = p.str("pageId"),
+                buttonId = p.str("buttonId"),
+                spellingMode = p.bool("spellingMode", false),
+                languageTag = p.strOrNull("languageTag"),
+                mathMode = p.bool("mathMode", false),
+            )
+            json.encodeToJsonElement(sessionDto())
+        }
+        "session.removeLastPart" -> stateMutex.withLock {
+            sessionFacade.removeLastPart(p.bool("spellingMode", false))
+            json.encodeToJsonElement(sessionDto())
+        }
+        "session.clear" -> stateMutex.withLock {
+            val currentMsg = sessionFacade.state().activeMessage
+            if (currentMsg.displayText.isNotBlank()) {
+                lastClearedMessage = currentMsg
+            }
+            sessionFacade.clear()
+            json.encodeToJsonElement(sessionDto())
+        }
+        "session.undoClear" -> stateMutex.withLock {
+            val restored = lastClearedMessage
+            if (restored != null) {
+                communicationSession.accept(CommunicationAction.ReplaceMessage(restored))
+                lastClearedMessage = null
+            }
+            json.encodeToJsonElement(sessionDto())
+        }
+        "session.holdOrSwap" -> stateMutex.withLock {
+            sessionFacade.swapHeldMessage()
+            json.encodeToJsonElement(sessionDto())
+        }
+        "session.holdText" -> stateMutex.withLock {
+            val text = p.str("text").trim()
+            require(text.isNotEmpty()) { "Message text cannot be empty" }
+            val current = sessionFacade.state()
+            val heldExisting = current.heldMessage
+            if (heldExisting != null && heldExisting.displayText.isNotBlank()) {
+                throw IllegalArgumentException("A held message already exists. Swap or clear it first.")
+            }
+            val savedActive = current.activeMessage
+            communicationSession.accept(CommunicationAction.ReplaceMessage(Message(parts = listOf(MessagePart(text)))))
+            communicationSession.accept(CommunicationAction.SwapHeldMessage)
+            communicationSession.accept(CommunicationAction.ReplaceMessage(savedActive))
+            json.encodeToJsonElement(sessionDto())
+        }
+        "session.prepareSpeak" -> stateMutex.withLock {
+            store.flushSessionToDisk()
+            val activeMessage = sessionFacade.state().activeMessage
+            val segments = buildSpeechSegments(activeMessage)
+            buildJsonObject {
+                put("activeText", activeMessage.displayText)
+                put(
+                    "segments",
+                    kotlinx.serialization.json.buildJsonArray {
+                        segments.forEach { seg ->
+                            add(
+                                buildJsonObject {
+                                    put("text", seg.text)
+                                    if (seg.languageTag != null) put("languageTag", seg.languageTag)
+                                    if (seg.pauseDurationMs > 0) put("pauseDurationMs", seg.pauseDurationMs)
+                                },
+                            )
+                        }
+                    },
+                )
+            }
+        }
+        "session.speakPrepared" -> {
+            val activeText = p.str("activeText")
+            val cacheAudio = p.bool("cacheAudio", true)
+            val segments = p["segments"]?.jsonArray?.mapNotNull { el ->
+                val obj = el.jsonObject
+                val t = obj.str("text")
+                if (t.isBlank()) null
+                else SpeechSegment(
+                    text = t,
+                    pauseDurationMs = obj.long("pauseDurationMs", 0L),
+                    languageTag = obj.strOrNull("languageTag"),
+                )
+            }.orEmpty()
+            val (voice, engine) = stateMutex.withLock {
+                Pair(resolveActiveVoice(), settingsFacade.getSettings().ttsEngine)
+            }
+            if (activeText.isNotBlank()) {
+                try {
+                    if (segments.isNotEmpty()) {
+                        speechService.speakSegmentsWithCachePolicy(segments, voice, cacheAudio = cacheAudio)
+                    } else {
+                        speechService.speakWithCachePolicy(activeText, voice, cacheAudio = cacheAudio)
+                    }
+                    localSpeechNotice = null
+                    predictionService.refresh()
+                } catch (err: Throwable) {
+                    if (engine != TtsEngine.SYSTEM) {
+                        try {
+                            if (segments.isNotEmpty()) {
+                                speechService.speakSegmentsWithoutHistory(segments, voice, cacheAudio = false, engine = TtsEngine.SYSTEM)
+                            } else {
+                                speechService.speakWithoutHistory(activeText, voice, cacheAudio = false, engine = TtsEngine.SYSTEM)
+                            }
+                            localSpeechNotice = "SpeechFallback"
+                            saidTextRepository.add(
+                                io.github.jdreioe.wingmate.domain.SaidText(
+                                    saidText = activeText,
+                                    date = Clock.System.now().toEpochMilliseconds(),
+                                    createdAt = Clock.System.now().toEpochMilliseconds(),
+                                    primaryLanguage = settingsFacade.getSettings().primaryLanguage,
+                                ),
+                            )
+                        } catch (_: Throwable) {
+                            localSpeechNotice = "PlaybackFailed"
+                            throw IllegalStateException("Audio playback failed")
+                        }
+                    } else {
+                        localSpeechNotice = "PlaybackFailed"
+                        throw IllegalStateException(err.message?.ifBlank { null } ?: "System speech synthesis failed")
+                    }
+                }
+            }
+            stateMutex.withLock { json.encodeToJsonElement(sessionDto()) }
+        }
+        "session.speak" -> {
+            val cacheAudio = p.bool("cacheAudio", true)
+            val (voice, activeMessage, engine) = stateMutex.withLock {
+                store.flushSessionToDisk()
+                Triple(
+                    resolveActiveVoice(),
+                    sessionFacade.state().activeMessage,
+                    settingsFacade.getSettings().ttsEngine,
+                )
+            }
+            val activeText = activeMessage.displayText
+            if (activeText.isNotBlank()) {
+                val segments = buildSpeechSegments(activeMessage)
+                try {
+                    if (segments.isNotEmpty()) {
+                        speechService.speakSegmentsWithCachePolicy(segments, voice, cacheAudio = cacheAudio)
+                    } else {
+                        speechService.speakWithCachePolicy(activeText, voice, cacheAudio = cacheAudio)
+                    }
+                    localSpeechNotice = null
+                    predictionService.refresh()
+                } catch (err: Throwable) {
+                    if (engine != TtsEngine.SYSTEM) {
+                        try {
+                            if (segments.isNotEmpty()) {
+                                speechService.speakSegmentsWithoutHistory(segments, voice, cacheAudio = false, engine = TtsEngine.SYSTEM)
+                            } else {
+                                speechService.speakWithoutHistory(activeText, voice, cacheAudio = false, engine = TtsEngine.SYSTEM)
+                            }
+                            localSpeechNotice = "SpeechFallback"
+                            saidTextRepository.add(
+                                io.github.jdreioe.wingmate.domain.SaidText(
+                                    saidText = activeText,
+                                    date = Clock.System.now().toEpochMilliseconds(),
+                                    createdAt = Clock.System.now().toEpochMilliseconds(),
+                                    primaryLanguage = settingsFacade.getSettings().primaryLanguage,
+                                ),
+                            )
+                        } catch (_: Throwable) {
+                            localSpeechNotice = "PlaybackFailed"
+                            throw IllegalStateException("Audio playback failed")
+                        }
+                    } else {
+                        localSpeechNotice = "PlaybackFailed"
+                        throw IllegalStateException(err.message?.ifBlank { null } ?: "System speech synthesis failed")
+                    }
+                }
+            }
+            stateMutex.withLock { json.encodeToJsonElement(sessionDto()) }
+        }
+        "session.speakText" -> {
+            val text = p.str("text")
+            val recordHistory = p.bool("recordHistory", false)
+            val recordingPath = p.strOrNull("recordingPath")?.ifBlank { null }
+            val voice = stateMutex.withLock { resolveActiveVoice() }
+            if (recordingPath != null) {
+                speechService.speakRecordedAudio(recordingPath, text.ifBlank { null }, voice)
+            } else if (text.isNotBlank()) {
+                speakTextWithFallback(text, voice, recordHistory = recordHistory)
+            }
+            stateMutex.withLock { json.encodeToJsonElement(sessionDto()) }
+        }
+        "session.speakPart" -> {
+            val idx = p.int("index")
+            val (part, voice, engine) = stateMutex.withLock {
+                Triple(
+                    sessionFacade.state().activeMessage.parts.getOrNull(idx),
+                    resolveActiveVoice(),
+                    settingsFacade.getSettings().ttsEngine,
+                )
+            }
+            if (part != null) {
+                val spoken = part.spokenText.ifBlank { part.displayText }
+                val segs = listOf(SpeechSegment(text = spoken, languageTag = part.languageTag))
+                try {
+                    speechService.speakSegmentsWithoutHistory(segs, voice, cacheAudio = true, engine = engine)
+                    localSpeechNotice = null
+                } catch (err: Throwable) {
+                    if (engine != TtsEngine.SYSTEM) {
+                        try {
+                            speechService.speakSegmentsWithoutHistory(segs, voice, cacheAudio = false, engine = TtsEngine.SYSTEM)
+                            localSpeechNotice = "SpeechFallback"
+                        } catch (_: Throwable) {
+                            localSpeechNotice = "PlaybackFailed"
+                            throw IllegalStateException("Audio playback failed")
+                        }
+                    } else {
+                        localSpeechNotice = "PlaybackFailed"
+                        throw IllegalStateException(err.message?.ifBlank { null } ?: "System speech synthesis failed")
+                    }
+                }
+            }
+            stateMutex.withLock { json.encodeToJsonElement(sessionDto()) }
+        }
+        "session.pause" -> stateMutex.withLock {
+            speechService.pause()
+            sessionFacade.pause()
+            json.encodeToJsonElement(sessionDto())
+        }
+        "session.resume" -> stateMutex.withLock {
+            speechService.resume()
+            sessionFacade.resume()
+            json.encodeToJsonElement(sessionDto())
+        }
+        "session.stop" -> stateMutex.withLock {
+            (speechService as? LinuxSpeechService)?.resetLocalState()
+            sessionFacade.stop()
+            json.encodeToJsonElement(sessionDto())
+        }
+        "session.dismissNotice" -> stateMutex.withLock {
+            localSpeechNotice = null
+            sessionFacade.dismissNotice()
+            json.encodeToJsonElement(sessionDto())
+        }
+
+        // --- Typing workspace & Typing Screen ---
+        "typing.state" -> stateMutex.withLock { json.encodeToJsonElement(buildTypingState()) }
+        "phrases.add" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            val text = p.str("text").trim()
+            require(text.isNotEmpty()) { "Phrase text cannot be empty" }
+            val created = phraseRepository.add(
+                Phrase(
+                    id = "",
+                    text = text,
+                    name = p.strOrNull("vocalization")?.trim()?.ifEmpty { null },
+                    backgroundColor = p.strOrNull("backgroundColor")?.ifBlank { null },
+                    imageUrl = savedImageUrl(p.strOrNull("imageUrl")),
+                    parentId = p.strOrNull("categoryId")?.ifBlank { null },
+                    createdAt = Clock.System.now().toEpochMilliseconds(),
+                    isGridItem = true,
+                    isHidden = p.bool("isHidden", false),
+                ),
+            )
+            buildJsonObject {
+                put("phrase", json.encodeToJsonElement(created))
+                put("typing", json.encodeToJsonElement(buildTypingState()))
+            }
+        }
+        "phrases.update" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            val id = p.str("id")
+            val existing = phraseRepository.getAll().firstOrNull { it.id == id && it.isGridPhrase() }
+                ?: throw NativeFailure(NativeFailureKind.NotFound)
+            val updated = existing.copy(
+                text = p.strOrNull("text")?.trim()?.takeIf { it.isNotEmpty() } ?: existing.text,
+                name = if ("vocalization" in p) p.strOrNull("vocalization")?.trim()?.ifEmpty { null } else existing.name,
+                backgroundColor = if ("backgroundColor" in p) p.strOrNull("backgroundColor")?.ifBlank { null } else existing.backgroundColor,
+                imageUrl = if ("imageUrl" in p) savedImageUrl(p.strOrNull("imageUrl")) else existing.imageUrl,
+                isHidden = p.bool("isHidden", existing.isHidden),
+                parentId = if ("categoryId" in p) p.strOrNull("categoryId")?.ifBlank { null } else existing.parentId,
+            )
+            phraseRepository.update(updated)
+            json.encodeToJsonElement(buildTypingState())
+        }
+        "phrases.delete" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            phraseRepository.delete(p.str("id"))
+            json.encodeToJsonElement(buildTypingState())
+        }
+        "phrases.moveById" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            // Category chips and filtered grids have different indices from the shared repository.
+            val all = phraseRepository.getAll()
+            val id = p.str("id")
+            val targetId = p.str("targetId")
+            val from = all.indexOfFirst { it.id == id }
+            val to = all.indexOfFirst { it.id == targetId }
+            if (from < 0 || to < 0) throw NativeFailure(NativeFailureKind.NotFound)
+            require(all[from].isFolderPhrase() == all[to].isFolderPhrase())
+            if (from != to) phraseRepository.move(from, to)
+            json.encodeToJsonElement(buildTypingState())
+        }
+        "categories.add" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            val name = p.str("name").trim()
+            require(name.isNotEmpty()) { "Category name cannot be empty" }
+            phraseRepository.add(
+                Phrase(
+                    id = "",
+                    text = name,
+                    createdAt = Clock.System.now().toEpochMilliseconds(),
+                    isGridItem = false,
+                ),
+            )
+            json.encodeToJsonElement(buildTypingState())
+        }
+        "categories.rename" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            val id = p.str("id")
+            val name = p.str("name").trim()
+            require(name.isNotEmpty()) { "Category name cannot be empty" }
+            val existing = phraseRepository.getAll().firstOrNull { it.id == id && it.isFolderPhrase() }
+                ?: throw NativeFailure(NativeFailureKind.NotFound)
+            phraseRepository.update(existing.copy(text = name))
+            json.encodeToJsonElement(buildTypingState())
+        }
+        "categories.delete" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            val id = p.str("id")
+            val children = phraseRepository.getAll().filter { it.parentId == id }
+            children.forEach { child -> phraseRepository.update(child.copy(parentId = null)) }
+            phraseRepository.delete(id)
+            json.encodeToJsonElement(buildTypingState())
+        }
+        "history.clear" -> stateMutex.withLock {
+            saidTextRepository.deleteAll()
+            store.clearSpeechAudioCache()
+            predictionService.refresh()
+            json.encodeToJsonElement(buildTypingState())
+        }
+        "predictions.get" -> {
+            val context = p.str("context")
+            val maxWords = p.int("maxWords", 6)
+            val maxLetters = p.int("maxLetters", 5)
+            val res = predictionService.predictions(context, maxWords, maxLetters).first()
+            json.encodeToJsonElement(
+                LinuxPredictionDto(
+                    words = res.words,
+                    letters = res.letters.map { it.toString() },
+                ),
+            )
+        }
+        "predictions.apply" -> stateMutex.withLock {
+            val text = p.str("text")
+            val word = p.str("word")
+            val next = boardsFacade.nGramPredictionInsertion(text, word)
+            sessionFacade.editText(next)
+            buildJsonObject {
+                put("text", next)
+                put("session", json.encodeToJsonElement(sessionDto()))
+            }
+        }
+
+        // --- Screens workspace & Editor ---
+        "screens.list" -> stateMutex.withLock { json.encodeToJsonElement(listScreenSummaries()) }
+        "screens.snapshot" -> stateMutex.withLock {
+            val snap = boardsFacade.loadBoardSnapshot(p.str("boardId"))
+                ?: throw NativeFailure(NativeFailureKind.NotFound)
+            json.encodeToJsonElement(snap.toDto())
+        }
+        "screens.create" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            val created = boardsFacade.createBoardSet(
+                name = p.str("name").trim().ifEmpty { "New Screen" },
+                rows = p.int("rows", 4).coerceIn(1, 12),
+                columns = p.int("columns", 4).coerceIn(1, 12),
+                rootBoardName = p.str("rootBoardName", "Home").ifBlank { "Home" },
+            )
+            buildJsonObject {
+                put("boardSet", json.encodeToJsonElement(created))
+                put("screens", json.encodeToJsonElement(listScreenSummaries()))
+            }
+        }
+        "screens.createKeyboard" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            val created = boardsFacade.createKeyboardBoardSet(
+                name = p.str("name").trim().ifEmpty { "Keyboard" },
+                preset = p.str("preset", "qwerty"),
+            )
+            buildJsonObject {
+                put("boardSet", json.encodeToJsonElement(created))
+                put("screens", json.encodeToJsonElement(listScreenSummaries()))
+            }
+        }
+        "screens.rename" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            boardsFacade.renameBoardSet(p.str("boardSetId"), p.str("name"))
+            json.encodeToJsonElement(listScreenSummaries())
+        }
+        "screens.delete" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            boardsFacade.deleteBoardSet(p.str("boardSetId"))
+            json.encodeToJsonElement(listScreenSummaries())
+        }
+        "screens.duplicate" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            val dup = boardsFacade.duplicateBoardSet(p.str("boardSetId"))
+            buildJsonObject {
+                put("boardSet", json.encodeToJsonElement(dup))
+                put("screens", json.encodeToJsonElement(listScreenSummaries()))
+            }
+        }
+        "screens.toggleLock" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            val updated = boardsFacade.toggleBoardSetLocked(p.str("boardSetId"))
+            buildJsonObject {
+                put("boardSet", json.encodeToJsonElement(updated))
+                put("screens", json.encodeToJsonElement(listScreenSummaries()))
+            }
+        }
+        "screens.addPage" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            val page = boardsFacade.createBoard(
+                boardSetId = p.str("boardSetId"),
+                name = p.str("name").trim().ifEmpty { "New Page" },
+                rows = p.int("rows", 4).coerceIn(1, 12),
+                columns = p.int("columns", 4).coerceIn(1, 12),
+            )
+            buildJsonObject {
+                put("board", json.encodeToJsonElement(page))
+                put("screens", json.encodeToJsonElement(listScreenSummaries()))
+            }
+        }
+        "screens.renamePage" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            boardsFacade.renameBoard(p.str("boardSetId"), p.str("boardId"), p.str("name"))
+            json.encodeToJsonElement(listScreenSummaries())
+        }
+        "screens.resizePage" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            boardsFacade.resizeBoard(
+                p.str("boardSetId"),
+                p.str("boardId"),
+                p.int("rows").coerceIn(1, 12),
+                p.int("columns").coerceIn(1, 12),
+            )
+            val snap = boardsFacade.loadBoardSnapshot(p.str("boardId"))
+                ?: throw NativeFailure(NativeFailureKind.NotFound)
+            json.encodeToJsonElement(snap.toDto())
+        }
+        "screens.setStartPage" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            boardsFacade.setRootBoard(p.str("boardSetId"), p.str("boardId"))
+            json.encodeToJsonElement(listScreenSummaries())
+        }
+        "screens.deletePage" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            boardsFacade.deleteBoard(p.str("boardSetId"), p.str("boardId"))
+            json.encodeToJsonElement(listScreenSummaries())
+        }
+        "screens.upsertButton" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            val boardId = p.str("boardId")
+            val row = p.int("row")
+            val col = p.int("col")
+            val actions = p["actions"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: emptyList()
+            boardsFacade.upsertBoardCellButton(
+                boardId = boardId,
+                row = row,
+                col = col,
+                label = p.strOrNull("label"),
+                vocalization = p.strOrNull("vocalization")?.ifBlank { null },
+                backgroundColor = p.strOrNull("backgroundColor")?.ifBlank { null },
+                borderColor = p.strOrNull("borderColor")?.ifBlank { null },
+                linkedBoardId = p.strOrNull("linkedBoardId")?.ifBlank { null },
+                imageUrl = savedImageUrl(p.strOrNull("imageUrl")),
+                clearImage = p.bool("clearImage", false),
+                actions = actions,
+                wordType = p.strOrNull("wordType")?.ifBlank { null },
+                applyAppearance = p.bool("applyAppearance", true),
+                hidden = p.bool("hidden", false),
+                shape = p.strOrNull("shape")?.ifBlank { null },
+                language = p.strOrNull("language")?.ifBlank { null },
+                mathMode = p.bool("mathMode", false),
+            )
+            val reqRowSpan = p["rowSpan"]?.jsonPrimitive?.intOrNull
+            val reqColSpan = p["columnSpan"]?.jsonPrimitive?.intOrNull
+            if (reqRowSpan != null || reqColSpan != null) {
+                val curSnap = boardsFacade.loadBoardSnapshot(boardId)
+                val curField = curSnap?.fieldItems?.firstOrNull { it.row == row && it.column == col }
+                val targetRowSpan = (reqRowSpan ?: curField?.rowSpan ?: 1).coerceAtLeast(1)
+                val targetColSpan = (reqColSpan ?: curField?.columnSpan ?: 1).coerceAtLeast(1)
+                if (curField == null || curField.rowSpan != targetRowSpan || curField.columnSpan != targetColSpan) {
+                    boardsFacade.resizeBoardField(boardId, row, col, targetRowSpan, targetColSpan)
+                }
+            }
+            val snap = boardsFacade.loadBoardSnapshot(boardId)
+                ?: throw NativeFailure(NativeFailureKind.NotFound)
+            json.encodeToJsonElement(snap.toDto())
+        }
+        "screens.clearButton" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            val boardId = p.str("boardId")
+            boardsFacade.clearBoardCellButton(boardId, p.int("row"), p.int("col"))
+            val snap = boardsFacade.loadBoardSnapshot(boardId)
+                ?: throw NativeFailure(NativeFailureKind.NotFound)
+            json.encodeToJsonElement(snap.toDto())
+        }
+        "screens.moveCell" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            val boardId = p.str("boardId")
+            val moved = boardsFacade.moveBoardField(
+                boardId,
+                p.int("fromRow"),
+                p.int("fromCol"),
+                p.int("toRow"),
+                p.int("toCol"),
+            )
+            val snap = boardsFacade.loadBoardSnapshot(boardId)
+                ?: throw NativeFailure(NativeFailureKind.NotFound)
+            buildJsonObject {
+                put("moved", moved)
+                put("snapshot", json.encodeToJsonElement(snap.toDto()))
+            }
+        }
+        "screens.resizeCell" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            val boardId = p.str("boardId")
+            boardsFacade.resizeBoardField(
+                boardId,
+                p.int("row"),
+                p.int("col"),
+                p.int("rowSpan").coerceAtLeast(1),
+                p.int("columnSpan").coerceAtLeast(1),
+            )
+            val snap = boardsFacade.loadBoardSnapshot(boardId)
+                ?: throw NativeFailure(NativeFailureKind.NotFound)
+            json.encodeToJsonElement(snap.toDto())
+        }
+        "screens.toggleButtonHidden" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            val boardId = p.str("boardId")
+            boardsFacade.toggleButtonHidden(p.str("boardSetId"), boardId, p.str("buttonId"))
+            val snap = boardsFacade.loadBoardSnapshot(boardId)
+                ?: throw NativeFailure(NativeFailureKind.NotFound)
+            json.encodeToJsonElement(snap.toDto())
+        }
+        "screens.wordFinder" -> {
+            val matches = boardsFacade.findWords(
+                boardSetId = p.str("boardSetId"),
+                query = p.str("query"),
+                currentBoardId = p.strOrNull("currentBoardId"),
+                includeHidden = p.bool("includeHidden", false),
+            ).map { m ->
+                LinuxWordFinderMatchDto(
+                    targetBoardId = m.targetBoardId,
+                    targetBoardName = m.targetBoardName,
+                    buttonId = m.buttonId,
+                    label = m.label,
+                    vocalization = m.vocalization,
+                    isHidden = m.isHidden,
+                    startsFromRoot = m.startsFromRoot,
+                    formattedPath = m.formattedPath,
+                    steps = m.steps.map { s ->
+                        LinuxWordFinderStepDto(
+                            boardId = s.boardId,
+                            boardName = s.boardName,
+                            buttonId = s.buttonId,
+                            buttonLabel = s.buttonLabel,
+                            targetBoardId = s.targetBoardId,
+                            isHidden = s.isHidden,
+                        )
+                    },
+                )
+            }
+            json.encodeToJsonElement(matches)
+        }
+        // Heavy file/ZIP imports & exports run OUTSIDE stateMutex so communication is never blocked
+        "screens.importFile" -> {
+            stateMutex.withLock { requireEditingUnlocked() }
+            val path = p.str("path")
+            when (val res = boardImportService.importBoardSetFromPathResult(path)) {
+                is BoardImportResult.Success -> {
+                    store.rememberRecentFile(path)
+                    stateMutex.withLock {
+                        buildJsonObject {
+                            put("boardSet", json.encodeToJsonElement(res.boardSet))
+                            put("screens", json.encodeToJsonElement(listScreenSummaries()))
+                            put("warnings", res.warnings.size)
+                        }
+                    }
+                }
+                is BoardImportResult.Failure -> throw IllegalArgumentException("Import failed: ${res.code.name}")
+                BoardImportResult.Cancelled -> throw CancellationException("Import cancelled")
+            }
+        }
+        "screens.exportObz" -> exportMutex.withLock {
+            val id = p.str("boardSetId")
+            val path = p.str("path")
+            store.nextShareDestinationPath = path
+            val res = boardsFacade.shareBoardSetAsObz(id)
+            if (!res.isSuccess) throw NativeFailure(NativeFailureKind.Persistence)
+            buildJsonObject {
+                put("path", path)
+                put("fileName", res.fileName.orEmpty())
+            }
+        }
+        "screens.exportGridset" -> exportMutex.withLock {
+            val id = p.str("boardSetId")
+            val path = p.str("path")
+            store.nextShareDestinationPath = path
+            val res = boardsFacade.shareBoardSetAsGridset(id)
+            if (!res.isSuccess) throw NativeFailure(NativeFailureKind.Persistence)
+            buildJsonObject {
+                put("path", path)
+                put("fileName", res.fileName.orEmpty())
+            }
+        }
+        "screens.previewSpeech" -> {
+            val pages = boardsFacade.previewSpeech(
+                name = p.str("name", "Speech"),
+                text = p.str("text"),
+                paragraphsPerPage = p.int("paragraphsPerPage", 4),
+            ).map { page ->
+                LinuxSpeechImportPageDto(
+                    title = page.name,
+                    paragraphs = page.paragraphs,
+                )
+            }
+            json.encodeToJsonElement(pages)
+        }
+        "screens.importSpeech" -> {
+            stateMutex.withLock { requireEditingUnlocked() }
+            val created = boardsFacade.importSpeech(
+                name = p.str("name"),
+                text = p.str("text"),
+                paragraphsPerPage = p.int("paragraphsPerPage", 4),
+                previousLabel = p.str("previousLabel", "Previous"),
+                nextLabel = p.str("nextLabel", "Next"),
+            )
+            stateMutex.withLock {
+                buildJsonObject {
+                    put("boardSet", json.encodeToJsonElement(created))
+                    put("screens", json.encodeToJsonElement(listScreenSummaries()))
+                }
+            }
+        }
+        "screens.starterCatalog" -> {
+            val items = StarterScreenLanguage.entries.flatMap { lang ->
+                StarterScreenSize.entries.map { size ->
+                    LinuxStarterCatalogItemDto(
+                        cells = size.cells,
+                        languageCode = lang.code,
+                        title = "Core ${size.cells}×${size.cells} (${lang.name})",
+                        subtitle = "${lang.name} core vocabulary with ARASAAC symbols",
+                    )
+                }
+            }
+            json.encodeToJsonElement(items)
+        }
+        "screens.starterPreview" -> {
+            val preview = boardsFacade.previewStarterScreen(p.int("cells", 6), p.str("languageCode", "en"))
+            json.encodeToJsonElement(
+                LinuxStarterPreviewDto(
+                    boardName = preview.board.name.orEmpty(),
+                    pageCount = preview.pageCount,
+                    wordCount = preview.wordCount,
+                    rows = preview.board.grid?.rows ?: 0,
+                    columns = preview.board.grid?.columns ?: 0,
+                    cells = preview.cells.map { it.toDto() },
+                    fieldItems = preview.fields.map {
+                        LinuxBoardFieldDto(it.row, it.column, it.rowSpan, it.columnSpan, it.buttonId)
+                    },
+                ),
+            )
+        }
+        "screens.starterInstall" -> {
+            stateMutex.withLock { requireEditingUnlocked() }
+            val installed = boardsFacade.installStarterScreen(p.int("cells", 6), p.str("languageCode", "en"))
+            stateMutex.withLock {
+                buildJsonObject {
+                    put("boardSet", json.encodeToJsonElement(installed.boardSet))
+                    put("missingSymbols", installed.missingSymbols)
+                    put("screens", json.encodeToJsonElement(listScreenSummaries()))
+                }
+            }
+        }
+        "screens.printPages" -> stateMutex.withLock {
+            val boardSetId = p.str("boardSetId")
+            val locale = settingsFacade.getSettings().primaryLanguage
+            val boardSet = store.getBoardSet(boardSetId)
+            val boardList = boardSet?.boardIds?.mapNotNull { store.getBoard(it) } ?: emptyList()
+            val snapsByBoardId = boardList.associate { b ->
+                b.id to boardsFacade.loadBoardSnapshot(b.id)
+            }
+            val usedBoardIds = mutableSetOf<String>()
+            val pages = boardsFacade.printedPages(boardSetId, locale).mapIndexed { pageIdx, page ->
+                val matchedBoard = boardList.firstOrNull { b ->
+                    b.id !in usedBoardIds && (b.name.orEmpty().equals(page.title, ignoreCase = true) ||
+                        (b.grid?.rows == page.rows && b.grid?.columns == page.columns && page.title.contains(b.name.orEmpty(), ignoreCase = true)))
+                } ?: boardList.getOrNull(pageIdx)?.takeIf { it.id !in usedBoardIds }
+                if (matchedBoard != null) usedBoardIds += matchedBoard.id
+                val snap = matchedBoard?.let { snapsByBoardId[it.id] }
+                val cellImgByPos = snap?.cells?.associate { (it.row to it.col) to it.imageUrl }.orEmpty()
+                LinuxPrintedPageDto(
+                    boardId = matchedBoard?.id ?: page.number.toString(),
+                    title = page.title,
+                    rows = page.rows,
+                    columns = page.columns,
+                    cells = page.cells.map { f ->
+                        LinuxPrintedCellDto(
+                            row = f.row,
+                            column = f.column,
+                            rowSpan = f.rowSpan,
+                            columnSpan = f.columnSpan,
+                            label = f.label,
+                            backgroundColor = f.backgroundColor,
+                            borderColor = null,
+                            isLink = f.opens != null,
+                            imageUrl = cellImgByPos[f.row to f.column],
+                        )
+                    },
+                )
+            }
+            json.encodeToJsonElement(pages)
+        }
+        "screens.updateSettings" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            boardsFacade.updateBoardSettings(
+                boardSetId = p.str("boardSetId"),
+                boardId = p.str("boardId"),
+                forPage = p.bool("forPage", false),
+                showLabels = p.str("showLabels", "inherit"),
+                showSymbols = p.str("showSymbols", "inherit"),
+                labelAtTop = p.str("labelAtTop", "inherit"),
+                showMessageBar = p.str("showMessageBar", "inherit"),
+                showSpeakButton = p.str("showSpeakButton", "inherit"),
+                messageBarEditable = p.str("messageBarEditable", "inherit"),
+                activationBehavior = p.str("activationBehavior", "inherit"),
+                returnBehavior = p.str("returnBehavior", "inherit"),
+                cacheSpeech = p.str("cacheSpeech", "inherit"),
+                cellGapDp = p["cellGapDp"]?.jsonPrimitive?.intOrNull,
+                outerMarginDp = p["outerMarginDp"]?.jsonPrimitive?.intOrNull,
+            )
+            val snap = boardsFacade.loadBoardSnapshot(p.str("boardId"))
+                ?: throw NativeFailure(NativeFailureKind.NotFound)
+            json.encodeToJsonElement(snap.toDto())
+        }
+
+        // --- Pronunciation Dictionary ---
+        "pronunciation.list" -> json.encodeToJsonElement(pronunciationFacade.list().entries)
+        "pronunciation.add" -> {
+            val res = pronunciationFacade.add(p.str("word"), p.str("phoneme"), p.str("alphabet", "alias"))
+            if (!res.isSuccess) throw IllegalArgumentException("Word and pronunciation are required")
+            json.encodeToJsonElement(pronunciationFacade.list().entries)
+        }
+        "pronunciation.delete" -> {
+            pronunciationFacade.delete(p.str("word"))
+            json.encodeToJsonElement(pronunciationFacade.list().entries)
+        }
+
+        // --- Symbols ---
+        "symbols.search" -> {
+            val res = symbolSearchFacade.search(
+                query = p.str("query"),
+                locale = p.str("locale", settingsFacade.getSettings().primaryLanguage),
+                symbolPackage = p.str("package", "all"),
+                prioritizeArasaac = p.bool("prioritizeArasaac", true),
+            )
+            buildJsonObject {
+                put("status", res.status.name)
+                put(
+                    "symbols",
+                    json.encodeToJsonElement(
+                        res.symbols.map { LinuxSymbolDto(it.id, it.name, it.imageUrl, it.source) },
+                    ),
+                )
+            }
+        }
+
+        "symbols.cacheImage" -> {
+            val url = p.str("url").trim()
+            if (!url.startsWith("https://")) {
+                buildJsonObject { put("localUrl", url) }
+            } else {
+                val ext = when {
+                    url.lowercase().contains(".svg") -> "svg"
+                    url.lowercase().contains(".jpg") || url.lowercase().contains(".jpeg") -> "jpg"
+                    url.lowercase().contains(".webp") -> "webp"
+                    else -> "png"
+                }
+                val fileName = "sym-${stableHexDigest128(url)}.$ext"
+                val dest = store.mediaDir / fileName
+                if (!fileSystem.exists(dest)) {
+                    val bytes = runCatching {
+                        val resp = httpClient.get(url)
+                        val declaredLen = resp.headers["Content-Length"]?.toLongOrNull()
+                        if (resp.status.value in 200..299 && (declaredLen == null || declaredLen <= 5L * 1024 * 1024)) {
+                            val b = resp.readRawBytes()
+                            if (b.isNotEmpty() && b.size <= 5 * 1024 * 1024) b else null
+                        } else null
+                    }.getOrNull()
+                    if (bytes != null) {
+                        store.atomicWriteBytes(dest.toString(), bytes, ownerOnly = true)
+                    }
+                }
+                val resolved = if (fileSystem.exists(dest)) "file://${dest}" else url
+                buildJsonObject { put("localUrl", resolved) }
+            }
+        }
+
+        // --- Settings & Editing Access ---
+        "settings.get" -> stateMutex.withLock { json.encodeToJsonElement(settingsFacade.getSettings()) }
+        "settings.update" -> stateMutex.withLock {
+            val current = settingsFacade.getSettings()
+            val updated = current.copy(
+                primaryLanguage = p.strOrNull("primaryLanguage") ?: current.primaryLanguage,
+                secondaryLanguage = p.strOrNull("secondaryLanguage") ?: current.secondaryLanguage,
+                userName = p.strOrNull("userName") ?: current.userName,
+                speechRate = p["speechRate"]?.jsonPrimitive?.floatOrNull?.coerceIn(0.5f, 2.0f) ?: current.speechRate,
+                fontSizeScale = p["fontSizeScale"]?.jsonPrimitive?.floatOrNull?.coerceIn(0.75f, 2.00f) ?: current.fontSizeScale,
+                buttonScale = p["buttonScale"]?.jsonPrimitive?.floatOrNull?.coerceIn(0.75f, 1.50f) ?: current.buttonScale,
+                gridColumns = p["gridColumns"]?.jsonPrimitive?.intOrNull?.coerceIn(1, 8) ?: current.gridColumns,
+                showLabels = p["showLabels"]?.jsonPrimitive?.booleanOrNull ?: current.showLabels,
+                showSymbols = p["showSymbols"]?.jsonPrimitive?.booleanOrNull ?: current.showSymbols,
+                labelAtTop = p["labelAtTop"]?.jsonPrimitive?.booleanOrNull ?: current.labelAtTop,
+                highContrastMode = p["highContrastMode"]?.jsonPrimitive?.booleanOrNull ?: current.highContrastMode,
+                historyVisible = p["historyVisible"]?.jsonPrimitive?.booleanOrNull ?: current.historyVisible,
+                likelyNextPageEnabled = p["likelyNextPageEnabled"]?.jsonPrimitive?.booleanOrNull ?: current.likelyNextPageEnabled,
+                welcomeFlowCompleted = p["welcomeFlowCompleted"]?.jsonPrimitive?.booleanOrNull ?: current.welcomeFlowCompleted,
+                welcomeFlowStarted = p["welcomeFlowStarted"]?.jsonPrimitive?.booleanOrNull ?: current.welcomeFlowStarted,
+                dwellToSelectMillis = p["dwellToSelectMillis"]?.jsonPrimitive?.longOrNull?.coerceIn(0, 5_000) ?: current.dwellToSelectMillis,
+                dwellRearmDelayMillis = p["dwellRearmDelayMillis"]?.jsonPrimitive?.longOrNull?.coerceIn(0, 500) ?: current.dwellRearmDelayMillis,
+                scanningEnabled = p["scanningEnabled"]?.jsonPrimitive?.booleanOrNull ?: current.scanningEnabled,
+                scanAutoAdvanceSeconds = p["scanAutoAdvanceSeconds"]?.jsonPrimitive?.floatOrNull?.coerceIn(0.4f, 5.0f) ?: current.scanAutoAdvanceSeconds,
+                selectKeyBinding = p.strOrNull("selectKeyBinding") ?: current.selectKeyBinding,
+                selectionHighlightMillis = p["selectionHighlightMillis"]?.jsonPrimitive?.longOrNull?.coerceIn(0, 2_000) ?: current.selectionHighlightMillis,
+                selectionSoundEnabled = p["selectionSoundEnabled"]?.jsonPrimitive?.booleanOrNull ?: current.selectionSoundEnabled,
+                boardShowMessageBar = p["boardShowMessageBar"]?.jsonPrimitive?.booleanOrNull ?: current.boardShowMessageBar,
+                boardShowSpeakButton = p["boardShowSpeakButton"]?.jsonPrimitive?.booleanOrNull ?: current.boardShowSpeakButton,
+                wordTypeColorScheme = p.strOrNull("wordTypeColorScheme")?.let { name ->
+                    io.github.jdreioe.wingmate.domain.WordTypeColorScheme.entries.firstOrNull { it.name.equals(name, true) }
+                } ?: current.wordTypeColorScheme,
+                speechPolicy = p.strOrNull("speechPolicy")?.let { name ->
+                    io.github.jdreioe.wingmate.domain.SpeechPolicy.entries.firstOrNull { it.name.equals(name, true) }
+                } ?: current.speechPolicy,
+            )
+            store.update(updated)
+            p["krunnerIncludeHistory"]?.jsonPrimitive?.booleanOrNull?.let { store.setKRunnerIncludeHistory(it) }
+            settingsStateManager.applyLoadedSettings(updated)
+            accessController.rearmDelayMillis = updated.dwellRearmDelayMillis
+            json.encodeToJsonElement(updated)
+        }
+        "krunner.setIncludeHistory" -> stateMutex.withLock {
+            val enabled = p.bool("enabled", false)
+            store.setKRunnerIncludeHistory(enabled)
+            JsonPrimitive(enabled)
+        }
+        "desktop.setHideToTrayOnClose" -> stateMutex.withLock {
+            val enabled = p.bool("enabled", false)
+            store.setHideToTrayOnClose(enabled)
+            JsonPrimitive(enabled)
+        }
+        "desktop.setAuditoryScanningEnabled" -> stateMutex.withLock {
+            val enabled = p.bool("enabled", false)
+            store.setAuditoryScanningEnabled(enabled)
+            JsonPrimitive(enabled)
+        }
+        "desktop.setDbusExternalControlEnabled" -> stateMutex.withLock {
+            val enabled = p.bool("enabled", true)
+            store.setDbusExternalControlEnabled(enabled)
+            JsonPrimitive(enabled)
+        }
+        "editingAccess.status" -> stateMutex.withLock {
+            editingAccess.refresh()
+            if (!editingAccess.state.value.unlocked) editingUnlockedUntilMillis = 0L
+            json.encodeToJsonElement(editingAccessDto())
+        }
+        // Run 120k-iteration PBKDF2 hashing OUTSIDE stateMutex so local typing/communication never stalls
+        "editingAccess.setCode" -> {
+            editingAccess.configure(p.str("code"))
+            stateMutex.withLock {
+                editingUnlockedUntilMillis = Clock.System.now().toEpochMilliseconds() + EDITING_UNLOCK_TIMEOUT_MS
+                json.encodeToJsonElement(editingAccessDto())
+            }
+        }
+        "editingAccess.unlock" -> {
+            val ok = editingAccess.unlock(p.str("code"))
+            stateMutex.withLock {
+                if (ok) {
+                    editingUnlockedUntilMillis = Clock.System.now().toEpochMilliseconds() + EDITING_UNLOCK_TIMEOUT_MS
+                }
+                buildJsonObject {
+                    put("unlocked", ok)
+                    put("state", json.encodeToJsonElement(editingAccessDto()))
+                }
+            }
+        }
+        "editingAccess.lock" -> stateMutex.withLock {
+            editingAccess.lock()
+            editingUnlockedUntilMillis = 0L
+            json.encodeToJsonElement(editingAccessDto())
+        }
+        "editingAccess.clear" -> {
+            val code = p.strOrNull("code")?.trim().orEmpty()
+            require(code.isNotEmpty()) { "Current editing access PIN is required to disable PIN protection." }
+            val ok = editingAccess.disable(code)
+            if (!ok) throw IllegalArgumentException("Incorrect editing access code")
+            stateMutex.withLock {
+                editingUnlockedUntilMillis = 0L
+                json.encodeToJsonElement(editingAccessDto())
+            }
+        }
+
+        // --- Backup & Restore (run ZIP/file work outside stateMutex; atomic write preserves existing files) ---
+        "backup.exportToFile" -> exportMutex.withLock {
+            val path = p.str("path")
+            store.flushSessionToDisk()
+            val result = backupFacade.exportBackup()
+            val bytes = result.content ?: throw NativeFailure(NativeFailureKind.Persistence)
+            store.atomicWriteBytes(path, bytes, ownerOnly = true)
+            buildJsonObject {
+                put("path", path)
+                put("bytes", bytes.size)
+            }
+        }
+        "backup.restoreFromFile" -> exportMutex.withLock {
+            stateMutex.withLock { requireEditingUnlocked() }
+            val path = p.str("path")
+            val archivePath = path.toPath()
+            require(fileSystem.exists(archivePath)) { "Backup file does not exist" }
+            val header = runCatching { fileSystem.read(archivePath) { readByteArray(2) } }.getOrNull()
+            require(header != null && header.size == 2 && header[0] == 'P'.code.toByte() && header[1] == 'K'.code.toByte()) {
+                "Selected file is not a valid Wingmate backup archive"
+            }
+            // Allow restoring directly out of a corrupt-storage quarantine state (restoring blocks if restore fails)
+            val prevStateCorrupt = store.stateCorruptBackupPath
+            val prevSecretsCorrupt = store.secretsCorruptBackupPath
+            store.unblockForRestore()
+            val res = try {
+                backupFacade.restoreBackup(path)
+            } catch (t: Throwable) {
+                store.restoreCorruptBlockIfFailed(prevStateCorrupt, prevSecretsCorrupt)
+                throw t
+            }
+            if (!res.isSuccess) {
+                store.restoreCorruptBlockIfFailed(prevStateCorrupt, prevSecretsCorrupt)
+                throw IllegalArgumentException(res.message ?: "Restore failed")
+            }
+            store.clearSeparateSessionFile()
+            stateMutex.withLock {
+                localSpeechNotice = null
+                sessionFacade.reloadAfterRestore()
+                json.encodeToJsonElement(buildBootstrap())
+            }
+        }
+
+        // --- Access Controller (dwell / switch / rest mode) ---
+        "access.entered" -> {
+            accessController.targetEntered(p.str("targetId"), p.long("nowMillis"))
+            json.encodeToJsonElement(accessDto())
+        }
+        "access.exited" -> {
+            accessController.targetExited(p.str("targetId"), p.long("nowMillis"))
+            json.encodeToJsonElement(accessDto())
+        }
+        "access.tick" -> {
+            val dwell = settingsFacade.getSettings().dwellToSelectMillis
+            val eff = accessController.tick(p.long("nowMillis"), dwell)
+            json.encodeToJsonElement(accessDto(eff?.targetId))
+        }
+        "access.setPaused" -> {
+            accessController.setPaused(p.bool("paused", false), p.long("nowMillis"))
+            json.encodeToJsonElement(accessDto())
+        }
+
+        // --- KRunner Unified Instant Search ---
+        "krunner.query" -> json.encodeToJsonElement(buildKRunnerMatches(p.str("query")))
+
+        else -> if (method.startsWith("speech.")) {
+            dispatchSpeech(method, p)
+        } else {
+            throw IllegalArgumentException("Unknown method '$method'")
+        }
+    }
+
+    private suspend fun speechStatePayload(voices: List<Voice>, selected: Voice?): JsonObject = buildJsonObject {
+        put("settings", json.encodeToJsonElement(settingsFacade.getSettings()))
+        put("speechConfigs", json.encodeToJsonElement(buildSpeechConfigs()))
+        put("voices", json.encodeToJsonElement(voices))
+        put("selectedVoice", json.encodeToJsonElement(selected))
+    }
+
+    private suspend fun dispatchSpeech(method: String, p: JsonObject): JsonElement = when (method) {
+        "speech.setSystemVoices" -> stateMutex.withLock {
+            val arr = p["voices"]?.jsonArray ?: emptyList()
+            val built = mutableListOf<Voice>()
+            arr.forEachIndexed { idx, el ->
+                val obj = el.jsonObject
+                val name = obj.str("name")
+                val lang = obj.str("language", "en-US")
+                if (name.isNotBlank()) {
+                    built += Voice(
+                        id = idx + 1,
+                        name = name,
+                        displayName = obj.str("displayName", name),
+                        primaryLanguage = lang,
+                        selectedLanguage = lang,
+                        supportedLanguages = listOf(lang),
+                        gender = obj.strOrNull("gender"),
+                    )
+                }
+            }
+            systemVoices = built
+            json.encodeToJsonElement(listVoicesForActiveEngine())
+        }
+        "speech.listVoices" -> json.encodeToJsonElement(listVoicesForActiveEngine())
+        "speech.selectedVoice" -> json.encodeToJsonElement(resolveActiveVoice())
+        "speech.selectVoice" -> {
+            val voice = json.decodeFromJsonElement(Voice.serializer(), p["voice"] ?: error("voice required"))
+            val engine = settingsFacade.getSettings().ttsEngine
+            if (engine == TtsEngine.SYSTEM) {
+                store.saveSelected(voice)
+                val current = settingsFacade.getSettings()
+                val lang = voice.selectedLanguage.ifBlank { voice.primaryLanguage ?: current.primaryLanguage }
+                settingsFacade.getSettings().let { s ->
+                    store.update(s.copy(voice = voice.name ?: s.voice, primaryLanguage = lang))
+                    settingsStateManager.applyLoadedSettings(store.get())
+                }
+            } else {
+                speechFacade.selectVoiceAndMaybeUpdatePrimary(voice)
+            }
+            buildJsonObject {
+                put("selectedVoice", json.encodeToJsonElement(resolveActiveVoice()))
+                put("settings", json.encodeToJsonElement(settingsFacade.getSettings()))
+            }
+        }
+        "speech.setEngine" -> {
+            speechFacade.updateTtsEngineNamed(p.str("engine"))
+            val engine = settingsFacade.getSettings().ttsEngine
+            val voices = listVoicesForActiveEngine()
+            speechStatePayload(voices, ensureSelectedVoiceForEngine(engine, voices))
+        }
+        "speech.refreshVoices" -> {
+            val engine = settingsFacade.getSettings().ttsEngine
+            val voices = when (engine) {
+                TtsEngine.SYSTEM -> systemVoices.toList()
+                TtsEngine.AZURE_USER_RESOURCE, TtsEngine.AZURE_MANAGED -> speechFacade.refreshVoicesFromAzure()
+                TtsEngine.GOOGLE_CLOUD -> speechFacade.refreshVoicesFromGoogle()
+                TtsEngine.ELEVENLABS -> speechFacade.refreshVoicesFromElevenLabs()
+            }
+            ensureSelectedVoiceForEngine(engine, voices)
+            json.encodeToJsonElement(voices)
+        }
+        "speech.getConfigs" -> json.encodeToJsonElement(buildSpeechConfigs())
+        "speech.saveAzureConfig" -> {
+            val endpoint = p.str("endpoint").trim()
+            val subscriptionKey = p.str("subscriptionKey").trim()
+            if (!speechFacade.isValidAzureSpeechEndpoint(endpoint)) {
+                throw IllegalArgumentException("azure_invalid_endpoint")
+            }
+            if (subscriptionKey.isEmpty()) {
+                throw IllegalArgumentException("azure_invalid_credentials")
+            }
+            val voices = try {
+                AzureTtsClient.getVoices(httpClient, SpeechServiceConfig(endpoint, subscriptionKey))
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (err: Throwable) {
+                val msg = err.message.orEmpty()
+                if (msg.contains("401") || msg.contains("403") || msg.contains("Unauthorized", ignoreCase = true) || msg.contains("Forbidden", ignoreCase = true)) {
+                    throw IllegalArgumentException("azure_invalid_credentials")
+                }
+                throw NativeFailure(NativeFailureKind.Network)
+            }
+            if (voices.isEmpty()) {
+                throw IllegalArgumentException("azure_invalid_credentials")
+            }
+            speechFacade.saveAzureSpeechConfig(endpoint, subscriptionKey)
+            val preservedOtherProviders = store.getVoices().filterNot { it.resolvedProvider() == VoiceProvider.AZURE }
+            store.saveVoices(preservedOtherProviders + voices)
+            speechStatePayload(voices, ensureSelectedVoiceForEngine(TtsEngine.AZURE_USER_RESOURCE, voices))
+        }
+        "speech.clearAzureConfig" -> {
+            store.clearSpeechConfig()
+            if (settingsFacade.getSettings().ttsEngine == TtsEngine.AZURE_USER_RESOURCE) {
+                speechFacade.updateTtsEngineNamed(TtsEngine.SYSTEM.name)
+            }
+            val engine = settingsFacade.getSettings().ttsEngine
+            val voices = listVoicesForActiveEngine()
+            speechStatePayload(voices, ensureSelectedVoiceForEngine(engine, voices))
+        }
+        "speech.saveGoogleConfig" -> {
+            val voices = try {
+                speechFacade.saveValidatedGoogleSpeechConfig(p.str("apiKey"))
+            } catch (failure: NativeFailure) {
+                if (failure.kind == NativeFailureKind.Validation) {
+                    throw IllegalArgumentException("google_invalid_credentials")
+                }
+                throw failure
+            }
+            speechStatePayload(voices, ensureSelectedVoiceForEngine(TtsEngine.GOOGLE_CLOUD, voices))
+        }
+        "speech.clearGoogleConfig" -> {
+            speechFacade.clearGoogleSpeechConfig()
+            if (settingsFacade.getSettings().ttsEngine == TtsEngine.GOOGLE_CLOUD) {
+                speechFacade.updateTtsEngineNamed(TtsEngine.SYSTEM.name)
+            }
+            val engine = settingsFacade.getSettings().ttsEngine
+            val voices = listVoicesForActiveEngine()
+            speechStatePayload(voices, ensureSelectedVoiceForEngine(engine, voices))
+        }
+        "speech.saveElevenLabsConfig" -> {
+            val voices = try {
+                speechFacade.saveValidatedElevenLabsSpeechConfig(p.str("apiKey"))
+            } catch (failure: NativeFailure) {
+                if (failure.kind == NativeFailureKind.Validation) {
+                    throw IllegalArgumentException("elevenlabs_invalid_credentials")
+                }
+                throw failure
+            }
+            speechStatePayload(voices, ensureSelectedVoiceForEngine(TtsEngine.ELEVENLABS, voices))
+        }
+        "speech.clearElevenLabsConfig" -> {
+            speechFacade.clearElevenLabsSpeechConfig()
+            if (settingsFacade.getSettings().ttsEngine == TtsEngine.ELEVENLABS) {
+                speechFacade.updateTtsEngineNamed(TtsEngine.SYSTEM.name)
+            }
+            val engine = settingsFacade.getSettings().ttsEngine
+            val voices = listVoicesForActiveEngine()
+            speechStatePayload(voices, ensureSelectedVoiceForEngine(engine, voices))
+        }
+        "speech.elevenLabsUsage" -> {
+            val usage = speechFacade.loadElevenLabsSubscriptionUsage()
+            if (usage == null) JsonPrimitive(null as String?)
+            else json.encodeToJsonElement(
+                LinuxElevenLabsUsageDto(
+                    creditsUsed = usage.creditsUsed,
+                    includedCredits = usage.includedCredits,
+                    creditsRemaining = usage.creditsRemaining,
+                    estimatedSpeechMinutesRemaining = usage.estimatedSpeechMinutesRemaining,
+                    resetAtEpochSeconds = usage.resetAtEpochSeconds,
+                ),
+            )
+        }
+        "speech.designElevenLabsVoice" -> {
+            val previews = speechFacade.designElevenLabsVoice(p.str("description")).map { prev ->
+                val audioPath = saveBase64Preview(prev.id, prev.audioBase64, "audio/mpeg")
+                LinuxVoicePreviewDto(
+                    previewId = prev.id,
+                    audioPath = audioPath,
+                )
+            }
+            json.encodeToJsonElement(previews)
+        }
+        "speech.saveDesignedElevenLabsVoice" -> {
+            speechFacade.saveDesignedElevenLabsVoice(
+                name = p.str("name"),
+                description = p.str("description"),
+                previewId = p.str("previewId"),
+            )
+            val voices = runCatching { speechFacade.refreshVoicesFromElevenLabs() }.getOrDefault(emptyList())
+            json.encodeToJsonElement(voices)
+        }
+        "speech.testVoice" -> {
+            val sample = p.str("text", "Hello, this is my Wingmate voice.")
+            val engine = settingsFacade.getSettings().ttsEngine
+            speechService.speakWithoutHistory(sample, resolveActiveVoice(), cacheAudio = false, engine = engine)
+            JsonPrimitive(true)
+        }
+        else -> throw IllegalArgumentException("Unknown method '$method'")
+    }
+
+    private suspend fun buildBootstrap(): LinuxBootstrapDto = LinuxBootstrapDto(
+        session = sessionDto(),
+        settings = settingsFacade.getSettings(),
+        typing = buildTypingState(),
+        screens = listScreenSummaries(),
+        voices = listVoicesForActiveEngine(),
+        selectedVoice = resolveActiveVoice(),
+        speechConfigs = buildSpeechConfigs(),
+        pronunciations = pronunciationFacade.list().entries,
+        editingAccess = editingAccessDto(),
+        recentFiles = store.recentFiles(),
+        krunnerIncludeHistory = store.krunnerIncludeHistory(),
+        hideToTrayOnClose = store.hideToTrayOnClose(),
+        auditoryScanningEnabled = store.auditoryScanningEnabled(),
+        dbusExternalControlEnabled = store.dbusExternalControlEnabled(),
+        stateCorruptBackupPath = store.stateCorruptBackupPath,
+        secretsCorruptBackupPath = store.secretsCorruptBackupPath,
+    )
+
+    private fun sessionDto(): LinuxSessionDto {
+        val s = sessionFacade.state()
+        return LinuxSessionDto(
+            activeMessage = s.activeMessage,
+            activeText = s.activeMessage.displayText,
+            heldMessage = s.heldMessage,
+            heldText = s.heldMessage?.displayText.orEmpty(),
+            playback = if (speechService.isPaused()) "Paused" else if (speechService.isPlaying()) "Playing" else s.playback.name,
+            notice = s.notice?.name ?: localSpeechNotice,
+            isSaving = s.isSaving,
+            isLoaded = s.isLoaded,
+        )
+    }
+
+    // A picked photo stays in the editor until Save. Reuse an identical private copy across tiles.
+    private fun savedImageUrl(value: String?): String? {
+        val url = value?.takeIf { it.isNotBlank() } ?: return null
+        val prefix = "data:image/png;base64,"
+        if (!url.startsWith(prefix)) return url
+        val bytes = Base64.decode(url.removePrefix(prefix)).toByteString()
+        val path = store.mediaDir / "photo-${bytes.sha256().hex()}.png"
+        if (!fileSystem.exists(path)) store.atomicWriteBytes(path.toString(), bytes.toByteArray(), ownerOnly = true)
+        return "file://$path"
+    }
+
+    private suspend fun buildTypingState(): LinuxTypingStateDto {
+        val all = phraseRepository.getAll()
+        val folders = all.filter { it.isFolderPhrase() }
+        val gridPhrases = all.filter { it.isGridPhrase() }
+        val tray = runCatching { typingScreenFacade.tray() }.getOrNull()
+        val settings = settingsFacade.getSettings()
+        val history = if (settings.historyVisible) readHistoryPhrases(likelyNext = false).reversed() else emptyList()
+        val likely = if (settings.historyVisible && settings.likelyNextPageEnabled) {
+            readHistoryPhrases(likelyNext = true)
+        } else emptyList()
+        return LinuxTypingStateDto(
+            phrases = gridPhrases,
+            categories = folders.map { folder ->
+                LinuxCategoryDto(
+                    id = folder.id,
+                    name = folder.text,
+                    phraseCount = gridPhrases.count { it.parentId == folder.id },
+                )
+            },
+            history = history,
+            likelyNext = likely,
+            gridColumns = tray?.gridColumns ?: settings.gridColumns,
+            phraseColumns = tray?.phraseColumns ?: settings.gridColumns,
+            activationBehavior = (tray?.activationBehavior ?: BoardActivationBehavior.SpeakOnly).name,
+        )
+    }
+
+    private suspend fun listScreenSummaries(): List<LinuxScreenSummaryDto> {
+        val sets = boardsFacade.listBoardSets()
+        return sets.map { set ->
+            val pages = set.boardIds.mapNotNull { boardId ->
+                val board = store.getBoard(boardId) ?: return@mapNotNull null
+                LinuxPageSummaryDto(
+                    id = board.id,
+                    name = board.name.orEmpty(),
+                    rows = board.grid?.rows ?: 0,
+                    columns = board.grid?.columns ?: 0,
+                    isRoot = board.id == set.rootBoardId,
+                )
+            }
+            LinuxScreenSummaryDto(
+                boardSet = set,
+                pageCount = pages.size,
+                pages = pages,
+            )
+        }
+    }
+
+    private suspend fun listVoicesForActiveEngine(): List<Voice> {
+        val engine = settingsFacade.getSettings().ttsEngine
+        return if (engine == TtsEngine.SYSTEM) systemVoices.toList() else speechFacade.listVoices()
+    }
+
+    private fun voiceMatchesEngine(voice: Voice, engine: TtsEngine): Boolean = when (engine) {
+        TtsEngine.SYSTEM -> voice.provider == null && (systemVoices.isEmpty() || systemVoices.any { it.name == voice.name })
+        TtsEngine.AZURE_USER_RESOURCE, TtsEngine.AZURE_MANAGED -> voice.resolvedProvider() == VoiceProvider.AZURE
+        TtsEngine.GOOGLE_CLOUD -> voice.resolvedProvider() == VoiceProvider.GOOGLE
+        TtsEngine.ELEVENLABS -> voice.resolvedProvider() == VoiceProvider.ELEVENLABS
+    }
+
+    private fun pickPreferredVoice(voices: List<Voice>, primaryLanguage: String): Voice? {
+        if (voices.isEmpty()) return null
+        val target = primaryLanguage.trim().lowercase()
+        val baseLang = target.substringBefore('-').substringBefore('_')
+        return voices.firstOrNull { v ->
+            v.selectedLanguage.equals(target, ignoreCase = true) ||
+                v.primaryLanguage.equals(target, ignoreCase = true) ||
+                v.supportedLanguages?.any { it.equals(target, ignoreCase = true) } == true
+        } ?: voices.firstOrNull { v ->
+            baseLang.isNotEmpty() && (
+                v.selectedLanguage.lowercase().startsWith("$baseLang-") ||
+                    v.primaryLanguage?.lowercase()?.startsWith("$baseLang-") == true ||
+                    v.primaryLanguage?.equals(baseLang, ignoreCase = true) == true ||
+                    v.supportedLanguages?.any { it.lowercase().startsWith("$baseLang-") || it.equals(baseLang, ignoreCase = true) } == true
+                )
+        } ?: voices.first()
+    }
+
+    private suspend fun ensureSelectedVoiceForEngine(engine: TtsEngine, availableVoices: List<Voice>): Voice? {
+        val selected = speechFacade.selectedVoice()
+        if (selected != null && voiceMatchesEngine(selected, engine)) {
+            if (availableVoices.isEmpty() || availableVoices.any { it.name == selected.name }) {
+                return selected
+            }
+        }
+        val chosen = pickPreferredVoice(availableVoices, settingsFacade.getSettings().primaryLanguage) ?: return null
+        store.saveSelected(chosen)
+        return chosen
+    }
+
+    private suspend fun resolveActiveVoice(): Voice? {
+        val engine = settingsFacade.getSettings().ttsEngine
+        val available = listVoicesForActiveEngine()
+        val selected = speechFacade.selectedVoice()
+        if (selected != null && voiceMatchesEngine(selected, engine)) {
+            if (available.isEmpty() || available.any { it.name == selected.name }) {
+                return selected
+            }
+        }
+        return pickPreferredVoice(available, settingsFacade.getSettings().primaryLanguage)
+    }
+
+    private suspend fun buildSpeechConfigs(): LinuxSpeechConfigsDto {
+        val azure = speechFacade.getSpeechConfig()
+        val google = speechFacade.getGoogleSpeechConfig()
+        val el = speechFacade.getElevenLabsSpeechConfig()
+        return LinuxSpeechConfigsDto(
+            azureEndpoint = azure.endpoint,
+            azureConfigured = azure.credentialConfigured,
+            googleConfigured = google.credentialConfigured,
+            elevenLabsConfigured = el.credentialConfigured,
+            activeEngine = settingsFacade.getSettings().ttsEngine.name,
+        )
+    }
+
+    private fun editingAccessDto(): LinuxEditingAccessDto {
+        val s = editingAccess.state.value
+        return LinuxEditingAccessDto(
+            enabled = s.enabled,
+            unlocked = s.unlocked,
+            supported = s.supported,
+            failedAttempts = s.failedAttempts,
+            retryNotBeforeMillis = s.retryNotBeforeMillis,
+            unlockedExpiresAtMillis = if (s.enabled && s.unlocked) editingUnlockedUntilMillis else 0L,
+        )
+    }
+
+    private suspend fun requireEditingUnlocked() {
+        if (editingAccess.requiresUnlock()) {
+            editingUnlockedUntilMillis = 0L
+            throw IllegalArgumentException("editing_locked")
+        }
+    }
+
+    private fun buildSpeechSegments(message: Message): List<SpeechSegment> {
+        val result = mutableListOf<SpeechSegment>()
+        for (part in message.parts) {
+            val spoken = part.spokenText.ifBlank { part.displayText }.trim()
+            if (spoken.isEmpty()) continue
+            val tag = part.languageTag?.trim()?.ifBlank { null }
+            val last = result.lastOrNull()
+            if (last != null && last.languageTag == tag && last.pauseDurationMs == 0L) {
+                result[result.lastIndex] = last.copy(text = "${last.text} $spoken")
+            } else {
+                result += SpeechSegment(text = spoken, languageTag = tag)
+            }
+        }
+        return result
+    }
+
+    private suspend fun speakTextWithFallback(text: String, voice: Voice?, recordHistory: Boolean) {
+        val engine = settingsFacade.getSettings().ttsEngine
+        if (recordHistory) {
+            try {
+                speechService.speakWithCachePolicy(text, voice, cacheAudio = true)
+                localSpeechNotice = null
+                predictionService.refresh()
+            } catch (err: Throwable) {
+                if (engine != TtsEngine.SYSTEM) {
+                    try {
+                        speechService.speakWithoutHistory(text, voice, cacheAudio = false, engine = TtsEngine.SYSTEM)
+                        localSpeechNotice = "SpeechFallback"
+                        saidTextRepository.add(
+                            io.github.jdreioe.wingmate.domain.SaidText(
+                                saidText = text,
+                                date = Clock.System.now().toEpochMilliseconds(),
+                                createdAt = Clock.System.now().toEpochMilliseconds(),
+                                primaryLanguage = settingsFacade.getSettings().primaryLanguage,
+                            ),
+                        )
+                    } catch (_: Throwable) {
+                        localSpeechNotice = "PlaybackFailed"
+                        throw IllegalStateException("Audio playback failed")
+                    }
+                } else {
+                    localSpeechNotice = "PlaybackFailed"
+                    throw IllegalStateException(err.message?.ifBlank { null } ?: "System speech synthesis failed")
+                }
+            }
+        } else {
+            try {
+                speechService.speakWithoutHistory(text, voice, cacheAudio = true, engine = engine)
+                localSpeechNotice = null
+            } catch (err: Throwable) {
+                if (engine != TtsEngine.SYSTEM) {
+                    try {
+                        speechService.speakWithoutHistory(text, voice, cacheAudio = false, engine = TtsEngine.SYSTEM)
+                        localSpeechNotice = "SpeechFallback"
+                    } catch (_: Throwable) {
+                        localSpeechNotice = "PlaybackFailed"
+                        throw IllegalStateException("Audio playback failed")
+                    }
+                } else {
+                    localSpeechNotice = "PlaybackFailed"
+                    throw IllegalStateException(err.message?.ifBlank { null } ?: "System speech synthesis failed")
+                }
+            }
+        }
+    }
+
+    private fun accessDto(activated: String? = null): LinuxAccessStateDto {
+        val s = accessController.state
+        return LinuxAccessStateDto(
+            isPaused = s.isPaused,
+            currentTargetId = s.currentTargetId,
+            dwellProgress = s.dwellProgress,
+            activatedTargetId = activated,
+        )
+    }
+
+    private suspend fun buildKRunnerMatches(rawQuery: String): List<LinuxKRunnerMatchDto> {
+        val trimmed = rawQuery.trim()
+        if (trimmed.isEmpty()) return emptyList()
+
+        val matches = mutableListOf<LinuxKRunnerMatchDto>()
+        val lower = trimmed.lowercase()
+
+        // Privacy-preserving trigger gating:
+        // - `say <text>` / `speak <text>`: direct speech only (never leaks saved Phrases/History)
+        // - `wm <query>` / `wm:<query>` / `wingmate <query>`: full Wingmate search & actions
+        // - Bare unrelated queries return nothing so private Phrases/History never leak in KRunner.
+        val isSayTrigger = lower.startsWith("say ") || lower.startsWith("speak ")
+        val isWmPrefix = lower == "wm" ||
+            lower.startsWith("wm ") ||
+            lower.startsWith("wm:") ||
+            lower == "wingmate" ||
+            lower.startsWith("wingmate ")
+
+        if (!isSayTrigger && !isWmPrefix) {
+            return emptyList()
+        }
+
+        val directSpeakText = when {
+            lower.startsWith("say ") -> trimmed.drop(4).trim()
+            lower.startsWith("speak ") -> trimmed.drop(6).trim()
+            else -> ""
+        }
+        val wmQueryText = when {
+            lower.startsWith("wm ") -> trimmed.drop(3).trim()
+            lower.startsWith("wm:") -> trimmed.drop(3).trim()
+            lower.startsWith("wingmate ") -> trimmed.drop(9).trim()
+            else -> ""
+        }
+
+        // Only create a direct "Speak:" match for `say ` / `speak ` so `wm <query>` prioritizes Phrases/Screens.
+        // Use an opaque ID so spoken text is never persisted inside KRunner's match launch-count store.
+        if (isSayTrigger && directSpeakText.isNotBlank()) {
+            matches += LinuxKRunnerMatchDto(
+                id = "speak:${directSpeakText.hashCode().toUInt().toString(16)}",
+                text = directSpeakText,
+                subtext = "",
+                icon = "audio-speakers-symbolic",
+                category = "speech",
+                relevance = 1.0,
+                actionKind = "speak",
+                payload = directSpeakText,
+            )
+        }
+
+        if (!isWmPrefix) {
+            return matches
+        }
+
+        val searchTerm = wmQueryText.lowercase()
+
+        // Utility commands via `wm`
+        if (searchTerm.isEmpty() || searchTerm.contains("call") || searchTerm.contains("mic")) {
+            matches += LinuxKRunnerMatchDto(
+                id = "action:toggle_call_audio",
+                text = "",
+                subtext = "",
+                icon = "audio-input-microphone-symbolic",
+                category = "actions",
+                relevance = 0.92,
+                actionKind = "toggle_call_audio",
+                payload = "",
+            )
+        }
+        if (searchTerm.isEmpty() || searchTerm.contains("partner") || searchTerm.contains("display")) {
+            matches += LinuxKRunnerMatchDto(
+                id = "action:open_partner",
+                text = "",
+                subtext = "",
+                icon = "view-presentation-symbolic",
+                category = "actions",
+                relevance = 0.88,
+                actionKind = "open_partner",
+                payload = "",
+            )
+        }
+
+        if (searchTerm.length < 2) return matches
+
+        // 2. Saved Phrases match (explicit `wm ` prefix only)
+        val allPhrases = phraseRepository.getAll()
+        val phrases = allPhrases.filter { it.isGridPhrase() && !it.isHidden }
+        val categoryNames = allPhrases.filter { it.isFolderPhrase() }.associate { it.id to it.text }
+        phrases
+            .filter { it.text.lowercase().contains(searchTerm) || (it.name?.lowercase()?.contains(searchTerm) == true) }
+            .take(5)
+            .forEachIndexed { idx, phrase ->
+                val cat = phrase.parentId?.let { categoryNames[it] }.orEmpty()
+                matches += LinuxKRunnerMatchDto(
+                    id = "phrase:${phrase.id}",
+                    text = phrase.text,
+                    subtext = cat,
+                    icon = "view-conversation-balloon-symbolic",
+                    category = "phrases",
+                    relevance = (0.9 - idx * 0.05).coerceAtLeast(0.5),
+                    actionKind = "phrase",
+                    payload = phrase.name?.ifBlank { null } ?: phrase.text,
+                    extraText = cat,
+                )
+            }
+
+        // 3. Spoken History match (opt-in Privacy setting, off by default)
+        if (store.krunnerIncludeHistory() && settingsFacade.getSettings().historyVisible) {
+            readHistoryPhrases(likelyNext = false)
+                .reversed()
+                .distinctBy { it.text.lowercase() }
+                .filter { it.text.lowercase().contains(searchTerm) }
+                .take(3)
+                .forEachIndexed { idx, h ->
+                    matches += LinuxKRunnerMatchDto(
+                        id = "history:${h.id}",
+                        text = h.text,
+                        subtext = "",
+                        icon = "view-history-symbolic",
+                        category = "history",
+                        relevance = (0.72 - idx * 0.05).coerceAtLeast(0.4),
+                        actionKind = "history",
+                        payload = h.text,
+                    )
+                }
+        }
+
+        // 4. Screen Word Finder matches (explicit `wm ` prefix only)
+        val boardSets = boardsFacade.listBoardSets()
+        for (set in boardSets.take(3)) {
+            val found = boardsFacade.findWords(set.id, searchTerm, set.rootBoardId, includeHidden = false).take(2)
+            found.forEachIndexed { idx, m ->
+                matches += LinuxKRunnerMatchDto(
+                    id = "screen:${set.id}:${m.targetBoardId}:${m.buttonId}",
+                    text = m.label,
+                    subtext = m.formattedPath,
+                    icon = "view-grid-symbolic",
+                    category = "screens",
+                    relevance = (0.68 - idx * 0.04).coerceAtLeast(0.35),
+                    actionKind = "screen_word",
+                    payload = m.vocalization?.ifBlank { null } ?: m.label,
+                    extraText = set.name,
+                )
+            }
+        }
+
+        return matches.sortedByDescending { it.relevance }.take(10)
+    }
+
+    private suspend fun readHistoryPhrases(likelyNext: Boolean): List<Phrase> {
+        val said = saidTextRepository.list()
+        val items = if (likelyNext) likelyNextMessages(said, limit = 8) else said.filter { it.visibleInHistory }
+        return items.map { s ->
+            val createdAt = s.createdAt ?: s.date ?: 0L
+            Phrase(
+                id = "history-" + (s.id?.toString() ?: createdAt.toString()),
+                text = s.saidText ?: "",
+                name = null,
+                backgroundColor = "#00000000",
+                parentId = null,
+                createdAt = createdAt,
+                recordingPath = s.audioFilePath,
+            )
+        }
+    }
+
+    @OptIn(ExperimentalEncodingApi::class)
+    private fun saveBase64Preview(id: String, base64: String, mediaType: String): String {
+        val ext = if (mediaType.contains("wav", ignoreCase = true)) "wav" else "mp3"
+        val bytes = Base64.decode(base64)
+        val dir = store.cacheDir / "voice-previews"
+        fileSystem.createDirectories(dir)
+        val path = dir / "$id.$ext"
+        fileSystem.write(path) { write(bytes) }
+        return path.toString()
+    }
+
+    private fun errorEnvelope(kind: String, message: String, retryable: Boolean): String =
+        json.encodeToString(
+            buildJsonObject {
+                put("error", json.encodeToJsonElement(LinuxErrorBody(kind, message, retryable)))
+            },
+        )
+
+    companion object {
+        private const val EDITING_UNLOCK_TIMEOUT_MS = 10 * 60 * 1000L
+    }
+}
+
+private data class Quad4<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
+
+private fun io.github.jdreioe.wingmate.application.IosBoardCell.toDto() = LinuxBoardCellDto(
+    row = row,
+    col = col,
+    buttonId = buttonId,
+    label = label,
+    vocalization = vocalization,
+    backgroundColor = backgroundColor,
+    resolvedBackgroundColor = resolvedBackgroundColor,
+    wordType = wordType,
+    borderColor = borderColor,
+    linkedBoardId = linkedBoardId,
+    imageId = imageId,
+    imageUrl = imageUrl,
+    hidden = hidden,
+    actions = actions,
+    soundPath = soundPath,
+    shape = shape,
+    language = language,
+    mathMode = mathMode,
+)
+
+private fun io.github.jdreioe.wingmate.application.IosBoardSnapshot.toDto() = LinuxBoardSnapshotDto(
+    board = board,
+    settings = LinuxResolvedBoardSettingsDto(
+        showLabels = settings.showLabels,
+        showSymbols = settings.showSymbols,
+        labelAtTop = settings.labelAtTop,
+        showMessageBar = settings.showMessageBar,
+        showSpeakButton = settings.showSpeakButton,
+        messageBarEditable = settings.messageBarEditable,
+        activationBehavior = settings.activationBehavior,
+        returnBehavior = settings.returnBehavior,
+        speechPolicy = settings.speechPolicy,
+        messageBarActions = settings.messageBarActions,
+        cellGapDp = settings.cellGapDp,
+        outerMarginDp = settings.outerMarginDp,
+    ),
+    cells = cells.map { it.toDto() },
+    fieldItems = fieldItems.map { LinuxBoardFieldDto(it.row, it.column, it.rowSpan, it.columnSpan, it.buttonId) },
+    rows = board.grid?.rows ?: 0,
+    columns = board.grid?.columns ?: 0,
+)
+
+private fun NativeFailureKind.defaultMessage(): String = when (this) {
+    NativeFailureKind.Cancelled -> "The operation was cancelled."
+    NativeFailureKind.Validation -> "The request could not be validated."
+    NativeFailureKind.NotFound -> "The requested item was not found."
+    NativeFailureKind.Persistence -> "Could not save local data."
+    NativeFailureKind.Network -> "Could not reach the network service."
+}
+
+private fun stableHexDigest128(input: String): String {
+    val bytes = input.encodeToByteArray()
+    var h1 = -3750763034362895579L
+    var h2 = 7319802636535982909L
+    for (b in bytes) {
+        val v = b.toLong() and 0xffL
+        h1 = (h1 xor v) * 1099511628211L
+        h2 = ((h2 xor (v + 31L)) * 1099511628211L) xor (h1 ushr 17)
+    }
+    return h1.toULong().toString(16).padStart(16, '0') + h2.toULong().toString(16).padStart(16, '0')
+}
+
+private fun JsonObject.str(key: String, default: String = ""): String =
+    this[key]?.jsonPrimitive?.contentOrNull ?: default
+
+private fun JsonObject.strOrNull(key: String): String? =
+    this[key]?.jsonPrimitive?.contentOrNull
+
+private fun JsonObject.int(key: String, default: Int = 0): Int =
+    this[key]?.jsonPrimitive?.intOrNull ?: default
+
+private fun JsonObject.long(key: String, default: Long = 0L): Long =
+    this[key]?.jsonPrimitive?.longOrNull ?: default
+
+private fun JsonObject.bool(key: String, default: Boolean = false): Boolean =
+    this[key]?.jsonPrimitive?.booleanOrNull ?: default

@@ -1,0 +1,59 @@
+package io.github.jdreioe.wingmate.linux
+
+import io.ktor.client.HttpClient
+import io.ktor.client.engine.okhttp.OkHttp
+import io.ktor.client.plugins.HttpTimeout
+import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
+import io.ktor.serialization.kotlinx.json.json
+import kotlinx.serialization.json.Json
+import java.io.File
+import java.io.RandomAccessFile
+import java.security.SecureRandom
+
+private val secureRandom = SecureRandom()
+
+internal actual fun createPlatformHttpClient(): HttpClient = HttpClient(OkHttp) {
+    followRedirects = false
+    install(HttpTimeout) {
+        connectTimeoutMillis = 3_000
+        requestTimeoutMillis = 10_000
+        socketTimeoutMillis = 10_000
+    }
+    install(ContentNegotiation) {
+        json(Json { ignoreUnknownKeys = true })
+    }
+}
+
+internal actual fun platformSecureRandomBytes(size: Int): ByteArray =
+    ByteArray(size).also(secureRandom::nextBytes)
+
+internal actual fun restrictFileToOwner(path: String) {
+    val file = File(path)
+    if (!file.exists()) return
+    file.setReadable(false, false)
+    file.setWritable(false, false)
+    file.setExecutable(false, false)
+    file.setReadable(true, true)
+    file.setWritable(true, true)
+}
+
+internal actual fun restrictDirectoryToOwner(path: String) {
+    val dir = File(path)
+    if (!dir.exists()) return
+    dir.setReadable(false, false)
+    dir.setWritable(false, false)
+    dir.setExecutable(false, false)
+    dir.setReadable(true, true)
+    dir.setWritable(true, true)
+    dir.setExecutable(true, true)
+}
+
+internal actual fun fsyncFile(path: String) {
+    runCatching {
+        RandomAccessFile(path, "r").use { raf -> raf.fd.sync() }
+    }
+}
+
+internal actual fun fsyncDirectory(path: String) {
+    // Directory fsync is POSIX-specific; no-op on JVM test target
+}

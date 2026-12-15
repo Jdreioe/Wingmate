@@ -1,0 +1,279 @@
+package io.github.jdreioe.wingmate.linux
+
+import io.github.jdreioe.wingmate.domain.Message
+import io.github.jdreioe.wingmate.domain.Phrase
+import io.github.jdreioe.wingmate.domain.PronunciationEntry
+import io.github.jdreioe.wingmate.domain.Settings
+import io.github.jdreioe.wingmate.domain.Voice
+import io.github.jdreioe.wingmate.domain.obf.ObfBoard
+import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
+import kotlinx.serialization.Serializable
+
+@Serializable
+data class LinuxErrorBody(
+    val kind: String,
+    val message: String,
+    val retryable: Boolean = false,
+)
+
+@Serializable
+data class LinuxSessionDto(
+    val activeMessage: Message,
+    val activeText: String,
+    val heldMessage: Message?,
+    val heldText: String,
+    val playback: String,
+    val notice: String?,
+    val isSaving: Boolean,
+    val isLoaded: Boolean,
+)
+
+@Serializable
+data class LinuxCategoryDto(
+    val id: String,
+    val name: String,
+    val phraseCount: Int,
+)
+
+@Serializable
+data class LinuxTypingStateDto(
+    val phrases: List<Phrase>,
+    val categories: List<LinuxCategoryDto>,
+    val history: List<Phrase>,
+    val likelyNext: List<Phrase>,
+    val gridColumns: Int,
+    val phraseColumns: Int,
+    val activationBehavior: String,
+)
+
+@Serializable
+data class LinuxPredictionDto(
+    val words: List<String>,
+    val letters: List<String>,
+)
+
+@Serializable
+data class LinuxBoardCellDto(
+    val row: Int,
+    val col: Int,
+    val buttonId: String,
+    val label: String?,
+    val vocalization: String?,
+    val backgroundColor: String?,
+    val resolvedBackgroundColor: String?,
+    val wordType: String?,
+    val borderColor: String?,
+    val linkedBoardId: String?,
+    val imageId: String?,
+    val imageUrl: String?,
+    val hidden: Boolean,
+    val actions: List<String>,
+    val soundPath: String? = null,
+    val shape: String = "rounded",
+    val language: String? = null,
+    val mathMode: Boolean = false,
+)
+
+@Serializable
+data class LinuxBoardFieldDto(
+    val row: Int,
+    val column: Int,
+    val rowSpan: Int,
+    val columnSpan: Int,
+    val buttonId: String? = null,
+)
+
+@Serializable
+data class LinuxResolvedBoardSettingsDto(
+    val showLabels: Boolean,
+    val showSymbols: Boolean,
+    val labelAtTop: Boolean,
+    val showMessageBar: Boolean,
+    val showSpeakButton: Boolean,
+    val messageBarEditable: Boolean,
+    val activationBehavior: String,
+    val returnBehavior: String,
+    val speechPolicy: String? = null,
+    val messageBarActions: List<String> = emptyList(),
+    val cellGapDp: Int? = null,
+    val outerMarginDp: Int? = null,
+)
+
+@Serializable
+data class LinuxBoardSnapshotDto(
+    val board: ObfBoard,
+    val settings: LinuxResolvedBoardSettingsDto,
+    val cells: List<LinuxBoardCellDto>,
+    val fieldItems: List<LinuxBoardFieldDto>,
+    val rows: Int,
+    val columns: Int,
+)
+
+@Serializable
+data class LinuxWordFinderStepDto(
+    val boardId: String,
+    val boardName: String,
+    val buttonId: String,
+    val buttonLabel: String,
+    val targetBoardId: String? = null,
+    val isHidden: Boolean = false,
+)
+
+@Serializable
+data class LinuxWordFinderMatchDto(
+    val targetBoardId: String,
+    val targetBoardName: String,
+    val buttonId: String,
+    val label: String,
+    val vocalization: String? = null,
+    val isHidden: Boolean = false,
+    val startsFromRoot: Boolean = false,
+    val formattedPath: String,
+    val steps: List<LinuxWordFinderStepDto>,
+)
+
+@Serializable
+data class LinuxSpeechConfigsDto(
+    val azureEndpoint: String,
+    val azureConfigured: Boolean,
+    val googleConfigured: Boolean,
+    val elevenLabsConfigured: Boolean,
+    val activeEngine: String,
+)
+
+@Serializable
+data class LinuxElevenLabsUsageDto(
+    val creditsUsed: Long,
+    val includedCredits: Long,
+    val creditsRemaining: Long,
+    val estimatedSpeechMinutesRemaining: Double,
+    val resetAtEpochSeconds: Long?,
+)
+
+@Serializable
+data class LinuxVoicePreviewDto(
+    val previewId: String,
+    val audioPath: String,
+)
+
+@Serializable
+data class LinuxSymbolDto(
+    val id: String,
+    val name: String,
+    val imageUrl: String?,
+    val source: String,
+)
+
+@Serializable
+data class LinuxEditingAccessDto(
+    val enabled: Boolean,
+    val unlocked: Boolean,
+    val supported: Boolean,
+    val failedAttempts: Int,
+    val retryNotBeforeMillis: Long,
+    val unlockedExpiresAtMillis: Long = 0L,
+)
+
+@Serializable
+data class LinuxStarterCatalogItemDto(
+    val cells: Int,
+    val languageCode: String,
+    val title: String,
+    val subtitle: String,
+)
+
+@Serializable
+data class LinuxStarterPreviewDto(
+    val boardName: String,
+    val pageCount: Int,
+    val wordCount: Int,
+    val rows: Int,
+    val columns: Int,
+    val cells: List<LinuxBoardCellDto>,
+    val fieldItems: List<LinuxBoardFieldDto>,
+)
+
+@Serializable
+data class LinuxSpeechImportPageDto(
+    val title: String,
+    val paragraphs: List<String>,
+)
+
+@Serializable
+data class LinuxAccessStateDto(
+    val isPaused: Boolean,
+    val currentTargetId: String?,
+    val dwellProgress: Float,
+    val activatedTargetId: String? = null,
+)
+
+@Serializable
+data class LinuxKRunnerMatchDto(
+    val id: String,
+    val text: String,
+    val subtext: String,
+    val icon: String,
+    val category: String,
+    val relevance: Double,
+    val actionKind: String, // "speak", "phrase", "history", "screen_word", "open_screen", "toggle_call_audio", "open_partner"
+    val payload: String,
+    val extraText: String = "",
+)
+
+@Serializable
+data class LinuxScreenSummaryDto(
+    val boardSet: ObfBoardSet,
+    val pageCount: Int,
+    val pages: List<LinuxPageSummaryDto>,
+)
+
+@Serializable
+data class LinuxPageSummaryDto(
+    val id: String,
+    val name: String,
+    val rows: Int,
+    val columns: Int,
+    val isRoot: Boolean,
+)
+
+@Serializable
+data class LinuxPrintedCellDto(
+    val row: Int,
+    val column: Int,
+    val rowSpan: Int,
+    val columnSpan: Int,
+    val label: String,
+    val backgroundColor: String?,
+    val borderColor: String?,
+    val isLink: Boolean,
+    val imageUrl: String? = null,
+)
+
+@Serializable
+data class LinuxPrintedPageDto(
+    val boardId: String,
+    val title: String,
+    val rows: Int,
+    val columns: Int,
+    val cells: List<LinuxPrintedCellDto>,
+)
+
+@Serializable
+data class LinuxBootstrapDto(
+    val session: LinuxSessionDto,
+    val settings: Settings,
+    val typing: LinuxTypingStateDto,
+    val screens: List<LinuxScreenSummaryDto>,
+    val voices: List<Voice>,
+    val selectedVoice: Voice?,
+    val speechConfigs: LinuxSpeechConfigsDto,
+    val pronunciations: List<PronunciationEntry>,
+    val editingAccess: LinuxEditingAccessDto,
+    val recentFiles: List<String>,
+    val krunnerIncludeHistory: Boolean = false,
+    val hideToTrayOnClose: Boolean = false,
+    val auditoryScanningEnabled: Boolean = false,
+    val dbusExternalControlEnabled: Boolean = true,
+    val stateCorruptBackupPath: String? = null,
+    val secretsCorruptBackupPath: String? = null,
+)

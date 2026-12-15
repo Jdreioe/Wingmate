@@ -1,0 +1,252 @@
+import QtQuick
+import QtQuick.Controls as Controls
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+import org.kde.kirigamiaddons.formcard as FormCard
+
+import "../../dialogs"
+
+FormCard.FormCardPage {
+    id: speechTab
+    title: i18n("Speech")
+
+    property var openModuleCallback: null
+
+    readonly property var s: wingmate.settings || {}
+    readonly property var cfg: wingmate.speechConfigs || {}
+    readonly property var engineIds: ["SYSTEM", "ELEVENLABS", "AZURE_USER_RESOURCE", "GOOGLE_CLOUD"]
+    readonly property var engineLabels: [
+        i18n("System (espeak-ng)"),
+        i18n("ElevenLabs"),
+        i18n("Azure Speech"),
+        i18n("Google Cloud TTS")
+    ]
+
+    actions: [
+        Kirigami.Action {
+            text: i18n("Test Voice")
+            icon.name: "audio-speakers-symbolic"
+            onTriggered: wingmate.testVoice(i18n("Hello, this is my Wingmate voice on KDE Plasma."))
+        },
+        Kirigami.Action {
+            text: i18n("Refresh Voices")
+            icon.name: "view-refresh-symbolic"
+            onTriggered: wingmate.refreshVoices()
+        }
+    ]
+
+    Timer {
+        id: rateSaveTimer
+        interval: 220
+        repeat: false
+        property real pendingRate: 1.0
+        onTriggered: wingmate.updateSettings({ speechRate: pendingRate })
+    }
+
+    Component.onCompleted: wingmate.refreshMicrophones()
+
+    Component.onDestruction: {
+        if (rateSaveTimer.running) {
+            rateSaveTimer.stop()
+            wingmate.updateSettings({ speechRate: rateSaveTimer.pendingRate })
+        }
+    }
+
+    CloudTtsSetupDialog {
+        id: localCloudTtsDialog
+        parent: speechTab.Controls.Overlay.overlay
+        onClosed: {
+            engineCombo.currentIndex = Math.max(0, speechTab.engineIds.indexOf((wingmate.settings && wingmate.settings.ttsEngine) || "SYSTEM"))
+        }
+    }
+
+    FormCard.FormHeader { title: i18n("Voice & Engine") }
+    FormCard.FormCard {
+        FormCard.FormComboBoxDelegate {
+            id: engineCombo
+            text: i18n("Speech Engine")
+            description: i18n("Local offline espeak-ng synthesis (Orca-safe) or cloud neural voices")
+            model: speechTab.engineLabels
+            currentIndex: Math.max(0, speechTab.engineIds.indexOf(s.ttsEngine || "SYSTEM"))
+            onActivated: function(idx) {
+                const eng = speechTab.engineIds[idx]
+                if (eng === "ELEVENLABS" && !cfg.elevenLabsConfigured) {
+                    currentIndex = Math.max(0, speechTab.engineIds.indexOf(s.ttsEngine || "SYSTEM"))
+                    localCloudTtsDialog.openForProvider(0)
+                    return
+                }
+                if (eng === "AZURE_USER_RESOURCE" && !cfg.azureConfigured) {
+                    currentIndex = Math.max(0, speechTab.engineIds.indexOf(s.ttsEngine || "SYSTEM"))
+                    localCloudTtsDialog.openForProvider(1)
+                    return
+                }
+                if (eng === "GOOGLE_CLOUD" && !cfg.googleConfigured) {
+                    currentIndex = Math.max(0, speechTab.engineIds.indexOf(s.ttsEngine || "SYSTEM"))
+                    localCloudTtsDialog.openForProvider(2)
+                    return
+                }
+                wingmate.setTtsEngine(eng)
+            }
+            Connections {
+                target: wingmate
+                function onSettingsChanged() {
+                    engineCombo.currentIndex = Math.max(0, speechTab.engineIds.indexOf((wingmate.settings && wingmate.settings.ttsEngine) || "SYSTEM"))
+                }
+            }
+        }
+
+        FormCard.FormDelegateSeparator {}
+
+        FormCard.FormComboBoxDelegate {
+            text: i18n("Voice")
+            description: i18np("1 voice available for active engine", "%1 voices available for active engine", wingmate.voices.length)
+            model: wingmate.voices
+            textRole: "displayName"
+            currentIndex: {
+                const selName = (wingmate.selectedVoice && wingmate.selectedVoice.name) ? wingmate.selectedVoice.name : ""
+                for (let i = 0; i < wingmate.voices.length; i++) {
+                    if (wingmate.voices[i].name === selName) return i
+                }
+                return 0
+            }
+            onActivated: function(idx) {
+                if (wingmate.voices[idx]) wingmate.selectVoice(wingmate.voices[idx])
+            }
+        }
+
+        FormCard.FormDelegateSeparator {}
+
+        FormCard.FormButtonDelegate {
+            text: i18n("Cloud Speech Providers")
+            description: {
+                let configured = []
+                if (cfg.elevenLabsConfigured) configured.push(i18n("ElevenLabs"))
+                if (cfg.azureConfigured) configured.push(i18n("Azure"))
+                if (cfg.googleConfigured) configured.push(i18n("Google Cloud"))
+                return configured.length > 0
+                       ? i18n("Configured: %1", configured.join(", "))
+                       : i18n("Set up ElevenLabs, Azure Speech, or Google Cloud TTS")
+            }
+            icon.name: "network-server-symbolic"
+            onClicked: localCloudTtsDialog.open()
+        }
+
+        FormCard.FormDelegateSeparator {}
+
+        FormCard.FormButtonDelegate {
+            text: i18n("Pronunciation Dictionary")
+            description: wingmate.pronunciations.length === 0
+                         ? i18n("Customize how names, acronyms, or words are pronounced")
+                         : i18np("1 custom pronunciation rule", "%1 custom pronunciation rules", wingmate.pronunciations.length)
+            icon.name: "accessories-dictionary-symbolic"
+            onClicked: if (speechTab.openModuleCallback) speechTab.openModuleCallback("pronunciation")
+        }
+    }
+
+    FormCard.FormHeader { title: i18n("Playback & Behavior") }
+    FormCard.FormCard {
+        FormCard.FormSliderDelegate {
+            label: i18n("Speech Rate")
+            valueText: Math.round(value * 100) + "%"
+            from: 0.5
+            to: 2.0
+            stepSize: 0.05
+            value: s.speechRate || 1.0
+            onMoved: {
+                rateSaveTimer.pendingRate = value
+                rateSaveTimer.restart()
+            }
+        }
+
+        FormCard.FormDelegateSeparator {}
+
+        FormCard.FormTextDelegate {
+            text: i18n("Speech Policy")
+            description: i18n("Choose whether selections speak immediately or wait until Speak is pressed")
+        }
+
+        FormCard.FormRadioSelectorDelegate {
+            consistentWidth: true
+            selectedIndex: s.speechPolicy === "SentenceOnly" ? 1 : 0
+            actions: [
+                Kirigami.Action {
+                    text: i18n("Speak Immediately")
+                    icon.name: "media-playback-start-symbolic"
+                    onTriggered: wingmate.updateSettings({ speechPolicy: "Immediate" })
+                },
+                Kirigami.Action {
+                    text: i18n("Compose Until Speak")
+                    icon.name: "document-edit-symbolic"
+                    onTriggered: wingmate.updateSettings({ speechPolicy: "SentenceOnly" })
+                }
+            ]
+        }
+    }
+
+    FormCard.FormHeader { title: i18n("Speak into Calls & Apps (PipeWire)") }
+    FormCard.FormCard {
+        FormCard.FormSwitchDelegate {
+            text: i18n("Enable Wingmate Virtual Microphone")
+            description: wingmate.callAudioStatus
+            icon.name: "audio-input-microphone-symbolic"
+            enabled: !wingmate.callAudioBusy
+            checked: wingmate.callAudioEnabled
+            onToggled: wingmate.setCallAudioEnabled(checked)
+        }
+
+        FormCard.FormDelegateSeparator {}
+
+        FormCard.FormSwitchDelegate {
+            text: i18n("Include my real microphone")
+            description: i18n("Mix your physical microphone with Wingmate speech so others hear both on Wingmate Virtual Mic without echo")
+            enabled: !wingmate.callAudioBusy
+            checked: wingmate.callMixRealMic
+            onToggled: wingmate.setCallMixRealMic(checked)
+        }
+
+        FormCard.FormDelegateSeparator { visible: wingmate.callMixRealMic }
+
+        FormCard.FormComboBoxDelegate {
+            id: realMicCombo
+            visible: wingmate.callMixRealMic
+            text: i18n("Physical Microphone")
+            description: i18n("Microphone mixed alongside Wingmate speech into Wingmate Virtual Mic")
+            enabled: !wingmate.callAudioBusy
+            model: wingmate.availableMicrophones
+            textRole: "description"
+            currentIndex: {
+                const target = wingmate.callRealMicSource || ""
+                for (let i = 0; i < wingmate.availableMicrophones.length; i++) {
+                    if (wingmate.availableMicrophones[i].name === target) return i
+                }
+                return 0
+            }
+            onActivated: function(idx) {
+                if (wingmate.availableMicrophones[idx]) {
+                    wingmate.setCallRealMicSource(wingmate.availableMicrophones[idx].name)
+                }
+            }
+        }
+
+        FormCard.FormDelegateSeparator {
+            below: callDetailsCollapsible.itemBelowPrev
+        }
+
+        FormCard.FormDelegateCollapsible {
+            id: callDetailsCollapsible
+            text: i18n("Call Introduction Details")
+            description: (s.userName && s.userName.length > 0)
+                         ? i18n("Your name: %1", s.userName)
+                         : i18n("Optional name used for call introductions")
+
+            FormCard.FormTextFieldDelegate {
+                label: i18n("Your name")
+                text: s.userName || ""
+                placeholderText: i18n("Optional name used for call introductions")
+                onEditingFinished: wingmate.updateSettings({ userName: text })
+            }
+        }
+    }
+
+    Item { Layout.preferredHeight: Kirigami.Units.largeSpacing }
+}

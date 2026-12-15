@@ -1,0 +1,527 @@
+package io.github.jdreioe.wingmate.linux
+
+import io.github.jdreioe.wingmate.domain.AudioRouteDecision
+import io.github.jdreioe.wingmate.domain.ConfigRepository
+import io.github.jdreioe.wingmate.domain.PronunciationDictionaryRepository
+import io.github.jdreioe.wingmate.domain.SaidText
+import io.github.jdreioe.wingmate.domain.SaidTextRepository
+import io.github.jdreioe.wingmate.domain.SettingsRepository
+import io.github.jdreioe.wingmate.domain.SpeechPlaybackState
+import io.github.jdreioe.wingmate.domain.SpeechPlaybackStatus
+import io.github.jdreioe.wingmate.domain.SpeechSegment
+import io.github.jdreioe.wingmate.domain.SpeechService
+import io.github.jdreioe.wingmate.domain.SpeechTextProcessor
+import io.github.jdreioe.wingmate.domain.TtsEngine
+import io.github.jdreioe.wingmate.domain.Voice
+import io.github.jdreioe.wingmate.domain.VoiceProvider
+import io.github.jdreioe.wingmate.domain.VoiceRepository
+import io.github.jdreioe.wingmate.domain.resolvedProvider
+import io.github.jdreioe.wingmate.infrastructure.AzureTtsClient
+import io.github.jdreioe.wingmate.infrastructure.ElevenLabsTtsClient
+import io.github.jdreioe.wingmate.infrastructure.GoogleTtsClient
+import io.github.jdreioe.wingmate.infrastructure.NoGoogleApiRequestHeaders
+import io.ktor.client.HttpClient
+import okio.ByteString.Companion.encodeUtf8
+import okio.FileSystem
+import okio.Path
+import kotlin.concurrent.Volatile
+import kotlin.time.Clock
+
+/**
+ * Native C++ audio/TTS hooks wired into the Linux Kotlin/Native runtime.
+ */
+interface LinuxSpeechHost {
+    fun speakSystem(text: String, voiceName: String, language: String, rate: Double, pitch: Double): Boolean
+    fun playAudioFile(path: String): Boolean
+    fun enqueuePause(durationMs: Long) = Unit
+    fun pauseAudio()
+    fun resumeAudio()
+    fun stopAudio()
+    fun isAudioPlaying(): Boolean
+    fun isAudioPaused(): Boolean
+}
+
+internal object NoopLinuxSpeechHost : LinuxSpeechHost {
+    override fun speakSystem(text: String, voiceName: String, language: String, rate: Double, pitch: Double): Boolean = true
+    override fun playAudioFile(path: String): Boolean = true
+    override fun pauseAudio() = Unit
+    override fun resumeAudio() = Unit
+    override fun stopAudio() = Unit
+    override fun isAudioPlaying(): Boolean = false
+    override fun isAudioPaused(): Boolean = false
+}
+
+internal class LinuxSpeechService(
+    private val host: LinuxSpeechHost,
+    private val httpClient: HttpClient,
+    private val configRepository: ConfigRepository,
+    private val settingsRepository: SettingsRepository,
+    private val voiceRepository: VoiceRepository,
+    private val pronunciationRepository: PronunciationDictionaryRepository,
+    private val saidTextRepository: SaidTextRepository,
+    private val speechCacheDir: Path,
+    private val fileSystem: FileSystem = FileSystem.SYSTEM,
+    private val systemVoicesProvider: () -> List<Voice> = { emptyList() },
+) : SpeechService {
+
+    @Volatile private var requestId: Long = 0L
+    @Volatile private var playing: Boolean = false
+    @Volatile private var paused: Boolean = false
+
+    override suspend fun speak(text: String, voice: Voice?, pitch: Double?, rate: Double?) {
+        speakWithCachePolicy(text, voice, pitch, rate, cacheAudio = true)
+    }
+
+    override suspend fun speakWithCachePolicy(
+        text: String,
+        voice: Voice?,
+        pitch: Double?,
+        rate: Double?,
+        cacheAudio: Boolean,
+    ) {
+        val engine = settingsRepository.get().ttsEngine
+        speakInternal(text, voice, pitch, rate, cacheAudio, engine, recordHistory = true)
+    }
+
+    override suspend fun speakSegments(
+        segments: List<SpeechSegment>,
+        voice: Voice?,
+        pitch: Double?,
+        rate: Double?,
+    ) {
+        speakSegmentsWithCachePolicy(segments, voice, pitch, rate, cacheAudio = true)
+    }
+
+    override suspend fun speakSegmentsWithCachePolicy(
+        segments: List<SpeechSegment>,
+        voice: Voice?,
+        pitch: Double?,
+        rate: Double?,
+        cacheAudio: Boolean,
+    ) {
+        val engine = settingsRepository.get().ttsEngine
+        speakSegmentsInternal(segments, voice, pitch, rate, cacheAudio, engine, recordHistory = true)
+    }
+
+    override suspend fun speakWithoutHistory(
+        text: String,
+        voice: Voice?,
+        pitch: Double?,
+        rate: Double?,
+        cacheAudio: Boolean,
+        engine: TtsEngine,
+    ) {
+        speakInternal(text, voice, pitch, rate, cacheAudio, engine, recordHistory = false)
+    }
+
+    override suspend fun speakWithoutHistory(
+        text: String,
+        voice: Voice?,
+        pitch: Double?,
+        rate: Double?,
+        cacheAudio: Boolean,
+        engine: TtsEngine,
+        audioRoute: AudioRouteDecision,
+    ) {
+        speakInternal(text, voice, pitch, rate, cacheAudio, engine, recordHistory = false)
+    }
+
+    override suspend fun speakSegmentsWithoutHistory(
+        segments: List<SpeechSegment>,
+        voice: Voice?,
+        pitch: Double?,
+        rate: Double?,
+        cacheAudio: Boolean,
+        engine: TtsEngine,
+    ) {
+        speakSegmentsInternal(segments, voice, pitch, rate, cacheAudio, engine, recordHistory = false)
+    }
+
+    override suspend fun speakSegmentsWithoutHistory(
+        segments: List<SpeechSegment>,
+        voice: Voice?,
+        pitch: Double?,
+        rate: Double?,
+        cacheAudio: Boolean,
+        engine: TtsEngine,
+        audioRoute: AudioRouteDecision,
+    ) {
+        speakSegmentsInternal(segments, voice, pitch, rate, cacheAudio, engine, recordHistory = false)
+    }
+
+    private suspend fun speakSegmentsInternal(
+        segments: List<SpeechSegment>,
+        voice: Voice?,
+        pitch: Double?,
+        rate: Double?,
+        cacheAudio: Boolean,
+        engine: TtsEngine,
+        recordHistory: Boolean,
+    ) {
+        val activeSegments = segments.filter { it.text.isNotBlank() }
+        if (activeSegments.isEmpty()) return
+
+        val settings = settingsRepository.get()
+        val hasLanguageOverride = activeSegments.any { seg ->
+            val tag = seg.languageTag?.trim().orEmpty()
+            tag.isNotEmpty() && !tag.equals(settings.primaryLanguage, ignoreCase = true)
+        }
+        val hasPauses = activeSegments.any { it.pauseDurationMs > 0 }
+        if (!hasLanguageOverride && !hasPauses) {
+            val joined = activeSegments.joinToString(" ") { it.text.trim() }.trim()
+            speakInternal(joined, voice, pitch, rate, cacheAudio, engine, recordHistory = recordHistory)
+            return
+        }
+
+        val combinedText = activeSegments.joinToString(" ") { it.text.trim() }.trim()
+        val availableVoices = if (engine == TtsEngine.SYSTEM) systemVoicesProvider() else voiceRepository.getVoices()
+
+        for (seg in activeSegments) {
+            val segLang = seg.languageTag?.trim()?.ifBlank { null }
+            val segVoice = if (segLang != null && !segLang.equals(settings.primaryLanguage, ignoreCase = true)) {
+                matchVoiceForLanguage(segLang, engine, availableVoices)
+                    ?: Voice(
+                        name = "",
+                        primaryLanguage = segLang,
+                        selectedLanguage = segLang,
+                        supportedLanguages = listOf(segLang),
+                    )
+            } else {
+                voice
+            }
+            speakInternal(
+                rawText = seg.text,
+                voice = segVoice,
+                pitch = pitch,
+                rate = rate,
+                cacheAudio = cacheAudio,
+                engine = engine,
+                recordHistory = false,
+                languageOverride = segLang,
+            )
+            if (seg.pauseDurationMs > 0) {
+                host.enqueuePause(seg.pauseDurationMs.coerceAtMost(5_000L))
+            }
+        }
+
+        if (recordHistory && combinedText.isNotEmpty()) {
+            val now = Clock.System.now().toEpochMilliseconds()
+            val primaryVoice = voice ?: voiceRepository.getSelected()
+            saidTextRepository.add(
+                SaidText(
+                    saidText = combinedText,
+                    date = now,
+                    createdAt = now,
+                    voiceName = primaryVoice?.name ?: settings.voice,
+                    primaryLanguage = settings.primaryLanguage,
+                ),
+            )
+        }
+    }
+
+    private fun matchVoiceForLanguage(langTag: String, engine: TtsEngine, voices: List<Voice>): Voice? {
+        val targetNorm = langTag.replace('_', '-').lowercase()
+        val targetBase = targetNorm.substringBefore('-')
+        val providerFilter: VoiceProvider? = when (engine) {
+            TtsEngine.SYSTEM -> null
+            TtsEngine.AZURE_USER_RESOURCE, TtsEngine.AZURE_MANAGED -> VoiceProvider.AZURE
+            TtsEngine.GOOGLE_CLOUD -> VoiceProvider.GOOGLE
+            TtsEngine.ELEVENLABS -> VoiceProvider.ELEVENLABS
+        }
+        val candidates = if (providerFilter != null) {
+            voices.filter { it.resolvedProvider() == providerFilter }
+        } else {
+            voices
+        }
+        return candidates.firstOrNull { v ->
+            val vLang = v.selectedLanguage.ifBlank { v.primaryLanguage.orEmpty() }.replace('_', '-').lowercase()
+            vLang == targetNorm || (v.supportedLanguages?.any { it.replace('_', '-').lowercase() == targetNorm } == true)
+        } ?: candidates.firstOrNull { v ->
+            val vLang = v.selectedLanguage.ifBlank { v.primaryLanguage.orEmpty() }.replace('_', '-').lowercase()
+            vLang.substringBefore('-') == targetBase ||
+                (v.supportedLanguages?.any { it.replace('_', '-').lowercase().substringBefore('-') == targetBase } == true)
+        }
+    }
+
+    override suspend fun speakRecordedAudio(
+        audioFilePath: String,
+        textForHistory: String?,
+        voice: Voice?,
+    ): Boolean {
+        requestId += 1
+        playing = true
+        paused = false
+        val ok = host.playAudioFile(audioFilePath)
+        playing = host.isAudioPlaying()
+        if (ok && !textForHistory.isNullOrBlank()) {
+            val settings = settingsRepository.get()
+            saidTextRepository.add(
+                SaidText(
+                    saidText = textForHistory,
+                    date = Clock.System.now().toEpochMilliseconds(),
+                    createdAt = Clock.System.now().toEpochMilliseconds(),
+                    voiceName = voice?.name ?: settings.voice,
+                    primaryLanguage = settings.primaryLanguage,
+                    audioFilePath = audioFilePath,
+                ),
+            )
+        }
+        return ok
+    }
+
+    private suspend fun speakInternal(
+        rawText: String,
+        voice: Voice?,
+        pitch: Double?,
+        rate: Double?,
+        cacheAudio: Boolean,
+        engine: TtsEngine,
+        recordHistory: Boolean,
+        languageOverride: String? = null,
+    ) {
+        val normalized = SpeechTextProcessor.normalizeShorthandSsml(rawText).trim()
+        if (normalized.isEmpty()) return
+
+        val settings = settingsRepository.get()
+        val effectiveVoice = voice ?: voiceRepository.getSelected() ?: Voice(
+            name = settings.voice,
+            primaryLanguage = settings.primaryLanguage,
+            selectedLanguage = settings.primaryLanguage,
+        )
+        val effectiveRate = rate ?: effectiveVoice.rate ?: settings.speechRate.toDouble()
+        val effectivePitch = pitch ?: effectiveVoice.pitch ?: 1.0
+        val language = languageOverride?.ifBlank { null }
+            ?: effectiveVoice.selectedLanguage.ifBlank {
+                effectiveVoice.primaryLanguage?.ifBlank { null } ?: settings.primaryLanguage
+            }
+        val dictionary = pronunciationRepository.getAll()
+
+        requestId += 1
+        playing = true
+        paused = false
+
+        var cachedPath: String? = null
+        try {
+            when (engine) {
+                TtsEngine.SYSTEM -> {
+                    val plain = applyPlainPronunciations(SpeechTextProcessor.stripAudioTags(normalized), dictionary)
+                    val ok = host.speakSystem(
+                        text = plain,
+                        voiceName = effectiveVoice.name.orEmpty(),
+                        language = language,
+                        rate = effectiveRate,
+                        pitch = effectivePitch,
+                    )
+                    if (!ok) error("System speech synthesis failed")
+                }
+
+                TtsEngine.AZURE_USER_RESOURCE,
+                TtsEngine.AZURE_MANAGED,
+                -> {
+                    val config = configRepository.getSpeechConfig()
+                        ?: error("Azure Speech is not configured")
+                    val azureVoice = if (effectiveVoice.resolvedProvider() == VoiceProvider.AZURE && !effectiveVoice.name.isNullOrBlank()) {
+                        effectiveVoice
+                    } else {
+                        voiceRepository.getVoices().firstOrNull { it.resolvedProvider() == VoiceProvider.AZURE }
+                            ?: error("Select an Azure voice first")
+                    }
+                    val clean = SpeechTextProcessor.stripAudioTags(normalized)
+                    val cacheFile = if (cacheAudio) {
+                        cachePathFor("azure", azureVoice.name.orEmpty(), language, effectiveRate, effectivePitch, clean, "mp3")
+                    } else {
+                        ephemeralPathFor("azure", "mp3")
+                    }
+                    if (!cacheAudio || !fileSystem.exists(cacheFile)) {
+                        val ssml = AzureTtsClient.generateSsml(
+                            text = clean,
+                            voice = azureVoice.copy(pitch = effectivePitch, rate = effectiveRate),
+                            dictionary = dictionary,
+                        )
+                        val data = AzureTtsClient.synthesize(httpClient, ssml, config)
+                        writeAudioCacheFile(cacheFile, data, cacheAudio)
+                    }
+                    cachedPath = if (cacheAudio) cacheFile.toString() else null
+                    if (!host.playAudioFile(cacheFile.toString())) error("Audio playback failed")
+                }
+
+                TtsEngine.GOOGLE_CLOUD -> {
+                    val config = configRepository.getGoogleSpeechConfig()
+                        ?: error("Google Cloud TTS is not configured")
+                    val googleVoice = if (effectiveVoice.resolvedProvider() == VoiceProvider.GOOGLE && !effectiveVoice.name.isNullOrBlank()) {
+                        effectiveVoice
+                    } else {
+                        voiceRepository.getVoices().firstOrNull { it.resolvedProvider() == VoiceProvider.GOOGLE }
+                            ?: error("Select a Google Cloud voice first")
+                    }
+                    val clean = applyPlainPronunciations(SpeechTextProcessor.stripAudioTags(normalized), dictionary)
+                    val cacheFile = if (cacheAudio) {
+                        cachePathFor("google", googleVoice.name.orEmpty(), language, effectiveRate, effectivePitch, clean, "mp3")
+                    } else {
+                        ephemeralPathFor("google", "mp3")
+                    }
+                    if (!cacheAudio || !fileSystem.exists(cacheFile)) {
+                        val bytes = GoogleTtsClient.synthesize(
+                            client = httpClient,
+                            text = clean,
+                            voice = googleVoice,
+                            config = config,
+                            pitch = effectivePitch,
+                            rate = effectiveRate,
+                            applicationHeaders = NoGoogleApiRequestHeaders,
+                        )
+                        writeAudioCacheFile(cacheFile, bytes, cacheAudio)
+                    }
+                    cachedPath = if (cacheAudio) cacheFile.toString() else null
+                    if (!host.playAudioFile(cacheFile.toString())) error("Audio playback failed")
+                }
+
+                TtsEngine.ELEVENLABS -> {
+                    val config = configRepository.getElevenLabsSpeechConfig()
+                        ?: error("ElevenLabs is not configured")
+                    val elVoice = if (effectiveVoice.resolvedProvider() == VoiceProvider.ELEVENLABS && !effectiveVoice.name.isNullOrBlank()) {
+                        effectiveVoice
+                    } else {
+                        voiceRepository.getVoices().firstOrNull { it.resolvedProvider() == VoiceProvider.ELEVENLABS }
+                            ?: error("Select an ElevenLabs voice first")
+                    }
+                    val spoken = applyPlainPronunciations(normalized, dictionary)
+                    val cacheFile = if (cacheAudio) {
+                        cachePathFor("elevenlabs", elVoice.name.orEmpty(), language, effectiveRate, effectivePitch, spoken, "mp3")
+                    } else {
+                        ephemeralPathFor("elevenlabs", "mp3")
+                    }
+                    if (!cacheAudio || !fileSystem.exists(cacheFile)) {
+                        val bytes = ElevenLabsTtsClient.synthesize(
+                            client = httpClient,
+                            text = spoken,
+                            voice = elVoice,
+                            config = config,
+                            rate = effectiveRate,
+                        )
+                        writeAudioCacheFile(cacheFile, bytes, cacheAudio)
+                    }
+                    cachedPath = if (cacheAudio) cacheFile.toString() else null
+                    if (!host.playAudioFile(cacheFile.toString())) error("Audio playback failed")
+                }
+            }
+
+            if (recordHistory) {
+                val now = Clock.System.now().toEpochMilliseconds()
+                saidTextRepository.add(
+                    SaidText(
+                        saidText = rawText,
+                        date = now,
+                        createdAt = now,
+                        voiceName = effectiveVoice.name ?: settings.voice,
+                        primaryLanguage = language,
+                        audioFilePath = cachedPath,
+                    ),
+                )
+            }
+        } finally {
+            playing = host.isAudioPlaying()
+            paused = host.isAudioPaused()
+        }
+    }
+
+    private fun applyPlainPronunciations(text: String, dictionary: List<io.github.jdreioe.wingmate.domain.PronunciationEntry>): String {
+        var result = text
+        dictionary.forEach { entry ->
+            if (entry.word.isNotBlank() && entry.phoneme.isNotBlank() && entry.alphabet.equals("alias", ignoreCase = true)) {
+                val regex = Regex("\\b${Regex.escape(entry.word)}\\b", RegexOption.IGNORE_CASE)
+                result = regex.replace(result, entry.phoneme)
+            }
+        }
+        return result
+    }
+
+    private fun cachePathFor(
+        provider: String,
+        voiceName: String,
+        language: String,
+        rate: Double,
+        pitch: Double,
+        text: String,
+        ext: String,
+    ): Path {
+        val hash = "$provider|$voiceName|$language|$rate|$pitch|$text".encodeUtf8().sha256().hex().take(24)
+        return speechCacheDir / "$provider-$hash.$ext"
+    }
+
+    private fun ephemeralPathFor(provider: String, ext: String): Path {
+        val ts = Clock.System.now().toEpochMilliseconds()
+        return speechCacheDir / "ephemeral-$provider-$ts-$requestId.$ext"
+    }
+
+    private fun writeAudioCacheFile(target: Path, bytes: ByteArray, keepInCache: Boolean) {
+        fileSystem.createDirectories(speechCacheDir)
+        fileSystem.write(target) { write(bytes) }
+        restrictFileToOwner(target.toString())
+        pruneSpeechCache(maxBytes = 100L * 1024L * 1024L, exclude = target, pruneEphemeral = !keepInCache)
+    }
+
+    private fun pruneSpeechCache(maxBytes: Long, exclude: Path, pruneEphemeral: Boolean) {
+        runCatching {
+            val entries = fileSystem.list(speechCacheDir).mapNotNull { path ->
+                val meta = runCatching { fileSystem.metadata(path) }.getOrNull() ?: return@mapNotNull null
+                if (!meta.isRegularFile) return@mapNotNull null
+                Triple(path, meta.size ?: 0L, meta.lastModifiedAtMillis ?: 0L)
+            }.sortedBy { it.third }
+
+            // Clean old ephemeral uncached files (keep the one currently about to play)
+            var totalBytes = 0L
+            val kept = mutableListOf<Triple<Path, Long, Long>>()
+            for (e in entries) {
+                if (e.first != exclude && e.first.name.startsWith("ephemeral-")) {
+                    if (pruneEphemeral || (Clock.System.now().toEpochMilliseconds() - e.third > 60_000L)) {
+                        runCatching { fileSystem.delete(e.first) }
+                        continue
+                    }
+                }
+                totalBytes += e.second
+                kept += e
+            }
+
+            for (e in kept) {
+                if (totalBytes <= maxBytes) break
+                if (e.first == exclude) continue
+                if (runCatching { fileSystem.delete(e.first) }.isSuccess) {
+                    totalBytes -= e.second
+                }
+            }
+        }
+    }
+
+    override suspend fun pause() {
+        paused = true
+        host.pauseAudio()
+    }
+
+    override suspend fun resume() {
+        paused = false
+        host.resumeAudio()
+    }
+
+    fun resetLocalState() {
+        playing = false
+        paused = false
+    }
+
+    override suspend fun stop() {
+        // C++ AudioSpeechEngine handles audio cancellation synchronously via monotonic request IDs;
+        // do not call host.stopAudio() asynchronously from the session reducer, which would race with a new Speak.
+        playing = false
+        paused = false
+    }
+
+    override fun isPlaying(): Boolean = playing || host.isAudioPlaying()
+
+    override fun isPaused(): Boolean = paused || host.isAudioPaused()
+
+    override fun playbackState(): SpeechPlaybackState = when {
+        isPaused() -> SpeechPlaybackState(requestId, SpeechPlaybackStatus.PAUSED)
+        isPlaying() -> SpeechPlaybackState(requestId, SpeechPlaybackStatus.PLAYING)
+        else -> SpeechPlaybackState(requestId, SpeechPlaybackStatus.IDLE)
+    }
+}

@@ -1,0 +1,161 @@
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class, kotlin.experimental.ExperimentalNativeApi::class)
+
+package io.github.jdreioe.wingmate.linux
+
+import kotlinx.cinterop.ByteVar
+import kotlinx.cinterop.CFunction
+import kotlinx.cinterop.COpaquePointer
+import kotlinx.cinterop.CPointer
+import kotlinx.cinterop.StableRef
+import kotlinx.cinterop.allocArray
+import kotlinx.cinterop.asStableRef
+import kotlinx.cinterop.cstr
+import kotlinx.cinterop.get
+import kotlinx.cinterop.invoke
+import kotlinx.cinterop.memScoped
+import kotlinx.cinterop.nativeHeap
+import kotlinx.cinterop.set
+import kotlinx.cinterop.toKString
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import kotlin.native.CName
+
+typealias WmSpeakSystemFn = CPointer<CFunction<(CPointer<ByteVar>?, CPointer<ByteVar>?, CPointer<ByteVar>?, Double, Double, COpaquePointer?) -> Int>>
+typealias WmPlayFileFn = CPointer<CFunction<(CPointer<ByteVar>?, COpaquePointer?) -> Int>>
+typealias WmEnqueuePauseFn = CPointer<CFunction<(Long, COpaquePointer?) -> Unit>>
+typealias WmSimpleAudioFn = CPointer<CFunction<(COpaquePointer?) -> Unit>>
+typealias WmQueryAudioFn = CPointer<CFunction<(COpaquePointer?) -> Int>>
+
+private class CCallbackSpeechHost(
+    private val speakSystemFn: WmSpeakSystemFn?,
+    private val playFileFn: WmPlayFileFn?,
+    private val enqueuePauseFn: WmEnqueuePauseFn?,
+    private val pauseFn: WmSimpleAudioFn?,
+    private val resumeFn: WmSimpleAudioFn?,
+    private val stopFn: WmSimpleAudioFn?,
+    private val isPlayingFn: WmQueryAudioFn?,
+    private val isPausedFn: WmQueryAudioFn?,
+    private val userData: COpaquePointer?,
+) : LinuxSpeechHost {
+    override fun speakSystem(text: String, voiceName: String, language: String, rate: Double, pitch: Double): Boolean {
+        val fn = speakSystemFn ?: return false
+        return memScoped {
+            fn.invoke(text.cstr.ptr, voiceName.cstr.ptr, language.cstr.ptr, rate, pitch, userData) != 0
+        }
+    }
+
+    override fun playAudioFile(path: String): Boolean {
+        val fn = playFileFn ?: return false
+        return memScoped {
+            fn.invoke(path.cstr.ptr, userData) != 0
+        }
+    }
+
+    override fun enqueuePause(durationMs: Long) {
+        enqueuePauseFn?.invoke(durationMs, userData)
+    }
+
+    override fun pauseAudio() {
+        pauseFn?.invoke(userData)
+    }
+
+    override fun resumeAudio() {
+        resumeFn?.invoke(userData)
+    }
+
+    override fun stopAudio() {
+        stopFn?.invoke(userData)
+    }
+
+    override fun isAudioPlaying(): Boolean = isPlayingFn?.invoke(userData)?.let { it != 0 } ?: false
+
+    override fun isAudioPaused(): Boolean = isPausedFn?.invoke(userData)?.let { it != 0 } ?: false
+}
+
+private fun ownedCString(value: String): CPointer<ByteVar> {
+    val bytes = value.encodeToByteArray()
+    val result = nativeHeap.allocArray<ByteVar>(bytes.size + 1)
+    bytes.forEachIndexed { i, b -> result[i] = b }
+    result[bytes.size] = 0
+    return result
+}
+
+@CName("wm_create")
+fun wmCreate(
+    dataDirectory: CPointer<ByteVar>?,
+    speakSystemFn: WmSpeakSystemFn?,
+    playFileFn: WmPlayFileFn?,
+    enqueuePauseFn: WmEnqueuePauseFn?,
+    pauseFn: WmSimpleAudioFn?,
+    resumeFn: WmSimpleAudioFn?,
+    stopFn: WmSimpleAudioFn?,
+    isPlayingFn: WmQueryAudioFn?,
+    isPausedFn: WmQueryAudioFn?,
+    userData: COpaquePointer?,
+): COpaquePointer? = runCatching {
+    val dir = dataDirectory?.toKString().orEmpty()
+    val host = CCallbackSpeechHost(
+        speakSystemFn = speakSystemFn,
+        playFileFn = playFileFn,
+        enqueuePauseFn = enqueuePauseFn,
+        pauseFn = pauseFn,
+        resumeFn = resumeFn,
+        stopFn = stopFn,
+        isPlayingFn = isPlayingFn,
+        isPausedFn = isPausedFn,
+        userData = userData,
+    )
+    StableRef.create(LinuxCore(dataDirectory = dir, speechHost = host)).asCPointer()
+}.getOrNull()
+
+@CName("wm_call_json")
+fun wmCallJson(
+    context: COpaquePointer?,
+    method: CPointer<ByteVar>?,
+    paramsJson: CPointer<ByteVar>?,
+): CPointer<ByteVar> {
+    val reply = runCatching {
+        val core = requireNotNull(context).asStableRef<LinuxCore>().get()
+        core.callJson(
+            method = method?.toKString().orEmpty(),
+            paramsJson = paramsJson?.toKString().orEmpty(),
+        )
+    }.getOrElse { failure ->
+        Json.encodeToString(
+            buildJsonObject {
+                put(
+                    "error",
+                    buildJsonObject {
+                        put("kind", "unexpected")
+                        put("message", failure.message.orEmpty())
+                        put("retryable", false)
+                    },
+                )
+            },
+        )
+    }
+    return ownedCString(reply)
+}
+
+@CName("wm_cancel_network")
+fun wmCancelNetwork(context: COpaquePointer?) {
+    if (context == null) return
+    runCatching { context.asStableRef<LinuxCore>().get().cancelNetwork() }
+}
+
+@CName("wm_destroy")
+fun wmDestroy(context: COpaquePointer?) {
+    if (context == null) return
+    val ref = context.asStableRef<LinuxCore>()
+    runCatching { ref.get().close() }
+    ref.dispose()
+}
+
+@CName("wm_string_free")
+fun wmStringFree(value: CPointer<ByteVar>?) {
+    if (value != null) {
+        nativeHeap.free(value.rawValue)
+    }
+}

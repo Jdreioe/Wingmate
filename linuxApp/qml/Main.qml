@@ -1,0 +1,613 @@
+import QtQuick
+import QtQuick.Controls as Controls
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+import org.kde.kirigamiaddons.settings as KirigamiSettings
+
+import "components"
+import "pages"
+import "dialogs"
+
+Kirigami.ApplicationWindow {
+    id: root
+    readonly property var activePage: pageStack.currentItem
+    title: (activePage && activePage.title ? activePage.title + " — " : "") + i18n("Wingmate")
+    width: 1180
+    height: 760
+    minimumWidth: 640
+    minimumHeight: 500
+    visible: !startHidden
+
+    property string currentWorkspace: "typing" // "typing" | "screens"
+    property bool focusMode: false
+    property int preFocusVisibility: Window.Windowed
+    property bool partnerWindowOpen: false
+    property bool welcomeChecked: false
+
+    readonly property bool anyModalOpen: welcomeDialog.opened
+                                         || editingAccessDialog.opened
+                                         || symbolSearchDialog.opened
+                                         || wordFinderDialog.opened
+                                         || starterScreensDialog.opened
+                                         || speechImportDialog.opened
+                                         || startFreshConfirm.opened
+
+    readonly property bool anyOverlayOpen: anyModalOpen
+                                           || !!(settingsView.configViewItem)
+                                           || !!(activePage && activePage.hasOpenDialog === true)
+
+    readonly property bool activePageSearchOpen: !!(activePage && activePage.searchVisible === true)
+    readonly property bool activePageInScanGroup: !!(activePage && activePage.scanningActive === true && activePage.scanInGroup === true)
+
+    function maybeShowWelcome() {
+        if (wingmate.bootstrapped && root.visible && !root.welcomeChecked) {
+            root.welcomeChecked = true
+            if (wingmate.settings && wingmate.settings.welcomeFlowCompleted === false && !welcomeDialog.opened) {
+                welcomeDialog.open()
+            }
+        }
+    }
+
+    onVisibleChanged: maybeShowWelcome()
+
+    onClosing: function(close) {
+        if (!wingmate.quitting && hasSystemTray && wingmate.hideToTrayOnClose) {
+            close.accepted = false
+            root.hide()
+            wingmate.notifyWindowHiddenToTray()
+        }
+    }
+
+    function announceAndNotify(msg, duration, actionText, actionCb) {
+        if (msg && msg.length > 0 && root.contentItem) {
+            root.contentItem.Accessible.announce(msg, Accessible.Polite)
+        }
+        if (actionText && actionCb) {
+            root.showPassiveNotification(msg, duration || "long", actionText, actionCb)
+        } else {
+            root.showPassiveNotification(msg)
+        }
+    }
+
+    Kirigami.PagePool {
+        id: workspacePool
+    }
+
+    pageStack {
+        initialPage: workspacePool.loadPageWithProperties(Qt.resolvedUrl("pages/TypingPage.qml"), {
+            symbolSearchDialog: symbolSearchDialog,
+            editingAccessDialog: editingAccessDialog,
+            appHost: root
+        })
+        columnView.columnResizeMode: Kirigami.ColumnView.SingleColumn
+        globalToolBar {
+            style: root.focusMode
+                   ? Kirigami.ApplicationHeaderStyle.None
+                   : Kirigami.ApplicationHeaderStyle.ToolBar
+            showNavigationButtons: pageStack.depth > 1
+                                   ? Kirigami.ApplicationHeaderStyle.ShowBackButton
+                                   : Kirigami.ApplicationHeaderStyle.NoNavigationButtons
+        }
+    }
+
+    function setFocusMode(enabled) {
+        if (focusMode === enabled) return
+        focusMode = enabled
+        if (enabled) {
+            preFocusVisibility = (root.visibility === Window.Maximized) ? Window.Maximized : Window.Windowed
+            root.showFullScreen()
+            root.announceAndNotify(i18n("Focus mode active — press Esc or F11 to restore"))
+        } else {
+            if (preFocusVisibility === Window.Maximized) {
+                root.showMaximized()
+            } else {
+                root.showNormal()
+            }
+        }
+    }
+
+    function openTypingWorkspace() {
+        currentWorkspace = "typing"
+        const page = workspacePool.loadPageWithProperties(Qt.resolvedUrl("pages/TypingPage.qml"), {
+            symbolSearchDialog: symbolSearchDialog,
+            editingAccessDialog: editingAccessDialog,
+            appHost: root
+        })
+        if (pageStack.currentItem !== page) {
+            pageStack.clear()
+            pageStack.push(page)
+        }
+    }
+
+    function openScreensWorkspace() {
+        currentWorkspace = "screens"
+        const page = workspacePool.loadPageWithProperties(Qt.resolvedUrl("pages/ScreensLibraryPage.qml"), {
+            starterScreensDialog: starterScreensDialog,
+            speechImportDialog: speechImportDialog,
+            editingAccessDialog: editingAccessDialog,
+            appHost: root
+        })
+        if (pageStack.currentItem !== page) {
+            pageStack.clear()
+            pageStack.push(page)
+        }
+    }
+
+    function openScreenPage(screenId, rootBoardId) {
+        wingmate.openScreen(screenId, rootBoardId)
+        if (currentWorkspace !== "screens") {
+            openScreensWorkspace()
+        }
+        while (pageStack.depth > 1) {
+            pageStack.pop()
+        }
+        pageStack.push(Qt.resolvedUrl("pages/ActiveScreenPage.qml"), {
+            ownedScreenId: screenId,
+            symbolSearchDialog: symbolSearchDialog,
+            wordFinderDialog: wordFinderDialog,
+            editingAccessDialog: editingAccessDialog,
+            appHost: root
+        })
+    }
+
+    function switchExistingSettingsModule(cfgWin: var, moduleId: string): bool {
+        if (cfgWin && typeof cfgWin.openModule === "function" && typeof cfgWin.getModuleByName === "function") {
+            const mod = cfgWin.getModuleByName(moduleId)
+            if (mod) {
+                cfgWin.openModule(mod)
+                if (typeof cfgWin.requestActivate === "function") {
+                    cfgWin.requestActivate()
+                }
+                return true
+            }
+        }
+        return false
+    }
+
+    function openSettingsModule(moduleId) {
+        if (switchExistingSettingsModule(settingsView.configViewItem, moduleId || "speech")) {
+            return
+        }
+        settingsView.open(moduleId || "speech")
+    }
+
+    function openAppMenu(anchorItem) {
+        if (anchorItem) {
+            appMenu.popup(anchorItem, 0, anchorItem.height)
+        } else {
+            appMenu.popup()
+        }
+    }
+
+    function openCallMicMenu(anchorItem) {
+        if (anchorItem) {
+            callMicMenu.popup(anchorItem, 0, anchorItem.height)
+        } else {
+            callMicMenu.popup()
+        }
+    }
+
+    // Shared dialogs
+    WelcomeDialog { id: welcomeDialog }
+    EditingAccessDialog { id: editingAccessDialog }
+    SymbolSearchDialog { id: symbolSearchDialog }
+    WordFinderDialog { id: wordFinderDialog }
+    StarterScreensDialog { id: starterScreensDialog }
+    SpeechImportDialog { id: speechImportDialog }
+
+    Kirigami.PromptDialog {
+        id: startFreshConfirm
+        title: i18n("Start With a Fresh Workspace?")
+        subtitle: i18n("This clears any temporary draft and starts empty so you can save new data. Your unreadable data file stays preserved at %1.", wingmate.corruptStoragePath)
+        standardButtons: Kirigami.Dialog.NoButton
+        RowLayout {
+            Layout.fillWidth: true
+            Item { Layout.fillWidth: true }
+            Controls.Button {
+                id: startFreshCancelBtn
+                text: i18n("Cancel")
+                icon.name: "dialog-cancel"
+                onClicked: startFreshConfirm.close()
+                DwellArea { target: startFreshCancelBtn }
+            }
+            Controls.Button {
+                id: startFreshOkBtn
+                text: i18n("Start Fresh")
+                icon.name: "document-new-symbolic"
+                onClicked: {
+                    startFreshConfirm.close()
+                    wingmate.acknowledgeCorruptStorage()
+                }
+                DwellArea { target: startFreshOkBtn }
+            }
+        }
+    }
+
+    Controls.Menu {
+        id: callMicMenu
+        Controls.MenuItem {
+            text: i18n("Turn Off Call Virtual Mic")
+            icon.name: "microphone-sensitivity-muted-symbolic"
+            onTriggered: wingmate.setCallAudioEnabled(false)
+        }
+        Controls.MenuItem {
+            text: i18n("Speech & Call Audio Settings…")
+            icon.name: "audio-speakers-symbolic"
+            onTriggered: root.openSettingsModule("speech")
+        }
+    }
+
+    onPartnerWindowOpenChanged: partnerMenuItem.checked = partnerWindowOpen
+
+    Controls.Menu {
+        id: appMenu
+        Controls.MenuItem {
+            id: partnerMenuItem
+            text: i18n("Partner Display")
+            icon.name: "view-presentation-symbolic"
+            checkable: true
+            checked: root.partnerWindowOpen
+            onTriggered: root.partnerWindowOpen = checked
+        }
+        Controls.MenuItem {
+            text: wingmate.callAudioEnabled ? i18n("Disable Call Virtual Mic") : i18n("Enable Call Virtual Mic")
+            icon.name: "audio-input-microphone-symbolic"
+            enabled: !wingmate.callAudioBusy
+            onTriggered: wingmate.setCallAudioEnabled(!wingmate.callAudioEnabled)
+        }
+        Controls.MenuItem {
+            text: i18n("Focus Mode (Full Screen)")
+            icon.name: "view-fullscreen-symbolic"
+            onTriggered: root.setFocusMode(true)
+        }
+        Controls.MenuSeparator {}
+        Controls.MenuItem {
+            text: i18n("Editing Access Lock…")
+            icon.name: (wingmate.editingAccess && wingmate.editingAccess.enabled && !wingmate.editingAccess.unlocked)
+                       ? "object-locked-symbolic" : "object-unlocked-symbolic"
+            onTriggered: editingAccessDialog.open()
+        }
+        Controls.MenuItem {
+            text: i18n("Configure Wingmate…")
+            icon.name: "configure-symbolic"
+            onTriggered: root.openSettingsModule("speech")
+        }
+        Controls.MenuSeparator {}
+        Controls.MenuItem {
+            text: i18n("About Wingmate")
+            icon.name: "help-about-symbolic"
+            onTriggered: root.openSettingsModule("about")
+        }
+        Controls.MenuItem {
+            text: i18n("Quit")
+            icon.name: "application-exit"
+            onTriggered: wingmate.requestQuit()
+        }
+    }
+
+    PartnerDisplayWindow {
+        id: partnerWindow
+        visible: root.partnerWindowOpen
+        onClosing: root.partnerWindowOpen = false
+    }
+
+    // Official KDE Plasma 6 Settings Window (KirigamiAddons ConfigurationView)
+    KirigamiSettings.ConfigurationView {
+        id: settingsView
+        window: root
+        title: i18n("Configure Wingmate")
+
+        modules: [
+            KirigamiSettings.ConfigurationModule {
+                moduleId: "speech"
+                text: i18n("Speech")
+                icon.name: "audio-speakers-symbolic"
+                category: i18n("Communication")
+                keywords: ["speech", "voice", "tts", "system", "elevenlabs", "azure", "google", "rate", "policy", "pipewire", "call", "mic"]
+                page: () => Qt.createComponent(Qt.resolvedUrl("pages/settings/SpeechSettingsTab.qml"))
+                initialProperties: () => ({
+                    openModuleCallback: function(id) { root.openSettingsModule(id) }
+                })
+            },
+            KirigamiSettings.ConfigurationModule {
+                moduleId: "display"
+                text: i18n("Display")
+                icon.name: "dialog-text-and-font-symbolic"
+                category: i18n("Communication")
+                keywords: ["display", "layout", "grid", "columns", "labels", "symbols", "contrast", "fitzgerald", "language", "text", "size", "button"]
+                page: () => Qt.createComponent(Qt.resolvedUrl("pages/settings/DisplaySettingsTab.qml"))
+            },
+            KirigamiSettings.ConfigurationModule {
+                moduleId: "pronunciation"
+                text: i18n("Pronunciation")
+                icon.name: "accessories-dictionary-symbolic"
+                category: i18n("Communication")
+                keywords: ["pronunciation", "dictionary", "phoneme", "alias", "ipa", "words", "acronyms"]
+                page: () => Qt.createComponent(Qt.resolvedUrl("pages/settings/PronunciationSettingsTab.qml"))
+            },
+            KirigamiSettings.ConfigurationModule {
+                moduleId: "accessibility"
+                text: i18n("Accessibility")
+                icon.name: "preferences-desktop-accessibility-symbolic"
+                category: i18n("Access & Data")
+                keywords: ["accessibility", "dwell", "hover", "tremor", "highlight", "sound", "pin", "editing", "lock"]
+                page: () => Qt.createComponent(Qt.resolvedUrl("pages/settings/AccessibilitySettingsTab.qml"))
+            },
+            KirigamiSettings.ConfigurationModule {
+                moduleId: "sync"
+                text: i18n("Backup & Restore")
+                icon.name: "folder-sync-symbolic"
+                category: i18n("Access & Data")
+                keywords: ["backup", "restore", "export", "import", "wingmate-backup", "obz", "gridset", "local"]
+                page: () => Qt.createComponent(Qt.resolvedUrl("pages/settings/SyncBackupSettingsTab.qml"))
+            },
+            KirigamiSettings.ConfigurationModule {
+                moduleId: "privacy"
+                text: i18n("Privacy")
+                icon.name: "security-high-symbolic"
+                category: i18n("Access & Data")
+                keywords: ["privacy", "history", "likely next", "clear", "local-first", "secrets"]
+                page: () => Qt.createComponent(Qt.resolvedUrl("pages/settings/PrivacySettingsTab.qml"))
+            },
+            KirigamiSettings.ConfigurationModule {
+                moduleId: "general"
+                text: i18n("Desktop Integration")
+                icon.name: "configure-symbolic"
+                category: i18n("Desktop")
+                keywords: ["kde", "plasma", "krunner", "dbus", "launcher", "shortcuts", "welcome"]
+                page: () => Qt.createComponent(Qt.resolvedUrl("pages/settings/GeneralKdeSettingsTab.qml"))
+            },
+            KirigamiSettings.ConfigurationModule {
+                moduleId: "about"
+                text: i18n("About Wingmate")
+                icon.name: "help-about-symbolic"
+                category: i18n("About")
+                searchable: false
+                page: () => Qt.createComponent("org.kde.kirigamiaddons.formcard", "AboutPage")
+                initialProperties: () => ({
+                    aboutData: wingmateAboutData
+                })
+            },
+            KirigamiSettings.ConfigurationModule {
+                moduleId: "aboutkde"
+                text: i18n("About KDE")
+                icon.name: "kde-symbolic"
+                category: i18n("About")
+                searchable: false
+                page: () => Qt.createComponent("org.kde.kirigamiaddons.formcard", "AboutKDEPage")
+            }
+        ]
+    }
+
+    Connections {
+        target: wingmate
+        function onPartnerDisplayRequested() {
+            // Do not call requestActivate() so Partner Display never steals keyboard focus from the composer
+            root.partnerWindowOpen = true
+            partnerWindow.raise()
+        }
+        function onScreenCreated(screenId, rootBoardId) {
+            root.openScreenPage(screenId, rootBoardId)
+        }
+        function onScreenInvalidated() {
+            while (root.pageStack.depth > 1) {
+                root.pageStack.pop()
+            }
+        }
+        function onBootstrappedChanged() {
+            root.maybeShowWelcome()
+        }
+        function onCorruptStoragePathChanged() {
+            if (wingmate.corruptStoragePath.length > 0 && root.contentItem) {
+                root.contentItem.Accessible.announce(
+                    i18n("Local data could not be read and was preserved at %1. Restore a backup or start fresh before saving changes.", wingmate.corruptStoragePath),
+                    Accessible.Assertive
+                )
+            }
+        }
+        function onStatusBannerChanged() {
+            if (wingmate.statusBanner.length > 0) {
+                if (wingmate.statusIsError) {
+                    if (root.contentItem) {
+                        root.contentItem.Accessible.announce(wingmate.statusBanner, Accessible.Assertive)
+                    }
+                } else {
+                    root.announceAndNotify(wingmate.statusBanner)
+                    wingmate.dismissBanner()
+                }
+            }
+        }
+        function onMessageCleared(previousText) {
+            root.announceAndNotify(
+                i18n("Message cleared"),
+                "long",
+                i18n("Undo"),
+                function() { wingmate.undoClearMessage() }
+            )
+        }
+    }
+
+    // Standard KDE desktop shortcuts (disabled while dialogs or settings overlays are open)
+    Shortcut { sequence: "Ctrl+Return"; enabled: !root.anyOverlayOpen; onActivated: wingmate.speakActiveMessage() }
+    Shortcut { sequence: "Ctrl+Enter"; enabled: !root.anyOverlayOpen; onActivated: wingmate.speakActiveMessage() }
+    Shortcut { sequence: "Ctrl+H"; enabled: !root.anyOverlayOpen; onActivated: wingmate.holdOrSwapMessage() }
+    Shortcut { sequence: "Ctrl+L"; enabled: !root.anyOverlayOpen; onActivated: wingmate.clearMessage() }
+    Shortcut { sequence: "Ctrl+1"; enabled: !root.anyOverlayOpen; onActivated: root.openTypingWorkspace() }
+    Shortcut { sequence: "Ctrl+2"; enabled: !root.anyOverlayOpen; onActivated: root.openScreensWorkspace() }
+    Shortcut { sequence: "Ctrl+,"; enabled: !root.anyOverlayOpen; onActivated: root.openSettingsModule("speech") }
+    Shortcut { sequence: "Ctrl+Shift+,"; enabled: !root.anyOverlayOpen; onActivated: root.openSettingsModule("speech") }
+    Shortcut { sequence: "Ctrl+Shift+D"; enabled: !root.anyOverlayOpen; onActivated: root.partnerWindowOpen = !root.partnerWindowOpen }
+    Shortcut { sequence: "Ctrl+Q"; onActivated: wingmate.requestQuit() }
+    Shortcut { sequence: "F11"; enabled: !root.anyOverlayOpen; onActivated: root.setFocusMode(!root.focusMode) }
+    Shortcut { sequence: "Ctrl+Shift+F"; enabled: !root.anyOverlayOpen; onActivated: root.setFocusMode(!root.focusMode) }
+    Shortcut {
+        sequence: "Escape"
+        enabled: root.focusMode && !root.anyOverlayOpen && !root.activePageSearchOpen && !root.activePageInScanGroup
+        onActivated: root.setFocusMode(false)
+    }
+    Shortcut {
+        sequence: "Ctrl+F"
+        enabled: !root.anyOverlayOpen
+        onActivated: {
+            if (root.activePage && typeof root.activePage.triggerFind === "function") {
+                root.activePage.triggerFind()
+            }
+        }
+    }
+
+    // Window header holds ONLY Focus Mode exit bar (when in Focus Mode), error banner, and busy bar.
+    // Normal navigation lives directly in each page's single native Kirigami globalToolBar!
+    header: ColumnLayout {
+        spacing: 0
+
+        Controls.ToolBar {
+            Layout.fillWidth: true
+            visible: root.focusMode
+            Kirigami.Theme.colorSet: Kirigami.Theme.Header
+            Kirigami.Theme.inherit: false
+
+            RowLayout {
+                anchors.fill: parent
+                anchors.leftMargin: Kirigami.Units.largeSpacing
+                anchors.rightMargin: Kirigami.Units.smallSpacing
+                spacing: Kirigami.Units.smallSpacing
+
+                Controls.ToolButton {
+                    id: focusBackBtn
+                    visible: root.pageStack.depth > 1
+                    icon.name: "go-previous-symbolic"
+                    text: i18n("Screens")
+                    onClicked: root.pageStack.pop()
+                    DwellArea { target: focusBackBtn }
+                }
+
+                Kirigami.Heading {
+                    text: root.activePage && root.activePage.title ? root.activePage.title : i18n("Wingmate")
+                    level: 3
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
+                }
+
+                Controls.ToolButton {
+                    id: focusCallMicBtn
+                    visible: wingmate.callAudioEnabled
+                    icon.name: "audio-input-microphone-symbolic"
+                    text: i18n("Call Mic Active")
+                    checked: true
+                    onClicked: root.openCallMicMenu(this)
+                    DwellArea { target: focusCallMicBtn }
+                }
+
+                Controls.Button {
+                    id: focusExitBtn
+                    text: i18n("Exit Focus Mode")
+                    icon.name: "view-restore-symbolic"
+                    flat: true
+                    onClicked: root.setFocusMode(false)
+                    DwellArea { target: focusExitBtn }
+                }
+            }
+        }
+
+        // Corrupt local storage quarantine banner (prevents silent data loss; dwell-accessible actions)
+        Rectangle {
+            Layout.fillWidth: true
+            visible: wingmate.corruptStoragePath.length > 0
+            implicitHeight: corruptRow.implicitHeight + Kirigami.Units.smallSpacing * 2
+            color: Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.negativeTextColor, 0.22)
+            Accessible.role: Accessible.AlertMessage
+            Accessible.name: i18n("Local data could not be read and was preserved at %1. Restore a backup or start fresh before saving changes.", wingmate.corruptStoragePath)
+
+            RowLayout {
+                id: corruptRow
+                anchors.fill: parent
+                anchors.margins: Kirigami.Units.smallSpacing
+                anchors.leftMargin: Kirigami.Units.largeSpacing
+                anchors.rightMargin: Kirigami.Units.largeSpacing
+                spacing: Kirigami.Units.smallSpacing
+
+                Kirigami.Icon {
+                    source: "dialog-error"
+                    Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                    Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                }
+
+                Controls.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: i18n("Local data could not be read and was preserved at %1. Restore a backup or start fresh before saving changes.", wingmate.corruptStoragePath)
+                }
+
+                Controls.Button {
+                    id: corruptRestoreBtn
+                    text: i18n("Restore Backup…")
+                    icon.name: "document-open-symbolic"
+                    onClicked: root.openSettingsModule("sync")
+                    DwellArea { target: corruptRestoreBtn }
+                }
+
+                Controls.Button {
+                    id: corruptFreshBtn
+                    text: i18n("Start Fresh…")
+                    icon.name: "document-new-symbolic"
+                    onClicked: startFreshConfirm.open()
+                    DwellArea { target: corruptFreshBtn }
+                }
+            }
+        }
+        Kirigami.Separator {
+            Layout.fillWidth: true
+            visible: wingmate.corruptStoragePath.length > 0
+        }
+
+        // Dwell-accessible global error banner
+        Rectangle {
+            Layout.fillWidth: true
+            visible: wingmate.statusBanner.length > 0 && wingmate.statusIsError
+            implicitHeight: globalErrRow.implicitHeight + Kirigami.Units.smallSpacing * 2
+            color: Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.negativeTextColor, 0.18)
+            Accessible.role: Accessible.AlertMessage
+            Accessible.name: wingmate.statusBanner
+
+            RowLayout {
+                id: globalErrRow
+                anchors.fill: parent
+                anchors.margins: Kirigami.Units.smallSpacing
+                anchors.leftMargin: Kirigami.Units.largeSpacing
+                anchors.rightMargin: Kirigami.Units.largeSpacing
+                spacing: Kirigami.Units.smallSpacing
+
+                Kirigami.Icon {
+                    source: "dialog-error"
+                    Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                    Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                }
+
+                Controls.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: wingmate.statusBanner
+                }
+
+                Controls.Button {
+                    id: globalErrDismissBtn
+                    text: i18n("Dismiss")
+                    icon.name: "dialog-close"
+                    onClicked: wingmate.dismissBanner()
+                    DwellArea { target: globalErrDismissBtn }
+                }
+            }
+        }
+        Kirigami.Separator {
+            Layout.fillWidth: true
+            visible: wingmate.statusBanner.length > 0 && wingmate.statusIsError
+        }
+
+        Controls.ProgressBar {
+            Layout.fillWidth: true
+            indeterminate: true
+            visible: wingmate.busy
+            implicitHeight: 3
+        }
+    }
+}

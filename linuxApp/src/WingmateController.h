@@ -1,0 +1,382 @@
+#pragma once
+
+#include "AudioSpeechEngine.h"
+#include "CoreBridge.h"
+
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QObject>
+#include <QString>
+#include <QStringList>
+#include <QThreadPool>
+#include <QTimer>
+#include <QVariantList>
+#include <QVariantMap>
+#include <functional>
+
+class WingmateController : public QObject {
+    Q_OBJECT
+
+    Q_PROPERTY(QVariantMap session READ session NOTIFY sessionChanged)
+    Q_PROPERTY(QVariantMap settings READ settings NOTIFY settingsChanged)
+    Q_PROPERTY(QVariantMap typing READ typing NOTIFY typingChanged)
+    Q_PROPERTY(QVariantList screens READ screens NOTIFY screensChanged)
+    Q_PROPERTY(QVariantMap activeBoardSnapshot READ activeBoardSnapshot NOTIFY activeBoardChanged)
+    Q_PROPERTY(QString activeScreenId READ activeScreenId NOTIFY activeBoardChanged)
+    Q_PROPERTY(QString activeBoardId READ activeBoardId NOTIFY activeBoardChanged)
+    Q_PROPERTY(QStringList boardStack READ boardStack NOTIFY activeBoardChanged)
+    Q_PROPERTY(QVariantList voices READ voices NOTIFY voicesChanged)
+    Q_PROPERTY(QVariantMap selectedVoice READ selectedVoice NOTIFY voicesChanged)
+    Q_PROPERTY(QVariantMap speechConfigs READ speechConfigs NOTIFY speechConfigsChanged)
+    Q_PROPERTY(QVariantMap elevenLabsUsage READ elevenLabsUsage NOTIFY elevenLabsUsageChanged)
+    Q_PROPERTY(QVariantList elevenLabsPreviews READ elevenLabsPreviews NOTIFY elevenLabsPreviewsChanged)
+    Q_PROPERTY(QVariantList pronunciations READ pronunciations NOTIFY pronunciationsChanged)
+    Q_PROPERTY(QVariantMap editingAccess READ editingAccess NOTIFY editingAccessChanged)
+    Q_PROPERTY(QVariantMap predictions READ predictions NOTIFY predictionsChanged)
+    Q_PROPERTY(QVariantList symbolResults READ symbolResults NOTIFY symbolResultsChanged)
+    Q_PROPERTY(QString symbolSearchStatus READ symbolSearchStatus NOTIFY symbolResultsChanged)
+    Q_PROPERTY(QVariantList wordFinderResults READ wordFinderResults NOTIFY wordFinderResultsChanged)
+    Q_PROPERTY(QVariantList starterCatalog READ starterCatalog NOTIFY starterCatalogChanged)
+    Q_PROPERTY(QVariantMap starterPreview READ starterPreview NOTIFY starterPreviewChanged)
+    Q_PROPERTY(QVariantList speechImportPreview READ speechImportPreview NOTIFY speechImportPreviewChanged)
+    Q_PROPERTY(QStringList recentFiles READ recentFiles NOTIFY screensChanged)
+    Q_PROPERTY(bool callAudioEnabled READ callAudioEnabled NOTIFY callAudioChanged)
+    Q_PROPERTY(bool callAudioBusy READ callAudioBusy NOTIFY callAudioChanged)
+    Q_PROPERTY(QString callAudioStatus READ callAudioStatus NOTIFY callAudioChanged)
+    Q_PROPERTY(bool callMixRealMic READ callMixRealMic NOTIFY callAudioChanged)
+    Q_PROPERTY(QString callRealMicSource READ callRealMicSource NOTIFY callAudioChanged)
+    Q_PROPERTY(QVariantList availableMicrophones READ availableMicrophones NOTIFY availableMicrophonesChanged)
+    Q_PROPERTY(bool krunnerInstalled READ krunnerInstalled NOTIFY desktopIntegrationChanged)
+    Q_PROPERTY(bool krunnerIncludeHistory READ krunnerIncludeHistory NOTIFY krunnerIncludeHistoryChanged)
+    Q_PROPERTY(bool hideToTrayOnClose READ hideToTrayOnClose NOTIFY hideToTrayOnCloseChanged)
+    Q_PROPERTY(bool auditoryScanningEnabled READ auditoryScanningEnabled NOTIFY auditoryScanningEnabledChanged)
+    Q_PROPERTY(bool dbusExternalControlEnabled READ dbusExternalControlEnabled NOTIFY dbusExternalControlEnabledChanged)
+    Q_PROPERTY(bool quitting READ quitting NOTIFY quittingChanged)
+    Q_PROPERTY(bool coreAvailable READ coreAvailable NOTIFY bootstrappedChanged)
+    Q_PROPERTY(QString normalizedScanSelectKey READ normalizedScanSelectKey NOTIFY settingsChanged)
+    Q_PROPERTY(QString partnerOverrideText READ partnerOverrideText NOTIFY partnerOverrideTextChanged)
+    Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    Q_PROPERTY(bool bootstrapped READ bootstrapped NOTIFY bootstrappedChanged)
+    Q_PROPERTY(bool symbolSearchBusy READ symbolSearchBusy NOTIFY symbolSearchBusyChanged)
+    Q_PROPERTY(QString statusBanner READ statusBanner NOTIFY statusBannerChanged)
+    Q_PROPERTY(bool statusIsError READ statusIsError NOTIFY statusBannerChanged)
+    Q_PROPERTY(bool canUndoClear READ canUndoClear NOTIFY canUndoClearChanged)
+    Q_PROPERTY(QString corruptStoragePath READ corruptStoragePath NOTIFY corruptStoragePathChanged)
+    Q_PROPERTY(QVariantList availableScreens READ availableScreens NOTIFY availableScreensChanged)
+
+public:
+    WingmateController(const QString& dataDir, QObject* parent = nullptr, bool isPrimaryInstance = false);
+    ~WingmateController() override;
+
+    QVariantMap session() const { return m_session; }
+    QVariantMap settings() const { return m_settings; }
+    QVariantMap typing() const { return m_typing; }
+    QVariantList screens() const { return m_screens; }
+    QVariantMap activeBoardSnapshot() const { return m_activeBoardSnapshot; }
+    QString activeScreenId() const { return m_activeScreenId; }
+    QString activeBoardId() const { return m_activeBoardId; }
+    QStringList boardStack() const { return m_boardStack; }
+    QVariantList voices() const { return m_voices; }
+    QVariantMap selectedVoice() const { return m_selectedVoice; }
+    QVariantMap speechConfigs() const { return m_speechConfigs; }
+    QVariantMap elevenLabsUsage() const { return m_elevenLabsUsage; }
+    QVariantList elevenLabsPreviews() const { return m_elevenLabsPreviews; }
+    QVariantList pronunciations() const { return m_pronunciations; }
+    QVariantMap editingAccess() const { return m_editingAccess; }
+    QVariantMap predictions() const { return m_predictions; }
+    QVariantList symbolResults() const { return m_symbolResults; }
+    QString symbolSearchStatus() const { return m_symbolSearchStatus; }
+    QVariantList wordFinderResults() const { return m_wordFinderResults; }
+    QVariantList starterCatalog() const { return m_starterCatalog; }
+    QVariantMap starterPreview() const { return m_starterPreview; }
+    QVariantList speechImportPreview() const { return m_speechImportPreview; }
+    QStringList recentFiles() const { return m_recentFiles; }
+    bool callAudioEnabled() const { return m_audio.callAudioEnabled(); }
+    bool callAudioBusy() const { return m_callAudioBusy; }
+    QString callAudioStatus() const { return m_audio.callAudioStatus(); }
+    bool callMixRealMic() const { return m_audio.callMixRealMic(); }
+    QString callRealMicSource() const { return m_audio.callRealMicSource(); }
+    QVariantList availableMicrophones() const { return m_availableMicrophones; }
+    bool krunnerInstalled() const { return m_krunnerInstalled; }
+    bool krunnerIncludeHistory() const { return m_krunnerIncludeHistory; }
+    bool hideToTrayOnClose() const { return m_hideToTrayOnClose; }
+    bool auditoryScanningEnabled() const { return m_auditoryScanningEnabled; }
+    bool dbusExternalControlEnabled() const { return m_dbusExternalControlEnabled; }
+    bool quitting() const { return m_quitting; }
+    bool coreAvailable() const { return m_core.isValid(); }
+    QString normalizedScanSelectKey() const;
+    QString partnerOverrideText() const { return m_partnerOverrideText; }
+    bool busy() const { return m_busy; }
+    bool bootstrapped() const { return m_bootstrapped; }
+    bool symbolSearchBusy() const { return m_symbolSearchBusy; }
+    QString statusBanner() const { return m_statusBanner; }
+    bool statusIsError() const { return m_statusIsError; }
+    bool canUndoClear() const { return !m_lastClearedText.isEmpty(); }
+    QString corruptStoragePath() const { return m_corruptStoragePath; }
+    QVariantList availableScreens() const;
+
+    Q_INVOKABLE void moveWindowToScreen(QObject* windowObj, int screenIndex);
+    Q_INVOKABLE void notifyWindowHiddenToTray();
+    Q_INVOKABLE void acknowledgeCorruptStorage();
+    Q_INVOKABLE void requestQuit();
+    Q_INVOKABLE void announceScanCue(const QString& text);
+    Q_INVOKABLE QVariantList buildTypingScanGroups(const QVariantList& pageNavItems, const QVariantList& displayedPhrases, int gridCols) const;
+    Q_INVOKABLE QVariantList buildScreenScanGroups(const QVariantList& fields, const QVariantList& cells, const QVariantMap& snapSettings, int pageCount) const;
+
+    QJsonArray queryKRunnerSync(const QString& query) const;
+    void queryKRunnerAsync(const QString& query, std::function<void(const QJsonArray&)> onDone);
+
+    // --- Shared Dwell Latch (prevents runaway dwell repeats & tremor Stop-after-Speak) ---
+    Q_INVOKABLE void latchDwell(double sceneX, double sceneY, const QString& targetId = {});
+    Q_INVOKABLE bool isDwellAllowed(double sceneX, double sceneY, double moveThreshold, const QString& targetId = {});
+    Q_INVOKABLE void releaseDwellTarget(const QString& targetId);
+    Q_INVOKABLE void clearDwellLatch();
+
+    // --- Bootstrap & Status ---
+    Q_INVOKABLE void bootstrap();
+    Q_INVOKABLE void dismissBanner();
+
+    // --- Message & Communication Session ---
+    Q_INVOKABLE void editMessageText(const QString& text);
+    Q_INVOKABLE void toggleSecondaryLanguage(int start, int end);
+    Q_INVOKABLE void activatePhrase(const QString& phraseId, const QString& behaviorOverride = {});
+    Q_INVOKABLE void appendScreenPart(const QString& text, const QString& screenId, const QString& pageId, const QString& buttonId, bool spellingMode = false, const QString& languageTag = {}, bool mathMode = false);
+    Q_INVOKABLE void removeLastPart(bool spellingMode = false);
+    Q_INVOKABLE void clearMessage();
+    Q_INVOKABLE void undoClearMessage();
+    Q_INVOKABLE void holdOrSwapMessage();
+    Q_INVOKABLE void holdExternalText(const QString& text);
+    Q_INVOKABLE void showOnPartnerDisplay(const QString& text);
+    Q_INVOKABLE void clearPartnerOverrideText();
+    Q_INVOKABLE void speakActiveMessage();
+    Q_INVOKABLE void speakDirectText(const QString& text, bool recordHistory = false, const QString& recordingPath = {});
+    Q_INVOKABLE void speakExternalText(const QString& text);
+    Q_INVOKABLE void speakMessagePart(int index);
+    Q_INVOKABLE void pauseSpeech();
+    Q_INVOKABLE void resumeSpeech();
+    Q_INVOKABLE void stopSpeech();
+    Q_INVOKABLE void dismissNotice();
+    Q_INVOKABLE void retryStorage();
+    Q_INVOKABLE void playSelectionSound();
+
+    // --- Typing Workspace & Typing Screen ---
+    Q_INVOKABLE void addPhrase(const QString& text, const QString& vocalization, const QString& categoryId, const QString& backgroundColor, const QString& imageUrl, bool isHidden = false);
+    Q_INVOKABLE void updatePhrase(const QString& id, const QString& text, const QString& vocalization, const QString& categoryId, const QString& backgroundColor, const QString& imageUrl, bool isHidden = false);
+    Q_INVOKABLE void deletePhrase(const QString& id);
+    Q_INVOKABLE void movePhraseById(const QString& id, const QString& targetId);
+    Q_INVOKABLE void addCategory(const QString& name);
+    Q_INVOKABLE void renameCategory(const QString& id, const QString& name);
+    Q_INVOKABLE void deleteCategory(const QString& id);
+    Q_INVOKABLE void clearHistory();
+    Q_INVOKABLE void requestPredictions(const QString& context);
+    Q_INVOKABLE void applyPrediction(const QString& word);
+
+    // --- Screens Workspace & Editor ---
+    Q_INVOKABLE void openScreen(const QString& screenId, const QString& boardId = {});
+    Q_INVOKABLE void closeActiveScreen(const QString& expectedScreenId = {});
+    Q_INVOKABLE void navigateToBoard(const QString& boardId, bool pushToStack = true);
+    Q_INVOKABLE void navigateBackBoard();
+    Q_INVOKABLE void navigateHomeBoard();
+    Q_INVOKABLE void createScreen(const QString& name, int rows, int columns, const QString& rootBoardName);
+    Q_INVOKABLE void createKeyboardScreen(const QString& name, const QString& preset);
+    Q_INVOKABLE void renameScreen(const QString& screenId, const QString& name);
+    Q_INVOKABLE void deleteScreen(const QString& screenId);
+    Q_INVOKABLE void duplicateScreen(const QString& screenId);
+    Q_INVOKABLE void toggleScreenLock(const QString& screenId);
+    Q_INVOKABLE void addPage(const QString& screenId, const QString& name, int rows, int columns);
+    Q_INVOKABLE void renamePage(const QString& screenId, const QString& boardId, const QString& name);
+    Q_INVOKABLE void resizePage(const QString& screenId, const QString& boardId, int rows, int columns);
+    Q_INVOKABLE void setStartPage(const QString& screenId, const QString& boardId);
+    Q_INVOKABLE void deletePage(const QString& screenId, const QString& boardId);
+    Q_INVOKABLE void upsertButton(const QString& boardId, int row, int col, const QString& label, const QString& vocalization, const QString& backgroundColor, const QString& borderColor, const QString& linkedBoardId, const QString& imageUrl, bool clearImage, const QStringList& actions, const QString& wordType, bool hidden, const QString& shape);
+    Q_INVOKABLE void upsertButtonMap(const QVariantMap& data);
+    Q_INVOKABLE void clearButton(const QString& boardId, int row, int col);
+    Q_INVOKABLE void moveCell(const QString& boardId, int fromRow, int fromCol, int toRow, int toCol);
+    Q_INVOKABLE void resizeCell(const QString& boardId, int row, int col, int rowSpan, int columnSpan);
+    Q_INVOKABLE bool canShrinkPageWithoutDataLoss(int newRows, int newCols) const;
+    Q_INVOKABLE void activateScreenButton(const QVariantMap& cell);
+    Q_INVOKABLE void toggleButtonHidden(const QString& screenId, const QString& boardId, const QString& buttonId);
+    Q_INVOKABLE void runWordFinder(const QString& screenId, const QString& query, bool includeHidden = false);
+    Q_INVOKABLE void importScreenFile(const QString& path);
+    Q_INVOKABLE void exportScreenObz(const QString& screenId, const QString& path);
+    Q_INVOKABLE void exportScreenGridset(const QString& screenId, const QString& path);
+    Q_INVOKABLE void exportScreenPdf(const QString& screenId, const QString& screenName, const QString& path);
+    Q_INVOKABLE void previewSpeechImport(const QString& name, const QString& text, int paragraphsPerPage);
+    Q_INVOKABLE void commitSpeechImport(const QString& name, const QString& text, int paragraphsPerPage);
+    Q_INVOKABLE void loadStarterCatalog();
+    Q_INVOKABLE void previewStarterScreen(int cells, const QString& languageCode);
+    Q_INVOKABLE void installStarterScreen(int cells, const QString& languageCode);
+
+    // --- Speech, Voices & Pronunciation ---
+    Q_INVOKABLE void setTtsEngine(const QString& engine);
+    Q_INVOKABLE void selectVoice(const QVariantMap& voiceMap);
+    Q_INVOKABLE void refreshVoices();
+    Q_INVOKABLE void testVoice(const QString& sampleText = {});
+    Q_INVOKABLE void saveAzureConfig(const QString& endpoint, const QString& key);
+    Q_INVOKABLE void clearAzureConfig();
+    Q_INVOKABLE void saveGoogleConfig(const QString& apiKey);
+    Q_INVOKABLE void clearGoogleConfig();
+    Q_INVOKABLE void saveElevenLabsConfig(const QString& apiKey);
+    Q_INVOKABLE void clearElevenLabsConfig();
+    Q_INVOKABLE void loadElevenLabsUsage();
+    Q_INVOKABLE void designElevenLabsVoice(const QString& description);
+    Q_INVOKABLE void saveDesignedElevenLabsVoice(const QString& name, const QString& description, const QString& previewId);
+    Q_INVOKABLE void playLocalAudioFile(const QString& path);
+    Q_INVOKABLE void addPronunciation(const QString& word, const QString& phoneme, const QString& alphabet = QStringLiteral("alias"));
+    Q_INVOKABLE void deletePronunciation(const QString& word);
+    Q_INVOKABLE void setCallAudioEnabled(bool enabled);
+    Q_INVOKABLE void setCallMixRealMic(bool enabled);
+    Q_INVOKABLE void setCallRealMicSource(const QString& sourceName);
+    Q_INVOKABLE void refreshMicrophones();
+
+    // --- Symbols ---
+    Q_INVOKABLE void searchSymbols(const QString& query, const QString& symbolPackage = QStringLiteral("all"));
+    Q_INVOKABLE void clearSymbolResults();
+    Q_INVOKABLE quint64 preparePhoto(const QUrl& file);
+    Q_INVOKABLE void cacheSymbolImage(const QString& url);
+
+    // --- Settings, Editing Access, Backup & KDE Desktop Integration ---
+    Q_INVOKABLE void updateSettings(const QVariantMap& patch);
+    Q_INVOKABLE void setKRunnerIncludeHistory(bool enabled);
+    Q_INVOKABLE void setHideToTrayOnClose(bool enabled);
+    Q_INVOKABLE void setAuditoryScanningEnabled(bool enabled);
+    Q_INVOKABLE void setDbusExternalControlEnabled(bool enabled);
+    Q_INVOKABLE void refreshEditingAccess();
+    Q_INVOKABLE void setEditingPin(const QString& code);
+    Q_INVOKABLE void unlockEditing(const QString& code);
+    Q_INVOKABLE void lockEditing();
+    Q_INVOKABLE void clearEditingPin(const QString& code);
+    Q_INVOKABLE void exportBackup(const QString& path);
+    Q_INVOKABLE void restoreBackup(const QString& path);
+    Q_INVOKABLE void installDesktopIntegration();
+    Q_INVOKABLE void uninstallDesktopIntegration();
+    Q_INVOKABLE QString stripFileUrl(const QString& urlOrPath) const;
+    Q_INVOKABLE QUrl defaultExportFileUrl(const QString& baseName, const QString& extension) const;
+    Q_INVOKABLE QUrl defaultExportFolderUrl() const;
+
+signals:
+    void sessionChanged();
+    void settingsChanged();
+    void typingChanged();
+    void screensChanged();
+    void activeBoardChanged();
+    void voicesChanged();
+    void speechConfigsChanged();
+    void elevenLabsUsageChanged();
+    void elevenLabsPreviewsChanged();
+    void pronunciationsChanged();
+    void editingAccessChanged();
+    void predictionsChanged();
+    void symbolResultsChanged();
+    void wordFinderResultsChanged();
+    void starterCatalogChanged();
+    void starterPreviewChanged();
+    void speechImportPreviewChanged();
+    void callAudioChanged();
+    void availableMicrophonesChanged();
+    void desktopIntegrationChanged();
+    void busyChanged();
+    void bootstrappedChanged();
+    void symbolSearchBusyChanged();
+    void statusBannerChanged();
+    void messageCleared(const QString& previousText);
+    void cloudConfigSaved(const QString& provider, bool ok, const QString& errorMessage);
+    void starterInstallFinished(bool ok, const QString& errorMessage);
+    void editingUnlockResult(bool ok, const QString& message);
+    void screenCreated(const QString& screenId, const QString& rootBoardId);
+    void screenInvalidated();
+    void windowActivationRequested(const QString& activationToken = {});
+    void windowHiddenToTray();
+    void partnerDisplayRequested();
+    void photoPrepared(quint64 requestId, const QString& dataUrl);
+    void symbolImageCached(const QString& originalUrl, const QString& localUrl);
+    void backupExportFinished(bool ok, const QString& path);
+    void availableScreensChanged();
+    void krunnerIncludeHistoryChanged();
+    void hideToTrayOnCloseChanged();
+    void auditoryScanningEnabledChanged();
+    void dbusExternalControlEnabledChanged();
+    void quittingChanged();
+    void partnerOverrideTextChanged();
+    void canUndoClearChanged();
+    void corruptStoragePathChanged();
+
+private:
+    enum class Pool { Core, Speech, Network };
+    void runAsync(const QString& method, const QJsonObject& params, std::function<void(const CoreReply&)> onDone, bool showBusy = false, Pool pool = Pool::Core, quint64 speechReqId = 0);
+    void applyBootstrap(const QJsonObject& obj);
+    void applySession(const QJsonValue& val);
+    void mergePlaybackAndNotice(const QJsonValue& val);
+    void applyTyping(const QJsonValue& val);
+    void applyScreens(const QJsonValue& val);
+    void applyBoardSnapshotIfCurrent(const QJsonObject& snapObj, const QString& expectedBoardId);
+    void applyEditingAccess(const QJsonObject& obj);
+    QVariantList buildMessageBarScanItems(bool showSpeakButton) const;
+    QString localizeCoreError(const QString& kind, const QString& rawMessage) const;
+    void showBanner(const QString& msg, bool isError = false);
+    void setBusy(bool b);
+
+    QString m_dataDir;
+    AudioSpeechEngine m_audio;
+    CoreBridge m_core;
+    QThreadPool m_corePool;
+    QThreadPool m_speechPool;
+    QThreadPool m_networkPool;
+    QThreadPool m_callAudioPool;
+    QTimer m_predictionTimer;
+    QTimer m_editingExpiryTimer;
+    QTimer m_undoClearTimer;
+    QString m_pendingPredictionContext;
+
+    QVariantMap m_session;
+    QVariantMap m_settings;
+    QVariantMap m_typing;
+    QVariantList m_screens;
+    QVariantMap m_activeBoardSnapshot;
+    QString m_activeScreenId;
+    QString m_activeBoardId;
+    QStringList m_boardStack;
+    QVariantList m_voices;
+    QVariantMap m_selectedVoice;
+    QVariantMap m_speechConfigs;
+    QVariantMap m_elevenLabsUsage;
+    QVariantList m_elevenLabsPreviews;
+    QVariantList m_pronunciations;
+    QVariantMap m_editingAccess;
+    QVariantMap m_predictions;
+    QVariantList m_symbolResults;
+    QString m_symbolSearchStatus;
+    QVariantList m_wordFinderResults;
+    QVariantList m_starterCatalog;
+    QVariantMap m_starterPreview;
+    QVariantList m_speechImportPreview;
+    QStringList m_recentFiles;
+    bool m_krunnerInstalled = false;
+    bool m_krunnerIncludeHistory = false;
+    bool m_hideToTrayOnClose = false;
+    bool m_auditoryScanningEnabled = false;
+    bool m_dbusExternalControlEnabled = true;
+    bool m_quitting = false;
+    bool m_callAudioBusy = false;
+    QVariantList m_availableMicrophones;
+    QString m_partnerOverrideText;
+    int m_busyCount = 0;
+    bool m_busy = false;
+    bool m_bootstrapped = false;
+    bool m_symbolSearchBusy = false;
+    quint64 m_navGen = 0;
+    quint64 m_speakGen = 0;
+    quint64 m_lastSpeechRequestId = 0;
+    quint64 m_sessionRev = 0;
+    quint64 m_photoRequestId = 0;
+    quint64 m_symbolSearchGen = 0;
+    quint64 m_starterPreviewGen = 0;
+    bool m_dwellLatched = false;
+    double m_dwellLatchX = -1.0;
+    double m_dwellLatchY = -1.0;
+    QString m_dwellLatchTargetId;
+    QString m_lastClearedText;
+    QString m_corruptStoragePath;
+    QString m_statusBanner;
+    bool m_statusIsError = false;
+};

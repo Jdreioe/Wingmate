@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.jdreioe.wingmate</id>
+  <name>Wingmate</name>
+  <summary>Local-first AAC communication app for KDE Plasma</summary>
+  <summary xml:lang="da">Lokal-først ASK-kommunikationsapp til KDE Plasma</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.jdreioe">
+    <name>Wingmate Contributors</name>
+  </developer>
+  <description>
+    <p>
+      Wingmate is a local-first AAC application built natively for KDE Plasma with
+      Typing and Screens workspaces, PipeWire virtual microphone support for calls,
+      KRunner integration, switch scanning, dwell-to-select, and offline-capable local storage.
+    </p>
+  </description>
+  <supports>
+    <control>pointing</control>
+    <control>keyboard</control>
+    <control>touch</control>
+  </supports>
+  <launchable type="desktop-id">io.github.jdreioe.wingmate.desktop</launchable>
+  <translation type="gettext">wingmate-kde</translation>
+  <url type="homepage">https://github.com/jdreioe/Wingmate</url>
+  <url type="vcs-browser">https://github.com/jdreioe/Wingmate</url>
+  <url type="bugtracker">https://github.com/jdreioe/Wingmate/issues</url>
+  <releases>
+    <release version="1.12.0" date="2026-12-08">
+      <description>
+        <p>Initial native KDE Plasma 6 release with Typing, Screens, PipeWire virtual microphone, switch scanning, and KRunner integration.</p>
+      </description>
+    </release>
+  </releases>
+  <provides>
+    <binary>wingmate-kde</binary>
+  </provides>
+  <content_rating type="oars-1.1"/>
+</component>

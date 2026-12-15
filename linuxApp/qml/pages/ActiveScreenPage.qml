@@ -1,0 +1,936 @@
+import QtQuick
+import QtQuick.Controls as Controls
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+import org.kde.kirigamiaddons.formcard as FormCard
+
+import "../components"
+
+Kirigami.Page {
+    id: activeScreenPage
+    title: (activeScreenSummary && activeScreenSummary.boardSet && activeScreenSummary.boardSet.name)
+           ? activeScreenSummary.boardSet.name : i18n("Screen")
+    padding: 0
+    Kirigami.Theme.colorSet: Kirigami.Theme.View
+
+    property string ownedScreenId: ""
+    property var symbolSearchDialog
+    property var wordFinderDialog
+    property var editingAccessDialog
+    property var appHost: null
+
+    readonly property bool focusMode: appHost ? appHost.focusMode : false
+    readonly property int navButtonHeight: Math.round(Kirigami.Units.gridUnit * 2.5)
+
+    property bool editMode: false
+    property bool inspectorVisible: false
+    property int selectedRow: -1
+    property int selectedCol: -1
+    property int focusedFieldIndex: 0
+    property string scanGroupKey: ""
+    property string scanItemKey: ""
+    property bool scanInGroup: false
+    property int scanGroupLoops: 0
+    property string selectionBoardId: ""
+    property var pendingSelectCell: null
+    property string highlightedButtonId: ""
+
+    readonly property bool hasOpenDialog: addPageDialog.opened
+                                          || renamePageDialog.opened
+                                          || deletePageConfirm.opened
+    readonly property bool scanningEnabled: !!(wingmate.settings && wingmate.settings.scanningEnabled)
+    readonly property string scanSelectKey: wingmate.normalizedScanSelectKey
+    readonly property int scanIntervalMs: Math.max(400, Math.round(((wingmate.settings && wingmate.settings.scanAutoAdvanceSeconds) ? wingmate.settings.scanAutoAdvanceSeconds : 1.2) * 1000))
+    readonly property var navigableFieldIndices: {
+        let out = []
+        for (let i = 0; i < snapFields.length; i++) {
+            const f = snapFields[i]
+            const c = findCellAt(f.row, f.column)
+            if (editMode || (c && !c.hidden)) {
+                out.push(i)
+            }
+        }
+        return out
+    }
+    // 2-level Row/Group -> Item scan model built in C++ (includes wingmate.predictions.words & stable keys!)
+    readonly property var scanGroups: {
+        const _s = wingmate.session
+        const _p = wingmate.predictions
+        const _u = wingmate.canUndoClear
+        const _st = wingmate.boardStack
+        return wingmate.buildScreenScanGroups(snapFields, snapCells, snapSettings, screenPages.length)
+    }
+    readonly property var activeScanGroup: {
+        if (!scanningActive || scanGroups.length === 0) return null
+        for (let i = 0; i < scanGroups.length; i++) {
+            if (scanGroups[i].key === scanGroupKey) return scanGroups[i]
+        }
+        return scanGroups[0]
+    }
+    readonly property var activeScanItem: {
+        if (!scanningActive || !scanInGroup || !activeScanGroup) return null
+        const items = activeScanGroup.items || []
+        for (let i = 0; i < items.length; i++) {
+            if (items[i].key === scanItemKey) return items[i]
+        }
+        return items.length > 0 ? items[0] : null
+    }
+    readonly property bool isBarGroupScanned: !!(scanningActive && !scanInGroup && activeScanGroup && activeScanGroup.key === "bar")
+    readonly property bool isNavGroupScanned: !!(scanningActive && !scanInGroup && activeScanGroup && activeScanGroup.key === "nav")
+    readonly property int scannedRowGroupIndex: (scanningActive && !scanInGroup && activeScanGroup && activeScanGroup.rowIndex !== undefined) ? activeScanGroup.rowIndex : -1
+    readonly property string currentScannedBarAction: (activeScanItem && activeScanItem.kind === "bar") ? activeScanItem.action : ""
+    readonly property string currentScannedNavAction: (activeScanItem && activeScanItem.kind === "nav") ? activeScanItem.action : ""
+    readonly property int currentScannedFieldIndex: (activeScanItem && activeScanItem.kind === "field") ? activeScanItem.fieldIndex : -1
+    readonly property bool scanningActive: scanningEnabled
+                                           && activeScreenPage.isCurrentPage
+                                           && !activeScreenPage.editMode
+                                           && !activeScreenPage.hasOpenDialog
+                                           && !(appHost && appHost.anyOverlayOpen)
+                                           && scanGroups.length > 0
+
+    function announceCurrentScan() {
+        const lbl = scanInGroup
+                    ? (activeScanItem ? activeScanItem.label : "")
+                    : (activeScanGroup ? activeScanGroup.label : "")
+        if (lbl && lbl.length > 0) {
+            activeScreenPage.Accessible.announce(lbl, Accessible.Polite)
+            wingmate.announceScanCue(lbl)
+        }
+    }
+
+    function resetScanToTop() {
+        scanInGroup = false
+        scanGroupLoops = 0
+        scanGroupKey = scanGroups.length > 0 ? scanGroups[0].key : ""
+        scanItemKey = ""
+        if (scanningActive) announceCurrentScan()
+    }
+
+    function advanceScan() {
+        if (scanGroups.length === 0) return
+        if (!scanInGroup) {
+            let gIdx = 0
+            for (let i = 0; i < scanGroups.length; i++) {
+                if (scanGroups[i].key === scanGroupKey) { gIdx = i; break }
+            }
+            scanGroupKey = scanGroups[(gIdx + 1) % scanGroups.length].key
+            announceCurrentScan()
+        } else {
+            const grp = activeScanGroup
+            const items = grp ? (grp.items || []) : []
+            if (items.length === 0) {
+                resetScanToTop()
+                return
+            }
+            let iIdx = 0
+            for (let i = 0; i < items.length; i++) {
+                if (items[i].key === scanItemKey) { iIdx = i; break }
+            }
+            const nextIdx = (iIdx + 1) % items.length
+            if (nextIdx === 0) {
+                scanGroupLoops += 1
+                if (scanGroupLoops >= 2) {
+                    scanInGroup = false
+                    scanGroupLoops = 0
+                    scanItemKey = ""
+                    announceCurrentScan()
+                    return
+                }
+            }
+            scanItemKey = items[nextIdx].key
+            announceCurrentScan()
+        }
+    }
+
+    function activateCurrentScanTarget() {
+        if (!scanInGroup) {
+            const grp = activeScanGroup
+            if (!grp) return
+            const items = grp.items || []
+            if (items.length === 0) return
+            if (items.length === 1) {
+                triggerScanItem(items[0])
+                resetScanToTop()
+                return
+            }
+            scanInGroup = true
+            scanGroupLoops = 0
+            scanItemKey = items[0].key
+            screenScanTimer.restart()
+            announceCurrentScan()
+            return
+        }
+        const item = activeScanItem
+        if (item) triggerScanItem(item)
+        resetScanToTop()
+    }
+
+    function triggerScanItem(t) {
+        if (t.kind === "bar") {
+            screenMessageBar.triggerScannedAction(t.action)
+        } else if (t.kind === "nav") {
+            if (t.action === "allScreens" && appHost) {
+                appHost.openScreensWorkspace()
+            } else if (t.action === "homePage") {
+                wingmate.navigateHomeBoard()
+            } else if (t.action === "prevPage") {
+                wingmate.navigateBackBoard()
+            }
+        } else if (t.kind === "field") {
+            const f = snapFields[t.fieldIndex]
+            const c = f ? findCellAt(f.row, f.column) : null
+            if (c && !c.hidden) {
+                highlightedButtonId = ""
+                wingmate.activateScreenButton(c)
+            }
+        }
+    }
+
+    Timer {
+        id: screenScanTimer
+        interval: activeScreenPage.scanIntervalMs
+        repeat: true
+        running: activeScreenPage.scanningActive
+        onTriggered: activeScreenPage.advanceScan()
+    }
+
+    onScanGroupsChanged: {
+        // Stable key reconciliation: never jump to a neighbor when playback inserts/removes bar items!
+        if (scanGroups.length === 0) {
+            scanGroupKey = ""
+            scanItemKey = ""
+            scanInGroup = false
+            return
+        }
+        let foundGroup = null
+        for (let i = 0; i < scanGroups.length; i++) {
+            if (scanGroups[i].key === scanGroupKey) { foundGroup = scanGroups[i]; break }
+        }
+        if (!foundGroup) {
+            scanGroupKey = scanGroups[0].key
+            scanInGroup = false
+            scanItemKey = ""
+            return
+        }
+        if (scanInGroup) {
+            const items = foundGroup.items || []
+            let foundItem = false
+            for (let i = 0; i < items.length; i++) {
+                if (items[i].key === scanItemKey) { foundItem = true; break }
+            }
+            if (!foundItem) {
+                if (items.length > 0) scanItemKey = items[0].key
+                else { scanInGroup = false; scanItemKey = "" }
+            }
+        }
+    }
+
+    onNavigableFieldIndicesChanged: {
+        if (navigableFieldIndices.indexOf(focusedFieldIndex) < 0) {
+            focusedFieldIndex = navigableFieldIndices.length > 0 ? navigableFieldIndices[0] : -1
+        }
+    }
+
+    onScanningActiveChanged: {
+        if (scanningActive) {
+            resetScanToTop()
+            screenMessageBar.blurComposer()
+            gridHost.forceActiveFocus()
+        }
+    }
+
+    Shortcut {
+        sequence: activeScreenPage.scanSelectKey
+        enabled: activeScreenPage.scanningActive
+        onActivated: activeScreenPage.activateCurrentScanTarget()
+    }
+
+    Shortcut {
+        sequence: "F9"
+        enabled: activeScreenPage.scanningActive
+        onActivated: {
+            screenScanTimer.restart()
+            activeScreenPage.advanceScan()
+        }
+    }
+
+    Shortcut {
+        sequence: "Escape"
+        enabled: activeScreenPage.scanningActive && activeScreenPage.scanInGroup
+        onActivated: {
+            activeScreenPage.scanInGroup = false
+            activeScreenPage.scanGroupLoops = 0
+            activeScreenPage.scanItemKey = ""
+            activeScreenPage.announceCurrentScan()
+        }
+    }
+
+    readonly property var activeScreenSummary: {
+        for (let i = 0; i < wingmate.screens.length; i++) {
+            const s = wingmate.screens[i]
+            if (s.boardSet && s.boardSet.id === wingmate.activeScreenId) return s
+        }
+        return null
+    }
+    readonly property var screenPages: (activeScreenSummary && activeScreenSummary.pages) ? activeScreenSummary.pages : []
+    readonly property string activePageName: {
+        for (let i = 0; i < screenPages.length; i++) {
+            if (screenPages[i].id === wingmate.activeBoardId) return screenPages[i].name
+        }
+        return ""
+    }
+    readonly property bool activeScreenLocked: !!(activeScreenSummary && activeScreenSummary.boardSet && activeScreenSummary.boardSet.isLocked)
+    readonly property var snap: wingmate.activeBoardSnapshot || {}
+    readonly property var snapSettings: snap.settings || {}
+    readonly property var snapCells: snap.cells || []
+    readonly property var snapFields: snap.fieldItems || []
+    readonly property int gridRows: Math.max(1, snap.rows || 4)
+    readonly property int gridCols: Math.max(1, snap.columns || 4)
+    readonly property bool hasVisibleButtons: {
+        for (let i = 0; i < snapCells.length; i++) {
+            if (!snapCells[i].hidden) return true
+        }
+        return false
+    }
+
+    Component.onDestruction: {
+        wingmate.closeActiveScreen(ownedScreenId)
+    }
+
+    function triggerFind() {
+        if (wordFinderDialog && wingmate.activeScreenId.length > 0) {
+            wordFinderDialog.openForScreen(wingmate.activeScreenId)
+        }
+    }
+
+    function clearSelection() {
+        selectedRow = -1
+        selectedCol = -1
+        selectionBoardId = ""
+        pendingSelectCell = null
+    }
+
+    function syncPageSelector() {
+        const pages = screenPages || []
+        for (let i = 0; i < pages.length; i++) {
+            if (pages[i].id === wingmate.activeBoardId) {
+                pageSelector.currentIndex = i
+                return
+            }
+        }
+        pageSelector.currentIndex = 0
+    }
+
+    function findCellAt(r, c) {
+        for (let i = 0; i < snapCells.length; i++) {
+            if (snapCells[i].row === r && snapCells[i].col === c) return snapCells[i]
+        }
+        return null
+    }
+
+    function findFieldAt(r, c) {
+        for (let i = 0; i < snapFields.length; i++) {
+            if (snapFields[i].row === r && snapFields[i].column === c) return snapFields[i]
+        }
+        return null
+    }
+
+    function selectCellForEdit(r, c) {
+        inspectorPanel.flushPendingEdits()
+        const boardId = wingmate.activeBoardId
+        inspectorPanel.loadingCell = true
+        selectedRow = r
+        selectedCol = c
+        selectionBoardId = boardId
+        inspectorPanel.loadCell(boardId, r, c, findCellAt(r, c), findFieldAt(r, c))
+        inspectorVisible = true
+    }
+
+    function canEditNow(onUnlocked) {
+        if (activeScreenLocked) return false
+        if (wingmate.editingAccess && wingmate.editingAccess.enabled && !wingmate.editingAccess.unlocked) {
+            editingAccessDialog.openWithCallback(onUnlocked || null)
+            return false
+        }
+        if (onUnlocked) onUnlocked()
+        return true
+    }
+
+    Timer {
+        id: wordFinderClearTimer
+        interval: 6000
+        repeat: false
+        onTriggered: activeScreenPage.highlightedButtonId = ""
+    }
+
+    Connections {
+        target: activeScreenPage.wordFinderDialog
+        function onMatchSelected(targetBoardId, buttonId) {
+            activeScreenPage.highlightedButtonId = buttonId
+            wordFinderClearTimer.restart()
+            wingmate.navigateToBoard(targetBoardId, true)
+        }
+    }
+
+    Connections {
+        target: wingmate
+        function onActiveBoardChanged() {
+            activeScreenPage.syncPageSelector()
+            activeScreenPage.resetScanToTop()
+            if (activeScreenPage.navigableFieldIndices.indexOf(activeScreenPage.focusedFieldIndex) < 0) {
+                activeScreenPage.focusedFieldIndex = activeScreenPage.navigableFieldIndices.length > 0
+                                                     ? activeScreenPage.navigableFieldIndices[0] : -1
+            }
+            // Apply deferred moveCell selection only when the reply matches the same Page
+            if (activeScreenPage.pendingSelectCell) {
+                const target = activeScreenPage.pendingSelectCell
+                activeScreenPage.pendingSelectCell = null
+                if (!target.boardId || target.boardId === wingmate.activeBoardId) {
+                    activeScreenPage.selectCellForEdit(target.row, target.col)
+                    return
+                }
+            }
+            // Clear stale inspector selection whenever navigating to a different Page
+            if (activeScreenPage.selectionBoardId.length > 0 && activeScreenPage.selectionBoardId !== wingmate.activeBoardId) {
+                activeScreenPage.clearSelection()
+            }
+        }
+        function onEditingAccessChanged() {
+            if (wingmate.editingAccess && wingmate.editingAccess.enabled && !wingmate.editingAccess.unlocked) {
+                activeScreenPage.editMode = false
+                activeScreenPage.inspectorVisible = false
+                activeScreenPage.clearSelection()
+            }
+        }
+    }
+
+    // Focused KDE toolbar (Word Finder, Edit, Call Mic active indicator, App Menu + Edit overflow)
+    actions: [
+        Kirigami.Action {
+            text: i18n("Word Finder")
+            icon.name: "edit-find-symbolic"
+            tooltip: i18n("Find any word or button in this Screen (Ctrl+F)")
+            displayHint: Kirigami.DisplayHint.KeepVisible
+            onTriggered: activeScreenPage.triggerFind()
+        },
+        Kirigami.Action {
+            text: activeScreenPage.editMode ? i18n("Done Editing") : i18n("Edit")
+            icon.name: activeScreenPage.editMode ? "dialog-ok-apply" : "document-edit-symbolic"
+            visible: !activeScreenPage.focusMode
+            enabled: !activeScreenPage.activeScreenLocked
+            tooltip: activeScreenPage.activeScreenLocked
+                     ? i18n("This Screen is locked. Unlock it from the Screens library to edit.")
+                     : i18n("Edit buttons and pages in this Screen")
+            displayHint: Kirigami.DisplayHint.KeepVisible
+            onTriggered: {
+                if (activeScreenPage.editMode) {
+                    inspectorPanel.flushPendingEdits()
+                    activeScreenPage.editMode = false
+                    activeScreenPage.inspectorVisible = false
+                    activeScreenPage.clearSelection()
+                } else {
+                    activeScreenPage.canEditNow(function() {
+                        activeScreenPage.editMode = true
+                        activeScreenPage.inspectorVisible = true
+                    })
+                }
+            }
+        },
+        Kirigami.Action {
+            text: i18n("Call Mic Active")
+            icon.name: "audio-input-microphone-symbolic"
+            visible: wingmate.callAudioEnabled
+            displayHint: Kirigami.DisplayHint.KeepVisible
+            onTriggered: if (activeScreenPage.appHost) activeScreenPage.appHost.openCallMicMenu(null)
+        },
+        Kirigami.Action {
+            text: i18n("Menu")
+            icon.name: "application-menu-symbolic"
+            displayHint: Kirigami.DisplayHint.IconOnly | Kirigami.DisplayHint.KeepVisible
+            onTriggered: if (activeScreenPage.appHost) activeScreenPage.appHost.openAppMenu(null)
+        },
+        Kirigami.Action {
+            text: i18n("Add Page…")
+            icon.name: "list-add-symbolic"
+            visible: activeScreenPage.editMode
+            displayHint: Kirigami.DisplayHint.AlwaysHide
+            onTriggered: {
+                newPageName.text = ""
+                addPageDialog.open()
+            }
+        },
+        Kirigami.Action {
+            text: i18n("Rename Page…")
+            icon.name: "edit-rename"
+            visible: activeScreenPage.editMode
+            displayHint: Kirigami.DisplayHint.AlwaysHide
+            onTriggered: {
+                renamePageField.text = activeScreenPage.activePageName
+                renamePageDialog.open()
+            }
+        },
+        Kirigami.Action {
+            text: i18n("Set as Starting Page")
+            icon.name: "go-home-symbolic"
+            visible: activeScreenPage.editMode
+            displayHint: Kirigami.DisplayHint.AlwaysHide
+            onTriggered: wingmate.setStartPage(wingmate.activeScreenId, wingmate.activeBoardId)
+        },
+        Kirigami.Action {
+            text: i18n("Delete Page…")
+            icon.name: "edit-delete-symbolic"
+            visible: activeScreenPage.editMode && activeScreenPage.screenPages.length > 1
+            displayHint: Kirigami.DisplayHint.AlwaysHide
+            onTriggered: deletePageConfirm.open()
+        },
+        Kirigami.Action {
+            text: activeScreenPage.inspectorVisible ? i18n("Hide Inspector") : i18n("Show Inspector")
+            icon.name: "view-right-new-symbolic"
+            visible: activeScreenPage.editMode
+            displayHint: Kirigami.DisplayHint.AlwaysHide
+            onTriggered: activeScreenPage.inspectorVisible = !activeScreenPage.inspectorVisible
+        }
+    ]
+
+    FormCard.FormCardDialog {
+        id: addPageDialog
+        title: i18n("Add Page to Screen")
+        standardButtons: Controls.Dialog.Ok | Controls.Dialog.Cancel
+        onOpened: newPageName.forceActiveFocus()
+        onAccepted: {
+            wingmate.addPage(wingmate.activeScreenId, newPageName.text.trim() || i18n("New Page"), newPageRows.value, newPageCols.value)
+            newPageName.text = ""
+        }
+        FormCard.FormTextFieldDelegate {
+            id: newPageName
+            label: i18n("Page name")
+            placeholderText: i18n("e.g. Food & Drink")
+            onAccepted: addPageDialog.accept()
+        }
+        FormCard.FormDelegateSeparator {}
+        FormCard.FormSpinBoxDelegate {
+            id: newPageRows
+            label: i18n("Grid rows")
+            from: 1; to: 12; value: activeScreenPage.gridRows
+        }
+        FormCard.FormDelegateSeparator {}
+        FormCard.FormSpinBoxDelegate {
+            id: newPageCols
+            label: i18n("Grid columns")
+            from: 1; to: 12; value: activeScreenPage.gridCols
+        }
+    }
+
+    FormCard.FormCardDialog {
+        id: renamePageDialog
+        title: i18n("Rename Page")
+        standardButtons: Controls.Dialog.Ok | Controls.Dialog.Cancel
+        onOpened: {
+            const okBtn = standardButton(Controls.Dialog.Ok)
+            if (okBtn) okBtn.enabled = Qt.binding(() => renamePageField.text.trim().length > 0)
+            renamePageField.forceActiveFocus()
+        }
+        onAccepted: {
+            const name = renamePageField.text.trim()
+            if (name.length > 0) {
+                wingmate.renamePage(wingmate.activeScreenId, wingmate.activeBoardId, name)
+            }
+        }
+        FormCard.FormTextFieldDelegate {
+            id: renamePageField
+            label: i18n("Page name")
+            onAccepted: if (text.trim().length > 0) renamePageDialog.accept()
+        }
+    }
+
+    Kirigami.PromptDialog {
+        id: deletePageConfirm
+        title: i18n("Delete Page?")
+        subtitle: i18n("Remove page \"%1\" from this Screen?", activeScreenPage.activePageName)
+        standardButtons: Kirigami.Dialog.NoButton
+        RowLayout {
+            Layout.fillWidth: true
+            Item { Layout.fillWidth: true }
+            Controls.Button {
+                id: delPageCancelBtn
+                text: i18n("Cancel")
+                icon.name: "dialog-cancel"
+                onClicked: deletePageConfirm.close()
+                DwellArea { target: delPageCancelBtn }
+            }
+            Controls.Button {
+                id: delPageConfirmBtn
+                text: i18n("Delete Page")
+                icon.name: "edit-delete-symbolic"
+                onClicked: {
+                    wingmate.deletePage(wingmate.activeScreenId, wingmate.activeBoardId)
+                    deletePageConfirm.close()
+                }
+                DwellArea { target: delPageConfirmBtn }
+            }
+        }
+    }
+
+    // Message Bar + Large, Dwell-enabled in-Screen Page Navigation strip
+    header: ColumnLayout {
+        spacing: 0
+
+        MessageBar {
+            id: screenMessageBar
+            Layout.fillWidth: true
+            visible: activeScreenPage.snapSettings.showMessageBar !== false
+            editable: activeScreenPage.snapSettings.messageBarEditable !== false
+            showSpeakButton: activeScreenPage.snapSettings.showSpeakButton !== false
+            screenActions: activeScreenPage.snapSettings.messageBarActions || []
+            scannedAction: activeScreenPage.currentScannedBarAction
+            groupScanned: activeScreenPage.isBarGroupScanned
+            showPredictions: true
+        }
+
+        Rectangle {
+            Layout.fillWidth: true
+            visible: true
+            Kirigami.Theme.colorSet: Kirigami.Theme.Window
+            Kirigami.Theme.inherit: false
+            color: Kirigami.Theme.backgroundColor
+            border.color: activeScreenPage.isNavGroupScanned ? Kirigami.Theme.highlightColor : "transparent"
+            border.width: activeScreenPage.isNavGroupScanned ? 4 : 0
+            implicitHeight: pageNavRow.implicitHeight + Kirigami.Units.smallSpacing * 2
+
+            RowLayout {
+                id: pageNavRow
+                anchors.fill: parent
+                anchors.leftMargin: Kirigami.Units.largeSpacing
+                anchors.rightMargin: Kirigami.Units.largeSpacing
+                spacing: Kirigami.Units.smallSpacing
+
+                Controls.Button {
+                    id: allScreensBtn
+                    Layout.preferredHeight: activeScreenPage.navButtonHeight
+                    icon.name: "view-grid-symbolic"
+                    text: i18n("All Screens")
+                    onClicked: {
+                        inspectorPanel.flushPendingEdits()
+                        if (activeScreenPage.appHost) activeScreenPage.appHost.openScreensWorkspace()
+                    }
+                    DwellArea { target: allScreensBtn }
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: -2
+                        radius: Kirigami.Units.cornerRadius + 2
+                        color: "transparent"
+                        border.color: Kirigami.Theme.focusColor
+                        border.width: 4
+                        visible: activeScreenPage.currentScannedNavAction === "allScreens"
+                    }
+                }
+
+                Controls.Button {
+                    id: homePageBtn
+                    visible: activeScreenPage.screenPages.length > 1 || activeScreenPage.editMode
+                    Layout.preferredHeight: activeScreenPage.navButtonHeight
+                    icon.name: "go-home-symbolic"
+                    text: i18n("Starting Page")
+                    onClicked: wingmate.navigateHomeBoard()
+                    DwellArea { target: homePageBtn }
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: -2
+                        radius: Kirigami.Units.cornerRadius + 2
+                        color: "transparent"
+                        border.color: Kirigami.Theme.focusColor
+                        border.width: 4
+                        visible: activeScreenPage.currentScannedNavAction === "homePage"
+                    }
+                }
+
+                Controls.Button {
+                    id: prevPageBtn
+                    visible: activeScreenPage.screenPages.length > 1 || activeScreenPage.editMode
+                    Layout.preferredHeight: activeScreenPage.navButtonHeight
+                    icon.name: "go-previous-symbolic"
+                    text: i18n("Previous Page")
+                    enabled: wingmate.boardStack.length > 0
+                    onClicked: wingmate.navigateBackBoard()
+                    DwellArea { target: prevPageBtn }
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: -2
+                        radius: Kirigami.Units.cornerRadius + 2
+                        color: "transparent"
+                        border.color: Kirigami.Theme.focusColor
+                        border.width: 4
+                        visible: activeScreenPage.currentScannedNavAction === "prevPage"
+                    }
+                }
+
+                Controls.Label {
+                    visible: !activeScreenPage.editMode && activeScreenPage.activePageName.length > 0
+                    text: activeScreenPage.activePageName
+                    font.bold: true
+                    opacity: 0.78
+                    elide: Text.ElideRight
+                    Layout.fillWidth: true
+                }
+
+                Controls.ComboBox {
+                    id: pageSelector
+                    visible: activeScreenPage.editMode
+                    Layout.minimumWidth: Kirigami.Units.gridUnit * 9
+                    Layout.maximumWidth: Kirigami.Units.gridUnit * 16
+                    model: activeScreenPage.screenPages
+                    textRole: "name"
+                    Component.onCompleted: activeScreenPage.syncPageSelector()
+                    onActivated: function(idx) {
+                        if (model && model[idx]) wingmate.navigateToBoard(model[idx].id, true)
+                    }
+                }
+
+                Item {
+                    visible: activeScreenPage.editMode
+                    Layout.fillWidth: true
+                }
+
+                Controls.Button {
+                    id: focusWordFinderBtn
+                    visible: activeScreenPage.focusMode
+                    Layout.preferredHeight: activeScreenPage.navButtonHeight
+                    icon.name: "edit-find-symbolic"
+                    text: i18n("Word Finder")
+                    onClicked: activeScreenPage.triggerFind()
+                    DwellArea { target: focusWordFinderBtn }
+                }
+
+                Controls.ToolButton {
+                    id: screenPartnerDwellBtn
+                    visible: !!(wingmate.settings && wingmate.settings.dwellToSelectMillis > 0)
+                    Layout.preferredHeight: activeScreenPage.navButtonHeight
+                    icon.name: "view-presentation-symbolic"
+                    text: i18n("Partner Display")
+                    display: Controls.AbstractButton.IconOnly
+                    checked: !!(activeScreenPage.appHost && activeScreenPage.appHost.partnerWindowOpen)
+                    onClicked: if (activeScreenPage.appHost) activeScreenPage.appHost.partnerWindowOpen = !activeScreenPage.appHost.partnerWindowOpen
+                    DwellArea { target: screenPartnerDwellBtn }
+                }
+
+                Controls.ToolButton {
+                    id: screenCallMicDwellBtn
+                    visible: !!(wingmate.settings && wingmate.settings.dwellToSelectMillis > 0)
+                    Layout.preferredHeight: activeScreenPage.navButtonHeight
+                    icon.name: "audio-input-microphone-symbolic"
+                    text: wingmate.callAudioEnabled ? i18n("Disable Call Virtual Mic") : i18n("Enable Call Virtual Mic")
+                    display: Controls.AbstractButton.IconOnly
+                    enabled: !wingmate.callAudioBusy
+                    checked: wingmate.callAudioEnabled
+                    onClicked: wingmate.setCallAudioEnabled(!wingmate.callAudioEnabled)
+                    DwellArea { target: screenCallMicDwellBtn }
+                }
+            }
+        }
+
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            position: Kirigami.InlineMessage.Position.Header
+            visible: activeScreenPage.scanningActive
+            type: Kirigami.MessageType.Information
+            text: i18n("Switch scanning active — press %1 to select the highlighted item.", activeScreenPage.scanSelectKey)
+        }
+
+        Kirigami.Separator {
+            Layout.fillWidth: true
+            visible: true
+        }
+    }
+
+    // In-page Split Layout (becomes narrower automatically on tiled/compact widths)
+    RowLayout {
+        anchors.fill: parent
+        spacing: 0
+
+        Item {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            // FocusScope: single Tab stop + real active focus on the current button so Orca announces
+            // every Screen button and arrow navigation skips hidden, empty, and span-covered cells.
+            FocusScope {
+                id: gridHost
+                anchors.fill: parent
+                anchors.margins: Kirigami.Units.largeSpacing
+                visible: activeScreenPage.editMode || activeScreenPage.hasVisibleButtons
+                activeFocusOnTab: true
+                focus: true
+
+                readonly property real gap: Math.max(6, activeScreenPage.snapSettings.cellGapDp || 6)
+                readonly property real cellW: (width - gap * (activeScreenPage.gridCols - 1)) / activeScreenPage.gridCols
+                readonly property real cellH: (height - gap * (activeScreenPage.gridRows - 1)) / activeScreenPage.gridRows
+
+                function focusCurrentTile() {
+                    const nav = activeScreenPage.navigableFieldIndices
+                    if (nav.length === 0) return
+                    let targetIdx = activeScreenPage.focusedFieldIndex
+                    if (nav.indexOf(targetIdx) < 0) {
+                        targetIdx = nav[0]
+                        activeScreenPage.focusedFieldIndex = targetIdx
+                    }
+                    const item = tileRepeater.itemAt(targetIdx)
+                    if (item) item.forceActiveFocus(Qt.TabFocusReason)
+                }
+
+                function moveFocusDirection(dr, dc) {
+                    const nav = activeScreenPage.navigableFieldIndices
+                    if (nav.length === 0) return
+                    const curIdx = activeScreenPage.focusedFieldIndex
+                    const curField = (curIdx >= 0 && curIdx < activeScreenPage.snapFields.length)
+                                     ? activeScreenPage.snapFields[curIdx]
+                                     : activeScreenPage.snapFields[nav[0]]
+                    if (!curField) return
+                    const curR = curField.row + (Math.max(1, curField.rowSpan || 1) - 1) * 0.5
+                    const curC = curField.column + (Math.max(1, curField.columnSpan || 1) - 1) * 0.5
+
+                    let bestIdx = -1
+                    let bestScore = 1e9
+                    for (let i = 0; i < nav.length; i++) {
+                        const idx = nav[i]
+                        if (idx === curIdx) continue
+                        const f = activeScreenPage.snapFields[idx]
+                        const r = f.row + (Math.max(1, f.rowSpan || 1) - 1) * 0.5
+                        const c = f.column + (Math.max(1, f.columnSpan || 1) - 1) * 0.5
+                        const deltaR = r - curR
+                        const deltaC = c - curC
+                        if (dc < 0 && deltaC >= -0.05) continue
+                        if (dc > 0 && deltaC <= 0.05) continue
+                        if (dr < 0 && deltaR >= -0.05) continue
+                        if (dr > 0 && deltaR <= 0.05) continue
+                        const primary = (dc !== 0) ? Math.abs(deltaC) : Math.abs(deltaR)
+                        const secondary = (dc !== 0) ? Math.abs(deltaR) : Math.abs(deltaC)
+                        const score = primary + secondary * 3.0
+                        if (score < bestScore) {
+                            bestScore = score
+                            bestIdx = idx
+                        }
+                    }
+                    if (bestIdx >= 0) {
+                        activeScreenPage.focusedFieldIndex = bestIdx
+                        focusCurrentTile()
+                    }
+                }
+
+                onActiveFocusChanged: {
+                    if (activeFocus) Qt.callLater(focusCurrentTile)
+                }
+
+                Keys.onLeftPressed: function(event) { moveFocusDirection(0, -1); event.accepted = true }
+                Keys.onRightPressed: function(event) { moveFocusDirection(0, 1); event.accepted = true }
+                Keys.onUpPressed: function(event) { moveFocusDirection(-1, 0); event.accepted = true }
+                Keys.onDownPressed: function(event) { moveFocusDirection(1, 0); event.accepted = true }
+
+                Repeater {
+                    id: tileRepeater
+                    model: activeScreenPage.snapFields
+                    delegate: AacTileButton {
+                        required property int index
+                        required property var modelData
+                        readonly property var cellData: activeScreenPage.findCellAt(modelData.row, modelData.column)
+                        readonly property bool isEmpty: !cellData
+                        readonly property bool isHidden: !!(cellData && cellData.hidden)
+                        readonly property bool isLinked: !!(cellData && cellData.linkedBoardId && cellData.linkedBoardId.length > 0)
+                        readonly property bool isKeyboardFocused: activeFocus || (gridHost.activeFocus && activeScreenPage.focusedFieldIndex === index)
+                        readonly property bool isScanTarget: activeScreenPage.scanningActive && (
+                                                                 activeScreenPage.currentScannedFieldIndex === index
+                                                                 || (!isEmpty && !isHidden && activeScreenPage.scannedRowGroupIndex === modelData.row)
+                                                             )
+
+                        activeFocusOnTab: false
+                        focusPolicy: Qt.ClickFocus
+                        visible: activeScreenPage.editMode || (!isEmpty && !isHidden)
+                        x: modelData.column * (gridHost.cellW + gridHost.gap)
+                        y: modelData.row * (gridHost.cellH + gridHost.gap)
+                        width: Math.max(1, modelData.columnSpan || 1) * gridHost.cellW + (Math.max(1, modelData.columnSpan || 1) - 1) * gridHost.gap
+                        height: Math.max(1, modelData.rowSpan || 1) * gridHost.cellH + (Math.max(1, modelData.rowSpan || 1) - 1) * gridHost.gap
+
+                        isEmptyCell: isEmpty
+                        isDimmed: isHidden
+                        isSelected: isKeyboardFocused || (activeScreenPage.editMode && activeScreenPage.selectedRow === modelData.row && activeScreenPage.selectedCol === modelData.column)
+                        isScanned: isScanTarget
+                        isHighlightedMatch: !!(cellData && activeScreenPage.highlightedButtonId.length > 0 && cellData.buttonId === activeScreenPage.highlightedButtonId)
+                        showFolderBadge: isLinked
+                        pillShape: !!(cellData && cellData.shape === "pill")
+                        allowDwell: !activeScreenPage.editMode
+
+                        labelText: cellData ? (cellData.label || "") : ""
+                        spokenText: cellData ? (cellData.vocalization || cellData.label || "") : ""
+                        imageSource: (cellData && cellData.imageUrl) ? cellData.imageUrl : ""
+                        showLabel: activeScreenPage.snapSettings.showLabels !== false
+                        showSymbol: activeScreenPage.snapSettings.showSymbols !== false
+                        labelAtTop: activeScreenPage.snapSettings.labelAtTop === true
+                        customBorderColor: (cellData && cellData.borderColor) ? cellData.borderColor : ""
+                        customBackgroundColor: {
+                            if (isEmpty) return ""
+                            const c = cellData.resolvedBackgroundColor || cellData.backgroundColor || ""
+                            if (c.length > 0) return c
+                            if (isLinked) {
+                                return Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.highlightColor, 0.22).toString()
+                            }
+                            return ""
+                        }
+
+                        onClicked: {
+                            activeScreenPage.focusedFieldIndex = index
+                            if (activeScreenPage.editMode) {
+                                activeScreenPage.selectCellForEdit(modelData.row, modelData.column)
+                            } else if (cellData) {
+                                activeScreenPage.highlightedButtonId = ""
+                                wingmate.activateScreenButton(cellData)
+                            }
+                        }
+                    }
+                }
+            }
+
+            Kirigami.PlaceholderMessage {
+                anchors.centerIn: parent
+                width: parent.width - Kirigami.Units.gridUnit * 4
+                visible: !activeScreenPage.editMode && !activeScreenPage.hasVisibleButtons
+                icon.name: "view-grid-symbolic"
+                text: i18n("This page has no buttons yet")
+                explanation: i18n("Switch to Edit mode to add buttons, symbols, and page links.")
+                helpfulAction: Kirigami.Action {
+                    visible: !activeScreenPage.activeScreenLocked && !activeScreenPage.focusMode
+                    text: i18n("Edit Page")
+                    icon.name: "document-edit-symbolic"
+                    onTriggered: {
+                        activeScreenPage.canEditNow(function() {
+                            activeScreenPage.editMode = true
+                            activeScreenPage.inspectorVisible = true
+                        })
+                    }
+                }
+            }
+        }
+
+        Kirigami.Separator {
+            Layout.fillHeight: true
+            visible: activeScreenPage.editMode && activeScreenPage.inspectorVisible
+        }
+
+        ScreenInspectorPanel {
+            id: inspectorPanel
+            visible: activeScreenPage.editMode && activeScreenPage.inspectorVisible
+            Layout.preferredWidth: Math.min(Kirigami.Units.gridUnit * 20, Math.round(activeScreenPage.width * 0.42))
+            Layout.fillHeight: true
+            activeScreenSummary: activeScreenPage.activeScreenSummary
+            symbolSearchDialog: activeScreenPage.symbolSearchDialog
+            gridRows: activeScreenPage.gridRows
+            gridCols: activeScreenPage.gridCols
+            selectedRow: activeScreenPage.selectedRow
+            selectedCol: activeScreenPage.selectedCol
+            onCellMoveRequested: function(newRow, newCol) {
+                // Defer loading until async moveCell snapshot arrives for this exact Page
+                activeScreenPage.pendingSelectCell = { boardId: wingmate.activeBoardId, row: newRow, col: newCol }
+            }
+            onSelectionCleared: activeScreenPage.clearSelection()
+            onCloseRequested: activeScreenPage.inspectorVisible = false
+        }
+    }
+}
