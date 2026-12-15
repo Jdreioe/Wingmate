@@ -35,7 +35,7 @@ These costs don't fit a P3 hobby-scale desktop port. A driver is only worth revi
 | Compatibility | Current VB-CABLE pack lists XP–Windows 11, 32/64-bit and ARM64 ([VB-CABLE][vbcable]); works with MME, DirectSound, KS and WASAPI apps | Same | Our own test matrix |
 | Maintenance | Device detection and routing only | Plus tracking vendor packages and licensing counts | Kernel driver lifecycle (above) |
 
-Commercial alternative: VB-Audio's Virtual Audio Cable sells per-user licenses. Its site offers custom developer builds, but it publishes no bundling terms ([VAC purchase][vac]; the site rejects automated fetches, so this is from a search snapshot of the page). Option A doesn't care which cable is installed, so users can choose it themselves.
+Commercial alternative: Virtual Audio Cable (Eugene Muzychenko, unrelated to VB-Audio) sells per-user licenses. Its site offers custom developer builds, but it publishes no bundling terms ([VAC purchase][vac]; the site rejects automated fetches, so this is from a search snapshot of the page). Option A doesn't care which cable is installed, so users can choose it themselves.
 
 ## Control design for option A
 
