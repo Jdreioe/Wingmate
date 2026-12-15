@@ -666,6 +666,25 @@ class LinuxCore(
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
             json.encodeToJsonElement(snap.toDto())
         }
+        "screens.returnAfterSelection" -> stateMutex.withLock {
+            // Where a vocabulary Button selection lands, via the shared return rule. The
+            // behavior resolves Page over Screen over app default; Start Page is the root of
+            // the Screen that owns the current Page.
+            val boardId = p.str("boardId")
+            val boardStack = p["boardStack"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: emptyList()
+            val screen = boardsFacade.listBoardSets().firstOrNull { boardId in it.boardIds }
+                ?: throw NativeFailure(NativeFailureKind.NotFound)
+            val result = boardsFacade.boardReturnBehavior(
+                behavior = boardsFacade.resolveBoardSettings(boardId).returnBehavior,
+                currentBoardId = boardId,
+                boardStack = boardStack,
+                rootBoardId = screen.rootBoardId,
+            )
+            buildJsonObject {
+                put("boardId", result.boardId ?: boardId)
+                put("boardStack", json.encodeToJsonElement(result.boardStack))
+            }
+        }
         "screens.create" -> stateMutex.withLock {
             requireEditingUnlocked()
             val created = boardsFacade.createBoardSet(

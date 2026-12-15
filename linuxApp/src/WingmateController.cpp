@@ -1523,13 +1523,41 @@ void WingmateController::activateScreenButton(const QVariantMap& cell) {
         speakDirectText(spoken, behavior == QLatin1String("SpeakOnly"));
     }
 
-    // Honor per-Screen / per-Page returnBehavior after selection
-    const QString returnBehavior = snapSettings.value(QStringLiteral("returnBehavior"), QStringLiteral("Stay")).toString();
-    if (returnBehavior == QLatin1String("ReturnToRoot") || returnBehavior == QLatin1String("ReturnToHome") || returnBehavior == QLatin1String("Home")) {
-        navigateHomeBoard();
-    } else if (returnBehavior == QLatin1String("ReturnToPrevious") || returnBehavior == QLatin1String("ReturnOneLevel") || returnBehavior == QLatin1String("Back")) {
-        navigateBackBoard();
-    }
+    returnAfterSelection();
+}
+
+void WingmateController::returnAfterSelection() {
+    if (m_activeBoardId.isEmpty()) return;
+    const quint64 gen = m_navGen;
+    const QString fromBoardId = m_activeBoardId;
+    const QStringList fromStack = m_boardStack;
+    runAsync(QStringLiteral("screens.returnAfterSelection"), {
+        {QStringLiteral("boardId"), fromBoardId},
+        {QStringLiteral("boardStack"), QJsonArray::fromStringList(fromStack)}
+    }, [this, gen, fromBoardId, fromStack](const CoreReply& r) {
+        // Any navigation since the selection wins over the automatic return.
+        if (!r.ok || gen != m_navGen || m_activeBoardId != fromBoardId || m_boardStack != fromStack) return;
+        const QJsonObject result = r.data.toObject();
+        const QString targetBoardId = result.value(QStringLiteral("boardId")).toString();
+        QStringList targetStack;
+        for (const auto& v : result.value(QStringLiteral("boardStack")).toArray()) targetStack.append(v.toString());
+        if (targetBoardId.isEmpty() || (targetBoardId == fromBoardId && targetStack == fromStack)) return;
+        if (targetBoardId == fromBoardId) {
+            // Start Page while already on it: keep the Page, drop the history.
+            m_boardStack = targetStack;
+            emit activeBoardChanged();
+            return;
+        }
+        const quint64 navGen = ++m_navGen;
+        // Replace the stack only once the target Page loads, so a failed load keeps history.
+        runAsync(QStringLiteral("screens.snapshot"), {{QStringLiteral("boardId"), targetBoardId}}, [this, navGen, targetBoardId, targetStack](const CoreReply& snap) {
+            if (navGen != m_navGen || !snap.ok) return;
+            m_boardStack = targetStack;
+            m_activeBoardId = targetBoardId;
+            m_activeBoardSnapshot = snap.data.toObject().toVariantMap();
+            emit activeBoardChanged();
+        });
+    });
 }
 
 void WingmateController::setStartPage(const QString& screenId, const QString& boardId) {

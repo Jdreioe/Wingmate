@@ -249,6 +249,52 @@ class LinuxCoreTest {
     }
 
     @Test
+    fun returnAfterSelectionResolvesPageOverScreenAndFollowsTheSharedRule() {
+        val (core, _, dir) = newCore()
+        try {
+            fun call(method: String, params: String) = json.parseToJsonElement(core.callJson(method, params)).jsonObject
+            fun ok(method: String, params: String) = call(method, params)["ok"]!!.jsonObject
+
+            val boardSet = ok("screens.create", """{"name":"Return","rows":2,"columns":2,"rootBoardName":"A"}""")["boardSet"]!!.jsonObject
+            val setId = boardSet["id"]!!.jsonPrimitive.content
+            val a = boardSet["rootBoardId"]!!.jsonPrimitive.content
+            val b = ok("screens.addPage", """{"boardSetId":"$setId","name":"B"}""")["board"]!!.jsonObject["id"]!!.jsonPrimitive.content
+            val c = ok("screens.addPage", """{"boardSetId":"$setId","name":"C"}""")["board"]!!.jsonObject["id"]!!.jsonPrimitive.content
+
+            fun returnFrom(boardId: String, stack: List<String>): Pair<String, List<String>> {
+                val stackJson = stack.joinToString(",") { "\"$it\"" }
+                val result = ok("screens.returnAfterSelection", """{"boardId":"$boardId","boardStack":[$stackJson]}""")
+                return result["boardId"]!!.jsonPrimitive.content to
+                    result["boardStack"]!!.jsonArray.map { it.jsonPrimitive.content }
+            }
+            fun setReturn(boardId: String, forPage: Boolean, behavior: String) {
+                ok("screens.updateSettings", """{"boardSetId":"$setId","boardId":"$boardId","forPage":$forPage,"returnBehavior":"$behavior"}""")
+            }
+
+            // App default is Stay.
+            assertEquals(c to listOf(a, b), returnFrom(c, listOf(a, b)))
+
+            // Screen default applies to every Page without its own choice.
+            setReturn(c, forPage = false, behavior = "StartPage")
+            assertEquals(a to emptyList(), returnFrom(c, listOf(a, b)))
+            assertEquals(a to emptyList(), returnFrom(b, listOf(a)))
+
+            // Page choice overrides the Screen default.
+            setReturn(c, forPage = true, behavior = "Previous")
+            assertEquals(b to listOf(a), returnFrom(c, listOf(a, b)))
+            assertEquals(c to emptyList(), returnFrom(c, emptyList()))
+
+            // Start Page while already on it keeps the Page and clears history.
+            assertEquals(a to emptyList(), returnFrom(a, listOf(b)))
+
+            assertNotNull(call("screens.returnAfterSelection", """{"boardId":"missing","boardStack":[]}""")["error"])
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
     fun corruptStateFileIsQuarantinedAndNeverSilentlyOverwritten() {
         val dir = tempDir()
         try {

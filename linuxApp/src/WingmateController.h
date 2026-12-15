@@ -310,6 +310,8 @@ private:
     void applyTyping(const QJsonValue& val);
     void applyScreens(const QJsonValue& val);
     void applyBoardSnapshotIfCurrent(const QJsonObject& snapObj, const QString& expectedBoardId);
+    /** After a vocabulary Button selection, move to the Page the shared return rule picks (Stay, Previous or Start Page). */
+    void returnAfterSelection();
     void applyEditingAccess(const QJsonObject& obj);
     QVariantList buildMessageBarScanItems(bool showSpeakButton) const;
     QString localizeCoreError(const QString& kind, const QString& rawMessage) const;
