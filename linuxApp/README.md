@@ -25,6 +25,14 @@ Native **C++20 / Qt 6 / QML / Kirigami 6** Linux desktop client for Wingmate, st
   - All communication data lives in `~/.local/share/wingmate/state.json` (active draft in lightweight `session.json`), with atomic crash-safe writes, corrupt-file quarantine, and atomic Complete Backup & Restore (`.wingmate-backup`).
   - **Known security note**: Cloud speech API keys and the PBKDF2 Editing Access PIN hash are stored locally in an owner-only (`0600`) `secrets.json` file (excluded from backups); KWallet / Freedesktop Secret Service integration via QtKeychain is planned for a future release.
 
+## Linked folder sync
+
+In **Settings → Sync, Backup & Restore**, choose **Connect Folder** and select a local folder or one already synced by the OS. Choose the parent of the `Wingmate` subfolder on both devices. Everyone with access can read the vocabulary and media in all user Screens. Only portable OBZ packages (up to 50 MiB each) are exchanged. The Screen name travels inside the package, so renaming it leaves the filename stable.
+
+Wingmate checks on startup, window activation and every 45 seconds in Screens. It waits 1.5 seconds after edits, pauses during editing and defers incoming changes to the open Screen until you close it. Check Settings for errors and use **Sync Now** to retry. Missing or incomplete files are left alone. Publishing requires Linux `renameat2` support for atomic creation and exchange on the chosen filesystem.
+
+Connecting and disconnecting require Editing access. Disconnect keeps local and shared copies and remembers the last folder's sync baselines locally for reconnection. Connecting a different folder starts a new exchange of all user Screens. Restoring a backup clears the link. Concurrent edits stop sync for the affected Screen and preserve both copies. Provider sign-in and conflict resolution are outside this feature.
+
 ## Runtime Dependencies
 
 - `espeak-ng` — local offline system speech synthesis

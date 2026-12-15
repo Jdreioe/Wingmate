@@ -575,12 +575,20 @@ void WingmateController::runAsync(const QString& method, const QJsonObject& para
         if (speechReqId != 0) m_audio.setThreadSpeechRequestId(speechReqId);
         const CoreReply reply = m_core.call(method, params);
         if (speechReqId != 0) m_audio.setThreadSpeechRequestId(0);
-        QMetaObject::invokeMethod(this, [this, reply, onDone, showBusyFlag]() {
+        QMetaObject::invokeMethod(this, [this, method, reply, onDone, showBusyFlag]() {
             if (showBusyFlag) setBusy(false);
             if (!reply.ok && !reply.errorMessage.isEmpty()) {
                 showBanner(localizeCoreError(reply.errorKind, reply.errorMessage), true);
             }
             if (onDone) onDone(reply);
+            if (reply.ok && method.startsWith(QStringLiteral("screens."))) {
+                static const QStringList reads = {
+                    QStringLiteral("screens.snapshot"), QStringLiteral("screens.list"), QStringLiteral("screens.wordFinder"),
+                    QStringLiteral("screens.starterCatalog"), QStringLiteral("screens.starterPreview"), QStringLiteral("screens.previewSpeech"),
+                    QStringLiteral("screens.printPages"), QStringLiteral("screens.exportGridset"), QStringLiteral("screens.exportObz")
+                };
+                if (!reads.contains(method)) emit screenEdited();
+            }
         }, Qt::QueuedConnection);
     }));
 }
@@ -625,6 +633,7 @@ void WingmateController::bootstrap() {
             if (!m_bootstrapped) {
                 m_bootstrapped = true;
                 emit bootstrappedChanged();
+                refreshFolder();
             }
         }, Qt::QueuedConnection);
     }));
@@ -2252,6 +2261,43 @@ void WingmateController::clearEditingPin(const QString& code) {
     }, false, Pool::Network);
 }
 
+void WingmateController::connectFolder(const QUrl& folder) {
+    if (!folder.isLocalFile() || folder.toLocalFile().isEmpty()) {
+        showBanner(i18n("Choose a local or OS-synced folder."), true);
+        return;
+    }
+    syncFolder(QStringLiteral("sync.connect"), {{QStringLiteral("path"), folder.toLocalFile()}});
+}
+
+void WingmateController::disconnectFolder() {
+    syncFolder(QStringLiteral("sync.disconnect"));
+}
+
+void WingmateController::refreshFolder() {
+    syncFolder(QStringLiteral("sync.refresh"));
+}
+
+void WingmateController::syncFolder(const QString& method, QJsonObject params) {
+    if (m_folderPaused && method != QStringLiteral("sync.disconnect")) return;
+    if (m_folderSyncing || !m_bootstrapped || !m_corruptStoragePath.isEmpty()) return;
+    m_folderSyncing = true;
+    emit folderSyncChanged();
+    params.insert(QStringLiteral("activeId"), m_activeScreenId);
+    runAsync(method, params, [this](const CoreReply& reply) {
+        m_folderSyncing = false;
+        if (reply.ok) {
+            const auto result = reply.data.toObject();
+            m_folderConnected = result.value(QStringLiteral("connected")).toBool();
+            m_folderStatus = result.value(QStringLiteral("status")).toString();
+            const auto screens = result.value(QStringLiteral("screens"));
+            if (screens.isArray()) applyScreens(screens);
+        } else {
+            m_folderStatus = QStringLiteral("Failed");
+        }
+        emit folderSyncChanged();
+    }, false, Pool::Network);
+}
+
 void WingmateController::exportBackup(const QString& path) {
     const QString localPath = stripFileUrl(path);
     runAsync(QStringLiteral("backup.exportToFile"), {{QStringLiteral("path"), localPath}}, [this, localPath](const CoreReply& r) {
@@ -2265,6 +2311,7 @@ void WingmateController::restoreBackup(const QString& path) {
     runAsync(QStringLiteral("backup.restoreFromFile"), {{QStringLiteral("path"), localPath}}, [this](const CoreReply& r) {
         if (r.ok) {
             applyBootstrap(r.data.toObject());
+            refreshFolder();
             showBanner(i18n("Backup restored safely."));
         }
     }, true, Pool::Network);

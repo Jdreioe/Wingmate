@@ -10,7 +10,7 @@ import "../../dialogs"
 
 FormCard.FormCardPage {
     id: syncTab
-    title: i18n("Backup & Restore")
+    title: i18n("Sync, Backup & Restore")
 
     property string pendingRestoreFile: ""
     property bool resumeRestoreAfterExport: false
@@ -38,6 +38,12 @@ FormCard.FormCardPage {
                 restoreConfirmDialog.open()
             }
         }
+    }
+
+    FolderDialog {
+        id: syncFolder
+        title: i18n("Choose a local or OS-synced folder")
+        onAccepted: syncTab.canModifyData(function() { wingmate.connectFolder(syncFolder.selectedFolder) })
     }
 
     FileDialog {
@@ -111,6 +117,49 @@ FormCard.FormCardPage {
         }
     }
 
+    FormCard.FormHeader { title: i18n("Screen Sync") }
+    FormCard.FormCard {
+        FormCard.FormTextDelegate {
+            text: {
+                if (wingmate.folderSyncing) return i18n("Checking folder…")
+                switch (wingmate.folderStatus) {
+                case "Synced": return i18n("Screens synced")
+                case "ReadOnly": return i18n("Read-only access. Some changes stay on this computer.")
+                case "Conflict": return i18n("Conflicting edits. Both copies are kept. Sync has stopped for affected Screens.")
+                case "Failed": return i18n("Sync failed. Check folder access and wait for incomplete files to finish copying. Local Screens are still available.")
+                case "Deferred": return i18n("Close the open Screen to receive its update.")
+                default: return i18n("Folder disconnected")
+                }
+            }
+            description: i18n("Everyone with folder access can read your Screens. Wingmate exchanges all user Screens, including names, Pages, media and defaults, as OBZ files in the Wingmate subfolder. Messages, History, Backups and credentials stay private. Disconnecting keeps both local and shared files.")
+        }
+        FormCard.FormButtonDelegate {
+            visible: !wingmate.folderConnected
+            enabled: !wingmate.folderSyncing && !wingmate.folderPaused
+            text: i18n("Connect Folder…")
+            icon.name: "folder-open-symbolic"
+            onClicked: syncTab.canModifyData(function() { syncFolder.open() })
+        }
+        FormCard.FormButtonDelegate {
+            visible: wingmate.folderConnected
+            enabled: !wingmate.folderSyncing && !wingmate.folderPaused
+            text: i18n("Sync Now")
+            icon.name: "view-refresh-symbolic"
+            onClicked: wingmate.refreshFolder()
+        }
+        FormCard.FormTextDelegate {
+            visible: wingmate.folderPaused
+            text: i18n("Finish editing to sync Screens.")
+        }
+        FormCard.FormButtonDelegate {
+            visible: wingmate.folderConnected
+            enabled: !wingmate.folderSyncing
+            text: i18n("Disconnect Folder")
+            icon.name: "network-disconnect-symbolic"
+            onClicked: syncTab.canModifyData(function() { wingmate.disconnectFolder() })
+        }
+    }
+
     FormCard.FormHeader { title: i18n("Complete Local-First Backup") }
     FormCard.FormGridContainer {
         Layout.fillWidth: true
@@ -137,7 +186,7 @@ FormCard.FormCardPage {
     FormCard.FormHeader { title: i18n("What Is Included") }
     FormCard.FormCard {
         FormCard.FormTextDelegate {
-            text: i18n("Your data stays on this computer")
+            text: i18n("Local backups")
             description: i18n("Complete backups include your messages, phrases, Screens, history, pronunciation dictionary, and settings — never your cloud API keys or editing PIN.")
         }
         FormCard.FormDelegateSeparator {}

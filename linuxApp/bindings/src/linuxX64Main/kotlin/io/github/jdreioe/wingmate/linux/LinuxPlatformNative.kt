@@ -13,6 +13,8 @@ import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.utils.io.InternalAPI
 import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.cstr
+import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.toKString
 import kotlinx.cinterop.usePinned
 import kotlinx.serialization.json.Json
@@ -152,5 +154,18 @@ internal actual fun fsyncDirectory(path: String) {
         } finally {
             close(fd)
         }
+    }
+}
+
+internal actual fun canWrite(path: String) = access(path, platform.posix.W_OK) == 0
+
+internal actual fun publishPackage(staged: String, target: String, replace: Boolean) {
+    // renameat2 with RENAME_EXCHANGE or RENAME_NOREPLACE. Fail closed on unsupported mounts.
+    val flags = if (replace) 2 else 1
+    val cwd = -100 // AT_FDCWD
+    memScoped {
+        check(platform.posix.syscall(
+            platform.linux.SYS_renameat2.toLong(), cwd, staged.cstr.ptr, cwd, target.cstr.ptr, flags,
+        ) == 0L)
     }
 }

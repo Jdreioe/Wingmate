@@ -13,6 +13,7 @@ import io.github.jdreioe.wingmate.application.NativeFailure
 import io.github.jdreioe.wingmate.application.NativeFailureKind
 import io.github.jdreioe.wingmate.application.PredictionFacade
 import io.github.jdreioe.wingmate.application.PronunciationFacade
+import io.github.jdreioe.wingmate.application.RemoteScreenSyncUseCase
 import io.github.jdreioe.wingmate.application.SecureEditingCredentialStorage
 import io.github.jdreioe.wingmate.application.SettingsFacade
 import io.github.jdreioe.wingmate.application.SettingsStateManager
@@ -53,6 +54,7 @@ import io.github.jdreioe.wingmate.domain.resolvedProvider
 import io.github.jdreioe.wingmate.domain.obf.BoardActivationBehavior
 import io.github.jdreioe.wingmate.infrastructure.AzureTtsClient
 import kotlinx.coroutines.Dispatchers
+import io.github.jdreioe.wingmate.domain.obf.UnsupportedRemoteScreenCredentialStorage
 import io.github.jdreioe.wingmate.infrastructure.BoardImportResult
 import io.github.jdreioe.wingmate.infrastructure.BoardImportService
 import io.github.jdreioe.wingmate.infrastructure.OpenSymbolsClient
@@ -115,6 +117,8 @@ class LinuxCore(
     private val httpClient: HttpClient = httpClientFactory()
     private val accessController = AccessInputController()
     private val stateMutex = Mutex()
+    private val folderSync = LinuxFolderSync(store, fileSystem)
+    private val screenMutex = Mutex()
     private val exportMutex = Mutex()
     @Volatile private var systemVoices: List<Voice> = emptyList()
     @Volatile private var lastClearedMessage: Message? = null
@@ -126,6 +130,18 @@ class LinuxCore(
             sharedModules() + module {
                 single<HttpClient> { httpClient }
                 single<FileSystem> { fileSystem }
+                // Qt owns lifecycle and debounce, so shared sync has no independent background jobs.
+                single {
+                    RemoteScreenSyncUseCase(
+                        boardSetUseCase = get(),
+                        boardSetRepository = store,
+                        importService = get(),
+                        storage = folderSync,
+                        linkedFileStorage = folderSync,
+                        credentials = UnsupportedRemoteScreenCredentialStorage,
+                        settingsRepository = store.folderSettings,
+                    )
+                }
                 single<BoardRepository> { store }
                 single<BoardSetRepository> { store }
                 single<SettingsRepository> { store }
@@ -186,6 +202,7 @@ class LinuxCore(
                 "https://wingmate-opensymbols-proxy.jdreioe.workers.dev",
             )
             settingsStateManager.applyLoadedSettings(store.get())
+            koin.get<RemoteScreenSyncUseCase>() // Register local-only deletion tracking.
             editingAccess.refresh()
             val current = settingsStateManager.getCurrentSettings()
             accessController.rearmDelayMillis = current.dwellRearmDelayMillis
@@ -217,7 +234,14 @@ class LinuxCore(
     fun callJson(method: String, paramsJson: String = "{}"): String = try {
         val params = if (paramsJson.isBlank()) JsonObject(emptyMap())
         else json.parseToJsonElement(paramsJson).jsonObject
-        val payload: JsonElement = runBlocking { dispatch(method.trim(), params) }
+        val payload: JsonElement = runBlocking {
+            val action = method.trim()
+            // Keep navigation and communication responsive while the sync worker checks storage.
+            val screenWrite = action.startsWith("screens.") && action != "screens.snapshot" && action != "screens.wordFinder"
+            if (screenWrite || action.startsWith("sync.") || action.startsWith("backup.")) {
+                screenMutex.withLock { dispatch(action, params) }
+            } else dispatch(action, params)
+        }
         json.encodeToString(
             buildJsonObject {
                 put("ok", payload)
@@ -656,6 +680,27 @@ class LinuxCore(
             buildJsonObject {
                 put("text", next)
                 put("session", json.encodeToJsonElement(sessionDto()))
+            }
+        }
+
+        "sync.connect", "sync.disconnect", "sync.refresh" -> {
+            if (method != "sync.refresh") stateMutex.withLock { requireEditingUnlocked() }
+            val before = store.listBoardSets()
+            val status = try {
+                when (method) {
+                    "sync.connect" -> folderSync.connect(p.str("path"))
+                    "sync.disconnect" -> store.setFolder(store.folder?.copy(enabled = false))
+                }
+                folderSync.refresh(koin.get(), p.str("activeId"))
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                FolderStatus.Failed
+            }
+            buildJsonObject {
+                put("connected", store.folder?.enabled == true)
+                put("status", status.name)
+                if (before != store.listBoardSets()) put("screens", json.encodeToJsonElement(listScreenSummaries()))
             }
         }
 
@@ -1245,6 +1290,7 @@ class LinuxCore(
                 store.restoreCorruptBlockIfFailed(prevStateCorrupt, prevSecretsCorrupt)
                 throw IllegalArgumentException(res.message ?: "Restore failed")
             }
+            store.setFolder(null)
             store.clearSeparateSessionFile()
             stateMutex.withLock {
                 localSpeechNotice = null
@@ -1554,7 +1600,8 @@ class LinuxCore(
                 )
             }
             LinuxScreenSummaryDto(
-                boardSet = set,
+                boardSet = set.copy(remoteLink = null),
+                syncConflict = set.remoteLink?.hasConflict == true,
                 pageCount = pages.size,
                 pages = pages,
             )
