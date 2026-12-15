@@ -40,6 +40,15 @@ class WingmateKdeTest : public QObject {
         return nullptr;
     }
 
+    // Searches the visual tree, which also holds Repeater delegates.
+    static QQuickItem* namedItem(QQuickItem* parent, const QString& name) {
+        for (auto* child : parent->childItems()) {
+            if (child->objectName() == name) return child;
+            if (auto* item = namedItem(child, name)) return item;
+        }
+        return nullptr;
+    }
+
     static void clickTile(QQuickItem* tile) {
         QVERIFY(tile && tile->isVisible());
         // Kirigami exposes the next Page while its columns are still sliding.
@@ -529,6 +538,94 @@ private slots:
         QTRY_COMPARE(window->property("currentWorkspace").toString(), "typing");
         QTRY_VERIFY(text().isEmpty());
         QCOMPARE(history().size(), 2);
+    }
+
+    void typingActionStripEditsTheSelectionAndFollowsTheVoice() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        // Stub synthesis and playback; the speech stub records what the offline voice receives.
+        const QByteArray path = qgetenv("PATH");
+        const auto restorePath = qScopeGuard([path] { qputenv("PATH", path); });
+        const QString spokenPath = tmp.filePath("spoken.txt");
+        const QMap<QString, QByteArray> stubs{
+            {"espeak-ng", "#!/bin/sh\ncase \"$*\" in *--stdin*) cat >> '" + spokenPath.toUtf8() + "'; echo >> '" + spokenPath.toUtf8() + "';; esac\nexit 0\n"},
+            {"pw-play", "#!/bin/sh\nexit 0\n"},
+        };
+        for (auto it = stubs.cbegin(); it != stubs.cend(); ++it) {
+            QFile stub(tmp.filePath(it.key()));
+            QVERIFY(stub.open(QIODevice::WriteOnly));
+            stub.write(it.value());
+            QVERIFY(stub.setPermissions(QFile::ReadOwner | QFile::ExeOwner));
+        }
+        qputenv("PATH", tmp.path().toUtf8() + ":" + path);
+
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{"welcomeFlowCompleted", true}});
+        QTRY_VERIFY(controller.settings().value("welcomeFlowCompleted").toBool());
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto* page = window->property("activePage").value<QQuickItem*>();
+        QVERIFY(page);
+        QTRY_VERIFY(!controller.typingStripActions().isEmpty());
+        auto* composer = namedItem(page, "messageComposer");
+        QVERIFY(composer);
+        auto button = [&](const QString& id) { return namedItem(page, "typingAction:" + id); };
+        auto text = [&] { return controller.session().value("activeText").toString(); };
+        auto click = [&](const QString& id) {
+            auto* target = button(id);
+            QVERIFY(target && target->isVisible() && target->isEnabled());
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, target->mapToScene(target->boundingRect().center()).toPoint());
+        };
+
+        controller.editMessageText("Say hej now");
+        QTRY_COMPARE(composer->property("text").toString(), "Say hej now");
+        QTRY_VERIFY(button("typing:ssml:pause-05"));
+        QVERIFY(!button("typing:ssml:emphasis-strong"));
+        QVERIFY(!button("typing:tag:whispers"));
+        QVERIFY(!button("typing:playback:hold")); // The Message bar already offers Hold.
+
+        QMetaObject::invokeMethod(composer, "select", 4, 7);
+        click("typing:ssml:pause-05");
+        QTRY_COMPARE(text(), "Say [0.5s] hej now");
+        QTRY_COMPARE(composer->property("cursorPosition").toInt(), 11);
+
+        controller.setTtsEngine("AZURE_USER_RESOURCE");
+        QTRY_VERIFY(button("typing:ssml:emphasis-strong"));
+        QCOMPARE(button("typing:ssml:emphasis-strong")->property("text").toString(), "Strong");
+        QMetaObject::invokeMethod(composer, "select", 15, 18);
+        click("typing:ssml:emphasis-strong");
+        QTRY_COMPARE(text(), R"(Say [0.5s] hej <emphasis level="strong">now</emphasis>)");
+
+        const QString spell = R"(<say-as interpret-as="spell-out">)";
+        QMetaObject::invokeMethod(composer, "select", 0, 0);
+        click("typing:ssml:spell");
+        QTRY_VERIFY(text().startsWith(spell + "</say-as>Say"));
+        QTRY_COMPARE(composer->property("cursorPosition").toInt(), spell.size());
+
+        // Switching to the offline voice mid-draft hides Azure markup and never speaks it.
+        controller.setTtsEngine("SYSTEM");
+        QTRY_VERIFY(!button("typing:ssml:emphasis-strong"));
+        controller.speakActiveMessage();
+        QTRY_COMPARE(controller.typing().value("history").toList().size(), 1);
+        auto spoken = [&] {
+            QFile file(spokenPath);
+            return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()).split('\n', Qt::SkipEmptyParts) : QStringList();
+        };
+        QTRY_COMPARE(spoken(), QStringList({"Say", "hej now"}));
+        QVERIFY(text().startsWith(spell)); // Speaking keeps the editable draft.
+
+        // Switch access reaches the strip as its own group.
+        controller.updateSettings({{"scanningEnabled", true}, {"scanAutoAdvanceSeconds", 5}});
+        QTRY_VERIFY(page->property("scanningActive").toBool());
+        page->setProperty("scanGroupKey", "actions");
+        QTest::keyClick(window, Qt::Key_Space);
+        QTRY_VERIFY(page->property("scanInGroup").toBool());
+        QCOMPARE(page->property("scanItemKey").toString(), "action:typing:ssml:pause-05");
     }
 
     void switchScanningIsUnambiguousWhenActiveScreenIsPushedOverLibrary() {

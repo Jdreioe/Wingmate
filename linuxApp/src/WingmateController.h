@@ -121,7 +121,11 @@ public:
     Q_INVOKABLE void acknowledgeCorruptStorage();
     Q_INVOKABLE void requestQuit();
     Q_INVOKABLE void announceScanCue(const QString& text);
-    Q_INVOKABLE QVariantList buildTypingScanGroups(const QVariantList& pageNavItems, const QVariantList& displayedPhrases, int gridCols) const;
+    Q_INVOKABLE QVariantList buildTypingScanGroups(const QVariantList& pageNavItems, const QVariantList& displayedPhrases, int gridCols, const QVariantList& stripActions = {}) const;
+    // Typing Action-strip Buttons the current voice supports, each with a localized label and `enabled`.
+    Q_INVOKABLE QVariantList typingStripActions() const;
+    // Runs an Action-strip Button's effects in order at the composer selection [start, end).
+    Q_INVOKABLE void runTypingAction(const QVariantMap& action, int start, int end);
     Q_INVOKABLE QVariantList buildScreenScanGroups(const QVariantList& fields, const QVariantList& cells, const QVariantMap& snapSettings, int pageCount) const;
 
     QJsonArray queryKRunnerSync(const QString& query) const;
@@ -257,6 +261,8 @@ public:
 
 signals:
     void typingWorkspaceRequested();
+    // Asks the composer to take focus; a cursor >= 0 also moves the caret there.
+    void composerFocusRequested(int cursor);
     void sessionChanged();
     void settingsChanged();
     void typingChanged();
@@ -323,6 +329,8 @@ private:
     void applyBoardSnapshotIfCurrent(const QJsonObject& snapObj, const QString& expectedBoardId);
     void applyEditingAccess(const QJsonObject& obj);
     QVariantList buildMessageBarScanItems(bool showSpeakButton) const;
+    bool typingActionEnabled(const QVariantMap& action) const;
+    void runTypingEffects(const QVariantList& effects, int index, int start, int end, std::shared_ptr<MessageSpeech> speech);
     QString localizeCoreError(const QString& kind, const QString& rawMessage) const;
     void showBanner(const QString& msg, bool isError = false);
     void setBusy(bool b);

@@ -80,7 +80,7 @@ internal class LinuxSpeechService(
         cacheAudio: Boolean,
     ) {
         val engine = settingsRepository.get().ttsEngine
-        speakInternal(text, voice, pitch, rate, cacheAudio, engine, recordHistory = true)
+        speakSegmentsInternal(listOf(SpeechSegment(text)), voice, pitch, rate, cacheAudio, engine, recordHistory = true)
     }
 
     override suspend fun speakSegments(
@@ -111,7 +111,7 @@ internal class LinuxSpeechService(
         cacheAudio: Boolean,
         engine: TtsEngine,
     ) {
-        speakInternal(text, voice, pitch, rate, cacheAudio, engine, recordHistory = false)
+        speakSegmentsInternal(listOf(SpeechSegment(text)), voice, pitch, rate, cacheAudio, engine, recordHistory = false)
     }
 
     override suspend fun speakWithoutHistory(
@@ -123,7 +123,7 @@ internal class LinuxSpeechService(
         engine: TtsEngine,
         audioRoute: AudioRouteDecision,
     ) {
-        speakInternal(text, voice, pitch, rate, cacheAudio, engine, recordHistory = false)
+        speakSegmentsInternal(listOf(SpeechSegment(text)), voice, pitch, rate, cacheAudio, engine, recordHistory = false)
     }
 
     override suspend fun speakSegmentsWithoutHistory(
@@ -158,8 +158,10 @@ internal class LinuxSpeechService(
         engine: TtsEngine,
         recordHistory: Boolean,
     ) {
-        val activeSegments = segments.filter { it.text.isNotBlank() }
-        if (activeSegments.isEmpty()) return
+        // History keeps the composed markup so a Message can be reused with any voice.
+        val combinedText = segments.joinToString(" ") { it.text.trim() }.trim()
+        val activeSegments = speechSegmentsFor(engine, segments)
+        if (activeSegments.none { it.text.isNotBlank() }) return
 
         val settings = settingsRepository.get()
         val hasLanguageOverride = activeSegments.any { seg ->
@@ -169,11 +171,10 @@ internal class LinuxSpeechService(
         val hasPauses = activeSegments.any { it.pauseDurationMs > 0 }
         if (!hasLanguageOverride && !hasPauses) {
             val joined = activeSegments.joinToString(" ") { it.text.trim() }.trim()
-            speakInternal(joined, voice, pitch, rate, cacheAudio, engine, recordHistory = recordHistory)
+            speakInternal(joined, voice, pitch, rate, cacheAudio, engine, recordHistory, historyText = combinedText)
             return
         }
 
-        val combinedText = activeSegments.joinToString(" ") { it.text.trim() }.trim()
         val availableVoices = if (engine == TtsEngine.SYSTEM) systemVoicesProvider() else voiceRepository.getVoices()
 
         for (seg in activeSegments) {
@@ -278,6 +279,7 @@ internal class LinuxSpeechService(
         engine: TtsEngine,
         recordHistory: Boolean,
         languageOverride: String? = null,
+        historyText: String = rawText,
     ) {
         val normalized = SpeechTextProcessor.normalizeShorthandSsml(rawText).trim()
         if (normalized.isEmpty()) return
@@ -410,7 +412,7 @@ internal class LinuxSpeechService(
                 val now = Clock.System.now().toEpochMilliseconds()
                 saidTextRepository.add(
                     SaidText(
-                        saidText = rawText,
+                        saidText = historyText,
                         date = now,
                         createdAt = now,
                         voiceName = effectiveVoice.name ?: settings.voice,

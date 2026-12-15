@@ -45,6 +45,7 @@ data class LinuxTypingStateDto(
     val gridColumns: Int,
     val phraseColumns: Int,
     val activationBehavior: String,
+    val actions: List<LinuxTypingActionDto> = emptyList(),
 )
 
 @Serializable

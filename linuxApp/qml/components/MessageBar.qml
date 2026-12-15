@@ -29,6 +29,12 @@ Controls.Pane {
         }
     }
 
+    // Focuses the composer; a cursor >= 0 also moves the caret there.
+    function focusComposerAt(cursor) {
+        if (cursor >= 0) messageInput.cursorPosition = Math.min(cursor, messageInput.length)
+        focusComposer()
+    }
+
     function blurComposer() {
         if (messageInput.activeFocus) {
             messageInput.focus = false
@@ -228,13 +234,13 @@ Controls.Pane {
 
                     Controls.TextArea {
                         id: messageInput
+                        objectName: "messageComposer"
                         property string lastSentText: ""
                         placeholderText: i18n("Type a message, or select phrases and buttons…")
                         wrapMode: TextEdit.Wrap
                         persistentSelection: true
                         font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.25 * msgBarRoot.fontScale
                         readOnly: !msgBarRoot.editable
-                        text: msgBarRoot.activeText
                         Accessible.name: i18n("Message composer")
 
                         onTextChanged: {
@@ -249,6 +255,13 @@ Controls.Pane {
                                 event.accepted = true
                                 wingmate.speakActiveMessage()
                             }
+                        }
+
+                        // onSessionChanged owns the text; a binding would echo it back while focused.
+                        Component.onCompleted: {
+                            lastSentText = msgBarRoot.activeText
+                            text = lastSentText
+                            cursorPosition = length
                         }
 
                         Connections {

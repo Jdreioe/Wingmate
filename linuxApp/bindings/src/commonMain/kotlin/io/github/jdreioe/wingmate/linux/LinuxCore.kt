@@ -20,6 +20,7 @@ import io.github.jdreioe.wingmate.application.SpeechFacade
 import io.github.jdreioe.wingmate.application.StarterScreenLanguage
 import io.github.jdreioe.wingmate.application.StarterScreenSize
 import io.github.jdreioe.wingmate.application.SymbolSearchFacade
+import io.github.jdreioe.wingmate.application.TypingEffectKind
 import io.github.jdreioe.wingmate.application.TypingScreenFacade
 import io.github.jdreioe.wingmate.di.sharedModules
 import io.github.jdreioe.wingmate.domain.BoardRepository
@@ -291,6 +292,22 @@ class LinuxCore(
             if (edited !== message) communicationSession.accept(CommunicationAction.ReplaceMessage(edited))
             json.encodeToJsonElement(sessionDto())
         }
+        // A Typing Action-strip text effect at the composer selection; returns the new cursor.
+        "session.typingEdit" -> stateMutex.withLock {
+            val kind = TypingEffectKind.entries.firstOrNull { it.name == p.str("kind") }
+                ?: throw NativeFailure(NativeFailureKind.Validation)
+            val message = sessionFacade.state().activeMessage
+            val edit = try {
+                message.applyTypingEffect(kind, p.str("prefix", ""), p.str("suffix", ""), p.int("start"), p.int("end"))
+            } catch (_: IllegalArgumentException) {
+                throw NativeFailure(NativeFailureKind.Validation)
+            }
+            if (edit.message != message) communicationSession.accept(CommunicationAction.ReplaceMessage(edit.message))
+            buildJsonObject {
+                put("cursor", edit.cursor)
+                put("session", json.encodeToJsonElement(sessionDto()))
+            }
+        }
         "session.toggleSecondaryLanguage" -> stateMutex.withLock {
             sessionFacade.toggleSecondaryLanguage(p.int("start"), p.int("end"))
             json.encodeToJsonElement(sessionDto())
@@ -383,7 +400,7 @@ class LinuxCore(
         "session.prepareSpeak" -> stateMutex.withLock {
             store.flushSessionToDisk()
             val activeMessage = sessionFacade.state().activeMessage
-            val segments = buildSpeechSegments(activeMessage)
+            val segments = activeMessage.speechSegments()
             buildJsonObject {
                 put("activeText", activeMessage.displayText)
                 put(
@@ -468,7 +485,7 @@ class LinuxCore(
             }
             val activeText = activeMessage.displayText
             if (activeText.isNotBlank()) {
-                val segments = buildSpeechSegments(activeMessage)
+                val segments = activeMessage.speechSegments()
                 try {
                     if (segments.isNotEmpty()) {
                         speechService.speakSegmentsWithCachePolicy(segments, voice, cacheAudio = cacheAudio)
@@ -1558,6 +1575,7 @@ class LinuxCore(
             gridColumns = tray?.gridColumns ?: settings.gridColumns,
             phraseColumns = tray?.phraseColumns ?: settings.gridColumns,
             activationBehavior = (tray?.activationBehavior ?: BoardActivationBehavior.SpeakOnly).name,
+            actions = tray?.stripActions().orEmpty(),
         )
     }
 
@@ -1666,22 +1684,6 @@ class LinuxCore(
             editingUnlockedUntilMillis = 0L
             throw IllegalArgumentException("editing_locked")
         }
-    }
-
-    private fun buildSpeechSegments(message: Message): List<SpeechSegment> {
-        val result = mutableListOf<SpeechSegment>()
-        for (part in message.parts) {
-            val spoken = part.spokenText.ifBlank { part.displayText }.trim()
-            if (spoken.isEmpty()) continue
-            val tag = part.languageTag?.trim()?.ifBlank { null }
-            val last = result.lastOrNull()
-            if (last != null && last.languageTag == tag && last.pauseDurationMs == 0L) {
-                result[result.lastIndex] = last.copy(text = "${last.text} $spoken")
-            } else {
-                result += SpeechSegment(text = spoken, languageTag = tag)
-            }
-        }
-        return result
     }
 
     private suspend fun speakTextWithFallback(text: String, voice: Voice?, recordHistory: Boolean) {
