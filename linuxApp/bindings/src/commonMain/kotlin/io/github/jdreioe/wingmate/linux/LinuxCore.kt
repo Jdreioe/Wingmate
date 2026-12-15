@@ -51,6 +51,12 @@ import io.github.jdreioe.wingmate.domain.isGridPhrase
 import io.github.jdreioe.wingmate.domain.likelyNextMessages
 import io.github.jdreioe.wingmate.domain.resolvedProvider
 import io.github.jdreioe.wingmate.domain.obf.BoardActivationBehavior
+import io.github.jdreioe.wingmate.domain.obf.BoardReturnBehavior
+import io.github.jdreioe.wingmate.domain.obf.BoardSettingsOverrides
+import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
+import io.github.jdreioe.wingmate.domain.obf.ResolvedBoardSettings
+import io.github.jdreioe.wingmate.domain.obf.pageSettingsOverrides
+import io.github.jdreioe.wingmate.domain.obf.resolveBoardSettings
 import io.github.jdreioe.wingmate.infrastructure.AzureTtsClient
 import kotlinx.coroutines.Dispatchers
 import io.github.jdreioe.wingmate.infrastructure.BoardImportResult
@@ -1022,27 +1028,45 @@ class LinuxCore(
             }
             json.encodeToJsonElement(pages)
         }
+        "screens.settingsEditor" -> stateMutex.withLock {
+            json.encodeToJsonElement(
+                boardSettingsEditor(p.str("boardSetId"), p.str("boardId"), p.bool("forPage", false)),
+            )
+        }
         "screens.updateSettings" -> stateMutex.withLock {
             requireEditingUnlocked()
-            boardsFacade.updateBoardSettings(
-                boardSetId = p.str("boardSetId"),
-                boardId = p.str("boardId"),
-                forPage = p.bool("forPage", false),
-                showLabels = p.str("showLabels", "inherit"),
-                showSymbols = p.str("showSymbols", "inherit"),
-                labelAtTop = p.str("labelAtTop", "inherit"),
-                showMessageBar = p.str("showMessageBar", "inherit"),
-                showSpeakButton = p.str("showSpeakButton", "inherit"),
-                messageBarEditable = p.str("messageBarEditable", "inherit"),
-                activationBehavior = p.str("activationBehavior", "inherit"),
-                returnBehavior = p.str("returnBehavior", "inherit"),
-                cacheSpeech = p.str("cacheSpeech", "inherit"),
-                cellGapDp = p["cellGapDp"]?.jsonPrimitive?.intOrNull,
-                outerMarginDp = p["outerMarginDp"]?.jsonPrimitive?.intOrNull,
-            )
-            val snap = boardsFacade.loadBoardSnapshot(p.str("boardId"))
+            val boardSetId = p.str("boardSetId")
+            val boardId = p.str("boardId")
+            val forPage = p.bool("forPage", false)
+            val set = store.getBoardSet(boardSetId)?.takeIf { boardId in it.boardIds }
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto())
+            if (set.isLocked) throw IllegalArgumentException("screen_locked")
+            val choices = p.boardSettingsChoices()
+            requireCommunicationCue(set, boardId, forPage, choices)
+            // Settings this editor does not own keep their saved override.
+            val kept = boardsFacade.boardSettingsDraft(boardSetId, boardId, forPage)
+            boardsFacade.updateBoardSettings(
+                boardSetId = boardSetId,
+                boardId = boardId,
+                forPage = forPage,
+                showLabels = choices.showLabels,
+                showSymbols = choices.showSymbols,
+                labelAtTop = choices.labelAtTop,
+                showMessageBar = choices.showMessageBar,
+                showSpeakButton = kept.showSpeakButton,
+                messageBarEditable = choices.messageBarEditable,
+                activationBehavior = choices.activationBehavior,
+                returnBehavior = choices.returnBehavior,
+                cacheSpeech = kept.cacheSpeech,
+                cellGapDp = kept.cellGapDp,
+                outerMarginDp = kept.outerMarginDp,
+            )
+            val snap = boardsFacade.loadBoardSnapshot(boardId)
+                ?: throw NativeFailure(NativeFailureKind.NotFound)
+            buildJsonObject {
+                put("editor", json.encodeToJsonElement(boardSettingsEditor(boardSetId, boardId, forPage)))
+                put("snapshot", json.encodeToJsonElement(snap.toDto()))
+            }
         }
 
         // --- Pronunciation Dictionary ---
@@ -1640,6 +1664,94 @@ class LinuxCore(
         )
     }
 
+    /** Reads one inheritance level and what `inherit` currently resolves to there. */
+    private suspend fun boardSettingsEditor(boardSetId: String, boardId: String, forPage: Boolean): LinuxBoardSettingsEditorDto {
+        val set = store.getBoardSet(boardSetId)?.takeIf { boardId in it.boardIds }
+            ?: throw NativeFailure(NativeFailureKind.NotFound)
+        val board = store.getBoard(boardId) ?: throw NativeFailure(NativeFailureKind.NotFound)
+        val draft = boardsFacade.boardSettingsDraft(boardSetId, boardId, forPage)
+        val inherited = resolveWithAppDefaults(screen = if (forPage) set.screenSettings else BoardSettingsOverrides())
+        return LinuxBoardSettingsEditorDto(
+            forPage = forPage,
+            boardSetId = boardSetId,
+            boardId = boardId,
+            screenName = set.name,
+            pageName = board.name.orEmpty(),
+            isLocked = set.isLocked,
+            choices = LinuxBoardSettingsChoicesDto(
+                showLabels = draft.showLabels,
+                showSymbols = draft.showSymbols,
+                labelAtTop = draft.labelAtTop,
+                showMessageBar = draft.showMessageBar,
+                messageBarEditable = draft.messageBarEditable,
+                activationBehavior = draft.activationBehavior,
+                returnBehavior = draft.returnBehavior,
+            ),
+            inherited = LinuxResolvedBoardSettingsDto(
+                showLabels = inherited.showLabels,
+                showSymbols = inherited.showSymbols,
+                labelAtTop = inherited.labelAtTop,
+                showMessageBar = inherited.showMessageBar,
+                showSpeakButton = inherited.showSpeakButton,
+                messageBarEditable = inherited.messageBarEditable,
+                activationBehavior = inherited.activationBehavior.name,
+                returnBehavior = inherited.returnBehavior.name,
+                speechPolicy = inherited.speechPolicy?.name,
+                messageBarActions = inherited.messageBarActions.map { it.name },
+                cellGapDp = inherited.cellGapDp,
+                outerMarginDp = inherited.outerMarginDp,
+            ),
+        )
+    }
+
+    private suspend fun resolveWithAppDefaults(
+        screen: BoardSettingsOverrides,
+        page: BoardSettingsOverrides = BoardSettingsOverrides(),
+    ): ResolvedBoardSettings {
+        val app = settingsFacade.getSettings()
+        return resolveBoardSettings(
+            appShowLabels = app.showLabels,
+            appShowSymbols = app.showSymbols,
+            appLabelAtTop = app.labelAtTop,
+            appShowMessageBar = app.boardShowMessageBar,
+            appShowSpeakButton = app.boardShowSpeakButton,
+            appMessageBarEditable = app.boardMessageBarEditable,
+            appActivationBehavior = app.boardActivationBehavior,
+            appReturnBehavior = app.boardReturnBehavior,
+            screen = screen,
+            page = page,
+        )
+    }
+
+    /**
+     * Rejects a save that would leave a Page with neither labels nor symbols. A Screen edit is
+     * checked against every Page, because Pages that inherit a choice pick up the new value.
+     */
+    private suspend fun requireCommunicationCue(
+        set: ObfBoardSet,
+        boardId: String,
+        forPage: Boolean,
+        choices: LinuxBoardSettingsChoicesDto,
+    ) {
+        val app = settingsFacade.getSettings()
+        val edited = BoardSettingsOverrides(
+            showLabels = choices.showLabels.toOverride(),
+            showSymbols = choices.showSymbols.toOverride(),
+        )
+        val affected = if (forPage) listOf(boardId) else set.boardIds
+        val unusable = affected.any { id ->
+            val (screen, page) = if (forPage) {
+                set.screenSettings to edited
+            } else {
+                edited to (store.getBoard(id)?.pageSettingsOverrides() ?: BoardSettingsOverrides())
+            }
+            val showLabels = page.showLabels ?: screen.showLabels ?: app.showLabels
+            val showSymbols = page.showSymbols ?: screen.showSymbols ?: app.showSymbols
+            !showLabels && !showSymbols
+        }
+        if (unusable) throw IllegalArgumentException("no_communication_cue")
+    }
+
     private suspend fun requireEditingUnlocked() {
         if (editingAccess.requiresUnlock()) {
             editingUnlockedUntilMillis = 0L
@@ -1974,6 +2086,31 @@ private fun stableHexDigest128(input: String): String {
         h2 = ((h2 xor (v + 31L)) * 1099511628211L) xor (h1 ushr 17)
     }
     return h1.toULong().toString(16).padStart(16, '0') + h2.toULong().toString(16).padStart(16, '0')
+}
+
+/** Reads the editor's choices and rejects values the shared facade would silently treat as `inherit`. */
+private fun JsonObject.boardSettingsChoices(): LinuxBoardSettingsChoicesDto {
+    fun choice(key: String, allowed: Set<String>): String {
+        val value = str(key, "inherit")
+        if (value != "inherit" && value !in allowed) throw IllegalArgumentException("invalid_board_setting")
+        return value
+    }
+    val toggle = setOf("on", "off")
+    return LinuxBoardSettingsChoicesDto(
+        showLabels = choice("showLabels", toggle),
+        showSymbols = choice("showSymbols", toggle),
+        labelAtTop = choice("labelAtTop", toggle),
+        showMessageBar = choice("showMessageBar", toggle),
+        messageBarEditable = choice("messageBarEditable", toggle),
+        activationBehavior = choice("activationBehavior", BoardActivationBehavior.entries.map { it.name }.toSet()),
+        returnBehavior = choice("returnBehavior", BoardReturnBehavior.entries.map { it.name }.toSet()),
+    )
+}
+
+private fun String.toOverride(): Boolean? = when (this) {
+    "on" -> true
+    "off" -> false
+    else -> null
 }
 
 private fun JsonObject.str(key: String, default: String = ""): String =

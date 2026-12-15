@@ -459,6 +459,15 @@ QString WingmateController::localizeCoreError(const QString& kind, const QString
     if (rawMessage == QLatin1String("editing_locked")) {
         return i18n("Editing is locked. Unlock Editing Access first.");
     }
+    if (rawMessage == QLatin1String("screen_locked")) {
+        return i18n("This Screen is locked. Unlock it from the Screens library to change its settings.");
+    }
+    if (rawMessage == QLatin1String("no_communication_cue")) {
+        return i18n("Every Page needs labels or symbols. Turn one of them on before saving.");
+    }
+    if (rawMessage == QLatin1String("invalid_board_setting")) {
+        return i18n("One of these settings is not supported. Choose another value and try again.");
+    }
     if (rawMessage == QLatin1String("Incorrect editing access code")) {
         return i18n("Incorrect editing access PIN.");
     }
@@ -1536,6 +1545,37 @@ void WingmateController::setStartPage(const QString& screenId, const QString& bo
     runAsync(QStringLiteral("screens.setStartPage"), {{QStringLiteral("boardSetId"), screenId}, {QStringLiteral("boardId"), boardId}}, [this](const CoreReply& r) {
         if (r.ok) applyScreens(r.data);
     });
+}
+
+void WingmateController::loadBoardSettings(const QString& screenId, const QString& boardId, bool forPage) {
+    const quint64 gen = ++m_boardSettingsGen;
+    runAsync(QStringLiteral("screens.settingsEditor"), {
+        {QStringLiteral("boardSetId"), screenId},
+        {QStringLiteral("boardId"), boardId},
+        {QStringLiteral("forPage"), forPage}
+    }, [this, gen](const CoreReply& r) {
+        if (gen != m_boardSettingsGen) return;
+        if (r.ok) emit boardSettingsLoaded(r.data.toObject().toVariantMap());
+        else emit boardSettingsFailed(localizeCoreError(r.errorKind, r.errorMessage));
+    });
+}
+
+void WingmateController::saveBoardSettings(const QString& screenId, const QString& boardId, bool forPage, const QVariantMap& choices) {
+    const quint64 gen = ++m_boardSettingsGen;
+    QJsonObject params = QJsonObject::fromVariantMap(choices);
+    params.insert(QStringLiteral("boardSetId"), screenId);
+    params.insert(QStringLiteral("boardId"), boardId);
+    params.insert(QStringLiteral("forPage"), forPage);
+    runAsync(QStringLiteral("screens.updateSettings"), params, [this, gen, boardId](const CoreReply& r) {
+        if (r.ok) {
+            const QJsonObject obj = r.data.toObject();
+            // The saved settings apply even if the editor has since been reopened.
+            applyBoardSnapshotIfCurrent(obj.value(QStringLiteral("snapshot")).toObject(), boardId);
+            if (gen == m_boardSettingsGen) emit boardSettingsSaved(obj.value(QStringLiteral("editor")).toObject().toVariantMap());
+        } else if (gen == m_boardSettingsGen) {
+            emit boardSettingsFailed(localizeCoreError(r.errorKind, r.errorMessage));
+        }
+    }, true);
 }
 
 void WingmateController::deletePage(const QString& screenId, const QString& boardId) {

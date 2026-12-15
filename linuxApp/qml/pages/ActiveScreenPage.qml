@@ -5,6 +5,7 @@ import org.kde.kirigami as Kirigami
 import org.kde.kirigamiaddons.formcard as FormCard
 
 import "../components"
+import "../dialogs"
 
 Kirigami.Page {
     id: activeScreenPage
@@ -38,6 +39,7 @@ Kirigami.Page {
     readonly property bool hasOpenDialog: addPageDialog.opened
                                           || renamePageDialog.opened
                                           || deletePageConfirm.opened
+                                          || boardSettingsDialog.opened
     readonly property bool scanningEnabled: !!(wingmate.settings && wingmate.settings.scanningEnabled)
     readonly property string scanSelectKey: wingmate.normalizedScanSelectKey
     readonly property int scanIntervalMs: Math.max(400, Math.round(((wingmate.settings && wingmate.settings.scanAutoAdvanceSeconds) ? wingmate.settings.scanAutoAdvanceSeconds : 1.2) * 1000))
@@ -356,6 +358,18 @@ Kirigami.Page {
         return true
     }
 
+    function openBoardSettings(forPage) {
+        inspectorPanel.flushPendingEdits()
+        canEditNow(function() {
+            boardSettingsDialog.openFor(wingmate.activeScreenId, wingmate.activeBoardId, forPage)
+        })
+    }
+
+    BoardSettingsDialog {
+        id: boardSettingsDialog
+        editingAccessDialog: activeScreenPage.editingAccessDialog
+    }
+
     Timer {
         id: wordFinderClearTimer
         interval: 6000
@@ -468,6 +482,22 @@ Kirigami.Page {
                 renamePageField.text = activeScreenPage.activePageName
                 renamePageDialog.open()
             }
+        },
+        Kirigami.Action {
+            text: i18n("Page Settings…")
+            icon.name: "document-properties-symbolic"
+            tooltip: i18n("Change settings for this Page only")
+            visible: activeScreenPage.editMode
+            displayHint: Kirigami.DisplayHint.AlwaysHide
+            onTriggered: activeScreenPage.openBoardSettings(true)
+        },
+        Kirigami.Action {
+            text: i18n("Screen Settings…")
+            icon.name: "configure-symbolic"
+            tooltip: i18n("Change the defaults for every Page in this Screen")
+            visible: activeScreenPage.editMode
+            displayHint: Kirigami.DisplayHint.AlwaysHide
+            onTriggered: activeScreenPage.openBoardSettings(false)
         },
         Kirigami.Action {
             text: i18n("Set as Starting Page")

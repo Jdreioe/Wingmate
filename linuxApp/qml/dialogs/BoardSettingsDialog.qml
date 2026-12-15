@@ -1,0 +1,279 @@
+import QtQuick
+import QtQuick.Controls as Controls
+import QtQuick.Layouts
+import org.kde.kirigami as Kirigami
+import org.kde.kirigamiaddons.formcard as FormCard
+
+import "../components"
+
+// Edits one inheritance level: a Screen's defaults or a single Page's overrides.
+// Choices stay in a local draft until Save succeeds, so Cancel and failed saves never lose or apply them.
+FormCard.FormCardDialog {
+    id: dlg
+    objectName: "boardSettingsDialog"
+    title: forPage ? i18n("Page Settings") : i18n("Screen Settings")
+    standardButtons: Controls.Dialog.NoButton
+    closePolicy: saving ? Controls.Popup.NoAutoClose : (Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside)
+
+    property var editingAccessDialog: null
+
+    property string screenId: ""
+    property string boardId: ""
+    property bool forPage: true
+    // "loading" until the saved level arrives, "loadFailed" offers Retry, "ready" shows the form.
+    property string phase: "loading"
+    property bool saving: false
+    property string errorText: ""
+    property var editor: ({})
+    property var draft: ({})
+
+    readonly property var inherited: editor.inherited || {}
+    readonly property bool screenLocked: !!editor.isLocked
+    readonly property bool editingLocked: !!(wingmate.editingAccess && wingmate.editingAccess.enabled && !wingmate.editingAccess.unlocked)
+    readonly property bool hasOverrides: {
+        for (let i = 0; i < rows.length; i++) {
+            if ((draft[rows[i].key] || "inherit") !== "inherit") return true
+        }
+        return false
+    }
+    readonly property bool hasCommunicationCue: effectiveToggle("showLabels") || effectiveToggle("showSymbols")
+    readonly property bool canSave: phase === "ready" && !saving && !screenLocked && hasCommunicationCue
+
+    readonly property var rows: [
+        { key: "showLabels", title: i18n("Button labels"),
+          options: [{ value: "on", text: i18n("Show") }, { value: "off", text: i18n("Hide") }] },
+        { key: "showSymbols", title: i18n("Button symbols"),
+          options: [{ value: "on", text: i18n("Show") }, { value: "off", text: i18n("Hide") }] },
+        { key: "labelAtTop", title: i18n("Label position"),
+          options: [{ value: "on", text: i18n("Above the symbol") }, { value: "off", text: i18n("Below the symbol") }] },
+        { key: "showMessageBar", title: i18n("Message bar"),
+          options: [{ value: "on", text: i18n("Show") }, { value: "off", text: i18n("Hide") }] },
+        { key: "messageBarEditable", title: i18n("Typing in the Message bar"),
+          options: [{ value: "on", text: i18n("Allowed") }, { value: "off", text: i18n("Not allowed") }] },
+        { key: "activationBehavior", title: i18n("When a Button is selected"),
+          options: [{ value: "SpeakAndAdd", text: i18n("Speak and add to the message") },
+                    { value: "AddOnly", text: i18n("Add to the message only") },
+                    { value: "SpeakOnly", text: i18n("Speak only") }] },
+        { key: "returnBehavior", title: i18n("After a selection"),
+          options: [{ value: "Stay", text: i18n("Stay on this Page") },
+                    { value: "Previous", text: i18n("Go back to the previous Page") },
+                    { value: "StartPage", text: i18n("Go to the Starting Page") }] }
+    ]
+
+    function openFor(targetScreenId, targetBoardId, targetForPage) {
+        screenId = targetScreenId
+        boardId = targetBoardId
+        forPage = targetForPage
+        editor = ({})
+        draft = ({})
+        errorText = ""
+        saving = false
+        open()
+        reload()
+    }
+
+    function reload() {
+        phase = "loading"
+        errorText = ""
+        wingmate.loadBoardSettings(screenId, boardId, forPage)
+    }
+
+    // What `inherit` means here, as one of the row's option values.
+    function inheritedValue(key) {
+        const v = inherited[key]
+        if (v === true) return "on"
+        if (v === false) return "off"
+        return v === undefined ? "" : String(v)
+    }
+
+    function effectiveToggle(key) {
+        const chosen = draft[key] || "inherit"
+        return (chosen === "inherit" ? inheritedValue(key) : chosen) === "on"
+    }
+
+    function optionText(row, value) {
+        for (let i = 0; i < row.options.length; i++) {
+            if (row.options[i].value === value) return row.options[i].text
+        }
+        return value
+    }
+
+    function comboModel(row) {
+        const current = optionText(row, inheritedValue(row.key))
+        const inheritText = forPage ? i18n("Same as Screen (%1)", current) : i18n("Same as app settings (%1)", current)
+        return [{ value: "inherit", text: inheritText }].concat(row.options)
+    }
+
+    function setChoice(key, value) {
+        const next = Object.assign({}, draft)
+        next[key] = value
+        draft = next
+        errorText = ""
+    }
+
+    function resetLevel() {
+        const next = {}
+        for (let i = 0; i < rows.length; i++) next[rows[i].key] = "inherit"
+        draft = next
+        errorText = ""
+    }
+
+    function save() {
+        if (!canSave) return
+        if (editingLocked && editingAccessDialog) {
+            editingAccessDialog.openWithCallback(function() { dlg.save() })
+            return
+        }
+        saving = true
+        errorText = ""
+        wingmate.saveBoardSettings(screenId, boardId, forPage, draft)
+    }
+
+    Connections {
+        target: wingmate
+        function onBoardSettingsLoaded(loaded) {
+            if (!dlg.opened || dlg.phase !== "loading") return
+            if (loaded.boardId !== dlg.boardId || loaded.forPage !== dlg.forPage) return
+            dlg.editor = loaded
+            dlg.draft = Object.assign({}, loaded.choices || {})
+            dlg.phase = "ready"
+        }
+        function onBoardSettingsSaved(saved) {
+            if (!dlg.saving) return
+            dlg.saving = false
+            dlg.close()
+        }
+        function onBoardSettingsFailed(message) {
+            if (dlg.phase === "loading") {
+                dlg.phase = "loadFailed"
+                dlg.errorText = message
+            } else if (dlg.saving) {
+                dlg.saving = false
+                dlg.errorText = message
+            }
+        }
+    }
+
+    FormCard.FormTextDelegate {
+        objectName: "boardSettingsLevel"
+        visible: dlg.phase === "ready"
+        text: dlg.forPage
+              ? i18n("Editing Page “%1” in Screen “%2”", dlg.editor.pageName || "", dlg.editor.screenName || "")
+              : i18n("Editing Screen “%1”", dlg.editor.screenName || "")
+        description: dlg.forPage
+                     ? i18n("Changes apply to this Page only. Inherited choices follow the Screen.")
+                     : i18n("Changes apply to every Page without its own choice. Pages keep the choices set on them. Inherited choices follow the app's Display settings.")
+        textItem.wrapMode: Text.WordWrap
+        descriptionItem.wrapMode: Text.WordWrap
+    }
+
+    FormCard.FormTextDelegate {
+        visible: dlg.phase === "loading"
+        text: i18n("Loading settings…")
+        leading: Controls.BusyIndicator { running: dlg.phase === "loading" }
+    }
+
+    Kirigami.InlineMessage {
+        objectName: "boardSettingsError"
+        Layout.fillWidth: true
+        Layout.margins: Kirigami.Units.smallSpacing
+        visible: dlg.errorText.length > 0
+        type: Kirigami.MessageType.Error
+        text: dlg.errorText
+        actions: [
+            Kirigami.Action {
+                text: i18n("Retry")
+                icon.name: "view-refresh-symbolic"
+                visible: dlg.phase === "loadFailed"
+                onTriggered: dlg.reload()
+            }
+        ]
+    }
+
+    Kirigami.InlineMessage {
+        Layout.fillWidth: true
+        Layout.margins: Kirigami.Units.smallSpacing
+        visible: dlg.phase === "ready" && dlg.screenLocked
+        type: Kirigami.MessageType.Information
+        text: i18n("This Screen is locked. Unlock it from the Screens library to change its settings.")
+    }
+
+    Kirigami.InlineMessage {
+        objectName: "boardSettingsCueWarning"
+        Layout.fillWidth: true
+        Layout.margins: Kirigami.Units.smallSpacing
+        visible: dlg.phase === "ready" && !dlg.hasCommunicationCue
+        type: Kirigami.MessageType.Warning
+        text: i18n("Buttons need labels or symbols. Show at least one of them.")
+    }
+
+    Repeater {
+        model: dlg.phase === "ready" ? dlg.rows : []
+        delegate: ColumnLayout {
+            id: rowItem
+            required property var modelData
+            required property int index
+            readonly property string chosen: dlg.draft[modelData.key] || "inherit"
+            Layout.fillWidth: true
+            spacing: 0
+
+            FormCard.FormDelegateSeparator { visible: rowItem.index > 0 }
+            FormCard.FormComboBoxDelegate {
+                id: combo
+                objectName: "boardSetting_" + rowItem.modelData.key
+                Layout.fillWidth: true
+                enabled: !dlg.saving && !dlg.screenLocked
+                text: rowItem.modelData.title
+                description: rowItem.chosen === "inherit"
+                             ? i18n("Inherited")
+                             : (dlg.forPage ? i18n("Set on this Page") : i18n("Set on this Screen"))
+                model: dlg.comboModel(rowItem.modelData)
+                textRole: "text"
+                valueRole: "value"
+                currentIndex: indexOfValue(rowItem.chosen)
+                onActivated: index => {
+                    dlg.setChoice(rowItem.modelData.key, model[index].value)
+                    currentIndex = Qt.binding(() => indexOfValue(rowItem.chosen))
+                }
+            }
+        }
+    }
+
+    RowLayout {
+        Layout.fillWidth: true
+        Layout.margins: Kirigami.Units.smallSpacing
+        spacing: Kirigami.Units.smallSpacing
+
+        Controls.Button {
+            id: resetBtn
+            objectName: "boardSettingsReset"
+            text: dlg.forPage ? i18n("Reset Page to Screen") : i18n("Reset Screen to App Settings")
+            icon.name: "edit-undo-symbolic"
+            visible: dlg.phase === "ready"
+            enabled: dlg.hasOverrides && !dlg.saving && !dlg.screenLocked
+            Controls.ToolTip.visible: hovered
+            Controls.ToolTip.text: i18n("Set every choice here back to inherited. Nothing changes until you save.")
+            onClicked: dlg.resetLevel()
+            DwellArea { target: resetBtn }
+        }
+        Item { Layout.fillWidth: true }
+        Controls.Button {
+            id: cancelBtn
+            text: i18n("Cancel")
+            icon.name: "dialog-cancel"
+            enabled: !dlg.saving
+            onClicked: dlg.close()
+            DwellArea { target: cancelBtn }
+        }
+        Controls.Button {
+            id: saveBtn
+            objectName: "boardSettingsSave"
+            text: dlg.saving ? i18n("Saving…") : i18n("Save")
+            icon.name: "document-save-symbolic"
+            visible: dlg.phase === "ready"
+            enabled: dlg.canSave
+            onClicked: dlg.save()
+            DwellArea { target: saveBtn }
+        }
+    }
+}

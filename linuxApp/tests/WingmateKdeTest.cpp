@@ -224,6 +224,80 @@ private slots:
         QTRY_COMPARE(count(), 1);
     }
 
+    void boardSettingsCancelKeepsSavedValuesAndFailedSaveKeepsDraft() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{QStringLiteral("welcomeFlowCompleted"), true}});
+        QSignalSpy created(&controller, &WingmateController::screenCreated);
+        controller.createScreen(QStringLiteral("Settings"), 2, 2, QStringLiteral("Home"));
+        QTRY_COMPARE(created.size(), 1);
+        const QString screenId = created.first().at(0).toString();
+        const QString homeId = created.first().at(1).toString();
+
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        QObject* root = engine.rootObjects().first();
+        QVERIFY(QMetaObject::invokeMethod(root, "openScreenPage", Q_ARG(QVariant, screenId), Q_ARG(QVariant, homeId)));
+        QTRY_COMPARE(controller.activeBoardId(), homeId);
+        auto* page = root->property("activePage").value<QObject*>();
+        QVERIFY(page);
+        auto* dialog = page->findChild<QObject*>(QStringLiteral("boardSettingsDialog"));
+        QVERIFY(dialog);
+
+        const auto returnBehavior = [&] {
+            return controller.activeBoardSnapshot().value(QStringLiteral("settings")).toMap().value(QStringLiteral("returnBehavior")).toString();
+        };
+        const auto draftChoice = [&](const QString& key) {
+            const QVariant draft = dialog->property("draft");
+            const QJSValue js = draft.value<QJSValue>();
+            return js.isObject() ? js.property(key).toString() : draft.toMap().value(key).toString();
+        };
+        const auto openPageSettings = [&] {
+            QVERIFY(QMetaObject::invokeMethod(dialog, "openFor", Q_ARG(QVariant, screenId), Q_ARG(QVariant, homeId), Q_ARG(QVariant, true)));
+            QTRY_COMPARE(dialog->property("phase").toString(), QStringLiteral("ready"));
+        };
+        const auto choose = [&](const QString& key, const QString& value) {
+            QVERIFY(QMetaObject::invokeMethod(dialog, "setChoice", Q_ARG(QVariant, key), Q_ARG(QVariant, value)));
+        };
+        QCOMPARE(returnBehavior(), QStringLiteral("Stay"));
+
+        openPageSettings();
+        choose(QStringLiteral("returnBehavior"), QStringLiteral("Previous"));
+        QVERIFY(QMetaObject::invokeMethod(dialog, "close"));
+        QTRY_VERIFY(!dialog->property("opened").toBool());
+        openPageSettings();
+        QCOMPARE(draftChoice(QStringLiteral("returnBehavior")), QStringLiteral("inherit"));
+        QCOMPARE(returnBehavior(), QStringLiteral("Stay"));
+
+        // Locking the Screen behind the open editor makes the save fail; the draft must survive for a retry.
+        choose(QStringLiteral("returnBehavior"), QStringLiteral("StartPage"));
+        const auto screenLocked = [&] {
+            for (const QVariant& s : controller.screens()) {
+                const QVariantMap set = s.toMap().value(QStringLiteral("boardSet")).toMap();
+                if (set.value(QStringLiteral("id")).toString() == screenId) return set.value(QStringLiteral("isLocked")).toBool();
+            }
+            return false;
+        };
+        controller.toggleScreenLock(screenId);
+        QTRY_VERIFY(screenLocked());
+        QVERIFY(QMetaObject::invokeMethod(dialog, "save"));
+        QTRY_VERIFY(!dialog->property("errorText").toString().isEmpty());
+        QVERIFY(dialog->property("opened").toBool());
+        QVERIFY(!dialog->property("saving").toBool());
+        QCOMPARE(draftChoice(QStringLiteral("returnBehavior")), QStringLiteral("StartPage"));
+        QCOMPARE(returnBehavior(), QStringLiteral("Stay"));
+
+        controller.toggleScreenLock(screenId);
+        QTRY_VERIFY(!screenLocked());
+        QVERIFY(QMetaObject::invokeMethod(dialog, "save"));
+        QTRY_VERIFY(!dialog->property("opened").toBool());
+        QTRY_COMPARE(returnBehavior(), QStringLiteral("StartPage"));
+    }
+
     void dwellLatchPreventsRunawayRepeatUntilPointerMoves() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());

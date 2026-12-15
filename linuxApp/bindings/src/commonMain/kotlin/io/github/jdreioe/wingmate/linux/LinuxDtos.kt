@@ -99,6 +99,37 @@ data class LinuxResolvedBoardSettingsDto(
     val outerMarginDp: Int? = null,
 )
 
+/**
+ * The Screen or Page choices the Qt settings editor owns. Booleans are `inherit`, `on` or `off`;
+ * activation and return use the shared `BoardsFacade` names, or `inherit`.
+ */
+@Serializable
+data class LinuxBoardSettingsChoicesDto(
+    val showLabels: String = "inherit",
+    val showSymbols: String = "inherit",
+    val labelAtTop: String = "inherit",
+    val showMessageBar: String = "inherit",
+    val messageBarEditable: String = "inherit",
+    val activationBehavior: String = "inherit",
+    val returnBehavior: String = "inherit",
+)
+
+/**
+ * One inheritance level opened for editing. [inherited] is what `inherit` resolves to at this
+ * level: app settings for a Screen, the Screen's effective settings for a Page.
+ */
+@Serializable
+data class LinuxBoardSettingsEditorDto(
+    val forPage: Boolean,
+    val boardSetId: String,
+    val boardId: String,
+    val screenName: String,
+    val pageName: String,
+    val isLocked: Boolean,
+    val choices: LinuxBoardSettingsChoicesDto,
+    val inherited: LinuxResolvedBoardSettingsDto,
+)
+
 @Serializable
 data class LinuxBoardSnapshotDto(
     val board: ObfBoard,

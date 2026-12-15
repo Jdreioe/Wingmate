@@ -249,6 +249,121 @@ class LinuxCoreTest {
     }
 
     @Test
+    fun screenAndPageSettingsInheritResetAndSurviveReopenAndObz() {
+        val dir = tempDir()
+        var core = newCore(dir).first
+        fun call(method: String, params: String = "{}") =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject
+        fun ok(method: String, params: String = "{}") = call(method, params).let { reply ->
+            reply["ok"] ?: error("$method failed: ${reply["error"]}")
+        }
+        fun errorMessage(method: String, params: String) =
+            call(method, params).getValue("error").jsonObject.getValue("message").jsonPrimitive.content
+        fun text(element: JsonElement, vararg path: String) =
+            path.fold(element) { node, key -> node.jsonObject.getValue(key) }.jsonPrimitive.content
+        fun editor(setId: String, boardId: String, forPage: Boolean) =
+            ok("screens.settingsEditor", """{"boardSetId":"$setId","boardId":"$boardId","forPage":$forPage}""")
+        fun resolved(boardId: String) = ok("screens.snapshot", """{"boardId":"$boardId"}""").jsonObject.getValue("settings")
+        fun saveParams(setId: String, boardId: String, forPage: Boolean, choices: String) =
+            """{"boardSetId":"$setId","boardId":"$boardId","forPage":$forPage$choices}"""
+        fun save(setId: String, boardId: String, forPage: Boolean, choices: String = "") =
+            ok("screens.updateSettings", saveParams(setId, boardId, forPage, choices))
+        try {
+            // A Page whose stored overrides include settings this editor does not own.
+            val obf = dir / "home.obf"
+            FileSystem.SYSTEM.write(obf) {
+                writeUtf8(
+                    """{"format":"open-board-0.1","id":"home","name":"Home",""" +
+                        """"buttons":[{"id":"b1","label":"yes"}],"grid":{"rows":1,"columns":1,"order":[["b1"]]},""" +
+                        """"ext_wingmate_page_settings":{"cacheSpeech":true,"messageBarActions":["hold","clear"],""" +
+                        """"cellGapDp":8,"outerMarginDp":16,"returnBehavior":"start_page"}}""",
+                )
+            }
+            val set = ok("screens.importFile", """{"path":"$obf"}""").jsonObject.getValue("boardSet")
+            val setId = text(set, "id")
+            val home = text(set, "rootBoardId")
+            val food = text(ok("screens.addPage", """{"boardSetId":"$setId","name":"Food"}"""), "board", "id")
+
+            val screenEditor = editor(setId, home, forPage = false)
+            assertEquals("inherit", text(screenEditor, "choices", "returnBehavior"))
+            assertEquals("Stay", text(screenEditor, "inherited", "returnBehavior"))
+            assertEquals("Home", text(screenEditor, "pageName"))
+
+            // A Screen default reaches inheriting Pages; an explicit Page choice wins.
+            save(setId, home, forPage = false, ""","returnBehavior":"Previous","showMessageBar":"off"""")
+            assertEquals("Previous", text(resolved(food), "returnBehavior"))
+            assertEquals("false", text(resolved(food), "showMessageBar"))
+            assertEquals("StartPage", text(resolved(home), "returnBehavior"))
+            val homeEditor = editor(setId, home, forPage = true)
+            assertEquals("StartPage", text(homeEditor, "choices", "returnBehavior"))
+            assertEquals("Previous", text(homeEditor, "inherited", "returnBehavior"))
+
+            val foodChoices = ""","showSymbols":"off","messageBarEditable":"off","returnBehavior":"StartPage""""
+            val saved = save(setId, food, forPage = true, foodChoices)
+            assertEquals("off", text(saved, "editor", "choices", "showSymbols"))
+            assertEquals("false", text(saved, "snapshot", "settings", "showSymbols"))
+            assertEquals("StartPage", text(resolved(food), "returnBehavior"))
+
+            // Labels may not disappear where symbols are already off, from either level.
+            // A save writes the whole level, so this is Food's draft with labels hidden too.
+            val hideFoodLabels = saveParams(setId, food, true, "$foodChoices,\"showLabels\":\"off\"")
+            assertEquals("no_communication_cue", errorMessage("screens.updateSettings", hideFoodLabels))
+            val hideScreenLabels = saveParams(setId, home, false, ""","showLabels":"off","returnBehavior":"Previous","showMessageBar":"off"""")
+            assertEquals("no_communication_cue", errorMessage("screens.updateSettings", hideScreenLabels))
+            assertEquals("inherit", text(editor(setId, food, forPage = true), "choices", "showLabels"))
+            assertEquals("inherit", text(editor(setId, home, forPage = false), "choices", "showLabels"))
+            val unknown = saveParams(setId, food, true, ""","returnBehavior":"Home"""")
+            assertEquals("invalid_board_setting", errorMessage("screens.updateSettings", unknown))
+
+            // Resetting Home clears only the choices this editor owns.
+            save(setId, home, forPage = true)
+            val homeReset = resolved(home)
+            assertEquals("Previous", text(homeReset, "returnBehavior"))
+            assertEquals("8", text(homeReset, "cellGapDp"))
+            assertEquals("16", text(homeReset, "outerMarginDp"))
+            assertEquals(listOf("Hold", "Clear"), homeReset.jsonObject.getValue("messageBarActions").jsonArray.map { it.jsonPrimitive.content })
+
+            ok("screens.toggleLock", """{"boardSetId":"$setId"}""")
+            assertEquals("true", text(editor(setId, food, forPage = true), "isLocked"))
+            assertEquals("screen_locked", errorMessage("screens.updateSettings", hideFoodLabels))
+            ok("screens.toggleLock", """{"boardSetId":"$setId"}""")
+            ok("editingAccess.setCode", """{"code":"1234"}""")
+            ok("editingAccess.lock")
+            assertEquals("editing_locked", errorMessage("screens.updateSettings", saveParams(setId, food, true, "")))
+            ok("editingAccess.unlock", """{"code":"1234"}""")
+            ok("editingAccess.clear", """{"code":"1234"}""")
+
+            core.close()
+            core = newCore(dir).first
+            fun assertSettingsKept(setId: String, home: String, food: String) {
+                assertEquals("Previous", text(editor(setId, home, forPage = false), "choices", "returnBehavior"))
+                assertEquals("inherit", text(editor(setId, home, forPage = true), "choices", "returnBehavior"))
+                val foodEditor = editor(setId, food, forPage = true)
+                assertEquals("off", text(foodEditor, "choices", "showSymbols"))
+                assertEquals("off", text(foodEditor, "choices", "messageBarEditable"))
+                assertEquals("StartPage", text(foodEditor, "choices", "returnBehavior"))
+                assertEquals("Previous", text(resolved(home), "returnBehavior"))
+                assertEquals("StartPage", text(resolved(food), "returnBehavior"))
+                assertEquals("8", text(resolved(home), "cellGapDp"))
+            }
+            assertSettingsKept(setId, home, food)
+
+            val obz = dir / "settings.obz"
+            ok("screens.exportObz", """{"boardSetId":"$setId","path":"$obz"}""")
+            val copy = ok("screens.importFile", """{"path":"$obz"}""").jsonObject.getValue("boardSet")
+            val copyId = text(copy, "id")
+            val pages = ok("screens.list").jsonArray
+                .single { text(it, "boardSet", "id") == copyId }
+                .jsonObject.getValue("pages").jsonArray
+            fun pageNamed(name: String) = text(pages.single { text(it, "name") == name }, "id")
+            assertSettingsKept(copyId, pageNamed("Home"), pageNamed("Food"))
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
     fun corruptStateFileIsQuarantinedAndNeverSilentlyOverwritten() {
         val dir = tempDir()
         try {

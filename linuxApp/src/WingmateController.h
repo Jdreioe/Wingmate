@@ -187,6 +187,9 @@ public:
     Q_INVOKABLE void renamePage(const QString& screenId, const QString& boardId, const QString& name);
     Q_INVOKABLE void resizePage(const QString& screenId, const QString& boardId, int rows, int columns);
     Q_INVOKABLE void setStartPage(const QString& screenId, const QString& boardId);
+    // Screen or Page settings editor. Results arrive as boardSettingsLoaded/Saved/Failed.
+    Q_INVOKABLE void loadBoardSettings(const QString& screenId, const QString& boardId, bool forPage);
+    Q_INVOKABLE void saveBoardSettings(const QString& screenId, const QString& boardId, bool forPage, const QVariantMap& choices);
     Q_INVOKABLE void deletePage(const QString& screenId, const QString& boardId);
     Q_INVOKABLE void upsertButton(const QString& boardId, int row, int col, const QString& label, const QString& vocalization, const QString& backgroundColor, const QString& borderColor, const QString& linkedBoardId, const QString& imageUrl, bool clearImage, const QStringList& actions, const QString& wordType, bool hidden, const QString& shape);
     Q_INVOKABLE void upsertButtonMap(const QVariantMap& data);
@@ -285,6 +288,9 @@ signals:
     void editingUnlockResult(bool ok, const QString& message);
     void screenCreated(const QString& screenId, const QString& rootBoardId);
     void screenInvalidated();
+    void boardSettingsLoaded(const QVariantMap& editor);
+    void boardSettingsSaved(const QVariantMap& editor);
+    void boardSettingsFailed(const QString& message);
     void windowActivationRequested(const QString& activationToken = {});
     void windowHiddenToTray();
     void partnerDisplayRequested();
@@ -371,6 +377,7 @@ private:
     quint64 m_photoRequestId = 0;
     quint64 m_symbolSearchGen = 0;
     quint64 m_starterPreviewGen = 0;
+    quint64 m_boardSettingsGen = 0;
     bool m_dwellLatched = false;
     double m_dwellLatchX = -1.0;
     double m_dwellLatchY = -1.0;

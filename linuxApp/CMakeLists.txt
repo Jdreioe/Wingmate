@@ -126,6 +126,7 @@ qt_add_qml_module(wingmate-kde
         qml/dialogs/CloudTtsSetupDialog.qml
         qml/dialogs/EditingAccessDialog.qml
         qml/dialogs/WelcomeDialog.qml
+        qml/dialogs/BoardSettingsDialog.qml
 )
 
 target_link_libraries(wingmate-kde PRIVATE wingmate_kde_lib)
