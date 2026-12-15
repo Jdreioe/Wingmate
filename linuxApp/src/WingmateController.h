@@ -1,6 +1,7 @@
 #pragma once
 
 #include "AudioSpeechEngine.h"
+#include "ButtonPreviews.h"
 #include "CoreBridge.h"
 
 #include <QElapsedTimer>
@@ -22,6 +23,7 @@ class QKeyEvent;
 class WingmateController : public QObject {
     Q_OBJECT
 
+    Q_PROPERTY(ButtonPreviews* previews READ previews CONSTANT)
     Q_PROPERTY(QVariantMap session READ session NOTIFY sessionChanged)
     Q_PROPERTY(QVariantMap settings READ settings NOTIFY settingsChanged)
     Q_PROPERTY(QVariantMap typing READ typing NOTIFY typingChanged)
@@ -90,6 +92,7 @@ public:
     WingmateController(const QString& dataDir, QObject* parent = nullptr, bool isPrimaryInstance = false);
     ~WingmateController() override;
 
+    ButtonPreviews* previews() { return &m_previews; }
     QVariantMap session() const { return m_session; }
     QVariantMap settings() const { return m_settings; }
     QVariantMap typing() const { return m_typing; }
@@ -404,6 +407,7 @@ private:
 
     QString m_dataDir;
     AudioSpeechEngine m_audio;
+    ButtonPreviews m_previews;
     CoreBridge m_core;
     QThreadPool m_corePool;
     QThreadPool m_speechPool;

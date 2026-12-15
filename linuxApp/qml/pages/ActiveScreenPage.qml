@@ -898,6 +898,7 @@ Kirigami.Page {
                         isHighlightedMatch: !!(cellData && activeScreenPage.highlightedButtonId.length > 0 && cellData.buttonId === activeScreenPage.highlightedButtonId)
                         showFolderBadge: isLinked
                         pillShape: !!(cellData && cellData.shape === "pill")
+                        allowPreview: !activeScreenPage.editMode
                         allowDwell: !activeScreenPage.editMode
                         selectionKey: (!activeScreenPage.editMode && cellData) ? activeScreenPage.buttonSelectionKey(cellData) : ""
 

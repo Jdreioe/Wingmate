@@ -1059,6 +1059,7 @@ Kirigami.Page {
                         showLabel: !wingmate.settings || wingmate.settings.showLabels !== false
                         showSymbol: !wingmate.settings || wingmate.settings.showSymbols !== false
                         labelAtTop: !!(wingmate.settings && wingmate.settings.labelAtTop)
+                        allowPreview: !typingRoot.editPhrasesMode
                         allowDwell: !typingRoot.editPhrasesMode
                         selectionKey: (typingRoot.editPhrasesMode && !typingRoot.isReadOnlyPage)
                                       ? "" : typingRoot.phraseSelectionKey(phraseDelegateRoot.modelData)
