@@ -300,6 +300,7 @@ Kirigami.Page {
     readonly property int gridRows: Math.max(1, snap.rows || 4)
     readonly property int gridCols: Math.max(1, snap.columns || 4)
     readonly property var snapBackground: snap.background || {}
+    readonly property bool hasButtons: snapCells.length > 0
     readonly property bool hasVisibleButtons: {
         for (let i = 0; i < snapCells.length; i++) {
             if (!snapCells[i].hidden) return true
@@ -375,6 +376,22 @@ Kirigami.Page {
         canEditNow(function() {
             boardSettingsDialog.openFor(wingmate.activeScreenId, wingmate.activeBoardId, forPage)
         })
+    }
+
+    function openButtonVisibility(scope) {
+        inspectorPanel.flushPendingEdits()
+        canEditNow(function() {
+            buttonVisibilityDialog.openFor(wingmate.activeScreenId, wingmate.activeBoardId, scope, activeScreenPage.title, activePageName)
+        })
+    }
+
+    ButtonVisibilityDialog {
+        id: buttonVisibilityDialog
+        editingAccessDialog: activeScreenPage.editingAccessDialog
+        screenLocked: activeScreenPage.activeScreenLocked
+        onChangeApplied: function(message) {
+            if (activeScreenPage.appHost) activeScreenPage.appHost.announceAndNotify(message)
+        }
     }
 
     BoardSettingsDialog {
@@ -514,6 +531,22 @@ Kirigami.Page {
             visible: activeScreenPage.editMode
             displayHint: Kirigami.DisplayHint.AlwaysHide
             onTriggered: activeScreenPage.openBoardSettings(false)
+        },
+        Kirigami.Action {
+            text: i18n("Hide or Show All on This Page…")
+            icon.name: "view-hidden-symbolic"
+            tooltip: i18n("Hide or show every Button on this Page only")
+            visible: activeScreenPage.editMode
+            displayHint: Kirigami.DisplayHint.AlwaysHide
+            onTriggered: activeScreenPage.openButtonVisibility("page")
+        },
+        Kirigami.Action {
+            text: i18n("Hide or Show All on This Screen…")
+            icon.name: "view-hidden-symbolic"
+            tooltip: i18n("Hide or show every Button on every Page of this Screen")
+            visible: activeScreenPage.editMode
+            displayHint: Kirigami.DisplayHint.AlwaysHide
+            onTriggered: activeScreenPage.openButtonVisibility("screen")
         },
         Kirigami.Action {
             text: i18n("Set as Starting Page")
@@ -1017,17 +1050,29 @@ Kirigami.Page {
 
             Kirigami.PlaceholderMessage {
                 id: emptyPageMessage
+                objectName: "emptyPageMessage"
                 anchors.centerIn: parent
                 width: parent.width - Kirigami.Units.gridUnit * 4
                 visible: !activeScreenPage.editMode && !activeScreenPage.hasVisibleButtons
                 icon.name: "view-grid-symbolic"
-                text: i18n("This page has no buttons yet")
-                explanation: i18n("Switch to Edit mode to add buttons, symbols, and page links.")
+                // A Page whose Buttons are all hidden still offers a way back to editing, or to the
+                // library when this Screen is locked.
+                text: activeScreenPage.hasButtons ? i18n("Every button on this page is hidden")
+                                                  : i18n("This page has no buttons yet")
+                explanation: activeScreenPage.activeScreenLocked
+                             ? i18n("This Screen is locked. Unlock it from the Screens library to edit.")
+                             : activeScreenPage.hasButtons
+                               ? i18n("Switch to Edit mode to show buttons again.")
+                               : i18n("Switch to Edit mode to add buttons, symbols, and page links.")
                 helpfulAction: Kirigami.Action {
-                    visible: !activeScreenPage.activeScreenLocked && !activeScreenPage.focusMode
-                    text: i18n("Edit Page")
-                    icon.name: "document-edit-symbolic"
+                    visible: !activeScreenPage.focusMode
+                    text: activeScreenPage.activeScreenLocked ? i18n("Open Screens Library") : i18n("Edit Page")
+                    icon.name: activeScreenPage.activeScreenLocked ? "view-list-icons-symbolic" : "document-edit-symbolic"
                     onTriggered: {
+                        if (activeScreenPage.activeScreenLocked) {
+                            if (activeScreenPage.appHost) activeScreenPage.appHost.openScreensWorkspace()
+                            return
+                        }
                         activeScreenPage.canEditNow(function() {
                             activeScreenPage.editMode = true
                             activeScreenPage.inspectorVisible = true

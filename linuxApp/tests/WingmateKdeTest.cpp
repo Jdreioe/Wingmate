@@ -2,6 +2,7 @@
 #include <KLocalizedString>
 #include <QtTest/QtTest>
 #include <QDir>
+#include <algorithm>
 #include <QElapsedTimer>
 #include <functional>
 #include <QFileInfo>
@@ -579,6 +580,114 @@ private slots:
         QCOMPARE(count(), 0);
         controller.updatePhrase(id, QStringLiteral("Example"), {}, {}, {}, {}, false);
         QTRY_COMPARE(count(), 1);
+    }
+
+    void bulkVisibilityShowsScopeAndCountAndKeepsAWayBackToEditing() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{QStringLiteral("welcomeFlowCompleted"), true}});
+        QSignalSpy created(&controller, &WingmateController::screenCreated);
+        controller.createScreen(QStringLiteral("Synthetic visibility"), 2, 2, QStringLiteral("Home"));
+        QTRY_COMPARE(created.size(), 1);
+        const QString screenId = created.first().at(0).toString();
+        const QString homeId = created.first().at(1).toString();
+        controller.addPage(screenId, QStringLiteral("Food"), 2, 2);
+        const auto foodId = [&] {
+            for (const QVariant& screen : controller.screens()) {
+                for (const QVariant& pageInfo : screen.toMap().value(QStringLiteral("pages")).toList()) {
+                    if (pageInfo.toMap().value(QStringLiteral("name")).toString() == QStringLiteral("Food")) {
+                        return pageInfo.toMap().value(QStringLiteral("id")).toString();
+                    }
+                }
+            }
+            return QString();
+        };
+        QTRY_VERIFY(!foodId().isEmpty());
+
+        // Counts straight from the core, independent of the dialog.
+        const auto screenCount = [&](const QString& key) {
+            QSignalSpy loaded(&controller, &WingmateController::buttonVisibilityLoaded);
+            controller.loadButtonVisibility(screenId, homeId);
+            if (!loaded.wait(5000)) return -1;
+            return loaded.first().at(0).toMap().value(key).toInt();
+        };
+        const auto screenHidden = [&] { return screenCount(QStringLiteral("screenHidden")); };
+        const auto addButton = [&](const QString& boardId, int col, const QString& label, const QString& link = {}) {
+            controller.upsertButtonMap({{QStringLiteral("boardId"), boardId}, {QStringLiteral("row"), 0}, {QStringLiteral("col"), col},
+                                        {QStringLiteral("label"), label}, {QStringLiteral("linkedBoardId"), link}});
+        };
+
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        QObject* root = engine.rootObjects().first();
+        QVERIFY(QMetaObject::invokeMethod(root, "openScreenPage", Q_ARG(QVariant, screenId), Q_ARG(QVariant, homeId)));
+        QTRY_COMPARE(controller.activeBoardId(), homeId);
+        const auto homeCells = [&] { return controller.activeBoardSnapshot().value(QStringLiteral("cells")).toList(); };
+        addButton(homeId, 0, QStringLiteral("Food"), foodId());
+        QTRY_COMPARE(homeCells().size(), 1);
+        addButton(homeId, 1, QStringLiteral("Stop"));
+        QTRY_COMPARE(homeCells().size(), 2);
+        addButton(foodId(), 0, QStringLiteral("Apple"));
+        QTRY_COMPARE(screenCount(QStringLiteral("screenButtons")), 3);
+        QCOMPARE(screenHidden(), 0);
+
+        auto* page = root->property("activePage").value<QObject*>();
+        QVERIFY(page);
+        auto* dialog = page->findChild<QObject*>(QStringLiteral("buttonVisibilityDialog"));
+        QVERIFY(dialog);
+        page->setProperty("editMode", true);
+        const auto openDialog = [&](const QString& scope) {
+            QVERIFY(QMetaObject::invokeMethod(page, "openButtonVisibility", Q_ARG(QVariant, scope)));
+            QTRY_COMPARE(dialog->property("phase").toString(), QStringLiteral("ready"));
+        };
+
+        // Screen scope counts every Page; Cancel changes nothing.
+        openDialog(QStringLiteral("screen"));
+        QCOMPARE(dialog->property("scope").toString(), QStringLiteral("screen"));
+        QCOMPARE(dialog->property("hideCount").toInt(), 3);
+        QCOMPARE(dialog->property("hiddenCount").toInt(), 0);
+        QVERIFY(!findNamed(dialog, QStringLiteral("buttonVisibilityShow"))->property("enabled").toBool());
+        QVERIFY(clickNamed(dialog, QStringLiteral("buttonVisibilityCancel")));
+        QTRY_VERIFY(!dialog->property("opened").toBool());
+        QCOMPARE(screenHidden(), 0);
+
+        openDialog(QStringLiteral("screen"));
+        QSignalSpy confirmed(dialog, SIGNAL(changeApplied(QString)));
+        QVERIFY(clickNamed(dialog, QStringLiteral("buttonVisibilityHide")));
+        QTRY_VERIFY(!dialog->property("opened").toBool());
+        QTRY_COMPARE(confirmed.size(), 1);
+        QCOMPARE(confirmed.first().at(0).toString(), QStringLiteral("3 Buttons hidden."));
+        QTRY_VERIFY(std::all_of(homeCells().cbegin(), homeCells().cend(), [](const QVariant& c) { return c.toMap().value(QStringLiteral("hidden")).toBool(); }));
+        QCOMPARE(screenHidden(), 3);
+        // The link survives hiding.
+        QCOMPARE(homeCells().first().toMap().value(QStringLiteral("linkedBoardId")).toString(), foodId());
+
+        // Outside Edit a fully hidden Page explains itself and still offers Edit Page.
+        page->setProperty("editMode", false);
+        auto* empty = findNamed(page, QStringLiteral("emptyPageMessage"));
+        QVERIFY(empty);
+        QTRY_VERIFY(empty->property("visible").toBool());
+        QCOMPARE(empty->property("text").toString(), QStringLiteral("Every button on this page is hidden"));
+        auto* helpful = empty->property("helpfulAction").value<QObject*>();
+        QVERIFY(helpful);
+        QVERIFY(helpful->property("visible").toBool());
+        QCOMPARE(helpful->property("text").toString(), QStringLiteral("Edit Page"));
+        QVERIFY(QMetaObject::invokeMethod(helpful, "trigger"));
+        QTRY_VERIFY(page->property("editMode").toBool());
+
+        // Page scope reveals only this Page.
+        openDialog(QStringLiteral("page"));
+        QCOMPARE(dialog->property("hiddenCount").toInt(), 2);
+        QCOMPARE(dialog->property("hideCount").toInt(), 0);
+        QVERIFY(!findNamed(dialog, QStringLiteral("buttonVisibilityHide"))->property("enabled").toBool());
+        QVERIFY(clickNamed(dialog, QStringLiteral("buttonVisibilityShow")));
+        QTRY_VERIFY(!dialog->property("opened").toBool());
+        QTRY_VERIFY(std::none_of(homeCells().cbegin(), homeCells().cend(), [](const QVariant& c) { return c.toMap().value(QStringLiteral("hidden")).toBool(); }));
+        QCOMPARE(screenHidden(), 1);
     }
 
     void boardSettingsCancelKeepsSavedValuesAndFailedSaveKeepsDraft() {

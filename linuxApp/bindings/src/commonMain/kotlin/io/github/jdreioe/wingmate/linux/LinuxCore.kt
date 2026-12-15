@@ -940,6 +940,8 @@ class LinuxCore(
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
             json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
         }
+        "screens.buttonVisibility" -> stateMutex.withLock { buttonVisibility(p) }
+        "screens.setButtonsHidden" -> stateMutex.withLock { setButtonsHidden(p) }
         "screens.wordFinder" -> {
             val matches = boardsFacade.findWords(
                 boardSetId = p.str("boardSetId"),
@@ -1986,6 +1988,40 @@ class LinuxCore(
             !showLabels && !showSymbols
         }
         if (unusable) throw IllegalArgumentException("no_communication_cue")
+    }
+
+    /** Button and hidden-Button counts for the Page and its Screen, shown before a bulk visibility change. */
+    private suspend fun buttonVisibility(p: JsonObject): JsonElement {
+        val summary = boardsFacade.buttonVisibilitySummary(p.str("boardSetId"), p.str("boardId"))
+        return buildJsonObject {
+            put("pageButtons", summary.pageButtons)
+            put("pageHidden", summary.pageHidden)
+            put("screenPages", summary.screenPages)
+            put("screenButtons", summary.screenButtons)
+            put("screenHidden", summary.screenHidden)
+        }
+    }
+
+    /**
+     * Hides or reveals every Button on one Page (`scope` "page") or on every Page of the Screen
+     * ("screen") through the shared operation, then returns the refreshed Page `boardId`.
+     */
+    private suspend fun setButtonsHidden(p: JsonObject): JsonElement {
+        requireEditingUnlocked()
+        val boardSetId = p.str("boardSetId")
+        val boardId = p.str("boardId")
+        val hidden = p["hidden"]?.jsonPrimitive?.booleanOrNull
+            ?: throw IllegalArgumentException("Choose whether to hide or reveal Buttons")
+        val set = store.getBoardSet(boardSetId)?.takeIf { boardId in it.boardIds }
+            ?: throw NativeFailure(NativeFailureKind.NotFound)
+        if (set.isLocked) throw IllegalArgumentException("screen_locked")
+        when (p.str("scope")) {
+            "page" -> boardsFacade.setPageButtonsHidden(boardSetId, boardId, hidden)
+            "screen" -> boardsFacade.setScreenButtonsHidden(boardSetId, hidden)
+            else -> throw IllegalArgumentException("Choose a Page or Screen scope")
+        }
+        val snap = boardsFacade.loadBoardSnapshot(boardId) ?: throw NativeFailure(NativeFailureKind.NotFound)
+        return json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
     }
 
     private suspend fun requireEditingUnlocked() {
