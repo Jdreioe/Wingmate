@@ -25,6 +25,8 @@ class WingmateController : public QObject {
     Q_PROPERTY(QString activeScreenId READ activeScreenId NOTIFY activeBoardChanged)
     Q_PROPERTY(QString activeBoardId READ activeBoardId NOTIFY activeBoardChanged)
     Q_PROPERTY(QStringList boardStack READ boardStack NOTIFY activeBoardChanged)
+    Q_PROPERTY(bool canStayOnCurrentPage READ canStayOnCurrentPage NOTIFY pageStayChanged)
+    Q_PROPERTY(bool stayOnCurrentPage READ stayOnCurrentPage NOTIFY pageStayChanged)
     Q_PROPERTY(QVariantList voices READ voices NOTIFY voicesChanged)
     Q_PROPERTY(QVariantMap selectedVoice READ selectedVoice NOTIFY voicesChanged)
     Q_PROPERTY(QVariantMap speechConfigs READ speechConfigs NOTIFY speechConfigsChanged)
@@ -76,6 +78,10 @@ public:
     QString activeScreenId() const { return m_activeScreenId; }
     QString activeBoardId() const { return m_activeBoardId; }
     QStringList boardStack() const { return m_boardStack; }
+    /** Whether a selection on the active Page would navigate away, so Stay Here is offered. */
+    bool canStayOnCurrentPage() const { return m_canStayOnCurrentPage; }
+    /** The Communicator's temporary Stay Here choice for this visit to the active Page. */
+    bool stayOnCurrentPage() const { return !m_stayPageId.isEmpty() && m_stayPageId == m_activeBoardId; }
     QVariantList voices() const { return m_voices; }
     QVariantMap selectedVoice() const { return m_selectedVoice; }
     QVariantMap speechConfigs() const { return m_speechConfigs; }
@@ -177,6 +183,8 @@ public:
     Q_INVOKABLE void navigateToBoard(const QString& boardId, bool pushToStack = true);
     Q_INVOKABLE void navigateBackBoard();
     Q_INVOKABLE void navigateHomeBoard();
+    /** Toggle Stay Here: suppress automatic returns on the active Page until the Communicator leaves it. Never saved. */
+    Q_INVOKABLE void toggleStayOnCurrentPage();
     Q_INVOKABLE void createScreen(const QString& name, int rows, int columns, const QString& rootBoardName);
     Q_INVOKABLE void createKeyboardScreen(const QString& name, const QString& preset);
     Q_INVOKABLE void renameScreen(const QString& screenId, const QString& name);
@@ -260,6 +268,7 @@ signals:
     void typingChanged();
     void screensChanged();
     void activeBoardChanged();
+    void pageStayChanged();
     void voicesChanged();
     void speechConfigsChanged();
     void elevenLabsUsageChanged();
@@ -312,6 +321,8 @@ private:
     void applyBoardSnapshotIfCurrent(const QJsonObject& snapObj, const QString& expectedBoardId);
     /** After a vocabulary Button selection, move to the Page the shared return rule picks (Stay, Previous or Start Page). */
     void returnAfterSelection();
+    /** On every Page change: drop Stay Here once the Communicator left its Page, then re-ask the core whether to offer it. */
+    void refreshPageStay();
     void applyEditingAccess(const QJsonObject& obj);
     QVariantList buildMessageBarScanItems(bool showSpeakButton) const;
     QString localizeCoreError(const QString& kind, const QString& rawMessage) const;
@@ -367,6 +378,10 @@ private:
     bool m_bootstrapped = false;
     bool m_symbolSearchBusy = false;
     quint64 m_navGen = 0;
+    quint64 m_pageStayGen = 0;
+    bool m_canStayOnCurrentPage = false;
+    QString m_canStayPageId;  // Page the availability was last answered for
+    QString m_stayPageId;     // Page pinned by Stay Here; empty when off
     quint64 m_speakGen = 0;
     quint64 m_lastSpeechRequestId = 0;
     quint64 m_sessionRev = 0;

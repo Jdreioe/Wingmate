@@ -23,6 +23,7 @@ import okio.use
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -288,6 +289,49 @@ class LinuxCoreTest {
             assertEquals(a to emptyList(), returnFrom(a, listOf(b)))
 
             assertNotNull(call("screens.returnAfterSelection", """{"boardId":"missing","boardStack":[]}""")["error"])
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun stayOnCurrentPageIsOfferedOnlyWhenSelectionWouldLeaveAndSuppressesTheReturn() {
+        val (core, _, dir) = newCore()
+        try {
+            fun call(method: String, params: String) = json.parseToJsonElement(core.callJson(method, params)).jsonObject
+            fun ok(method: String, params: String) = call(method, params)["ok"]!!
+
+            val boardSet = ok("screens.create", """{"name":"Stay","rows":2,"columns":2,"rootBoardName":"A"}""").jsonObject["boardSet"]!!.jsonObject
+            val setId = boardSet["id"]!!.jsonPrimitive.content
+            val a = boardSet["rootBoardId"]!!.jsonPrimitive.content
+            val b = ok("screens.addPage", """{"boardSetId":"$setId","name":"B"}""").jsonObject["board"]!!.jsonObject["id"]!!.jsonPrimitive.content
+            fun stackJson(stack: List<String>) = stack.joinToString(",", "[", "]") { "\"$it\"" }
+            fun canStay(boardId: String, stack: List<String>) =
+                ok("screens.canStayOnCurrentPage", """{"boardId":"$boardId","boardStack":${stackJson(stack)}}""").jsonPrimitive.boolean
+            fun returnFrom(boardId: String, stack: List<String>, stay: Boolean): String =
+                ok("screens.returnAfterSelection", """{"boardId":"$boardId","boardStack":${stackJson(stack)},"stayOnCurrentPage":$stay}""")
+                    .jsonObject["boardId"]!!.jsonPrimitive.content
+            fun setReturn(behavior: String) {
+                ok("screens.updateSettings", """{"boardSetId":"$setId","boardId":"$b","forPage":false,"returnBehavior":"$behavior"}""")
+            }
+
+            // Stay never navigates away, so there is nothing to offer.
+            assertFalse(canStay(b, listOf(a)))
+
+            setReturn("Previous")
+            assertTrue(canStay(b, listOf(a)))
+            assertFalse(canStay(b, emptyList()), "Previous without history keeps the Page anyway")
+            assertEquals(b, returnFrom(b, listOf(a), stay = true))
+            assertEquals(a, returnFrom(b, listOf(a), stay = false))
+
+            setReturn("StartPage")
+            assertTrue(canStay(b, emptyList()))
+            assertFalse(canStay(a, emptyList()), "Start Page already shown")
+            assertEquals(b, returnFrom(b, emptyList(), stay = true))
+            assertEquals(a, returnFrom(b, emptyList(), stay = false))
+
+            assertNotNull(call("screens.canStayOnCurrentPage", """{"boardId":"missing","boardStack":[]}""")["error"])
         } finally {
             core.close()
             FileSystem.SYSTEM.deleteRecursively(dir)

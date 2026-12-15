@@ -58,6 +58,7 @@ Kirigami.Page {
         const _p = wingmate.predictions
         const _u = wingmate.canUndoClear
         const _st = wingmate.boardStack
+        const _stay = [wingmate.canStayOnCurrentPage, wingmate.stayOnCurrentPage]
         return wingmate.buildScreenScanGroups(snapFields, snapCells, snapSettings, screenPages.length)
     }
     readonly property var activeScanGroup: {
@@ -175,6 +176,8 @@ Kirigami.Page {
                 wingmate.navigateHomeBoard()
             } else if (t.action === "prevPage") {
                 wingmate.navigateBackBoard()
+            } else if (t.action === "stayHere") {
+                wingmate.toggleStayOnCurrentPage()
             }
         } else if (t.kind === "field") {
             const f = snapFields[t.fieldIndex]
@@ -661,6 +664,37 @@ Kirigami.Page {
                         border.color: Kirigami.Theme.focusColor
                         border.width: 4
                         visible: activeScreenPage.currentScannedNavAction === "prevPage"
+                    }
+                }
+
+                // Temporary Stay Here for this visit: suppresses only the automatic return after a
+                // selection. Shown only when a selection would otherwise leave this Page.
+                Controls.Button {
+                    id: stayHereBtn
+                    visible: wingmate.canStayOnCurrentPage && !activeScreenPage.editMode
+                    Layout.preferredHeight: activeScreenPage.navButtonHeight
+                    // Not checkable: the controller owns the state, so a click never desyncs it.
+                    checked: wingmate.stayOnCurrentPage
+                    highlighted: checked
+                    icon.name: checked ? "window-pin" : "window-unpin"
+                    text: checked ? i18n("Staying Here") : i18n("Stay Here")
+                    Accessible.role: Accessible.CheckBox
+                    Accessible.name: i18n("Stay Here")
+                    Accessible.checkable: true
+                    Accessible.checked: checked
+                    Accessible.description: checked
+                                            ? i18n("On: selections keep this Page until you leave it")
+                                            : i18n("Off: selections return as usual")
+                    onClicked: wingmate.toggleStayOnCurrentPage()
+                    DwellArea { target: stayHereBtn }
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: -2
+                        radius: Kirigami.Units.cornerRadius + 2
+                        color: "transparent"
+                        border.color: Kirigami.Theme.focusColor
+                        border.width: 4
+                        visible: activeScreenPage.currentScannedNavAction === "stayHere"
                     }
                 }
 

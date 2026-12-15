@@ -3501,3 +3501,33 @@ msgstr "Flyt kategori tilbage"
 #, kde-format
 msgid "Hidden Phrase"
 msgstr "Skjult frase"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml
+#, kde-format
+msgid "Stay Here"
+msgstr "Bliv her"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml
+#, kde-format
+msgid "Staying Here"
+msgstr "Bliver her"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml
+#, kde-format
+msgid "On: selections keep this Page until you leave it"
+msgstr "Til: valg bliver på denne side, indtil du forlader den"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml
+#, kde-format
+msgid "Off: selections return as usual"
+msgstr "Fra: valg vender tilbage som normalt"
+
+#: linuxApp/src/WingmateController.cpp
+#, kde-format
+msgid "Stay Here: On"
+msgstr "Bliv her: Til"
+
+#: linuxApp/src/WingmateController.cpp
+#, kde-format
+msgid "Stay Here: Off"
+msgstr "Bliv her: Fra"
