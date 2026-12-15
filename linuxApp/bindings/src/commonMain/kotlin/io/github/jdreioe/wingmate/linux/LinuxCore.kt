@@ -119,6 +119,9 @@ class LinuxCore(
     private val exportMutex = Mutex()
     @Volatile private var systemVoices: List<Voice> = emptyList()
     @Volatile private var lastClearedMessage: Message? = null
+    // Guarded by stateMutex. Session-only; a restart ends every Undo.
+    private val deletedPhrases = LinkedHashMap<Long, DeletedPhrase>()
+    private var lastDeletionId = 0L
     @Volatile private var editingUnlockedUntilMillis: Long = 0L
     @Volatile private var localSpeechNotice: String? = null
 
@@ -517,7 +520,35 @@ class LinuxCore(
         }
         "phrases.delete" -> stateMutex.withLock {
             requireEditingUnlocked()
-            phraseRepository.delete(p.str("id"))
+            val id = p.str("id")
+            val all = phraseRepository.getAll()
+            val index = all.indexOfFirst { it.id == id && it.isGridPhrase() }
+            if (index < 0) throw NativeFailure(NativeFailureKind.NotFound)
+            // Recording and photo files stay on disk, so the restored Phrase plays the same media.
+            phraseRepository.delete(id)
+            val deletionId = ++lastDeletionId
+            deletedPhrases[deletionId] = DeletedPhrase(all[index], all.subList(0, index).map { it.id })
+            while (deletedPhrases.size > MAX_DELETED_PHRASES) deletedPhrases.remove(deletedPhrases.keys.first())
+            buildJsonObject {
+                put("deletionId", deletionId)
+                put("text", all[index].text)
+                put("typing", json.encodeToJsonElement(buildTypingState()))
+            }
+        }
+        "phrases.undoDelete" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            val deletionId = p.long("deletionId", 0L)
+            val deleted = deletedPhrases[deletionId] ?: throw NativeFailure(NativeFailureKind.NotFound)
+            val all = phraseRepository.getAll()
+            // Insert after the nearest Phrase or Category that preceded it and still exists.
+            val position = deleted.precedingIds.asReversed().firstNotNullOfOrNull { id ->
+                all.indexOfFirst { it.id == id }.takeIf { it >= 0 }
+            }?.plus(1) ?: 0
+            val categoryExists = all.any { it.id == deleted.phrase.parentId && it.isFolderPhrase() }
+            val phrase = if (categoryExists) deleted.phrase else deleted.phrase.copy(parentId = null)
+            // Skips an id that is already back, so a retry never duplicates the Phrase.
+            phraseRepository.restoreAtIndices(listOf(phrase to position))
+            deletedPhrases.remove(deletionId)
             json.encodeToJsonElement(buildTypingState())
         }
         "phrases.moveById" -> stateMutex.withLock {
@@ -1603,6 +1634,9 @@ class LinuxCore(
         }
     }
 
+    /** A deleted Phrase with the ids that preceded it, so Undo restores its order after later edits. */
+    private class DeletedPhrase(val phrase: Phrase, val precedingIds: List<String>)
+
     private data class PlaybackPart(
         val text: String,
         val pauseDurationMs: Long = 0,
@@ -1876,6 +1910,7 @@ class LinuxCore(
 
     companion object {
         private const val EDITING_UNLOCK_TIMEOUT_MS = 10 * 60 * 1000L
+        private const val MAX_DELETED_PHRASES = 20
     }
 }
 

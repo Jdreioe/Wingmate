@@ -857,6 +857,71 @@ Kirigami.Page {
             }
         }
 
+        // Stays until Undo, Dismiss or the next deletion, so slower access methods never miss it.
+        Rectangle {
+            id: phraseUndoBar
+            readonly property bool failed: wingmate.phraseUndoState === "failed"
+            readonly property string message: failed
+                ? i18n("Could not restore \"%1\". Try again.", wingmate.deletedPhraseText)
+                : i18n("Deleted \"%1\".", wingmate.deletedPhraseText)
+            Layout.fillWidth: true
+            visible: wingmate.phraseUndoState !== "none"
+            implicitHeight: phraseUndoRow.implicitHeight + Kirigami.Units.smallSpacing * 2
+            color: Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor,
+                                                     failed ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.highlightColor, 0.18)
+            Accessible.role: Accessible.AlertMessage
+            Accessible.name: message
+            Connections {
+                target: wingmate
+                function onPhraseUndoChanged() {
+                    const state = wingmate.phraseUndoState
+                    if (state === "ready" || state === "failed") {
+                        typingRoot.Accessible.announce(phraseUndoBar.message, state === "failed" ? Accessible.Assertive : Accessible.Polite)
+                    }
+                }
+            }
+
+            RowLayout {
+                id: phraseUndoRow
+                anchors.fill: parent
+                anchors.margins: Kirigami.Units.smallSpacing
+                anchors.leftMargin: Kirigami.Units.largeSpacing
+                anchors.rightMargin: Kirigami.Units.largeSpacing
+                spacing: Kirigami.Units.smallSpacing
+
+                Kirigami.Icon {
+                    source: phraseUndoBar.failed ? "dialog-error" : "edit-delete-symbolic"
+                    Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                    Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                }
+                Controls.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: phraseUndoBar.message
+                }
+                Controls.Button {
+                    id: phraseUndoBtn
+                    objectName: "phraseUndoButton"
+                    text: phraseUndoBar.failed ? i18n("Retry") : i18n("Undo")
+                    icon.name: "edit-undo-symbolic"
+                    enabled: wingmate.phraseUndoState !== "restoring"
+                    Accessible.name: phraseUndoBar.failed
+                        ? i18n("Retry restoring \"%1\"", wingmate.deletedPhraseText)
+                        : i18n("Undo deleting \"%1\"", wingmate.deletedPhraseText)
+                    onClicked: typingRoot.canEditNow(function() { wingmate.undoDeletePhrase() })
+                    DwellArea { target: phraseUndoBtn }
+                }
+                Controls.Button {
+                    id: phraseUndoDismissBtn
+                    text: i18n("Dismiss")
+                    icon.name: "dialog-close"
+                    enabled: wingmate.phraseUndoState !== "restoring"
+                    onClicked: wingmate.dismissPhraseUndo()
+                    DwellArea { target: phraseUndoDismissBtn }
+                }
+            }
+        }
+
         Kirigami.InlineMessage {
             Layout.fillWidth: true
             position: Kirigami.InlineMessage.Position.Header
