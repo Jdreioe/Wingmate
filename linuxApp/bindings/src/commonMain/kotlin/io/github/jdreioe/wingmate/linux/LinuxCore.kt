@@ -51,6 +51,9 @@ import io.github.jdreioe.wingmate.domain.isGridPhrase
 import io.github.jdreioe.wingmate.domain.likelyNextMessages
 import io.github.jdreioe.wingmate.domain.resolvedProvider
 import io.github.jdreioe.wingmate.domain.obf.BoardActivationBehavior
+import io.github.jdreioe.wingmate.domain.obf.MessageBarAction
+import io.github.jdreioe.wingmate.domain.obf.pageSettingsOverrides
+import io.github.jdreioe.wingmate.domain.obf.resolveBoardSettings
 import io.github.jdreioe.wingmate.infrastructure.AzureTtsClient
 import kotlinx.coroutines.Dispatchers
 import io.github.jdreioe.wingmate.infrastructure.BoardImportResult
@@ -69,7 +72,9 @@ import kotlinx.coroutines.sync.withLock
 import kotlin.concurrent.Volatile
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -714,6 +719,24 @@ class LinuxCore(
             buildJsonObject {
                 put("boardSet", json.encodeToJsonElement(updated))
                 put("screens", json.encodeToJsonElement(listScreenSummaries()))
+            }
+        }
+        "screens.messageBarActions" -> stateMutex.withLock {
+            json.encodeToJsonElement(messageBarActionsEditor(p.str("boardSetId")))
+        }
+        "screens.updateMessageBarActions" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            val boardSetId = p.str("boardSetId")
+            val boardId = p.str("boardId")
+            val set = store.getBoardSet(boardSetId)?.takeIf { boardId in it.boardIds }
+                ?: throw NativeFailure(NativeFailureKind.NotFound)
+            if (set.isLocked) throw IllegalArgumentException("screen_locked")
+            boardsFacade.updateMessageBarActions(boardSetId, p.messageBarActionChoice())
+            val snap = boardsFacade.loadBoardSnapshot(boardId)
+                ?: throw NativeFailure(NativeFailureKind.NotFound)
+            buildJsonObject {
+                put("editor", json.encodeToJsonElement(messageBarActionsEditor(boardSetId)))
+                put("snapshot", json.encodeToJsonElement(snap.toDto()))
             }
         }
         "screens.addPage" -> stateMutex.withLock {
@@ -1647,6 +1670,31 @@ class LinuxCore(
         }
     }
 
+    /** Reads a Screen's saved Message bar actions and what its defaults resolve to. */
+    private suspend fun messageBarActionsEditor(boardSetId: String): LinuxMessageBarActionsEditorDto {
+        val set = store.getBoardSet(boardSetId) ?: throw NativeFailure(NativeFailureKind.NotFound)
+        val app = settingsFacade.getSettings()
+        // Defaults come from the speak setting, including a Screen's own legacy override.
+        val defaults = resolveBoardSettings(
+            appShowLabels = app.showLabels,
+            appShowSymbols = app.showSymbols,
+            appLabelAtTop = app.labelAtTop,
+            appShowSpeakButton = app.boardShowSpeakButton,
+            screen = set.screenSettings.copy(messageBarActions = null),
+        ).messageBarActions
+        return LinuxMessageBarActionsEditorDto(
+            boardSetId = set.id,
+            screenName = set.name,
+            isLocked = set.isLocked,
+            actions = set.screenSettings.messageBarActions?.map { it.name },
+            defaultActions = defaults.map { it.name },
+            pagesWithOwnActions = set.boardIds
+                .mapNotNull { store.getBoard(it) }
+                .filter { it.pageSettingsOverrides().messageBarActions != null }
+                .map { it.name.orEmpty() },
+        )
+    }
+
     private fun buildSpeechSegments(message: Message): List<SpeechSegment> {
         val result = mutableListOf<SpeechSegment>()
         for (part in message.parts) {
@@ -1974,6 +2022,20 @@ private fun stableHexDigest128(input: String): String {
         h2 = ((h2 xor (v + 31L)) * 1099511628211L) xor (h1 ushr 17)
     }
     return h1.toULong().toString(16).padStart(16, '0') + h2.toULong().toString(16).padStart(16, '0')
+}
+
+/**
+ * Reads `actions` for `screens.updateMessageBarActions`: an array of [MessageBarAction] names,
+ * or `null` to restore the defaults. A missing key or an unknown name is rejected so a
+ * malformed request never silently resets or drops a Supporter's choice.
+ */
+private fun JsonObject.messageBarActionChoice(): List<String>? {
+    val value = this["actions"] ?: throw IllegalArgumentException("invalid_message_bar_actions")
+    if (value is JsonNull) return null
+    val names = (value as? JsonArray)?.map { (it as? JsonPrimitive)?.contentOrNull }
+        ?: throw IllegalArgumentException("invalid_message_bar_actions")
+    val known = MessageBarAction.entries.map { it.name }
+    return names.map { name -> name?.takeIf { it in known } ?: throw IllegalArgumentException("invalid_message_bar_actions") }
 }
 
 private fun JsonObject.str(key: String, default: String = ""): String =

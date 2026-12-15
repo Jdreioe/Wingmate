@@ -67,6 +67,47 @@ class WingmateKdeTest : public QObject {
         return names;
     }
 
+    /** First object named [name] in the window's QObject and visual trees, including popups. */
+    static QObject* findNamed(QObject* root, const QString& name) {
+        QList<QObject*> queue{root};
+        if (auto* win = qobject_cast<QQuickWindow*>(root)) {
+            queue.append(win->contentItem());
+            if (win->contentItem()->parentItem()) queue.append(win->contentItem()->parentItem());
+        }
+        QSet<QObject*> visited;
+        while (!queue.isEmpty()) {
+            QObject* obj = queue.takeFirst();
+            if (!obj || visited.contains(obj)) continue;
+            visited.insert(obj);
+            if (obj->objectName() == name) return obj;
+            for (QObject* c : obj->children()) queue.append(c);
+            if (auto* item = qobject_cast<QQuickItem*>(obj)) {
+                for (QQuickItem* ci : item->childItems()) queue.append(ci);
+            }
+        }
+        return nullptr;
+    }
+
+    /** Clicks the button named [button] inside the Message bar editor row for [action]. */
+    static bool clickRowButton(QObject* window, const QString& action, const QString& button) {
+        QObject* row = findNamed(window, QStringLiteral("messageBarAction_") + action);
+        QObject* target = row ? row->findChild<QObject*>(button) : nullptr;
+        if (!target) {
+            // Buttons are visual children of the row, not always QObject children.
+            if (auto* rowItem = qobject_cast<QQuickItem*>(row)) {
+                for (QQuickItem* child : rowItem->childItems()) {
+                    if (child->objectName() == button) target = child;
+                }
+            }
+        }
+        return target && target->property("enabled").toBool() && QMetaObject::invokeMethod(target, "clicked");
+    }
+
+    static bool clickNamed(QObject* window, const QString& name) {
+        QObject* target = findNamed(window, name);
+        return target && target->property("enabled").toBool() && QMetaObject::invokeMethod(target, "clicked");
+    }
+
     static void loadMainWindow(QQmlApplicationEngine& engine, WingmateController& controller) {
         KLocalization::setupLocalizedContext(&engine);
         engine.rootContext()->setContextProperty(QStringLiteral("wingmate"), &controller);
@@ -483,6 +524,130 @@ private slots:
         QTRY_COMPARE(renderedBarControls(bar), QStringList{});
         bar->setProperty("actions", WingmateController::typingMessageBarActions());
         QTRY_COMPARE(renderedBarControls(bar), WingmateController::typingMessageBarActions());
+    }
+
+    void messageBarEditorSavesOrderEmptyAndDefaultsForOneScreen() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{QStringLiteral("welcomeFlowCompleted"), true}});
+        QTRY_VERIFY(controller.settings().value(QStringLiteral("welcomeFlowCompleted")).toBool());
+
+        QString screenId;
+        QString boardId;
+        QObject::connect(&controller, &WingmateController::screenCreated, &controller, [&](const QString& sid, const QString& bid) {
+            screenId = sid;
+            boardId = bid;
+        });
+        controller.createScreen(QStringLiteral("Other"), 2, 2, QStringLiteral("Home"));
+        QTRY_VERIFY(!screenId.isEmpty());
+        const QString otherId = screenId;
+        screenId.clear();
+        controller.createScreen(QStringLiteral("Edited"), 2, 2, QStringLiteral("Home"));
+        QTRY_VERIFY(!screenId.isEmpty());
+
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        QTRY_VERIFY(!engine.rootObjects().isEmpty());
+        QObject* window = engine.rootObjects().first();
+        QVERIFY(QMetaObject::invokeMethod(window, "openScreenPage", Q_ARG(QVariant, screenId), Q_ARG(QVariant, boardId)));
+        QTRY_COMPARE(controller.activeBoardId(), boardId);
+        composeTwoPartMessage(controller);
+
+        QObject* dialog = findNamed(window, QStringLiteral("messageBarActionsDialog"));
+        QVERIFY(dialog);
+        auto* screenBar = qobject_cast<QQuickItem*>(findNamed(window, QStringLiteral("screenMessageBar")));
+        QVERIFY(screenBar);
+        const auto savedActions = [&] {
+            return controller.activeBoardSnapshot().value(QStringLiteral("settings")).toMap()
+                .value(QStringLiteral("messageBarActions")).toStringList();
+        };
+        const auto scanOrder = [&] {
+            return barScanActions(controller.buildScreenScanGroups({}, {}, controller.activeBoardSnapshot().value(QStringLiteral("settings")).toMap(), 1));
+        };
+        const auto openEditor = [&] {
+            QVERIFY(QMetaObject::invokeMethod(dialog, "openFor", Q_ARG(QVariant, screenId), Q_ARG(QVariant, boardId)));
+            QTRY_COMPARE(dialog->property("phase").toString(), QStringLiteral("ready"));
+        };
+        const auto saveEditor = [&] {
+            QVERIFY(clickNamed(window, QStringLiteral("messageBarActionsSave")));
+            QTRY_VERIFY(!dialog->property("opened").toBool());
+        };
+        const auto preview = [&] {
+            return findNamed(window, QStringLiteral("messageBarActionsPreview"))->property("description").toString();
+        };
+
+        // Defaults: nothing saved on the Screen, Speak shown.
+        openEditor();
+        QVERIFY(dialog->property("usingDefaults").toBool());
+        QCOMPARE(dialog->property("shown").toStringList(), QStringList{QStringLiteral("Speak")});
+        QVERIFY(preview().contains(QStringLiteral("defaults")));
+
+        // Add, reorder and remove with buttons only: Hold, Delete Last.
+        QVERIFY(clickNamed(window, QStringLiteral("messageBarAdd_Hold")));
+        QTRY_VERIFY(findNamed(window, QStringLiteral("messageBarAction_Hold")));
+        QVERIFY(clickRowButton(window, QStringLiteral("Hold"), QStringLiteral("moveEarlier")));
+        QVERIFY(clickNamed(window, QStringLiteral("messageBarAdd_DeleteLast")));
+        QTRY_VERIFY(findNamed(window, QStringLiteral("messageBarAction_DeleteLast")));
+        QVERIFY(clickRowButton(window, QStringLiteral("Speak"), QStringLiteral("remove")));
+        QCOMPARE(dialog->property("shown").toStringList(), (QStringList{QStringLiteral("Hold"), QStringLiteral("DeleteLast")}));
+        // Each action appears at most once: there is no Add button for an action already listed.
+        QCOMPARE(dialog->property("available").toStringList(), (QStringList{QStringLiteral("Speak"), QStringLiteral("Clear")}));
+        saveEditor();
+        QTRY_COMPARE(savedActions(), (QStringList{QStringLiteral("Hold"), QStringLiteral("DeleteLast")}));
+        QTRY_COMPARE(renderedBarControls(screenBar), (QStringList{QStringLiteral("hold"), QStringLiteral("deleteLast")}));
+        QCOMPARE(scanOrder(), (QStringList{QStringLiteral("hold"), QStringLiteral("deleteLast")}));
+
+        // Reopening shows the saved list as this Screen's own choice.
+        openEditor();
+        QVERIFY(!dialog->property("usingDefaults").toBool());
+        QCOMPARE(dialog->property("shown").toStringList(), (QStringList{QStringLiteral("Hold"), QStringLiteral("DeleteLast")}));
+
+        // Remove All saves an explicit empty list, distinct from the defaults.
+        QVERIFY(clickNamed(window, QStringLiteral("messageBarActionsRemoveAll")));
+        QVERIFY(preview().contains(QStringLiteral("no controls")));
+        saveEditor();
+        QTRY_COMPARE(savedActions(), QStringList{});
+        QTRY_COMPARE(renderedBarControls(screenBar), QStringList{});
+        QCOMPARE(scanOrder(), QStringList{});
+        openEditor();
+        QVERIFY(!dialog->property("usingDefaults").toBool());
+        QCOMPARE(dialog->property("shown").toStringList(), QStringList{});
+
+        // Restore Defaults goes back to inheriting Speak.
+        QVERIFY(clickNamed(window, QStringLiteral("messageBarActionsRestoreDefaults")));
+        QVERIFY(dialog->property("usingDefaults").toBool());
+        saveEditor();
+        QTRY_COMPARE(savedActions(), QStringList{QStringLiteral("Speak")});
+        QTRY_COMPARE(renderedBarControls(screenBar), QStringList{QStringLiteral("speak")});
+
+        // Cancel keeps what was saved.
+        openEditor();
+        QVERIFY(clickNamed(window, QStringLiteral("messageBarActionsRemoveAll")));
+        QVERIFY(QMetaObject::invokeMethod(dialog, "close"));
+        QTRY_VERIFY(!dialog->property("opened").toBool());
+        QTest::qWait(200);
+        QCOMPARE(savedActions(), QStringList{QStringLiteral("Speak")});
+
+        // A locked Screen can be inspected but not changed.
+        controller.toggleScreenLock(screenId);
+        openEditor();
+        QVERIFY(dialog->property("screenLocked").toBool());
+        QVERIFY(!clickNamed(window, QStringLiteral("messageBarActionsRemoveAll")));
+        QVERIFY(!dialog->property("canSave").toBool());
+        QVERIFY(QMetaObject::invokeMethod(dialog, "close"));
+        controller.toggleScreenLock(screenId);
+
+        // Another Screen and Typing keep their own controls.
+        QVERIFY(QMetaObject::invokeMethod(dialog, "openFor", Q_ARG(QVariant, otherId), Q_ARG(QVariant, boardId)));
+        QTRY_COMPARE(dialog->property("phase").toString(), QStringLiteral("ready"));
+        QVERIFY(dialog->property("usingDefaults").toBool());
+        QVERIFY(QMetaObject::invokeMethod(dialog, "close"));
+        QCOMPARE(WingmateController::typingMessageBarActions(),
+                 (QStringList{QStringLiteral("deleteLast"), QStringLiteral("clear"), QStringLiteral("hold"),
+                              QStringLiteral("pause"), QStringLiteral("speak")}));
     }
 
     void normalizedScanSelectKeyFallsBackCleanly() {

@@ -5,6 +5,7 @@ import org.kde.kirigami as Kirigami
 import org.kde.kirigamiaddons.formcard as FormCard
 
 import "../components"
+import "../dialogs"
 
 Kirigami.Page {
     id: activeScreenPage
@@ -35,7 +36,7 @@ Kirigami.Page {
     property var pendingSelectCell: null
     property string highlightedButtonId: ""
 
-    readonly property bool hasOpenDialog: addPageDialog.opened
+    readonly property bool hasOpenDialog: messageBarActionsDialog.opened || addPageDialog.opened
                                           || renamePageDialog.opened
                                           || deletePageConfirm.opened
     readonly property bool scanningEnabled: !!(wingmate.settings && wingmate.settings.scanningEnabled)
@@ -485,6 +486,19 @@ Kirigami.Page {
             onTriggered: deletePageConfirm.open()
         },
         Kirigami.Action {
+            text: i18n("Message Bar Controls…")
+            icon.name: "configure-toolbars-symbolic"
+            tooltip: i18n("Choose and order the controls beside the Message on this Screen")
+            visible: activeScreenPage.editMode
+            displayHint: Kirigami.DisplayHint.AlwaysHide
+            onTriggered: {
+                inspectorPanel.flushPendingEdits()
+                activeScreenPage.canEditNow(function() {
+                    messageBarActionsDialog.openFor(wingmate.activeScreenId, wingmate.activeBoardId)
+                })
+            }
+        },
+        Kirigami.Action {
             text: activeScreenPage.inspectorVisible ? i18n("Hide Inspector") : i18n("Show Inspector")
             icon.name: "view-right-new-symbolic"
             visible: activeScreenPage.editMode
@@ -572,12 +586,18 @@ Kirigami.Page {
         }
     }
 
+    MessageBarActionsDialog {
+        id: messageBarActionsDialog
+        editingAccessDialog: activeScreenPage.editingAccessDialog
+    }
+
     // Message Bar + Large, Dwell-enabled in-Screen Page Navigation strip
     header: ColumnLayout {
         spacing: 0
 
         MessageBar {
             id: screenMessageBar
+            objectName: "screenMessageBar"
             Layout.fillWidth: true
             visible: activeScreenPage.snapSettings.showMessageBar !== false
             editable: activeScreenPage.snapSettings.messageBarEditable !== false

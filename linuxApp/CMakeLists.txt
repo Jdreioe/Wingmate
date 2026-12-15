@@ -124,6 +124,7 @@ qt_add_qml_module(wingmate-kde
         qml/dialogs/StarterScreensDialog.qml
         qml/dialogs/SpeechImportDialog.qml
         qml/dialogs/CloudTtsSetupDialog.qml
+        qml/dialogs/MessageBarActionsDialog.qml
         qml/dialogs/EditingAccessDialog.qml
         qml/dialogs/WelcomeDialog.qml
 )

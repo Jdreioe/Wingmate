@@ -197,6 +197,10 @@ public:
     Q_INVOKABLE void resizePage(const QString& screenId, const QString& boardId, int rows, int columns);
     Q_INVOKABLE void setStartPage(const QString& screenId, const QString& boardId);
     Q_INVOKABLE void deletePage(const QString& screenId, const QString& boardId);
+    // Message bar actions editor for one Screen. Results arrive as messageBarActionsLoaded/Saved/Failed.
+    // `actions` is a list of MessageBarAction names (empty = no controls) or null to restore defaults.
+    Q_INVOKABLE void loadMessageBarActions(const QString& screenId);
+    Q_INVOKABLE void saveMessageBarActions(const QString& screenId, const QString& boardId, const QVariant& actions);
     Q_INVOKABLE void upsertButton(const QString& boardId, int row, int col, const QString& label, const QString& vocalization, const QString& backgroundColor, const QString& borderColor, const QString& linkedBoardId, const QString& imageUrl, bool clearImage, const QStringList& actions, const QString& wordType, bool hidden, const QString& shape);
     Q_INVOKABLE void upsertButtonMap(const QVariantMap& data);
     Q_INVOKABLE void clearButton(const QString& boardId, int row, int col);
@@ -292,6 +296,9 @@ signals:
     void cloudConfigSaved(const QString& provider, bool ok, const QString& errorMessage);
     void starterInstallFinished(bool ok, const QString& errorMessage);
     void editingUnlockResult(bool ok, const QString& message);
+    void messageBarActionsLoaded(const QVariantMap& editor);
+    void messageBarActionsSaved(const QVariantMap& editor);
+    void messageBarActionsFailed(const QString& message);
     void screenCreated(const QString& screenId, const QString& rootBoardId);
     void screenInvalidated();
     void windowActivationRequested(const QString& activationToken = {});
@@ -379,6 +386,7 @@ private:
     quint64 m_sessionRev = 0;
     quint64 m_photoRequestId = 0;
     quint64 m_symbolSearchGen = 0;
+    quint64 m_messageBarActionsGen = 0;
     quint64 m_starterPreviewGen = 0;
     bool m_dwellLatched = false;
     double m_dwellLatchX = -1.0;
