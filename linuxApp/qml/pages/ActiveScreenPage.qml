@@ -179,11 +179,16 @@ Kirigami.Page {
         } else if (t.kind === "field") {
             const f = snapFields[t.fieldIndex]
             const c = f ? findCellAt(f.row, f.column) : null
-            if (c && !c.hidden) {
+            if (c && !c.hidden && wingmate.acceptSelection(buttonSelectionKey(c))) {
                 highlightedButtonId = ""
                 wingmate.activateScreenButton(c)
             }
         }
+    }
+
+    // Shared repeat-suppression key, so switch, pointer and dwell selections of one Button match.
+    function buttonSelectionKey(cell) {
+        return "button:" + wingmate.activeBoardId + ":" + (cell.buttonId || (cell.row + "," + cell.col))
     }
 
     Timer {
@@ -857,6 +862,7 @@ Kirigami.Page {
                         showFolderBadge: isLinked
                         pillShape: !!(cellData && cellData.shape === "pill")
                         allowDwell: !activeScreenPage.editMode
+                        selectionKey: (!activeScreenPage.editMode && cellData) ? activeScreenPage.buttonSelectionKey(cellData) : ""
 
                         labelText: cellData ? (cellData.label || "") : ""
                         spokenText: cellData ? (cellData.vocalization || cellData.label || "") : ""
@@ -875,7 +881,7 @@ Kirigami.Page {
                             return ""
                         }
 
-                        onClicked: {
+                        onSelectionAccepted: {
                             activeScreenPage.focusedFieldIndex = index
                             if (activeScreenPage.editMode) {
                                 activeScreenPage.selectCellForEdit(modelData.row, modelData.column)

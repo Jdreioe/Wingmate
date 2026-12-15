@@ -13,6 +13,7 @@ Native **C++20 / Qt 6 / QML / Kirigami 6** Linux desktop client for Wingmate, st
   - Single-header workspace switcher (Typing / Screens) + Focus Mode (`F11` or `Ctrl+Shift+F`, `Esc` to exit).
   - Full Screens workspace with spanning OBF grids, Starter Vocabularies (preview & install), OBF/OBZ/Gridset import & export, Prepared Speech import, Word Finder (`Ctrl+F`), printable PDF export, and a right-hand Kirigami Button & Page Inspector (with non-drag Move & Span controls) revealed only in Edit Mode.
   - Partner Display pop-out window (`Ctrl+Shift+D`) with full-screen and 180° flip.
+  - **Hold to Select** for direct presses on Phrases and Screen Buttons (with progress; releasing early or sliding off cancels) and **Ignore Repeated Selections** for rapid repeats of the same target, both in Settings → Accessibility and shared with mobile.
   - Full Dwell-to-Select (with tremor rearm latch and dwell-accessible dialogs) and 2-level Row/Group → Item switch scanning (`Space`/`Return`/`F8` to select, `F9` to step, optional local-speaker-only auditory scanning).
 - **Speech & PipeWire Call Audio**:
   - Local offline `espeak-ng` speech synthesis routed through PipeWire (never interrupts Orca / `speech-dispatcher`) plus ElevenLabs (including subscription usage & voice design), Azure Speech, and Google Cloud TTS, with shared Pronunciation Dictionary support.

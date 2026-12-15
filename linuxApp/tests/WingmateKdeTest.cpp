@@ -1,6 +1,7 @@
 #include <KLocalizedQmlContext>
 #include <KLocalizedString>
 #include <QtTest/QtTest>
+#include <QElapsedTimer>
 #include <QFileInfo>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -222,6 +223,200 @@ private slots:
         QCOMPARE(count(), 0);
         controller.updatePhrase(id, QStringLiteral("Example"), {}, {}, {}, {}, false);
         QTRY_COMPARE(count(), 1);
+    }
+
+    // Applies an Accessibility timing patch and waits for the core to confirm it.
+    static bool applyTiming(WingmateController& controller, int holdMs, int debounceMs) {
+        controller.updateSettings({
+            {QStringLiteral("holdToSelectMillis"), holdMs},
+            {QStringLiteral("selectionDebounceMillis"), debounceMs},
+        });
+        QElapsedTimer t;
+        t.start();
+        while (t.elapsed() < 5000) {
+            const QVariantMap s = controller.settings();
+            if (s.value(QStringLiteral("holdToSelectMillis")).toInt() == holdMs
+                && s.value(QStringLiteral("selectionDebounceMillis")).toInt() == debounceMs) {
+                return true;
+            }
+            QTest::qWait(10);
+        }
+        return false;
+    }
+
+    void holdToSelectActivatesOnceAfterThresholdAndCancelsSafely() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        QVERIFY(applyTiming(controller, 300, 0));
+
+        QQmlApplicationEngine engine;
+        KLocalization::setupLocalizedContext(&engine);
+        engine.rootContext()->setContextProperty(QStringLiteral("wingmate"), &controller);
+        engine.loadData(QByteArrayLiteral(R"(
+import QtQuick
+import "../qml/components"
+Window {
+    width: 440; height: 200; visible: true
+    property int acceptedA: 0
+    property int acceptedB: 0
+    property int menuHoldsA: 0
+    property alias tileA: a
+    AacTileButton { id: a; x: 0; width: 200; height: 200; labelText: "A"; selectionKey: "test:a"
+        onSelectionAccepted: acceptedA++; onPressAndHold: menuHoldsA++ }
+    AacTileButton { id: b; x: 240; width: 200; height: 200; labelText: "B"; selectionKey: "test:b"
+        onSelectionAccepted: acceptedB++ }
+}
+)"), QUrl::fromLocalFile(QFileInfo(QString::fromUtf8(__FILE__)).absolutePath() + QStringLiteral("/hold-harness.qml")));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QObject* tileA = window->property("tileA").value<QObject*>();
+        const QPoint a(100, 100);
+        const QPoint b(340, 100);
+        const auto acceptedA = [window] { return window->property("acceptedA").toInt(); };
+
+        // Released just before the threshold: progress was shown, nothing activates.
+        QTest::mousePress(window, Qt::LeftButton, {}, a);
+        QTest::qWait(150);
+        QVERIFY(tileA->property("holdProgress").toReal() > 0.0);
+        QTest::mouseRelease(window, Qt::LeftButton, {}, a);
+        QTest::qWait(300);
+        QCOMPARE(acceptedA(), 0);
+        QCOMPARE(tileA->property("holdProgress").toReal(), 0.0);
+
+        // Held past the threshold, and past the press-and-hold interval: exactly one activation,
+        // and the Phrase edit menu's press-and-hold never fires.
+        QTest::mousePress(window, Qt::LeftButton, {}, a);
+        QTest::qWait(1000);
+        QTest::mouseRelease(window, Qt::LeftButton, {}, a);
+        QCOMPARE(acceptedA(), 1);
+        QCOMPARE(window->property("menuHoldsA").toInt(), 0);
+
+        // Released just after the threshold activates too.
+        QTest::mousePress(window, Qt::LeftButton, {}, a);
+        QTest::qWait(400);
+        QTest::mouseRelease(window, Qt::LeftButton, {}, a);
+        QCOMPARE(acceptedA(), 2);
+
+        // Sliding off the target cancels; releasing on a neighbour selects nothing.
+        QTest::mousePress(window, Qt::LeftButton, {}, a);
+        QTest::qWait(100);
+        QTest::mouseMove(window, b);
+        QTest::qWait(400);
+        QTest::mouseRelease(window, Qt::LeftButton, {}, b);
+        QTest::qWait(50);
+        QCOMPARE(acceptedA(), 2);
+        QCOMPARE(window->property("acceptedB").toInt(), 0);
+
+        // Changing timing or the target (another Page) cancels a pending press.
+        QTest::mousePress(window, Qt::LeftButton, {}, a);
+        QTest::qWait(50);
+        QVERIFY(applyTiming(controller, 600, 0));
+        QTest::qWait(700);
+        QTest::mouseRelease(window, Qt::LeftButton, {}, a);
+        QCOMPARE(acceptedA(), 2);
+        QTest::mousePress(window, Qt::LeftButton, {}, a);
+        QTest::qWait(50);
+        tileA->setProperty("selectionKey", QStringLiteral("test:a-next-page"));
+        QTest::qWait(700);
+        QTest::mouseRelease(window, Qt::LeftButton, {}, a);
+        QCOMPARE(acceptedA(), 2);
+
+        // Dwell, keys and switches activate programmatically and never wait through a hold.
+        QVERIFY(QMetaObject::invokeMethod(tileA, "clicked"));
+        QCOMPARE(acceptedA(), 3);
+
+        // With hold disabled a plain click selects immediately.
+        QVERIFY(applyTiming(controller, 0, 0));
+        QTest::mouseClick(window, Qt::LeftButton, {}, a);
+        QCOMPARE(acceptedA(), 4);
+    }
+
+    void repeatSuppressionIsPerTargetAndRejectedRepeatsLeaveTheMessage() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{QStringLiteral("welcomeFlowCompleted"), true}});
+        QVERIFY(applyTiming(controller, 0, 400));
+
+        QString screenId;
+        QString boardId;
+        QObject::connect(&controller, &WingmateController::screenCreated, &controller, [&](const QString& sid, const QString& bid) {
+            screenId = sid;
+            boardId = bid;
+        });
+        controller.createScreen(QStringLiteral("Timing Screen"), 1, 2, QStringLiteral("Home"));
+        QTRY_VERIFY(!screenId.isEmpty());
+        // `:space` Buttons change the Message without speaking, so each accepted selection is visible.
+        for (int col = 0; col < 2; ++col) {
+            controller.upsertButtonMap({
+                {QStringLiteral("boardId"), boardId},
+                {QStringLiteral("row"), 0},
+                {QStringLiteral("col"), col},
+                {QStringLiteral("label"), col == 0 ? QStringLiteral("A") : QStringLiteral("B")},
+                {QStringLiteral("actions"), QStringList{QStringLiteral(":space")}},
+            });
+        }
+
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        QObject* rootObj = engine.rootObjects().first();
+        QVERIFY(QMetaObject::invokeMethod(rootObj, "openScreenPage", Q_ARG(QVariant, screenId), Q_ARG(QVariant, boardId)));
+        QTRY_COMPARE(controller.activeBoardId(), boardId);
+
+        const auto findTile = [rootObj](const QString& label) -> QObject* {
+            QList<QObject*> queue{rootObj};
+            if (auto* win = qobject_cast<QQuickWindow*>(rootObj)) queue.append(win->contentItem());
+            QSet<QObject*> visited;
+            while (!queue.isEmpty()) {
+                QObject* obj = queue.takeFirst();
+                if (!obj || visited.contains(obj)) continue;
+                visited.insert(obj);
+                if (obj->property("selectionKey").toString().startsWith(QLatin1String("button:"))
+                    && obj->property("labelText").toString() == label) {
+                    return obj;
+                }
+                for (QObject* c : obj->children()) queue.append(c);
+                if (auto* item = qobject_cast<QQuickItem*>(obj)) {
+                    for (QQuickItem* ci : item->childItems()) queue.append(ci);
+                }
+            }
+            return nullptr;
+        };
+        QObject* tileA = nullptr;
+        QObject* tileB = nullptr;
+        QTRY_VERIFY((tileA = findTile(QStringLiteral("A"))) && (tileB = findTile(QStringLiteral("B"))));
+        const auto messageLength = [&controller] {
+            return controller.session().value(QStringLiteral("activeText")).toString().size();
+        };
+        const auto select = [](QObject* tile) { QVERIFY(QMetaObject::invokeMethod(tile, "clicked")); };
+
+        // A → A inside the window: the repeat is rejected and the Message does not change.
+        select(tileA);
+        QTRY_COMPARE(messageLength(), 1);
+        select(tileA);
+        QTest::qWait(150);
+        QCOMPARE(messageLength(), 1);
+        // A → B stays immediate.
+        select(tileB);
+        QTRY_COMPARE(messageLength(), 2);
+        // After the window A selects again.
+        QTest::qWait(450);
+        select(tileA);
+        QTRY_COMPARE(messageLength(), 3);
+
+        // Disabled: rapid repeats of one target all count.
+        QVERIFY(applyTiming(controller, 0, 0));
+        select(tileA);
+        select(tileA);
+        QTRY_COMPARE(messageLength(), 5);
     }
 
     void dwellLatchPreventsRunawayRepeatUntilPointerMoves() {

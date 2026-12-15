@@ -178,8 +178,13 @@ Kirigami.Page {
             selectedPage = t.id
         } else if (t.kind === "phrase") {
             const phrase = displayedPhrases[t.phraseIndex]
-            if (phrase) wingmate.activatePhrase(phrase.id)
+            if (phrase && wingmate.acceptSelection(phraseSelectionKey(phrase))) wingmate.activatePhrase(phrase.id)
         }
+    }
+
+    // Shared repeat-suppression key, so switch, pointer and dwell selections of one Phrase match.
+    function phraseSelectionKey(phrase) {
+        return "phrase:" + phrase.id
     }
 
     Timer {
@@ -987,10 +992,12 @@ Kirigami.Page {
                         showSymbol: !wingmate.settings || wingmate.settings.showSymbols !== false
                         labelAtTop: !!(wingmate.settings && wingmate.settings.labelAtTop)
                         allowDwell: !typingRoot.editPhrasesMode
+                        selectionKey: (typingRoot.editPhrasesMode && !typingRoot.isReadOnlyPage)
+                                      ? "" : typingRoot.phraseSelectionKey(phraseDelegateRoot.modelData)
                         isDimmed: !!phraseDelegateRoot.modelData.isHidden
                         Accessible.description: isDimmed ? i18n("Hidden Phrase") : ""
 
-                        onClicked: {
+                        onSelectionAccepted: {
                             phraseGridView.currentIndex = phraseDelegateRoot.index
                             if (typingRoot.editPhrasesMode && !typingRoot.isReadOnlyPage) {
                                 phraseDialog.openForEdit(phraseDelegateRoot.modelData)

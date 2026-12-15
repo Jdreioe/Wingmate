@@ -452,6 +452,17 @@ void WingmateController::clearDwellLatch() {
     m_dwellLatchTargetId.clear();
 }
 
+bool WingmateController::acceptSelection(const QString& targetId) {
+    if (targetId.isEmpty()) return true;
+    if (!m_selectionClock.isValid()) m_selectionClock.start();
+    const CoreReply reply = m_core.call(QStringLiteral("selection.tryActivate"), {
+        {QStringLiteral("targetId"), targetId},
+        {QStringLiteral("nowMillis"), m_selectionClock.elapsed()},
+    });
+    // Fail open: an unavailable core must never make a communication target unusable.
+    return !reply.ok || reply.data.toBool(true);
+}
+
 QString WingmateController::localizeCoreError(const QString& kind, const QString& rawMessage) const {
     if (rawMessage == QLatin1String("storage_corrupt_blocked")) {
         return i18n("Local data file could not be read and was preserved as a backup. Restore a backup or start fresh before saving changes.");

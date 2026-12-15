@@ -23,6 +23,7 @@ import okio.use
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -116,6 +117,50 @@ class LinuxCoreTest {
             assertEquals("One moment please", restored["activeText"]!!.jsonPrimitive.content)
         } finally {
             core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun selectionTimingPersistsAndRepeatSuppressionIsPerTarget() {
+        val (core, _, dir) = newCore()
+        try {
+            fun settings(patch: String) =
+                json.parseToJsonElement(core.callJson("settings.update", patch)).jsonObject["ok"]!!.jsonObject
+            fun accepted(target: String, now: Long) =
+                json.parseToJsonElement(
+                    core.callJson("selection.tryActivate", """{"targetId":"$target","nowMillis":$now}"""),
+                ).jsonObject["ok"]!!.jsonPrimitive.boolean
+
+            val saved = settings("""{"holdToSelectMillis":600,"selectionDebounceMillis":400}""")
+            assertEquals(600L, saved["holdToSelectMillis"]!!.jsonPrimitive.content.toLong())
+            assertEquals(400L, saved["selectionDebounceMillis"]!!.jsonPrimitive.content.toLong())
+
+            // A → A inside the window is rejected; A → B stays immediate; A opens again after the window.
+            assertTrue(accepted("phrase:a", 1_000))
+            assertFalse(accepted("phrase:a", 1_399))
+            assertTrue(accepted("phrase:b", 1_050))
+            assertTrue(accepted("phrase:a", 1_400))
+
+            // Zero disables each setting; out-of-range values are clamped to the shared mobile ranges.
+            val off = settings("""{"holdToSelectMillis":0,"selectionDebounceMillis":0}""")
+            assertEquals(0L, off["holdToSelectMillis"]!!.jsonPrimitive.content.toLong())
+            assertTrue(accepted("phrase:a", 1_401))
+            assertTrue(accepted("phrase:a", 1_402))
+            val clamped = settings("""{"holdToSelectMillis":9000,"selectionDebounceMillis":9000}""")
+            assertEquals(2_000L, clamped["holdToSelectMillis"]!!.jsonPrimitive.content.toLong())
+            assertEquals(1_000L, clamped["selectionDebounceMillis"]!!.jsonPrimitive.content.toLong())
+        } finally {
+            core.close()
+        }
+        // Both values survive a restart from the same profile.
+        val (reopened, _, _) = newCore(dir)
+        try {
+            val s = json.parseToJsonElement(reopened.callJson("settings.get")).jsonObject["ok"]!!.jsonObject
+            assertEquals(2_000L, s["holdToSelectMillis"]!!.jsonPrimitive.content.toLong())
+            assertEquals(1_000L, s["selectionDebounceMillis"]!!.jsonPrimitive.content.toLong())
+        } finally {
+            reopened.close()
             FileSystem.SYSTEM.deleteRecursively(dir)
         }
     }

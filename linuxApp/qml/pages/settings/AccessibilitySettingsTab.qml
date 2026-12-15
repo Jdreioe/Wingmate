@@ -34,6 +34,22 @@ FormCard.FormCardPage {
     }
 
     Timer {
+        id: holdTimer
+        interval: 220
+        repeat: false
+        property int pendingMs: 0
+        onTriggered: wingmate.updateSettings({ holdToSelectMillis: pendingMs })
+    }
+
+    Timer {
+        id: debounceTimer
+        interval: 220
+        repeat: false
+        property int pendingMs: 0
+        onTriggered: wingmate.updateSettings({ selectionDebounceMillis: pendingMs })
+    }
+
+    Timer {
         id: highlightTimer
         interval: 220
         repeat: false
@@ -54,12 +70,14 @@ FormCard.FormCardPage {
         let hasPending = false
         if (dwellTimer.running) { dwellTimer.stop(); pending.dwellToSelectMillis = dwellTimer.pendingMs; hasPending = true }
         if (rearmTimer.running) { rearmTimer.stop(); pending.dwellRearmDelayMillis = rearmTimer.pendingMs; hasPending = true }
+        if (holdTimer.running) { holdTimer.stop(); pending.holdToSelectMillis = holdTimer.pendingMs; hasPending = true }
+        if (debounceTimer.running) { debounceTimer.stop(); pending.selectionDebounceMillis = debounceTimer.pendingMs; hasPending = true }
         if (highlightTimer.running) { highlightTimer.stop(); pending.selectionHighlightMillis = highlightTimer.pendingMs; hasPending = true }
         if (scanIntervalTimer.running) { scanIntervalTimer.stop(); pending.scanAutoAdvanceSeconds = scanIntervalTimer.pendingSec; hasPending = true }
         if (hasPending) wingmate.updateSettings(pending)
     }
 
-    FormCard.FormHeader { title: i18n("Dwell & Selection Feedback") }
+    FormCard.FormHeader { title: i18n("Selection Timing & Feedback") }
     FormCard.FormCard {
         FormCard.FormSliderDelegate {
             label: i18n("Dwell-to-Select")
@@ -72,6 +90,38 @@ FormCard.FormCardPage {
             onMoved: {
                 dwellTimer.pendingMs = Math.round(value)
                 dwellTimer.restart()
+            }
+        }
+
+        FormCard.FormDelegateSeparator {}
+
+        FormCard.FormSliderDelegate {
+            label: i18n("Hold to Select")
+            description: i18n("Keep pressing a phrase or button this long before it activates. Releasing early or sliding off cancels")
+            valueText: Math.round(value) === 0 ? i18n("Off") : i18n("%1 ms", Math.round(value))
+            from: 0
+            to: 2000
+            stepSize: 100
+            value: s.holdToSelectMillis !== undefined ? s.holdToSelectMillis : 0
+            onMoved: {
+                holdTimer.pendingMs = Math.round(value)
+                holdTimer.restart()
+            }
+        }
+
+        FormCard.FormDelegateSeparator {}
+
+        FormCard.FormSliderDelegate {
+            label: i18n("Ignore Repeated Selections")
+            description: i18n("Ignore the same phrase or button if it is selected again within this time. Other targets stay immediate")
+            valueText: Math.round(value) === 0 ? i18n("Off") : i18n("%1 ms", Math.round(value))
+            from: 0
+            to: 1000
+            stepSize: 50
+            value: s.selectionDebounceMillis !== undefined ? s.selectionDebounceMillis : 0
+            onMoved: {
+                debounceTimer.pendingMs = Math.round(value)
+                debounceTimer.restart()
             }
         }
 
