@@ -56,6 +56,7 @@ WingmateController::WingmateController(const QString& dataDir, QObject* parent, 
         }
     };
 
+    connect(this, &WingmateController::activeBoardChanged, this, &WingmateController::refreshPageStay);
     m_accessClock.start();
     if (auto* app = QCoreApplication::instance()) app->installEventFilter(this);
     // Keys released in another window never reach us, so start clean whenever focus moves.
@@ -345,6 +346,14 @@ QVariantList WingmateController::buildScreenScanGroups(const QVariantList& field
                 {QStringLiteral("label"), i18n("Previous Page")}
             });
         }
+    }
+    if (m_canStayOnCurrentPage) {
+        navItems.append(QVariantMap{
+            {QStringLiteral("key"), QStringLiteral("nav:stayHere")},
+            {QStringLiteral("kind"), QStringLiteral("nav")},
+            {QStringLiteral("action"), QStringLiteral("stayHere")},
+            {QStringLiteral("label"), stayOnCurrentPage() ? i18n("Stay Here: On") : i18n("Stay Here: Off")}
+        });
     }
     groups.append(QVariantMap{
         {QStringLiteral("key"), QStringLiteral("nav")},
@@ -1674,13 +1683,81 @@ void WingmateController::activateScreenButton(const QVariantMap& cell) {
         speakDirectText(spoken, behavior == QLatin1String("SpeakOnly"));
     }
 
-    // Honor per-Screen / per-Page returnBehavior after selection
-    const QString returnBehavior = snapSettings.value(QStringLiteral("returnBehavior"), QStringLiteral("Stay")).toString();
-    if (returnBehavior == QLatin1String("ReturnToRoot") || returnBehavior == QLatin1String("ReturnToHome") || returnBehavior == QLatin1String("Home")) {
-        navigateHomeBoard();
-    } else if (returnBehavior == QLatin1String("ReturnToPrevious") || returnBehavior == QLatin1String("ReturnOneLevel") || returnBehavior == QLatin1String("Back")) {
-        navigateBackBoard();
+    returnAfterSelection();
+}
+
+void WingmateController::returnAfterSelection() {
+    if (m_activeBoardId.isEmpty()) return;
+    const quint64 gen = m_navGen;
+    const QString fromBoardId = m_activeBoardId;
+    const QStringList fromStack = m_boardStack;
+    runAsync(QStringLiteral("screens.returnAfterSelection"), {
+        {QStringLiteral("boardId"), fromBoardId},
+        {QStringLiteral("boardStack"), QJsonArray::fromStringList(fromStack)},
+        {QStringLiteral("stayOnCurrentPage"), stayOnCurrentPage()}
+    }, [this, gen, fromBoardId, fromStack](const CoreReply& r) {
+        // Any navigation since the selection wins over the automatic return.
+        if (!r.ok || gen != m_navGen || m_activeBoardId != fromBoardId || m_boardStack != fromStack) return;
+        const QJsonObject result = r.data.toObject();
+        const QString targetBoardId = result.value(QStringLiteral("boardId")).toString();
+        QStringList targetStack;
+        for (const auto& v : result.value(QStringLiteral("boardStack")).toArray()) targetStack.append(v.toString());
+        if (targetBoardId.isEmpty() || (targetBoardId == fromBoardId && targetStack == fromStack)) return;
+        if (targetBoardId == fromBoardId) {
+            // Start Page while already on it: keep the Page, drop the history.
+            m_boardStack = targetStack;
+            emit activeBoardChanged();
+            return;
+        }
+        const quint64 navGen = ++m_navGen;
+        // Replace the stack only once the target Page loads, so a failed load keeps history.
+        runAsync(QStringLiteral("screens.snapshot"), {{QStringLiteral("boardId"), targetBoardId}}, [this, navGen, targetBoardId, targetStack](const CoreReply& snap) {
+            if (navGen != m_navGen || !snap.ok) return;
+            m_boardStack = targetStack;
+            m_activeBoardId = targetBoardId;
+            m_activeBoardSnapshot = snap.data.toObject().toVariantMap();
+            emit activeBoardChanged();
+        });
+    });
+}
+
+void WingmateController::refreshPageStay() {
+    const bool wasStaying = !m_stayPageId.isEmpty();
+    if (m_stayPageId != m_activeBoardId) m_stayPageId.clear();
+    const bool leftPage = m_canStayPageId != m_activeBoardId;
+    if (leftPage) {
+        // Never offer the previous Page's answer on a new Page while the core is asked.
+        m_canStayOnCurrentPage = false;
+        m_canStayPageId = m_activeBoardId;
     }
+    if (leftPage || wasStaying != !m_stayPageId.isEmpty()) emit pageStayChanged();
+    const quint64 gen = ++m_pageStayGen;
+    if (m_activeBoardId.isEmpty()) return;
+    const QString boardId = m_activeBoardId;
+    runAsync(QStringLiteral("screens.canStayOnCurrentPage"), {
+        {QStringLiteral("boardId"), boardId},
+        {QStringLiteral("boardStack"), QJsonArray::fromStringList(m_boardStack)}
+    }, [this, gen, boardId](const CoreReply& r) {
+        if (gen != m_pageStayGen || boardId != m_activeBoardId) return;
+        const bool canStay = r.ok && r.data.toBool();
+        // A Stay Here choice that no longer changes anything would be an invisible active state.
+        const bool dropStay = !canStay && !m_stayPageId.isEmpty();
+        if (canStay == m_canStayOnCurrentPage && !dropStay) return;
+        m_canStayOnCurrentPage = canStay;
+        if (dropStay) m_stayPageId.clear();
+        emit pageStayChanged();
+    });
+}
+
+void WingmateController::toggleStayOnCurrentPage() {
+    if (stayOnCurrentPage()) {
+        m_stayPageId.clear();
+    } else if (m_canStayOnCurrentPage && !m_activeBoardId.isEmpty()) {
+        m_stayPageId = m_activeBoardId;
+    } else {
+        return;
+    }
+    emit pageStayChanged();
 }
 
 void WingmateController::setStartPage(const QString& screenId, const QString& boardId) {
