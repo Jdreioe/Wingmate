@@ -669,21 +669,33 @@ class LinuxCore(
         "screens.returnAfterSelection" -> stateMutex.withLock {
             // Where a vocabulary Button selection lands, via the shared return rule. The
             // behavior resolves Page over Screen over app default; Start Page is the root of
-            // the Screen that owns the current Page.
+            // the Screen that owns the current Page. stayOnCurrentPage is the Communicator's
+            // temporary Stay Here choice, which suppresses only this automatic return.
             val boardId = p.str("boardId")
-            val boardStack = p["boardStack"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: emptyList()
-            val screen = boardsFacade.listBoardSets().firstOrNull { boardId in it.boardIds }
-                ?: throw NativeFailure(NativeFailureKind.NotFound)
+            val boardStack = p.boardStack()
             val result = boardsFacade.boardReturnBehavior(
                 behavior = boardsFacade.resolveBoardSettings(boardId).returnBehavior,
                 currentBoardId = boardId,
                 boardStack = boardStack,
-                rootBoardId = screen.rootBoardId,
+                rootBoardId = rootBoardIdOwning(boardId),
+                stayOnCurrentPage = p.bool("stayOnCurrentPage", false),
             )
             buildJsonObject {
                 put("boardId", result.boardId ?: boardId)
                 put("boardStack", json.encodeToJsonElement(result.boardStack))
             }
+        }
+        "screens.canStayOnCurrentPage" -> stateMutex.withLock {
+            // Whether a selection here would navigate away, so Stay Here is worth offering.
+            val boardId = p.str("boardId")
+            JsonPrimitive(
+                boardsFacade.canStayOnCurrentPage(
+                    behavior = boardsFacade.resolveBoardSettings(boardId).returnBehavior,
+                    currentBoardId = boardId,
+                    boardStack = p.boardStack(),
+                    rootBoardId = rootBoardIdOwning(boardId),
+                )
+            )
         }
         "screens.create" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -1507,6 +1519,11 @@ class LinuxCore(
         secretsCorruptBackupPath = store.secretsCorruptBackupPath,
     )
 
+    /** Start Page of the Screen that owns [boardId]; NotFound when no Screen holds it. */
+    private suspend fun rootBoardIdOwning(boardId: String): String =
+        boardsFacade.listBoardSets().firstOrNull { boardId in it.boardIds }?.rootBoardId
+            ?: throw NativeFailure(NativeFailureKind.NotFound)
+
     private fun sessionDto(): LinuxSessionDto {
         val s = sessionFacade.state()
         return LinuxSessionDto(
@@ -2006,6 +2023,10 @@ private fun JsonObject.int(key: String, default: Int = 0): Int =
 
 private fun JsonObject.long(key: String, default: Long = 0L): Long =
     this[key]?.jsonPrimitive?.longOrNull ?: default
+
+/** The Page history sent as `boardStack`, oldest first. */
+private fun JsonObject.boardStack(): List<String> =
+    this["boardStack"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: emptyList()
 
 private fun JsonObject.bool(key: String, default: Boolean = false): Boolean =
     this[key]?.jsonPrimitive?.booleanOrNull ?: default
