@@ -9,6 +9,92 @@ import "../../dialogs"
 FormCard.FormCardPage {
     id: generalTab
     title: i18n("Desktop Integration")
+    objectName: "generalSettingsPage"
+
+    readonly property var s: wingmate.settings || {}
+
+    readonly property var startupModeChoices: [
+        { mode: "Keyboard", label: i18n("Typing") },
+        { mode: "Screens", label: i18n("Screens") }
+    ]
+
+    readonly property var startupScreenChoices: {
+        const choices = [{ id: "", label: i18n("Screen library") }]
+        const screens = wingmate.screens || []
+        for (let i = 0; i < screens.length; i++) {
+            const set = screens[i] && screens[i].boardSet
+            if (!set || !set.id) continue
+            if (String(set.kind || "user").toLowerCase() === "typing") continue
+            choices.push({ id: set.id, label: set.name || i18n("Screen") })
+        }
+        return choices
+    }
+
+    readonly property bool savedStartupScreenMissing: {
+        const id = s.startupBoardSetId || ""
+        if (!id) return false
+        for (let i = 0; i < startupScreenChoices.length; i++) {
+            if (startupScreenChoices[i].id === id) return false
+        }
+        return true
+    }
+
+    readonly property string eligibleStartupScreensText: {
+        const lines = []
+        for (let i = 0; i < startupScreenChoices.length; i++) {
+            lines.push(startupScreenChoices[i].id + "\t" + startupScreenChoices[i].label)
+        }
+        return lines.join("\n")
+    }
+
+    function startupModeIndex(mode) {
+        return String(mode || "Keyboard").toLowerCase() === "screens" ? 1 : 0
+    }
+
+    function startupScreenIndex(savedId, choices) {
+        const id = savedId || ""
+        const list = choices || []
+        for (let i = 0; i < list.length; i++) {
+            if (list[i].id === id) return i
+        }
+        return 0
+    }
+
+    FormCard.FormHeader { title: i18n("Open at startup") }
+    FormCard.FormCard {
+        FormCard.FormComboBoxDelegate {
+            objectName: "startupModeCombo"
+            text: i18n("Open at startup")
+            description: i18n("Typing, the Screens library, or a Screen you choose.")
+            model: generalTab.startupModeChoices
+            textRole: "label"
+            currentIndex: generalTab.startupModeIndex(s.startupMode)
+            onActivated: function(idx) {
+                wingmate.updateSettings({ startupMode: generalTab.startupModeChoices[idx].mode })
+            }
+        }
+
+        FormCard.FormDelegateSeparator { visible: generalTab.startupModeIndex(s.startupMode) === 1 }
+
+        FormCard.FormComboBoxDelegate {
+            objectName: "startupScreenCombo"
+            visible: generalTab.startupModeIndex(s.startupMode) === 1
+            text: i18n("Screen to open")
+            description: generalTab.savedStartupScreenMissing
+                         ? i18n("The saved Screen is no longer available. Choose the library or another Screen.")
+                         : i18n("Opens this Screen after startup. The library opens when no Screen is chosen.")
+            model: generalTab.startupScreenChoices
+            textRole: "label"
+            currentIndex: generalTab.startupScreenIndex(s.startupBoardSetId, generalTab.startupScreenChoices)
+            onActivated: function(idx) {
+                const choice = generalTab.startupScreenChoices[idx]
+                wingmate.updateSettings({
+                    startupMode: "Screens",
+                    startupBoardSetId: choice ? choice.id : ""
+                })
+            }
+        }
+    }
 
     WelcomeDialog {
         id: localWelcomeDialog

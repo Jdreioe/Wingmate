@@ -5,6 +5,7 @@
 #include <QElapsedTimer>
 #include <functional>
 #include <QFileInfo>
+#include <QGuiApplication>
 #include <QKeyEvent>
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
@@ -14,6 +15,7 @@
 #include <QScopeGuard>
 #include <QStandardPaths>
 #include <QTemporaryDir>
+#include <QWindow>
 
 #include "AudioSpeechEngine.h"
 #include "CoreBridge.h"
@@ -71,13 +73,45 @@ exec sleep 10
 class WingmateKdeTest : public QObject {
     Q_OBJECT
 
-    static void loadMainWindow(QQmlApplicationEngine& engine, WingmateController& controller) {
+    static void loadMainWindow(QQmlApplicationEngine& engine, WingmateController& controller, bool startHidden = false) {
         KLocalization::setupLocalizedContext(&engine);
         engine.rootContext()->setContextProperty(QStringLiteral("wingmate"), &controller);
         engine.rootContext()->setContextProperty(QStringLiteral("wingmateAboutData"), QVariantMap{});
-        engine.rootContext()->setContextProperty(QStringLiteral("startHidden"), false);
+        engine.rootContext()->setContextProperty(QStringLiteral("startHidden"), startHidden);
         engine.rootContext()->setContextProperty(QStringLiteral("hasSystemTray"), false);
         engine.load(QUrl::fromLocalFile(QFileInfo(QString::fromUtf8(__FILE__)).absolutePath() + QStringLiteral("/../qml/Main.qml")));
+    }
+
+    static QObject* findNamed(QObject* root, const QString& name) {
+        if (!root) return nullptr;
+        if (root->objectName() == name) return root;
+        return root->findChild<QObject*>(name, Qt::FindChildrenRecursively);
+    }
+
+    static QObject* findNamedAnywhere(const QString& name) {
+        const QList<QWindow*> windows = QGuiApplication::topLevelWindows();
+        for (QWindow* window : windows) {
+            if (QObject* found = findNamed(window, name)) return found;
+        }
+        return nullptr;
+    }
+
+    static QString screenName(const WingmateController& controller, const QString& screenId) {
+        for (const QVariant& screen : controller.screens()) {
+            const QVariantMap boardSet = screen.toMap().value(QStringLiteral("boardSet")).toMap();
+            if (boardSet.value(QStringLiteral("id")).toString() == screenId) {
+                return boardSet.value(QStringLiteral("name")).toString();
+            }
+        }
+        return {};
+    }
+
+    static bool listsScreen(const WingmateController& controller, const QString& screenId) {
+        for (const QVariant& screen : controller.screens()) {
+            const QVariantMap boardSet = screen.toMap().value(QStringLiteral("boardSet")).toMap();
+            if (boardSet.value(QStringLiteral("id")).toString() == screenId) return true;
+        }
+        return false;
     }
 
 private slots:
@@ -1664,6 +1698,216 @@ Window {
         QVERIFY(parentItem->window() != mainWin);
     }
 
+    void startupPreferenceRestartsWithDraftsAndSkipsAMissingScreen() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QString screenId;
+        QString rootId;
+        {
+            WingmateController controller(tmp.path());
+            controller.bootstrap();
+            QTRY_VERIFY(controller.bootstrapped());
+            QCOMPARE(controller.startupDestination().value(QStringLiteral("workspace")).toString(), QStringLiteral("typing"));
+            QVERIFY(!listsScreen(controller, QStringLiteral("wingmate:typing")));
+
+            QObject::connect(&controller, &WingmateController::screenCreated, &controller,
+                             [&](const QString& id, const QString& boardId) {
+                screenId = id;
+                rootId = boardId;
+            });
+            controller.createScreen(QStringLiteral("Garden"), 2, 2, QStringLiteral("Home"));
+            QTRY_VERIFY(!screenId.isEmpty());
+
+            controller.updateSettings({
+                {QStringLiteral("welcomeFlowCompleted"), true},
+                {QStringLiteral("startupMode"), QStringLiteral("Screens")},
+                {QStringLiteral("startupBoardSetId"), screenId},
+            });
+            QTRY_COMPARE(controller.settings().value(QStringLiteral("startupBoardSetId")).toString(), screenId);
+            QCOMPARE(controller.startupDestination().value(QStringLiteral("workspace")).toString(), QStringLiteral("screen"));
+            QCOMPARE(controller.startupDestination().value(QStringLiteral("rootBoardId")).toString(), rootId);
+            QCOMPARE(controller.startupDestination().value(QStringLiteral("missing")).toBool(), false);
+
+            controller.editMessageText(QStringLiteral("alpha-draft"));
+            QTRY_COMPARE(controller.session().value(QStringLiteral("activeText")).toString(), QStringLiteral("alpha-draft"));
+            controller.holdOrSwapMessage();
+            QTRY_COMPARE(controller.session().value(QStringLiteral("heldText")).toString(), QStringLiteral("alpha-draft"));
+            controller.editMessageText(QStringLiteral("beta-draft"));
+            QTRY_COMPARE(controller.session().value(QStringLiteral("activeText")).toString(), QStringLiteral("beta-draft"));
+        }
+
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        QCOMPARE(controller.session().value(QStringLiteral("activeText")).toString(), QStringLiteral("beta-draft"));
+        QCOMPARE(controller.session().value(QStringLiteral("heldText")).toString(), QStringLiteral("alpha-draft"));
+        QCOMPARE(controller.startupDestination().value(QStringLiteral("screenId")).toString(), screenId);
+
+        QSignalSpy renamed(&controller, &WingmateController::screensChanged);
+        controller.renameScreen(screenId, QStringLiteral("Garden west"));
+        QTRY_VERIFY(renamed.size() >= 1);
+        QCOMPARE(screenName(controller, screenId), QStringLiteral("Garden west"));
+        QCOMPARE(controller.startupDestination().value(QStringLiteral("workspace")).toString(), QStringLiteral("screen"));
+
+        QSignalSpy modeChanged(&controller, &WingmateController::settingsChanged);
+        controller.updateSettings({{QStringLiteral("startupMode"), QStringLiteral("Keyboard")}});
+        QTRY_VERIFY(modeChanged.size() >= 1);
+        QCOMPARE(controller.startupDestination().value(QStringLiteral("workspace")).toString(), QStringLiteral("typing"));
+        QCOMPARE(controller.settings().value(QStringLiteral("startupBoardSetId")).toString(), screenId);
+
+        modeChanged.clear();
+        controller.updateSettings({{QStringLiteral("startupMode"), QStringLiteral("Screens")}});
+        QTRY_VERIFY(modeChanged.size() >= 1);
+        QCOMPARE(controller.startupDestination().value(QStringLiteral("workspace")).toString(), QStringLiteral("screen"));
+
+        modeChanged.clear();
+        controller.updateSettings({{QStringLiteral("startupBoardSetId"), QString{}}});
+        QTRY_VERIFY(modeChanged.size() >= 1);
+        QCOMPARE(controller.settings().value(QStringLiteral("startupBoardSetId")).toString(), QString());
+        QCOMPARE(controller.startupDestination().value(QStringLiteral("workspace")).toString(), QStringLiteral("library"));
+        QCOMPARE(controller.startupDestination().value(QStringLiteral("missing")).toBool(), false);
+
+        modeChanged.clear();
+        controller.updateSettings({{QStringLiteral("startupBoardSetId"), screenId}});
+        QTRY_VERIFY(modeChanged.size() >= 1);
+
+        modeChanged.clear();
+        controller.updateSettings({{QStringLiteral("startupBoardSetId"), QStringLiteral("wingmate:typing")}});
+        QTRY_VERIFY(modeChanged.size() >= 1);
+        QCOMPARE(controller.settings().value(QStringLiteral("startupBoardSetId")).toString(), screenId);
+
+        QSignalSpy removed(&controller, &WingmateController::screensChanged);
+        controller.deleteScreen(screenId);
+        QTRY_VERIFY(removed.size() >= 1);
+        QVERIFY(!listsScreen(controller, screenId));
+        QCOMPARE(controller.startupDestination().value(QStringLiteral("workspace")).toString(), QStringLiteral("library"));
+        QCOMPARE(controller.startupDestination().value(QStringLiteral("missing")).toBool(), true);
+        QCOMPARE(controller.session().value(QStringLiteral("activeText")).toString(), QStringLiteral("beta-draft"));
+        QCOMPARE(controller.session().value(QStringLiteral("heldText")).toString(), QStringLiteral("alpha-draft"));
+    }
+
+    void hiddenStartupOpensTheScreenOnceAndKeepsTheCurrentPage() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        QString screenId;
+        QString rootId;
+        {
+            WingmateController controller(tmp.path());
+            controller.bootstrap();
+            QTRY_VERIFY(controller.bootstrapped());
+            QObject::connect(&controller, &WingmateController::screenCreated, &controller,
+                             [&](const QString& id, const QString& boardId) {
+                screenId = id;
+                rootId = boardId;
+            });
+            controller.createScreen(QStringLiteral("Garden"), 2, 2, QStringLiteral("Home"));
+            QTRY_VERIFY(!screenId.isEmpty());
+            controller.updateSettings({
+                {QStringLiteral("welcomeFlowCompleted"), true},
+                {QStringLiteral("startupMode"), QStringLiteral("Screens")},
+                {QStringLiteral("startupBoardSetId"), screenId},
+            });
+            QTRY_COMPARE(controller.settings().value(QStringLiteral("startupBoardSetId")).toString(), screenId);
+            controller.editMessageText(QStringLiteral("alpha-draft"));
+            QTRY_COMPARE(controller.session().value(QStringLiteral("activeText")).toString(), QStringLiteral("alpha-draft"));
+            controller.holdOrSwapMessage();
+            QTRY_COMPARE(controller.session().value(QStringLiteral("heldText")).toString(), QStringLiteral("alpha-draft"));
+            controller.editMessageText(QStringLiteral("beta-draft"));
+            QTRY_COMPARE(controller.session().value(QStringLiteral("activeText")).toString(), QStringLiteral("beta-draft"));
+        }
+
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller, true);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        QObject* root = engine.rootObjects().first();
+        auto* window = qobject_cast<QQuickWindow*>(root);
+        QVERIFY(window);
+        QVERIFY(!window->isVisible());
+
+        QTRY_VERIFY(root->property("startupDestinationApplied").toBool());
+        QTRY_COMPARE(controller.activeBoardId(), rootId);
+        auto* page = root->property("activePage").value<QObject*>();
+        QVERIFY(page);
+        QCOMPARE(page->property("ownedScreenId").toString(), screenId);
+        QCOMPARE(controller.session().value(QStringLiteral("activeText")).toString(), QStringLiteral("beta-draft"));
+        QCOMPARE(controller.session().value(QStringLiteral("heldText")).toString(), QStringLiteral("alpha-draft"));
+
+        controller.addPage(screenId, QStringLiteral("Next"), 2, 2);
+        QTRY_VERIFY(!controller.activeBoardId().isEmpty() && controller.activeBoardId() != rootId);
+        const QString currentPageId = controller.activeBoardId();
+        QVERIFY(controller.boardStack().contains(rootId));
+
+        QVERIFY(QMetaObject::invokeMethod(root, "applyStartupDestination"));
+        QCOMPARE(controller.activeBoardId(), currentPageId);
+        QVERIFY(!window->isVisible());
+
+        window->show();
+        window->raise();
+        window->requestActivate();
+        page = root->property("activePage").value<QObject*>();
+        QVERIFY(page);
+        QCOMPARE(controller.activeBoardId(), currentPageId);
+        QCOMPARE(page->property("ownedScreenId").toString(), screenId);
+        QCOMPARE(controller.session().value(QStringLiteral("heldText")).toString(), QStringLiteral("alpha-draft"));
+        QVERIFY(window->isVisible());
+    }
+
+    void welcomeBlocksStartupUntilTheMissingScreenOpensTheLibrary() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+
+        QString gardenId;
+        QObject::connect(&controller, &WingmateController::screenCreated, &controller,
+                         [&](const QString& id, const QString&) { gardenId = id; });
+        controller.createScreen(QStringLiteral("Garden"), 2, 2, QStringLiteral("Home"));
+        QTRY_VERIFY(!gardenId.isEmpty());
+        QVERIFY(!listsScreen(controller, QStringLiteral("wingmate:typing")));
+
+        controller.updateSettings({
+            {QStringLiteral("startupMode"), QStringLiteral("Screens")},
+            {QStringLiteral("startupBoardSetId"), QStringLiteral("missing-screen")},
+        });
+        QTRY_COMPARE(controller.settings().value(QStringLiteral("startupBoardSetId")).toString(), QStringLiteral("missing-screen"));
+        QVERIFY(!controller.settings().value(QStringLiteral("welcomeFlowCompleted")).toBool());
+
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller, false);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        QObject* root = engine.rootObjects().first();
+        QObject* welcome = nullptr;
+        QTRY_VERIFY((welcome = findNamed(root, QStringLiteral("welcomeDialog"))) && welcome->property("opened").toBool());
+        QCOMPARE(root->property("currentWorkspace").toString(), QStringLiteral("typing"));
+        QVERIFY(!root->property("startupDestinationApplied").toBool());
+        QVERIFY(QMetaObject::invokeMethod(welcome, "close"));
+
+        QSignalSpy settingsSpy(&controller, &WingmateController::settingsChanged);
+        controller.updateSettings({{QStringLiteral("welcomeFlowCompleted"), true}});
+        QTRY_VERIFY(settingsSpy.size() >= 1);
+        QTRY_VERIFY(root->property("startupDestinationApplied").toBool());
+        QTRY_COMPARE(root->property("currentWorkspace").toString(), QStringLiteral("screens"));
+        QVERIFY(root->property("startupScreenMissing").toBool());
+        auto* page = root->property("activePage").value<QObject*>();
+        QVERIFY(page);
+        QCOMPARE(page->property("ownedScreenId").toString(), QString());
+
+        QVERIFY(QMetaObject::invokeMethod(root, "openSettingsModule", Q_ARG(QVariant, QStringLiteral("general"))));
+        QObject* settingsPage = nullptr;
+        QTRY_VERIFY((settingsPage = findNamedAnywhere(QStringLiteral("generalSettingsPage"))));
+        QVERIFY(settingsPage->property("savedStartupScreenMissing").toBool());
+        const QString choices = settingsPage->property("eligibleStartupScreensText").toString();
+        QVERIFY(choices.contains(QStringLiteral("\tGarden")));
+        QVERIFY(choices.contains(QStringLiteral("Screen library")));
+        QVERIFY(!choices.contains(QStringLiteral("wingmate:typing")));
+        QVERIFY(!choices.contains(QStringLiteral("\tTyping")));
+    }
+
+
     void previewsReplaceCancelAndStayOnSelectedOutput() {
         PreviewDevices fake;
         WingmateController controller(fake.tmp.path());
@@ -1769,6 +2013,8 @@ Window {
         QTest::qWait(350);
         QVERIFY(!fake.played().contains("Quick"));
     }
+
+
 
     void realPhysicalMicFilterPreventsFeedbackLoops() {
         // Real hardware/USB/Bluetooth microphones are accepted

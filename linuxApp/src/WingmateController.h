@@ -194,6 +194,8 @@ public:
 
     // --- Bootstrap & Status ---
     Q_INVOKABLE void bootstrap();
+    // workspace: "typing" | "library" | "screen". missing is true when a saved Screen is gone.
+    Q_INVOKABLE QVariantMap startupDestination() const;
     Q_INVOKABLE void dismissBanner();
 
     // --- Message & Communication Session ---
