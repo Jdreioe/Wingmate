@@ -422,6 +422,13 @@ Kirigami.ApplicationWindow {
     }
 
     Connections {
+        target: wingmate.previews
+        function onWarningChanged() {
+            if (wingmate.previews.warning) root.announceAndNotify(wingmate.previews.warning)
+        }
+    }
+
+    Connections {
         target: wingmate
         function onScreenEdited() {
             if (wingmate.folderConnected || wingmate.folderSyncing) pushChanges.restart()

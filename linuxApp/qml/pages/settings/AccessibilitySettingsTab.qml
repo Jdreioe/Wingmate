@@ -119,6 +119,25 @@ FormCard.FormCardPage {
         }
     }
 
+    FormCard.FormHeader { title: i18n("Button Previews") }
+    FormCard.FormCard {
+        FormCard.FormComboBoxDelegate {
+            text: i18n("Preview output")
+            description: i18n("Hear a Button or Phrase on hover or touch before selecting it. Choose dedicated headphones for privacy. Shared speaker and headphone ports are excluded.")
+            model: wingmate.previews.outputs
+            currentIndex: wingmate.previews.selected
+            onActivated: function(index) { wingmate.previews.selectOutput(index) }
+        }
+        FormCard.FormButtonDelegate {
+            text: i18n("Refresh outputs")
+            description: wingmate.previews.warning
+            icon.name: "view-refresh"
+            onClicked: wingmate.previews.refresh()
+            Component.onCompleted: wingmate.previews.refresh()
+        }
+    }
+
+
     FormCard.FormHeader { title: i18n("Select & Rest Keys") }
     FormCard.FormCard {
         id: accessKeysCard
@@ -164,6 +183,8 @@ FormCard.FormCardPage {
             description: i18n("That key only pauses and resumes. Choose different keys to keep Select working.")
         }
     }
+
+
 
     FormCard.FormHeader { title: i18n("Switch Scanning") }
     FormCard.FormCard {

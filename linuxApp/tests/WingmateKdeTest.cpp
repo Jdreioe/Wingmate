@@ -6,6 +6,7 @@
 #include <QFileInfo>
 #include <QKeyEvent>
 #include <QQmlApplicationEngine>
+#include <QQmlComponent>
 #include <QQmlContext>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -20,6 +21,51 @@
 #include "PersonalRecorder.h"
 #include <QScopeGuard>
 #include "WingmateController.h"
+
+// Real child processes with synthetic devices and a deliberately long-running player.
+struct PreviewDevices {
+    QTemporaryDir tmp;
+    const QByteArray oldPath = qgetenv("PATH");
+    const QByteArray devices = R"([
+            {"name":"local","description":"Local","properties":{"device.api":"alsa","object.serial":"11"}},
+            {"name":"phones","description":"Phones","properties":{"device.api":"bluez5","object.serial":"22"}},
+            {"name":"shared","ports":[{},{}],"properties":{"device.api":"alsa","object.serial":"33"}},
+            {"name":"wingmate_call_sink","properties":{"device.api":"alsa","object.serial":"44"}}
+        ])";
+
+    PreviewDevices() {
+        QVERIFY(tmp.isValid());
+        qputenv("PATH", tmp.path().toUtf8() + ":" + oldPath);
+        write("pactl", R"sh(#!/bin/sh
+cd "$(dirname "$0")" || exit 1
+if [ "$1" = subscribe ]; then exec tail -n0 -s .05 -F events; fi
+cat sinks
+)sh");
+        write("events", "");
+        write("espeak-ng", "#!/bin/sh\nexec cat\n");
+        write("pw-play", R"sh(#!/bin/sh
+cd "$(dirname "$0")" || exit 1
+echo $$ > pid
+echo "$@" >> played
+cat >> played
+exec sleep 10
+)sh");
+        write("sinks", devices);
+    }
+    ~PreviewDevices() { qputenv("PATH", oldPath); }
+
+    void write(const QString& name, const QByteArray& data) {
+        QFile f(tmp.filePath(name));
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        QCOMPARE(f.write(data), data.size());
+        QVERIFY(f.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+    }
+
+    QByteArray played() const {
+        QFile f(tmp.filePath("played"));
+        return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray{};
+    }
+};
 
 class WingmateKdeTest : public QObject {
     Q_OBJECT
@@ -1419,6 +1465,112 @@ private slots:
         QVERIFY(parentItem != nullptr);
         QCOMPARE(parentItem->window(), settingsWin);
         QVERIFY(parentItem->window() != mainWin);
+    }
+
+    void previewsReplaceCancelAndStayOnSelectedOutput() {
+        PreviewDevices fake;
+        WingmateController controller(fake.tmp.path());
+        auto* previews = controller.previews();
+        QObject a, b;
+        previews->refresh();
+        QTRY_COMPARE(previews->outputs().size(), 3);
+        QCOMPARE(previews->selected(), 0);
+        previews->explore(&a, "Disabled", "en");
+        QTest::qWait(320);
+        QVERIFY(fake.played().isEmpty());
+        previews->selectOutput(2);
+        QSignalSpy sessions(&controller, &WingmateController::sessionChanged);
+        controller.editMessageText("Draft");
+        QTRY_VERIFY(sessions.size() >= 2);
+        const auto draft = controller.session();
+        const auto typing = controller.typing();
+        previews->explore(&a, "Old", "en");
+        previews->explore(&b, "New", "en");
+        previews->leave(&a);
+        QTRY_VERIFY(fake.played().contains("New"));
+        QVERIFY(!fake.played().contains("Old"));
+        QVERIFY(fake.played().startsWith("--target 22 "));
+        QVERIFY(fake.played().contains("node.dont-fallback=true"));
+        QVERIFY(fake.played().contains("node.dont-reconnect=true"));
+        QCOMPARE(controller.session(), draft);
+        QCOMPARE(controller.typing(), typing);
+        QVERIFY(!controller.auditoryScanningEnabled());
+
+        fake.write("sinks", "[]");
+        fake.write("events", "Event 'remove' on sink #22\n");
+        QTRY_VERIFY(!previews->warning().isEmpty());
+        QFile pid(fake.tmp.filePath("pid"));
+        QVERIFY(pid.open(QIODevice::ReadOnly));
+        const auto player = pid.readAll().trimmed().toInt();
+        QVERIFY(player > 0);
+        QTRY_VERIFY(!QFileInfo::exists(QString("/proc/%1").arg(player)));
+        previews->explore(&a, "Lost", "en");
+        fake.write("sinks", fake.devices);
+        previews->refresh();
+        QTRY_VERIFY(previews->warning().isEmpty());
+        previews->explore(&a, "Exit", "en");
+        previews->leave(&a);
+        QTest::qWait(350);
+        QCOMPARE(fake.played().count("--target"), 1);
+        previews->selectOutput(1);
+        previews->explore(&b, "Local", "en");
+        QTRY_VERIFY(fake.played().contains("Local"));
+        QVERIFY(fake.played().contains("--target 11 "));
+        QVERIFY(!fake.played().contains("--target 44 "));
+
+        auto* audio = controller.findChild<AudioSpeechEngine*>();
+        QVERIFY(audio);
+        audio->setThreadSpeechRequestId(audio->nextSpeechRequestId());
+        audio->enqueuePause(3000);
+        audio->setThreadSpeechRequestId(0);
+        QTRY_VERIFY(audio->isPlaying());
+        previews->explore(&a, "During speech", "en");
+        QTest::qWait(350);
+        QVERIFY(audio->isPlaying());
+        QVERIFY(!fake.played().contains("During speech"));
+    }
+
+    void tileExplorationIsSeparateFromClick() {
+        PreviewDevices fake;
+        WingmateController controller(fake.tmp.path());
+        auto* previews = controller.previews();
+        previews->refresh();
+        QTRY_COMPARE(previews->outputs().size(), 3);
+        previews->selectOutput(1);
+        QQmlEngine engine;
+        KLocalization::setupLocalizedContext(&engine);
+        engine.rootContext()->setContextProperty("wingmate", &controller);
+        QQmlComponent component(&engine, QUrl::fromLocalFile(QFINDTESTDATA("../qml/components/AacTileButton.qml")));
+        QQuickWindow window;
+        window.resize(320, 240);
+        QScopedPointer<QObject> object(component.create());
+        QVERIFY2(object, qPrintable(component.errorString()));
+        auto* tile = qobject_cast<QQuickItem*>(object.data());
+        QVERIFY(tile);
+        tile->setParentItem(window.contentItem());
+        tile->setSize({120, 100});
+        tile->setProperty("spokenText", "Hover");
+        QSignalSpy clicks(tile, SIGNAL(clicked()));
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QTest::mouseMove(&window, {200, 150});
+        QTest::mouseMove(&window, {50, 50});
+        QTRY_VERIFY(fake.played().contains("Hover"));
+        QCOMPARE(clicks.size(), 0);
+        QTest::mouseMove(&window, {200, 150});
+        tile->setProperty("spokenText", "Touch");
+        auto* device = QTest::createTouchDevice();
+        QTest::touchEvent(&window, device).press(0, {50, 50}, &window);
+        QTRY_VERIFY(fake.played().contains("Touch"));
+        QCOMPARE(clicks.size(), 0);
+        QTest::touchEvent(&window, device).release(0, {50, 50}, &window);
+        QTRY_COMPARE(clicks.size(), 1);
+        tile->setProperty("spokenText", "Quick");
+        QTest::mouseMove(&window, {50, 50});
+        QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, {50, 50});
+        QTRY_COMPARE(clicks.size(), 2);
+        QTest::qWait(350);
+        QVERIFY(!fake.played().contains("Quick"));
     }
 
     void realPhysicalMicFilterPreventsFeedbackLoops() {
