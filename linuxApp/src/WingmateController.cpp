@@ -4,6 +4,7 @@
 #include <QProcess>
 #endif
 #include "PdfExporter.h"
+#include "PersonalRecorder.h"
 
 #include <KLocalizedString>
 
@@ -973,7 +974,7 @@ void WingmateController::activatePhrase(const QString& phraseId, const QString& 
             const QString spoken = obj.value(QStringLiteral("spokenText")).toString();
             const QString rec = obj.value(QStringLiteral("recordingPath")).toString();
             if (!spoken.isEmpty() || !rec.isEmpty()) {
-                speakDirectText(spoken, true, rec);
+                requestDirectSpeech(spoken, true, rec, obj.value(QStringLiteral("visibleInHistory")).toBool());
             }
         }
     });
@@ -1131,7 +1132,9 @@ void WingmateController::speakActiveMessage() {
         runAsync(QStringLiteral("session.speakPrepared"), {
             {QStringLiteral("activeText"), textToSpeak},
             {QStringLiteral("segments"), prepObj.value(QStringLiteral("segments")).toArray()},
-            {QStringLiteral("cacheAudio"), true}
+            {QStringLiteral("cacheAudio"), true},
+            // History visibility is decided when speech is requested, not when playback finishes.
+            {QStringLiteral("visibleInHistory"), prepObj.value(QStringLiteral("visibleInHistory")).toBool(false)}
         }, [this, gen, rev](const CoreReply& r) {
             if (gen != m_speakGen) return;
             if (r.ok) {
@@ -1150,6 +1153,20 @@ void WingmateController::speakActiveMessage() {
 }
 
 void WingmateController::speakDirectText(const QString& text, bool recordHistory, const QString& recordingPath) {
+    if (!recordHistory || !m_core.isValid()) {
+        requestDirectSpeech(text, recordHistory, recordingPath, false);
+        return;
+    }
+    // Read behind any queued settings edit, before a later toggle or slow speech worker can race it.
+    const auto gen = ++m_speakGen;
+    runAsync(QStringLiteral("settings.get"), {}, [this, gen, text, recordingPath](const CoreReply& r) {
+        if (gen != m_speakGen) return;
+        const bool visible = r.ok && r.data.toObject().value(QStringLiteral("historyVisible")).toBool();
+        requestDirectSpeech(text, true, recordingPath, visible);
+    });
+}
+
+void WingmateController::requestDirectSpeech(const QString& text, bool recordHistory, const QString& recordingPath, bool visibleInHistory) {
     if (!speechAvailable()) return;
     if (text.trimmed().isEmpty() && recordingPath.isEmpty()) return;
     const quint64 rev = m_sessionRev;
@@ -1169,7 +1186,8 @@ void WingmateController::speakDirectText(const QString& text, bool recordHistory
 
     QJsonObject params{
         {QStringLiteral("text"), text},
-        {QStringLiteral("recordHistory"), recordHistory}
+        {QStringLiteral("recordHistory"), recordHistory},
+        {QStringLiteral("visibleInHistory"), visibleInHistory}
     };
     if (!recordingPath.isEmpty()) params[QStringLiteral("recordingPath")] = recordingPath;
     runAsync(QStringLiteral("session.speakText"), params, [this, gen, rev, recordHistory](const CoreReply& r) {
@@ -1194,10 +1212,10 @@ void WingmateController::speakDirectText(const QString& text, bool recordHistory
     }, false, Pool::Speech, reqId);
 }
 
-void WingmateController::speakExternalText(const QString& text) {
+void WingmateController::speakExternalText(const QString& text, const QString& recordingPath) {
     if (!m_dbusExternalControlEnabled || text.trimmed().isEmpty()) return;
     showBanner(i18n("Spoken via KRunner / D-Bus"));
-    speakDirectText(text, false);
+    speakDirectText(text, false, recordingPath);
 }
 
 void WingmateController::speakMessagePart(int index) {
@@ -1291,20 +1309,36 @@ void WingmateController::playSelectionSound() {
 }
 
 // --- Typing & Phrases ---
-void WingmateController::addPhrase(const QString& text, const QString& vocalization, const QString& categoryId, const QString& backgroundColor, const QString& imageUrl, bool isHidden) {
+QObject* WingmateController::createRecorder(QObject* editor) {
+    return new PersonalRecorder(editor);
+}
+
+void WingmateController::saveButtonRecording(const QString& boardId, const QString& buttonId, const QString& recording) {
+    runAsync(QStringLiteral("screens.setRecording"), {
+        {QStringLiteral("boardId"), boardId},
+        {QStringLiteral("buttonId"), buttonId},
+        {QStringLiteral("recording"), recording}
+    }, [this, boardId, buttonId](const CoreReply& r) {
+        if (r.ok) applyBoardSnapshotIfCurrent(r.data.toObject(), boardId);
+        emit buttonRecordingSaved(boardId, buttonId, r.ok);
+    });
+}
+
+void WingmateController::addPhrase(const QString& text, const QString& vocalization, const QString& categoryId, const QString& backgroundColor, const QString& imageUrl, bool isHidden, const QVariant& recording) {
     runAsync(QStringLiteral("phrases.add"), {
         {QStringLiteral("text"), text},
         {QStringLiteral("vocalization"), vocalization},
         {QStringLiteral("categoryId"), categoryId},
         {QStringLiteral("backgroundColor"), backgroundColor},
         {QStringLiteral("imageUrl"), imageUrl},
+        {QStringLiteral("recording"), recording.isNull() ? QJsonValue(QJsonValue::Undefined) : QJsonValue(recording.toString())},
         {QStringLiteral("isHidden"), isHidden}
     }, [this](const CoreReply& r) {
         if (r.ok) applyTyping(r.data.toObject().value(QStringLiteral("typing")));
     });
 }
 
-void WingmateController::updatePhrase(const QString& id, const QString& text, const QString& vocalization, const QString& categoryId, const QString& backgroundColor, const QString& imageUrl, bool isHidden) {
+void WingmateController::updatePhrase(const QString& id, const QString& text, const QString& vocalization, const QString& categoryId, const QString& backgroundColor, const QString& imageUrl, bool isHidden, const QVariant& recording) {
     runAsync(QStringLiteral("phrases.update"), {
         {QStringLiteral("id"), id},
         {QStringLiteral("text"), text},
@@ -1312,6 +1346,7 @@ void WingmateController::updatePhrase(const QString& id, const QString& text, co
         {QStringLiteral("categoryId"), categoryId},
         {QStringLiteral("backgroundColor"), backgroundColor},
         {QStringLiteral("imageUrl"), imageUrl},
+        {QStringLiteral("recording"), recording.isNull() ? QJsonValue(QJsonValue::Undefined) : QJsonValue(recording.toString())},
         {QStringLiteral("isHidden"), isHidden}
     }, [this](const CoreReply& r) {
         if (r.ok) applyTyping(r.data);
@@ -1320,8 +1355,54 @@ void WingmateController::updatePhrase(const QString& id, const QString& text, co
 
 void WingmateController::deletePhrase(const QString& id) {
     runAsync(QStringLiteral("phrases.delete"), {{QStringLiteral("id"), id}}, [this](const CoreReply& r) {
-        if (r.ok) applyTyping(r.data);
+        if (!r.ok) return;
+        const QJsonObject obj = r.data.toObject();
+        applyTyping(obj.value(QStringLiteral("typing")));
+        // Each deletion gets its own id, so Undo never restores an earlier Phrase by mistake.
+        setPhraseUndo({obj.value(QStringLiteral("deletionId")).toInteger(), obj.value(QStringLiteral("text")).toString(), PhraseUndoState::Ready});
     });
+}
+
+QString WingmateController::phraseUndoState() const {
+    switch (m_phraseUndo.state) {
+    case PhraseUndoState::None: return QStringLiteral("none");
+    case PhraseUndoState::Ready: return QStringLiteral("ready");
+    case PhraseUndoState::Restoring: return QStringLiteral("restoring");
+    case PhraseUndoState::Failed: return QStringLiteral("failed");
+    }
+    return QStringLiteral("none");
+}
+
+void WingmateController::setPhraseUndo(PhraseUndo undo) {
+    m_phraseUndo = std::move(undo);
+    emit phraseUndoChanged();
+}
+
+void WingmateController::undoDeletePhrase() {
+    if (m_phraseUndo.state != PhraseUndoState::Ready && m_phraseUndo.state != PhraseUndoState::Failed) return;
+    PhraseUndo undo = m_phraseUndo;
+    undo.state = PhraseUndoState::Restoring;
+    setPhraseUndo(undo);
+    runAsync(QStringLiteral("phrases.undoDelete"), {{QStringLiteral("deletionId"), undo.deletionId}}, [this, undo](const CoreReply& r) {
+        if (r.ok) applyTyping(r.data);
+        // A newer deletion replaced this offer while the restore was running.
+        if (m_phraseUndo.deletionId != undo.deletionId) return;
+        if (r.ok) {
+            setPhraseUndo({});
+            showBanner(i18n("Restored \"%1\".", undo.text));
+        } else if (r.errorKind == QLatin1String("notfound")) {
+            setPhraseUndo({});
+        } else {
+            PhraseUndo failed = undo;
+            failed.state = PhraseUndoState::Failed;
+            setPhraseUndo(failed);
+        }
+    });
+}
+
+void WingmateController::dismissPhraseUndo() {
+    if (m_phraseUndo.state == PhraseUndoState::Restoring) return;
+    setPhraseUndo({});
 }
 
 void WingmateController::movePhraseById(const QString& id, const QString& targetId) {
@@ -1679,8 +1760,8 @@ void WingmateController::activateScreenButton(const QVariantMap& cell) {
             cell.value(QStringLiteral("mathMode"), false).toBool()
         );
     }
-    if (shouldSpeak && !spoken.isEmpty()) {
-        speakDirectText(spoken, behavior == QLatin1String("SpeakOnly"));
+    if (shouldSpeak) {
+        speakDirectText(spoken, behavior == QLatin1String("SpeakOnly"), cell.value(QStringLiteral("soundPath")).toString());
     }
 
     returnAfterSelection();

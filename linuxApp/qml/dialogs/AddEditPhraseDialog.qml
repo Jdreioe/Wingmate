@@ -30,6 +30,7 @@ FormCard.FormCardDialog {
     ]
 
     function openForAdd(defaultCategoryId) {
+        recording.savedPath = ""
         hiddenSwitch.checked = false
         editingId = ""
         userTouchedText = false
@@ -42,6 +43,7 @@ FormCard.FormCardDialog {
     }
 
     function openForEdit(phrase) {
+        recording.savedPath = phrase.recordingPath || ""
         hiddenSwitch.checked = !!phrase.isHidden
         editingId = phrase.id || ""
         userTouchedText = true
@@ -63,7 +65,9 @@ FormCard.FormCardDialog {
     }
 
     onOpened: textField.forceActiveFocus()
+    onAboutToHide: recording.recorder.cancel()
     onClosed: {
+        recording.reset()
         photoPicker.reset()
         currentImageUrl = ""
     }
@@ -75,9 +79,9 @@ FormCard.FormCardDialog {
                       ? categories[catCombo.currentIndex - 1].id : ""
         const bgHex = colorDelegate.color.a > 0 ? colorDelegate.color.toString() : ""
         if (editingId.length > 0) {
-            wingmate.updatePhrase(editingId, text, vocField.text.trim(), catId, bgHex, currentImageUrl.trim(), hiddenSwitch.checked)
+            wingmate.updatePhrase(editingId, text, vocField.text.trim(), catId, bgHex, currentImageUrl.trim(), hiddenSwitch.checked, recording.take)
         } else {
-            wingmate.addPhrase(text, vocField.text.trim(), catId, bgHex, currentImageUrl.trim(), hiddenSwitch.checked)
+            wingmate.addPhrase(text, vocField.text.trim(), catId, bgHex, currentImageUrl.trim(), hiddenSwitch.checked, recording.take)
         }
     }
 
@@ -99,6 +103,9 @@ FormCard.FormCardDialog {
         placeholderText: i18n("Leave empty to speak the exact display text")
     }
 
+    FormCard.FormDelegateSeparator {}
+
+    RecordingEditor { id: recording; objectName: "phraseRecording" }
     FormCard.FormDelegateSeparator {}
 
     FormCard.FormComboBoxDelegate {
@@ -247,7 +254,7 @@ FormCard.FormCardDialog {
                 text: i18n("Save")
                 icon.name: "document-save-symbolic"
                 highlighted: true
-                enabled: !photoPicker.busy && textField.text.trim().length > 0
+                enabled: !recording.capturing && !photoPicker.busy && textField.text.trim().length > 0
                 onClicked: dlg.accept()
                 DwellArea { target: phraseSaveBtn }
             }

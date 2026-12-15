@@ -4,6 +4,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonObject>
 #include <QProcess>
 #include <QRegularExpression>
@@ -153,7 +154,14 @@ bool AudioSpeechEngine::hasSystemSpeechBackend() const {
 }
 
 bool AudioSpeechEngine::hasAudioFilePlayerFor(const QString& path) const {
-    if (path.isEmpty() || !QFile::exists(path)) return false;
+    if (path.isEmpty() || !QFileInfo(path).isFile()) return false;
+    QFile source(path);
+    if (!source.open(QIODevice::ReadOnly) || source.size() == 0) return false;
+    // Reject damaged recordings before enqueue so the core can still speak the text.
+    if (path.endsWith(QStringLiteral(".wav"), Qt::CaseInsensitive)) {
+        const auto header = source.read(12);
+        if (source.size() <= 44 || !header.startsWith("RIFF") || !header.endsWith("WAVE")) return false;
+    }
     const QString pwPlay = findExecutable({QStringLiteral("pw-play"), QStringLiteral("paplay")});
     const QString ffplay = findExecutable({QStringLiteral("ffplay")});
     if (path.endsWith(QStringLiteral(".wav"), Qt::CaseInsensitive)) {

@@ -956,6 +956,7 @@ Kirigami.Page {
             visible: activeScreenPage.editMode && activeScreenPage.inspectorVisible
             Layout.preferredWidth: Math.min(Kirigami.Units.gridUnit * 20, Math.round(activeScreenPage.width * 0.42))
             Layout.fillHeight: true
+            recordingCell: activeScreenPage.findCellAt(selectedRow, selectedCol)
             activeScreenSummary: activeScreenPage.activeScreenSummary
             symbolSearchDialog: activeScreenPage.symbolSearchDialog
             gridRows: activeScreenPage.gridRows

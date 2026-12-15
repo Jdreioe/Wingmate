@@ -63,6 +63,8 @@ if(NOT EXISTS "${WINGMATE_CORE_LIB}")
 endif()
 
 add_library(wingmate_kde_lib STATIC
+    src/PersonalRecorder.cpp
+    src/PersonalRecorder.h
     src/AudioSpeechEngine.h
     src/CoreBridge.cpp
     src/CoreBridge.h
@@ -130,6 +132,7 @@ qt_add_qml_module(wingmate-kde
         qml/components/RestAction.qml
         qml/components/MessageBar.qml
         qml/components/PhotoPicker.qml
+        qml/components/RecordingEditor.qml
         qml/pages/TypingPage.qml
         qml/pages/ScreensLibraryPage.qml
         qml/pages/ActiveScreenPage.qml
