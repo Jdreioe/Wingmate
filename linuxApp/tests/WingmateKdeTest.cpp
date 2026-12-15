@@ -3,6 +3,7 @@
 #include <QtTest/QtTest>
 #include <QFileInfo>
 #include <QQmlApplicationEngine>
+#include <QQmlComponent>
 #include <QQmlContext>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -16,6 +17,55 @@
 
 class WingmateKdeTest : public QObject {
     Q_OBJECT
+
+    /** Composes a synthetic two-part Message so Delete Last is observable. */
+    static void composeTwoPartMessage(WingmateController& controller) {
+        controller.appendScreenPart(QStringLiteral("I want"), QStringLiteral("screen"), QStringLiteral("page"), QStringLiteral("b1"));
+        QTRY_COMPARE(messagePartCount(controller), 1);
+        controller.appendScreenPart(QStringLiteral("juice"), QStringLiteral("screen"), QStringLiteral("page"), QStringLiteral("b2"));
+        QTRY_COMPARE(messagePartCount(controller), 2);
+    }
+
+    static int messagePartCount(const WingmateController& controller) {
+        return controller.session().value(QStringLiteral("activeMessage")).toMap().value(QStringLiteral("parts")).toList().size();
+    }
+
+    /** Message bar control actions (predictions excluded) in scan order. */
+    static QStringList barScanActions(const QVariantList& groups) {
+        for (const QVariant& g : groups) {
+            const QVariantMap group = g.toMap();
+            if (group.value(QStringLiteral("key")).toString() != QLatin1String("bar")) continue;
+            QStringList actions;
+            for (const QVariant& item : group.value(QStringLiteral("items")).toList()) {
+                const QString action = item.toMap().value(QStringLiteral("action")).toString();
+                if (!action.startsWith(QLatin1String("pred:"))) actions.append(action);
+            }
+            return actions;
+        }
+        return {};
+    }
+
+    /** Visible Message bar controls in the visual item tree (Loader items are not QObject children). */
+    static QList<QQuickItem*> barControlItems(QQuickItem* root) {
+        QList<QQuickItem*> found;
+        for (QQuickItem* child : root->childItems()) {
+            if (!child->isVisible()) continue;
+            if (child->objectName().startsWith(QLatin1String("messageBar."))) found.append(child);
+            found.append(barControlItems(child));
+        }
+        return found;
+    }
+
+    /** Message bar control names, left to right, as laid out on screen. */
+    static QStringList renderedBarControls(QQuickItem* bar) {
+        QList<QQuickItem*> controls = barControlItems(bar);
+        std::sort(controls.begin(), controls.end(), [](QQuickItem* a, QQuickItem* b) {
+            return a->mapToScene(QPointF()).x() < b->mapToScene(QPointF()).x();
+        });
+        QStringList names;
+        for (QQuickItem* item : controls) names.append(item->objectName().mid(int(qstrlen("messageBar."))));
+        return names;
+    }
 
     static void loadMainWindow(QQmlApplicationEngine& engine, WingmateController& controller) {
         KLocalization::setupLocalizedContext(&engine);
@@ -341,6 +391,98 @@ private slots:
             }
         }
         QVERIFY(foundRow0 && foundRow1);
+    }
+
+    void messageBarScanTargetsFollowTheSavedActionList() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        composeTwoPartMessage(controller);
+
+        const auto screen = [](const QStringList& actions, bool showMessageBar = true) {
+            return QVariantMap{
+                {QStringLiteral("showMessageBar"), showMessageBar},
+                {QStringLiteral("messageBarActions"), actions}
+            };
+        };
+        const auto scanBar = [&](const QVariantMap& settings) {
+            return barScanActions(controller.buildScreenScanGroups({}, {}, settings, 1));
+        };
+
+        // A reordered subset keeps its order and omits Hold and Clear entirely.
+        const QVariantMap subset = screen({QStringLiteral("DeleteLast"), QStringLiteral("Speak")});
+        QCOMPARE(WingmateController::screenMessageBarActions(subset), (QStringList{QStringLiteral("deleteLast"), QStringLiteral("speak")}));
+        QCOMPARE(scanBar(subset), (QStringList{QStringLiteral("deleteLast"), QStringLiteral("speak")}));
+
+        // An intentionally empty list leaves no Message bar controls to scan.
+        QCOMPARE(WingmateController::screenMessageBarActions(screen({})), QStringList{});
+        QCOMPARE(scanBar(screen({})), QStringList{});
+
+        // A hidden Message bar has no scan group, whatever its action list says.
+        const QVariantMap hidden = screen({QStringLiteral("Clear")}, false);
+        QCOMPARE(WingmateController::screenMessageBarActions(hidden), QStringList{});
+        for (const QVariant& g : controller.buildScreenScanGroups({}, {}, hidden, 1)) {
+            QVERIFY(g.toMap().value(QStringLiteral("key")).toString() != QLatin1String("bar"));
+        }
+
+        // Typing keeps its own controls, independent of any Screen.
+        QCOMPARE(barScanActions(controller.buildTypingScanGroups({}, {}, 2)),
+                 (QStringList{QStringLiteral("deleteLast"), QStringLiteral("clear"), QStringLiteral("hold"), QStringLiteral("speak")}));
+    }
+
+    void messageBarRendersOnlyTheSavedActionsInOrder() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        composeTwoPartMessage(controller);
+
+        QQmlEngine engine;
+        KLocalization::setupLocalizedContext(&engine);
+        engine.rootContext()->setContextProperty(QStringLiteral("wingmate"), &controller);
+        QQmlComponent component(&engine, QUrl::fromLocalFile(
+            QFileInfo(QString::fromUtf8(__FILE__)).absolutePath() + QStringLiteral("/../qml/components/MessageBar.qml")));
+        std::unique_ptr<QObject> object(component.createWithInitialProperties({
+            {QStringLiteral("actions"), QStringList{QStringLiteral("speak"), QStringLiteral("deleteLast")}}
+        }));
+        QVERIFY2(object, qPrintable(component.errorString()));
+        auto* bar = qobject_cast<QQuickItem*>(object.get());
+        QVERIFY(bar);
+
+        QQuickWindow window;
+        window.resize(900, 300);
+        bar->setParentItem(window.contentItem());
+        bar->setWidth(900);
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+
+        // Reordered subset: Speak before Delete Last; Clear, Hold and Pause are not created.
+        QTRY_COMPARE(renderedBarControls(bar), (QStringList{QStringLiteral("speak"), QStringLiteral("deleteLast")}));
+
+        // Delete Last removes only the last part of a multi-part Message.
+        QObject* deleteLast = nullptr;
+        for (QQuickItem* item : barControlItems(bar)) {
+            if (item->objectName() == QLatin1String("messageBar.deleteLast")) deleteLast = item;
+        }
+        QVERIFY(deleteLast);
+        QVERIFY(QMetaObject::invokeMethod(deleteLast, "clicked"));
+        QTRY_COMPARE(messagePartCount(controller), 1);
+
+        // A hidden Clear (or Hold) target cannot be triggered by scanning and must keep the Message.
+        QVERIFY(QMetaObject::invokeMethod(bar, "triggerScannedAction", Q_ARG(QVariant, QStringLiteral("clear"))));
+        QVERIFY(QMetaObject::invokeMethod(bar, "triggerScannedAction", Q_ARG(QVariant, QStringLiteral("hold"))));
+        QTest::qWait(200);
+        QCOMPARE(messagePartCount(controller), 1);
+        QVERIFY(controller.session().value(QStringLiteral("heldText")).toString().isEmpty());
+
+        // An empty list renders no controls; the Typing list renders its fixed set.
+        bar->setProperty("actions", QStringList{});
+        QTRY_COMPARE(renderedBarControls(bar), QStringList{});
+        bar->setProperty("actions", WingmateController::typingMessageBarActions());
+        QTRY_COMPARE(renderedBarControls(bar), WingmateController::typingMessageBarActions());
     }
 
     void normalizedScanSelectKeyFallsBackCleanly() {

@@ -122,6 +122,15 @@ public:
     Q_INVOKABLE void announceScanCue(const QString& text);
     Q_INVOKABLE QVariantList buildTypingScanGroups(const QVariantList& pageNavItems, const QVariantList& displayedPhrases, int gridCols) const;
     Q_INVOKABLE QVariantList buildScreenScanGroups(const QVariantList& fields, const QVariantList& cells, const QVariantMap& snapSettings, int pageCount) const;
+    /**
+     * Message bar control ids, in display order, for a Screen's resolved settings.
+     * Maps the shared `messageBarActions` (`Speak`, `Hold`, `DeleteLast`, `Clear`) to
+     * `speak`, `hold`, `deleteLast` and `clear`. An empty list or a hidden Message bar
+     * yields no controls; the shared resolver already applied the legacy Speak preference.
+     */
+    Q_INVOKABLE static QStringList screenMessageBarActions(const QVariantMap& snapSettings);
+    /** The Typing workspace's fixed Message bar controls, independent of any Screen. */
+    Q_INVOKABLE static QStringList typingMessageBarActions();
 
     QJsonArray queryKRunnerSync(const QString& query) const;
     void queryKRunnerAsync(const QString& query, std::function<void(const QJsonArray&)> onDone);
@@ -311,7 +320,7 @@ private:
     void applyScreens(const QJsonValue& val);
     void applyBoardSnapshotIfCurrent(const QJsonObject& snapObj, const QString& expectedBoardId);
     void applyEditingAccess(const QJsonObject& obj);
-    QVariantList buildMessageBarScanItems(bool showSpeakButton) const;
+    QVariantList buildMessageBarScanItems(const QStringList& actions) const;
     QString localizeCoreError(const QString& kind, const QString& rawMessage) const;
     void showBanner(const QString& msg, bool isError = false);
     void setBusy(bool b);

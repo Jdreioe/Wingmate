@@ -69,6 +69,7 @@ Kirigami.Page {
     readonly property bool isBarGroupScanned: !!(scanningActive && !scanInGroup && activeScanGroup && activeScanGroup.key === "bar")
     readonly property bool isNavGroupScanned: !!(scanningActive && !scanInGroup && activeScanGroup && activeScanGroup.key === "nav")
     readonly property int scannedRowGroupIndex: (scanningActive && !scanInGroup && activeScanGroup && activeScanGroup.rowIndex !== undefined) ? activeScanGroup.rowIndex : -1
+    readonly property var messageBarActions: messageBar.actions
     readonly property string currentScannedBarAction: (activeScanItem && activeScanItem.kind === "bar") ? activeScanItem.action : ""
     readonly property string currentScannedNavId: (activeScanItem && activeScanItem.kind === "nav") ? activeScanItem.id : ""
     readonly property int currentScannedPhraseIndex: (activeScanItem && activeScanItem.kind === "phrase") ? activeScanItem.phraseIndex : -1
@@ -704,6 +705,7 @@ Kirigami.Page {
         MessageBar {
             id: messageBar
             Layout.fillWidth: true
+            actions: wingmate.typingMessageBarActions()
             scannedAction: typingRoot.currentScannedBarAction
             groupScanned: typingRoot.isBarGroupScanned
         }

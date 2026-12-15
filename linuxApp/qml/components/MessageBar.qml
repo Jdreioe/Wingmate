@@ -6,19 +6,15 @@ import org.kde.kirigami as Kirigami
 Controls.Pane {
     id: msgBarRoot
     property bool editable: true
-    property bool showSpeakButton: true
     property bool showPredictions: true
     property string scannedAction: ""
     property bool groupScanned: false
-    // Optional per-Screen message bar action list (empty = default full set)
-    property var screenActions: []
+    // Control ids in display order: "speak", "hold", "deleteLast", "clear", "pause".
+    // Pages pass wingmate.typingMessageBarActions() or wingmate.screenMessageBarActions(settings).
+    property var actions: []
 
     function allowsAction(name) {
-        if (!screenActions || screenActions.length === 0) return true
-        for (let i = 0; i < screenActions.length; ++i) {
-            if (String(screenActions[i]).toLowerCase() === name.toLowerCase()) return true
-        }
-        return false
+        return !!actions && actions.indexOf(name) >= 0
     }
 
     function focusComposer() {
@@ -33,11 +29,13 @@ Controls.Pane {
         }
     }
 
+    // Runs a control the way a click would; ignores controls this bar does not show.
     function triggerScannedAction(act) {
+        if (act.indexOf("pred:") !== 0 && !allowsAction(act)) return
         if (act === "speak") {
             if (isBusySpeaking) wingmate.stopSpeech()
             else wingmate.speakActiveMessage()
-        } else if (act === "back") {
+        } else if (act === "deleteLast") {
             if (activeText.length > 0) wingmate.removeLastPart(false)
         } else if (act === "clear") {
             if (activeText.length === 0 && wingmate.canUndoClear) wingmate.undoClearMessage()
@@ -199,6 +197,7 @@ Controls.Pane {
 
                 Controls.Button {
                     id: heldSwapBannerBtn
+                    visible: msgBarRoot.allowsAction("hold")
                     text: i18n("Swap")
                     icon.name: "exchange-positions"
                     onClicked: wingmate.holdOrSwapMessage()
@@ -245,7 +244,7 @@ Controls.Pane {
                         Keys.onPressed: function(event) {
                             if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !(event.modifiers & Qt.ShiftModifier)) {
                                 event.accepted = true
-                                wingmate.speakActiveMessage()
+                                if (msgBarRoot.allowsAction("speak")) wingmate.speakActiveMessage()
                             }
                         }
 
@@ -288,130 +287,27 @@ Controls.Pane {
                     DwellArea { target: secLangBtn }
                 }
 
-                // Accessible full-size Backspace-part button with Dwell
-                Controls.Button {
-                    id: backPartBtn
-                    focusPolicy: Qt.TabFocus
-                    visible: msgBarRoot.allowsAction("backspace")
-                    Layout.preferredHeight: msgBarRoot.actionHeight
-                    Layout.alignment: Qt.AlignTop
-                    icon.name: "edit-clear-locationbar-rtl"
-                    text: i18n("Back")
-                    display: Controls.AbstractButton.IconOnly
-                    enabled: msgBarRoot.activeText.length > 0
-                    onClicked: wingmate.removeLastPart(false)
-                    Accessible.name: i18n("Remove last part")
-                    Controls.ToolTip.visible: hovered && !msgBarRoot.dwellActive
-                    Controls.ToolTip.text: i18n("Remove last part")
-                    Rectangle {
-                        anchors.fill: parent; anchors.margins: -3; radius: Kirigami.Units.cornerRadius + 2
-                        color: "transparent"; border.color: Kirigami.Theme.highlightColor; border.width: 4
-                        visible: msgBarRoot.scannedAction === "back"
+                // Message bar controls in the order of `actions`. Controls that are not
+                // listed are never created, so focus, dwell and clicks cannot reach them.
+                Repeater {
+                    model: msgBarRoot.actions
+                    delegate: Loader {
+                        required property string modelData
+                        Layout.preferredHeight: msgBarRoot.actionHeight
+                        Layout.preferredWidth: modelData === "pause" ? msgBarRoot.actionHeight : -1
+                        Layout.minimumWidth: modelData === "speak" ? Kirigami.Units.gridUnit * 7.2 : -1
+                        Layout.alignment: Qt.AlignTop
+                        sourceComponent: {
+                            switch (modelData) {
+                            case "speak": return speakComponent
+                            case "hold": return holdComponent
+                            case "deleteLast": return deleteLastComponent
+                            case "clear": return clearComponent
+                            case "pause": return pauseComponent
+                            }
+                            return null
+                        }
                     }
-                    DwellArea { target: backPartBtn }
-                }
-
-                // Accessible full-size Clear / Undo Clear button with Dwell (turns into Undo for 12s after clearing!)
-                Controls.Button {
-                    id: clearBtn
-                    readonly property bool showingUndo: msgBarRoot.activeText.length === 0 && wingmate.canUndoClear
-                    focusPolicy: Qt.TabFocus
-                    visible: msgBarRoot.allowsAction("clear")
-                    Layout.preferredHeight: msgBarRoot.actionHeight
-                    Layout.alignment: Qt.AlignTop
-                    text: showingUndo ? i18n("Undo") : i18n("Clear")
-                    icon.name: showingUndo ? "edit-undo-symbolic" : "edit-clear-symbolic"
-                    highlighted: showingUndo
-                    enabled: showingUndo || msgBarRoot.activeText.length > 0
-                    onClicked: showingUndo ? wingmate.undoClearMessage() : wingmate.clearMessage()
-                    Controls.ToolTip.visible: hovered && !msgBarRoot.dwellActive
-                    Controls.ToolTip.text: showingUndo ? i18n("Restore cleared message") : i18n("Clear message (Ctrl+L)")
-                    Rectangle {
-                        anchors.fill: parent; anchors.margins: -3; radius: Kirigami.Units.cornerRadius + 2
-                        color: "transparent"; border.color: Kirigami.Theme.highlightColor; border.width: 4
-                        visible: msgBarRoot.scannedAction === "clear"
-                    }
-                    DwellArea { target: clearBtn; targetKey: "messageBar.clearUndo" }
-                }
-
-                // Hold / Swap button with Dwell (always reachable by dwell & switch scanning)
-                Controls.Button {
-                    id: holdBtn
-                    readonly property bool hasHeld: msgBarRoot.heldText.length > 0
-                    focusPolicy: Qt.TabFocus
-                    visible: msgBarRoot.allowsAction("hold")
-                    Layout.preferredHeight: msgBarRoot.actionHeight
-                    Layout.alignment: Qt.AlignTop
-                    text: hasHeld ? i18n("Swap") : i18n("Hold")
-                    icon.name: hasHeld ? "exchange-positions" : "pin-symbolic"
-                    enabled: hasHeld || msgBarRoot.activeText.length > 0
-                    onClicked: wingmate.holdOrSwapMessage()
-                    Controls.ToolTip.visible: hovered && !msgBarRoot.dwellActive
-                    Controls.ToolTip.text: hasHeld ? i18n("Swap with held message (Ctrl+H)") : i18n("Set aside message for later (Ctrl+H)")
-                    Rectangle {
-                        anchors.fill: parent; anchors.margins: -3; radius: Kirigami.Units.cornerRadius + 2
-                        color: "transparent"; border.color: Kirigami.Theme.highlightColor; border.width: 4
-                        visible: msgBarRoot.scannedAction === "hold"
-                    }
-                    DwellArea { target: holdBtn; targetKey: "messageBar.holdSwap" }
-                }
-
-                // Reserved Pause/Resume slot (TabFocus; uses native disabled style without double-dimming)
-                Controls.ToolButton {
-                    id: pauseBtn
-                    focusPolicy: Qt.TabFocus
-                    Layout.preferredHeight: msgBarRoot.actionHeight
-                    Layout.preferredWidth: msgBarRoot.actionHeight
-                    Layout.alignment: Qt.AlignTop
-                    enabled: msgBarRoot.isPlayingOrPaused
-                    icon.name: msgBarRoot.playbackState === "Paused" ? "media-playback-start-symbolic" : "media-playback-pause-symbolic"
-                    text: msgBarRoot.playbackState === "Paused" ? i18n("Resume") : i18n("Pause")
-                    display: Controls.AbstractButton.IconOnly
-                    onClicked: msgBarRoot.playbackState === "Paused" ? wingmate.resumeSpeech() : wingmate.pauseSpeech()
-                    Controls.ToolTip.visible: hovered && !msgBarRoot.dwellActive
-                    Controls.ToolTip.text: text
-                    Rectangle {
-                        anchors.fill: parent; anchors.margins: -3; radius: Kirigami.Units.cornerRadius + 2
-                        color: "transparent"; border.color: Kirigami.Theme.highlightColor; border.width: 4
-                        visible: msgBarRoot.scannedAction === "pause"
-                    }
-                    DwellArea { target: pauseBtn }
-                }
-
-                // Fixed-slot primary CTA with Dwell: Speak / Preparing / Stop
-                Controls.Button {
-                    id: speakBtn
-                    focusPolicy: Qt.TabFocus
-                    visible: msgBarRoot.showSpeakButton
-                    Layout.preferredHeight: msgBarRoot.actionHeight
-                    Layout.minimumWidth: Kirigami.Units.gridUnit * 7.2
-                    Layout.alignment: Qt.AlignTop
-                    text: msgBarRoot.playbackState === "Preparing"
-                          ? i18n("Cancel…")
-                          : msgBarRoot.isBusySpeaking ? i18n("Stop") : i18n("Speak")
-                    icon.name: msgBarRoot.isBusySpeaking ? "media-playback-stop-symbolic" : "audio-speakers-symbolic"
-                    highlighted: true
-                    enabled: msgBarRoot.isBusySpeaking || msgBarRoot.activeText.length > 0
-                    onClicked: msgBarRoot.isBusySpeaking ? wingmate.stopSpeech() : wingmate.speakActiveMessage()
-                    Controls.ToolTip.visible: hovered && !msgBarRoot.dwellActive
-                    Controls.ToolTip.text: {
-                        if (msgBarRoot.playbackState === "Preparing") return i18n("Cancel speech preparation")
-                        if (msgBarRoot.isBusySpeaking) return i18n("Stop speech")
-                        const vName = (wingmate.selectedVoice && (wingmate.selectedVoice.displayName || wingmate.selectedVoice.name))
-                                      ? (wingmate.selectedVoice.displayName || wingmate.selectedVoice.name)
-                                      : i18n("System voice")
-                        return i18n("Speak aloud using %1 (Ctrl+Enter)", vName)
-                    }
-                    Rectangle {
-                        anchors.fill: parent
-                        anchors.margins: -3
-                        radius: Kirigami.Units.cornerRadius + 2
-                        color: "transparent"
-                        border.color: Kirigami.Theme.highlightColor
-                        border.width: 4
-                        visible: msgBarRoot.scannedAction === "speak"
-                    }
-                    DwellArea { target: speakBtn; targetKey: "messageBar.speakStop" }
                 }
             }
 
@@ -467,6 +363,136 @@ Controls.Pane {
 
         Kirigami.Separator {
             Layout.fillWidth: true
+        }
+    }
+
+    // Accessible full-size Delete Last (remove last part) button with Dwell
+    Component {
+        id: deleteLastComponent
+        Controls.Button {
+            id: backPartBtn
+            objectName: "messageBar.deleteLast"
+            focusPolicy: Qt.TabFocus
+            icon.name: "edit-clear-locationbar-rtl"
+            text: i18n("Back")
+            display: Controls.AbstractButton.IconOnly
+            enabled: msgBarRoot.activeText.length > 0
+            onClicked: wingmate.removeLastPart(false)
+            Accessible.name: i18n("Remove last part")
+            Controls.ToolTip.visible: hovered && !msgBarRoot.dwellActive
+            Controls.ToolTip.text: i18n("Remove last part")
+            Rectangle {
+                anchors.fill: parent; anchors.margins: -3; radius: Kirigami.Units.cornerRadius + 2
+                color: "transparent"; border.color: Kirigami.Theme.highlightColor; border.width: 4
+                visible: msgBarRoot.scannedAction === "deleteLast"
+            }
+            DwellArea { target: backPartBtn }
+        }
+    }
+
+    // Accessible full-size Clear / Undo Clear button with Dwell (turns into Undo for 12s after clearing!)
+    Component {
+        id: clearComponent
+        Controls.Button {
+            id: clearBtn
+            objectName: "messageBar.clear"
+            readonly property bool showingUndo: msgBarRoot.activeText.length === 0 && wingmate.canUndoClear
+            focusPolicy: Qt.TabFocus
+            text: showingUndo ? i18n("Undo") : i18n("Clear")
+            icon.name: showingUndo ? "edit-undo-symbolic" : "edit-clear-symbolic"
+            highlighted: showingUndo
+            enabled: showingUndo || msgBarRoot.activeText.length > 0
+            onClicked: showingUndo ? wingmate.undoClearMessage() : wingmate.clearMessage()
+            Controls.ToolTip.visible: hovered && !msgBarRoot.dwellActive
+            Controls.ToolTip.text: showingUndo ? i18n("Restore cleared message") : i18n("Clear message (Ctrl+L)")
+            Rectangle {
+                anchors.fill: parent; anchors.margins: -3; radius: Kirigami.Units.cornerRadius + 2
+                color: "transparent"; border.color: Kirigami.Theme.highlightColor; border.width: 4
+                visible: msgBarRoot.scannedAction === "clear"
+            }
+            DwellArea { target: clearBtn; targetKey: "messageBar.clearUndo" }
+        }
+    }
+
+    // Hold / Swap button with Dwell
+    Component {
+        id: holdComponent
+        Controls.Button {
+            id: holdBtn
+            objectName: "messageBar.hold"
+            readonly property bool hasHeld: msgBarRoot.heldText.length > 0
+            focusPolicy: Qt.TabFocus
+            text: hasHeld ? i18n("Swap") : i18n("Hold")
+            icon.name: hasHeld ? "exchange-positions" : "pin-symbolic"
+            enabled: hasHeld || msgBarRoot.activeText.length > 0
+            onClicked: wingmate.holdOrSwapMessage()
+            Controls.ToolTip.visible: hovered && !msgBarRoot.dwellActive
+            Controls.ToolTip.text: hasHeld ? i18n("Swap with held message (Ctrl+H)") : i18n("Set aside message for later (Ctrl+H)")
+            Rectangle {
+                anchors.fill: parent; anchors.margins: -3; radius: Kirigami.Units.cornerRadius + 2
+                color: "transparent"; border.color: Kirigami.Theme.highlightColor; border.width: 4
+                visible: msgBarRoot.scannedAction === "hold"
+            }
+            DwellArea { target: holdBtn; targetKey: "messageBar.holdSwap" }
+        }
+    }
+
+    // Reserved Pause/Resume slot (TabFocus; uses native disabled style without double-dimming)
+    Component {
+        id: pauseComponent
+        Controls.ToolButton {
+            id: pauseBtn
+            objectName: "messageBar.pause"
+            focusPolicy: Qt.TabFocus
+            enabled: msgBarRoot.isPlayingOrPaused
+            icon.name: msgBarRoot.playbackState === "Paused" ? "media-playback-start-symbolic" : "media-playback-pause-symbolic"
+            text: msgBarRoot.playbackState === "Paused" ? i18n("Resume") : i18n("Pause")
+            display: Controls.AbstractButton.IconOnly
+            onClicked: msgBarRoot.playbackState === "Paused" ? wingmate.resumeSpeech() : wingmate.pauseSpeech()
+            Controls.ToolTip.visible: hovered && !msgBarRoot.dwellActive
+            Controls.ToolTip.text: text
+            Rectangle {
+                anchors.fill: parent; anchors.margins: -3; radius: Kirigami.Units.cornerRadius + 2
+                color: "transparent"; border.color: Kirigami.Theme.highlightColor; border.width: 4
+                visible: msgBarRoot.scannedAction === "pause"
+            }
+            DwellArea { target: pauseBtn }
+        }
+    }
+
+    // Primary CTA with Dwell: Speak / Preparing / Stop
+    Component {
+        id: speakComponent
+        Controls.Button {
+            id: speakBtn
+            objectName: "messageBar.speak"
+            focusPolicy: Qt.TabFocus
+            text: msgBarRoot.playbackState === "Preparing"
+                  ? i18n("Cancel…")
+                  : msgBarRoot.isBusySpeaking ? i18n("Stop") : i18n("Speak")
+            icon.name: msgBarRoot.isBusySpeaking ? "media-playback-stop-symbolic" : "audio-speakers-symbolic"
+            highlighted: true
+            enabled: msgBarRoot.isBusySpeaking || msgBarRoot.activeText.length > 0
+            onClicked: msgBarRoot.isBusySpeaking ? wingmate.stopSpeech() : wingmate.speakActiveMessage()
+            Controls.ToolTip.visible: hovered && !msgBarRoot.dwellActive
+            Controls.ToolTip.text: {
+                if (msgBarRoot.playbackState === "Preparing") return i18n("Cancel speech preparation")
+                if (msgBarRoot.isBusySpeaking) return i18n("Stop speech")
+                const vName = (wingmate.selectedVoice && (wingmate.selectedVoice.displayName || wingmate.selectedVoice.name))
+                              ? (wingmate.selectedVoice.displayName || wingmate.selectedVoice.name)
+                              : i18n("System voice")
+                return i18n("Speak aloud using %1 (Ctrl+Enter)", vName)
+            }
+            Rectangle {
+                anchors.fill: parent
+                anchors.margins: -3
+                radius: Kirigami.Units.cornerRadius + 2
+                color: "transparent"
+                border.color: Kirigami.Theme.highlightColor
+                border.width: 4
+                visible: msgBarRoot.scannedAction === "speak"
+            }
+            DwellArea { target: speakBtn; targetKey: "messageBar.speakStop" }
         }
     }
 }

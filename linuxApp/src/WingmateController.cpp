@@ -161,7 +161,27 @@ void WingmateController::announceScanCue(const QString& text) {
     m_audio.speakLocalCue(text, lang);
 }
 
-QVariantList WingmateController::buildMessageBarScanItems(bool showSpeakButton) const {
+QStringList WingmateController::screenMessageBarActions(const QVariantMap& snapSettings) {
+    QStringList ids;
+    if (!snapSettings.value(QStringLiteral("showMessageBar"), true).toBool()) return ids;
+    for (const QVariant& v : snapSettings.value(QStringLiteral("messageBarActions")).toList()) {
+        const QString name = v.toString();
+        QString id;
+        if (name == QLatin1String("Speak")) id = QStringLiteral("speak");
+        else if (name == QLatin1String("Hold")) id = QStringLiteral("hold");
+        else if (name == QLatin1String("DeleteLast")) id = QStringLiteral("deleteLast");
+        else if (name == QLatin1String("Clear")) id = QStringLiteral("clear");
+        if (!id.isEmpty() && !ids.contains(id)) ids.append(id);
+    }
+    return ids;
+}
+
+QStringList WingmateController::typingMessageBarActions() {
+    return {QStringLiteral("deleteLast"), QStringLiteral("clear"), QStringLiteral("hold"),
+            QStringLiteral("pause"), QStringLiteral("speak")};
+}
+
+QVariantList WingmateController::buildMessageBarScanItems(const QStringList& actions) const {
     QVariantList barItems;
     const QString activeText = m_session.value(QStringLiteral("activeText")).toString();
     const QString heldText = m_session.value(QStringLiteral("heldText")).toString();
@@ -169,45 +189,27 @@ QVariantList WingmateController::buildMessageBarScanItems(bool showSpeakButton) 
     const bool hasMsg = !activeText.isEmpty();
     const bool hasHeld = !heldText.isEmpty();
     const bool isBusy = (playback != QLatin1String("Idle"));
-    if (showSpeakButton && (hasMsg || isBusy)) {
+    const auto addItem = [&barItems](const QString& action, const QString& label) {
         barItems.append(QVariantMap{
-            {QStringLiteral("key"), QStringLiteral("bar:speak")},
+            {QStringLiteral("key"), QStringLiteral("bar:%1").arg(action)},
             {QStringLiteral("kind"), QStringLiteral("bar")},
-            {QStringLiteral("action"), QStringLiteral("speak")},
-            {QStringLiteral("label"), isBusy ? i18n("Stop") : i18n("Speak")}
+            {QStringLiteral("action"), action},
+            {QStringLiteral("label"), label}
         });
-    }
-    if (isBusy) {
-        barItems.append(QVariantMap{
-            {QStringLiteral("key"), QStringLiteral("bar:pause")},
-            {QStringLiteral("kind"), QStringLiteral("bar")},
-            {QStringLiteral("action"), QStringLiteral("pause")},
-            {QStringLiteral("label"), playback == QLatin1String("Paused") ? i18n("Resume") : i18n("Pause")}
-        });
-    }
-    if (hasMsg) {
-        barItems.append(QVariantMap{
-            {QStringLiteral("key"), QStringLiteral("bar:back")},
-            {QStringLiteral("kind"), QStringLiteral("bar")},
-            {QStringLiteral("action"), QStringLiteral("back")},
-            {QStringLiteral("label"), i18n("Back")}
-        });
-    }
-    if (hasMsg || canUndoClear()) {
-        barItems.append(QVariantMap{
-            {QStringLiteral("key"), QStringLiteral("bar:clear")},
-            {QStringLiteral("kind"), QStringLiteral("bar")},
-            {QStringLiteral("action"), QStringLiteral("clear")},
-            {QStringLiteral("label"), hasMsg ? i18n("Clear") : i18n("Undo")}
-        });
-    }
-    if (hasMsg || hasHeld) {
-        barItems.append(QVariantMap{
-            {QStringLiteral("key"), QStringLiteral("bar:hold")},
-            {QStringLiteral("kind"), QStringLiteral("bar")},
-            {QStringLiteral("action"), QStringLiteral("hold")},
-            {QStringLiteral("label"), hasHeld ? i18n("Swap") : i18n("Hold")}
-        });
+    };
+    // Same order as the rendered controls; only controls that would do something are targets.
+    for (const QString& action : actions) {
+        if (action == QLatin1String("speak")) {
+            if (hasMsg || isBusy) addItem(action, isBusy ? i18n("Stop") : i18n("Speak"));
+        } else if (action == QLatin1String("pause")) {
+            if (isBusy) addItem(action, playback == QLatin1String("Paused") ? i18n("Resume") : i18n("Pause"));
+        } else if (action == QLatin1String("deleteLast")) {
+            if (hasMsg) addItem(action, i18n("Back"));
+        } else if (action == QLatin1String("clear")) {
+            if (hasMsg || canUndoClear()) addItem(action, hasMsg ? i18n("Clear") : i18n("Undo"));
+        } else if (action == QLatin1String("hold")) {
+            if (hasMsg || hasHeld) addItem(action, hasHeld ? i18n("Swap") : i18n("Hold"));
+        }
     }
     const QVariantList predWords = m_predictions.value(QStringLiteral("words")).toList();
     for (int i = 0; i < predWords.size(); ++i) {
@@ -228,7 +230,7 @@ QVariantList WingmateController::buildTypingScanGroups(const QVariantList& pageN
     const int cols = qMax(1, gridCols);
 
     // Group 1: Message Bar (actions + live word predictions from m_predictions.words)
-    const QVariantList barItems = buildMessageBarScanItems(true);
+    const QVariantList barItems = buildMessageBarScanItems(typingMessageBarActions());
     if (!barItems.isEmpty()) {
         groups.append(QVariantMap{
             {QStringLiteral("key"), QStringLiteral("bar")},
@@ -298,7 +300,7 @@ QVariantList WingmateController::buildScreenScanGroups(const QVariantList& field
 
     // Group 1: Message Bar (when visible)
     if (snapSettings.value(QStringLiteral("showMessageBar"), true).toBool()) {
-        const QVariantList barItems = buildMessageBarScanItems(snapSettings.value(QStringLiteral("showSpeakButton"), true).toBool());
+        const QVariantList barItems = buildMessageBarScanItems(screenMessageBarActions(snapSettings));
         if (!barItems.isEmpty()) {
             groups.append(QVariantMap{
                 {QStringLiteral("key"), QStringLiteral("bar")},
