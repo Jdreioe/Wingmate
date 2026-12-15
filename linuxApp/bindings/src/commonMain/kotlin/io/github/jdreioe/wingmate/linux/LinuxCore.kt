@@ -31,6 +31,7 @@ import io.github.jdreioe.wingmate.domain.ConfigRepository
 import io.github.jdreioe.wingmate.domain.FileStorage
 import io.github.jdreioe.wingmate.domain.Message
 import io.github.jdreioe.wingmate.domain.MessagePart
+import io.github.jdreioe.wingmate.domain.fromScreenButton
 import io.github.jdreioe.wingmate.domain.Phrase
 import io.github.jdreioe.wingmate.domain.PhraseRepository
 import io.github.jdreioe.wingmate.domain.PronunciationDictionaryRepository
@@ -118,6 +119,9 @@ class LinuxCore(
     private val exportMutex = Mutex()
     @Volatile private var systemVoices: List<Voice> = emptyList()
     @Volatile private var lastClearedMessage: Message? = null
+    // Guarded by stateMutex. Session-only; a restart ends every Undo.
+    private val deletedPhrases = LinkedHashMap<Long, DeletedPhrase>()
+    private var lastDeletionId = 0L
     @Volatile private var editingUnlockedUntilMillis: Long = 0L
     @Volatile private var localSpeechNotice: String? = null
 
@@ -268,7 +272,7 @@ class LinuxCore(
         }
         "session.activatePhrase" -> {
             val speakInline = p.bool("speakInline", true)
-            val (phrase, activation, voice, sessionSnap) = stateMutex.withLock {
+            val (phrase, activation, voice, snapshot) = stateMutex.withLock {
                 val phraseId = p.str("phraseId")
                 val found = phraseRepository.getAll().firstOrNull { it.id == phraseId && it.isGridPhrase() && !it.isHidden }
                     ?: readHistoryPhrases(likelyNext = false).firstOrNull { it.id == phraseId }
@@ -283,14 +287,12 @@ class LinuxCore(
                     endExclusive = p.int("end", sessionFacade.state().activeMessage.displayText.length),
                     activationBehavior = behavior,
                 )
-                Quad4(found, act, resolveActiveVoice(), sessionDto())
+                Quad4(found, act, resolveActiveVoice(), sessionDto() to requestHistory())
             }
+            val (sessionSnap, history) = snapshot
             if (activation.shouldSpeak && speakInline) {
-                val history = requestHistory()
                 val recordingPath = phrase.recordingPath
-                if (!recordingPath.isNullOrBlank()) {
-                    linuxSpeech.playRecording(recordingPath, phrase.text, voice, history)
-                } else {
+                if (recordingPath.isNullOrBlank() || !linuxSpeech.playRecording(recordingPath, phrase.text, voice, history)) {
                     val spoken = phrase.name?.ifBlank { null } ?: phrase.text
                     speakWithSystemFallback(listOf(SpeechSegment(spoken)), voice, cacheAudio = true, history = history)
                 }
@@ -298,21 +300,31 @@ class LinuxCore(
             buildJsonObject {
                 put("cursor", activation.cursor)
                 put("shouldSpeak", activation.shouldSpeak)
+                put("visibleInHistory", history.visibleInHistory)
                 put("spokenText", phrase.name?.ifBlank { null } ?: phrase.text)
                 put("recordingPath", phrase.recordingPath.orEmpty())
                 put("session", json.encodeToJsonElement(if (speakInline) sessionDto() else sessionSnap))
             }
         }
         "session.appendScreenPart" -> stateMutex.withLock {
-            sessionFacade.appendScreenPart(
-                text = p.str("text"),
-                screenId = p.str("screenId"),
-                pageId = p.str("pageId"),
-                buttonId = p.str("buttonId"),
-                spellingMode = p.bool("spellingMode", false),
-                languageTag = p.strOrNull("languageTag"),
-                mathMode = p.bool("mathMode", false),
-            )
+            val screenId = p.str("screenId")
+            val pageId = p.str("pageId")
+            val buttonId = p.str("buttonId")
+            val text = p.str("text")
+            val spelling = p.bool("spellingMode", false)
+            val board = store.getBoard(pageId)
+            val button = board?.buttons?.firstOrNull { it.id == buttonId && it.soundId != null }
+            val part = if (board != null && button != null) {
+                MessagePart.fromScreenButton(screenId, board, button, settingsFacade.getSettings().primaryLanguage)
+            } else null
+            if (part?.recordingPath != null) {
+                // Keep the displayed label even when the recorded Button has a spoken override.
+                communicationSession.accept(CommunicationAction.AppendPart(part.copy(displayText = text), spelling))
+            } else {
+                sessionFacade.appendScreenPart(
+                    text, screenId, pageId, buttonId, spelling, p.strOrNull("languageTag"), p.bool("mathMode", false),
+                )
+            }
             json.encodeToJsonElement(sessionDto())
         }
         "session.removeLastPart" -> stateMutex.withLock {
@@ -368,6 +380,7 @@ class LinuxCore(
                             add(
                                 buildJsonObject {
                                     put("text", seg.text)
+                                    seg.recordingPath?.let { put("recordingPath", it) }
                                     if (seg.languageTag != null) put("languageTag", seg.languageTag)
                                     if (seg.pauseDurationMs > 0) put("pauseDurationMs", seg.pauseDurationMs)
                                 },
@@ -386,15 +399,16 @@ class LinuxCore(
                 val obj = el.jsonObject
                 val t = obj.str("text")
                 if (t.isBlank()) null
-                else SpeechSegment(
+                else PlaybackPart(
                     text = t,
+                    recordingPath = obj.strOrNull("recordingPath"),
                     pauseDurationMs = obj.long("pauseDurationMs", 0L),
                     languageTag = obj.strOrNull("languageTag"),
                 )
             }.orEmpty()
             val voice = stateMutex.withLock { resolveActiveVoice() }
             if (activeText.isNotBlank()) {
-                speakWithSystemFallback(segments.ifEmpty { listOf(SpeechSegment(activeText)) }, voice, cacheAudio, history)
+                playMessage(segments.ifEmpty { listOf(PlaybackPart(activeText)) }, voice, cacheAudio, history)
             }
             stateMutex.withLock { json.encodeToJsonElement(sessionDto()) }
         }
@@ -407,7 +421,7 @@ class LinuxCore(
             val activeText = activeMessage.displayText
             if (activeText.isNotBlank()) {
                 val segments = buildSpeechSegments(activeMessage)
-                speakWithSystemFallback(segments.ifEmpty { listOf(SpeechSegment(activeText)) }, voice, cacheAudio, history)
+                playMessage(segments.ifEmpty { listOf(PlaybackPart(activeText)) }, voice, cacheAudio, history)
             }
             stateMutex.withLock { json.encodeToJsonElement(sessionDto()) }
         }
@@ -416,11 +430,15 @@ class LinuxCore(
             val recordHistory = p.bool("recordHistory", false)
             val recordingPath = p.strOrNull("recordingPath")?.ifBlank { null }
             val (voice, history) = stateMutex.withLock {
-                resolveActiveVoice() to if (recordHistory) requestHistory() else SpeechHistory.Skip
+                val decision = when {
+                    !recordHistory -> SpeechHistory.Skip
+                    "visibleInHistory" in p -> SpeechHistory.Record(p.bool("visibleInHistory", false))
+                    else -> requestHistory()
+                }
+                resolveActiveVoice() to decision
             }
-            if (recordingPath != null) {
-                linuxSpeech.playRecording(recordingPath, text.ifBlank { null }, voice, history)
-            } else if (text.isNotBlank()) {
+            val played = recordingPath != null && linuxSpeech.playRecording(recordingPath, text.ifBlank { null }, voice, history)
+            if (!played && text.isNotBlank()) {
                 speakWithSystemFallback(listOf(SpeechSegment(text)), voice, cacheAudio = true, history = history)
             }
             stateMutex.withLock { json.encodeToJsonElement(sessionDto()) }
@@ -432,8 +450,8 @@ class LinuxCore(
             }
             if (part != null) {
                 val spoken = part.spokenText.ifBlank { part.displayText }
-                val segs = listOf(SpeechSegment(text = spoken, languageTag = part.languageTag))
-                speakWithSystemFallback(segs, voice, cacheAudio = true, history = SpeechHistory.Skip)
+                val segs = listOf(PlaybackPart(spoken, languageTag = part.languageTag, recordingPath = part.recordingPath))
+                playMessage(segs, voice, cacheAudio = true, history = SpeechHistory.Skip)
             }
             stateMutex.withLock { json.encodeToJsonElement(sessionDto()) }
         }
@@ -470,6 +488,7 @@ class LinuxCore(
                     text = text,
                     name = p.strOrNull("vocalization")?.trim()?.ifEmpty { null },
                     backgroundColor = p.strOrNull("backgroundColor")?.ifBlank { null },
+                    recordingPath = savedRecording(p.str("recording")),
                     imageUrl = savedImageUrl(p.strOrNull("imageUrl")),
                     parentId = p.strOrNull("categoryId")?.ifBlank { null },
                     createdAt = Clock.System.now().toEpochMilliseconds(),
@@ -491,6 +510,7 @@ class LinuxCore(
                 text = p.strOrNull("text")?.trim()?.takeIf { it.isNotEmpty() } ?: existing.text,
                 name = if ("vocalization" in p) p.strOrNull("vocalization")?.trim()?.ifEmpty { null } else existing.name,
                 backgroundColor = if ("backgroundColor" in p) p.strOrNull("backgroundColor")?.ifBlank { null } else existing.backgroundColor,
+                recordingPath = if ("recording" in p) savedRecording(p.str("recording")) else existing.recordingPath,
                 imageUrl = if ("imageUrl" in p) savedImageUrl(p.strOrNull("imageUrl")) else existing.imageUrl,
                 isHidden = p.bool("isHidden", existing.isHidden),
                 parentId = if ("categoryId" in p) p.strOrNull("categoryId")?.ifBlank { null } else existing.parentId,
@@ -500,7 +520,35 @@ class LinuxCore(
         }
         "phrases.delete" -> stateMutex.withLock {
             requireEditingUnlocked()
-            phraseRepository.delete(p.str("id"))
+            val id = p.str("id")
+            val all = phraseRepository.getAll()
+            val index = all.indexOfFirst { it.id == id && it.isGridPhrase() }
+            if (index < 0) throw NativeFailure(NativeFailureKind.NotFound)
+            // Recording and photo files stay on disk, so the restored Phrase plays the same media.
+            phraseRepository.delete(id)
+            val deletionId = ++lastDeletionId
+            deletedPhrases[deletionId] = DeletedPhrase(all[index], all.subList(0, index).map { it.id })
+            while (deletedPhrases.size > MAX_DELETED_PHRASES) deletedPhrases.remove(deletedPhrases.keys.first())
+            buildJsonObject {
+                put("deletionId", deletionId)
+                put("text", all[index].text)
+                put("typing", json.encodeToJsonElement(buildTypingState()))
+            }
+        }
+        "phrases.undoDelete" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            val deletionId = p.long("deletionId", 0L)
+            val deleted = deletedPhrases[deletionId] ?: throw NativeFailure(NativeFailureKind.NotFound)
+            val all = phraseRepository.getAll()
+            // Insert after the nearest Phrase or Category that preceded it and still exists.
+            val position = deleted.precedingIds.asReversed().firstNotNullOfOrNull { id ->
+                all.indexOfFirst { it.id == id }.takeIf { it >= 0 }
+            }?.plus(1) ?: 0
+            val categoryExists = all.any { it.id == deleted.phrase.parentId && it.isFolderPhrase() }
+            val phrase = if (categoryExists) deleted.phrase else deleted.phrase.copy(parentId = null)
+            // Skips an id that is already back, so a retry never duplicates the Phrase.
+            phraseRepository.restoreAtIndices(listOf(phrase to position))
+            deletedPhrases.remove(deletionId)
             json.encodeToJsonElement(buildTypingState())
         }
         "phrases.moveById" -> stateMutex.withLock {
@@ -673,6 +721,16 @@ class LinuxCore(
             requireEditingUnlocked()
             boardsFacade.deleteBoard(p.str("boardSetId"), p.str("boardId"))
             json.encodeToJsonElement(listScreenSummaries())
+        }
+        "screens.setRecording" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            val boardId = p.str("boardId")
+            val buttonId = p.str("buttonId")
+            val set = store.listBoardSets().first { boardId in it.boardIds || it.rootBoardId == boardId }
+            require(!set.isLocked) { "editing_locked" }
+            require("recording" in p)
+            store.setButtonRecording(set, boardId, buttonId, savedRecording(p.str("recording")))
+            json.encodeToJsonElement(boardsFacade.loadBoardSnapshot(boardId)?.toDto())
         }
         "screens.upsertButton" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -1420,6 +1478,17 @@ class LinuxCore(
         )
     }
 
+    // Immutable copies keep previous takes usable by other items, held Messages and History.
+    private fun savedRecording(value: String): String? {
+        if (value.isEmpty()) return null
+        val bytes = Base64.decode(value)
+        require(bytes.size in 46..(44 + 60 * 32000) && bytes.decodeToString(0, 4) == "RIFF" &&
+            bytes.decodeToString(8, 12) == "WAVE" && bytes.decodeToString(36, 40) == "data")
+        val path = store.mediaDir / "voice-${bytes.toByteString().sha256().hex()}.wav"
+        if (!fileSystem.exists(path)) store.atomicWriteBytes(path.toString(), bytes, ownerOnly = true)
+        return path.toString()
+    }
+
     // A picked photo stays in the editor until Save. Reuse an identical private copy across tiles.
     private fun savedImageUrl(value: String?): String? {
         val url = value?.takeIf { it.isNotBlank() } ?: return null
@@ -1565,20 +1634,49 @@ class LinuxCore(
         }
     }
 
-    private fun buildSpeechSegments(message: Message): List<SpeechSegment> {
-        val result = mutableListOf<SpeechSegment>()
+    /** A deleted Phrase with the ids that preceded it, so Undo restores its order after later edits. */
+    private class DeletedPhrase(val phrase: Phrase, val precedingIds: List<String>)
+
+    private data class PlaybackPart(
+        val text: String,
+        val pauseDurationMs: Long = 0,
+        val languageTag: String? = null,
+        val recordingPath: String? = null,
+    ) {
+        fun speech() = SpeechSegment(text, pauseDurationMs, languageTag)
+    }
+
+    private fun buildSpeechSegments(message: Message): List<PlaybackPart> {
+        val result = mutableListOf<PlaybackPart>()
         for (part in message.parts) {
             val spoken = part.spokenText.ifBlank { part.displayText }.trim()
             if (spoken.isEmpty()) continue
             val tag = part.languageTag?.trim()?.ifBlank { null }
             val last = result.lastOrNull()
-            if (last != null && last.languageTag == tag && last.pauseDurationMs == 0L) {
+            if (last != null && last.recordingPath == null && part.recordingPath == null && last.languageTag == tag && last.pauseDurationMs == 0L) {
                 result[result.lastIndex] = last.copy(text = "${last.text} $spoken")
             } else {
-                result += SpeechSegment(text = spoken, languageTag = tag)
+                result += PlaybackPart(spoken, languageTag = tag, recordingPath = part.recordingPath)
             }
         }
         return result
+    }
+
+    // Retry only the failed text, never an already queued recording. Mixed Messages get one History entry.
+    private suspend fun playMessage(parts: List<PlaybackPart>, voice: Voice?, cacheAudio: Boolean, history: SpeechHistory) {
+        if (parts.none { it.recordingPath != null }) {
+            return speakWithSystemFallback(parts.map { it.speech() }, voice, cacheAudio, history)
+        }
+        val single = parts.size == 1
+        val decision = if (single) history else SpeechHistory.Skip
+        for (part in parts) {
+            val path = part.recordingPath
+            if (path == null || !linuxSpeech.playRecording(path, part.text, voice, decision)) {
+                speakWithSystemFallback(listOf(part.speech()), voice, cacheAudio, decision)
+            }
+        }
+        if (!single) linuxSpeech.recordMessage(parts.joinToString(" ") { it.text }, voice, history)
+        if (history is SpeechHistory.Record && history.visibleInHistory) predictionService.refresh()
     }
 
     /** Captures whether speech requested now may appear in History once it finishes. */
@@ -1812,6 +1910,7 @@ class LinuxCore(
 
     companion object {
         private const val EDITING_UNLOCK_TIMEOUT_MS = 10 * 60 * 1000L
+        private const val MAX_DELETED_PHRASES = 20
     }
 }
 

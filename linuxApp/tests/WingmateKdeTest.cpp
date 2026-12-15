@@ -1,6 +1,7 @@
 #include <KLocalizedQmlContext>
 #include <KLocalizedString>
 #include <QtTest/QtTest>
+#include <QDir>
 #include <QFileInfo>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -12,6 +13,8 @@
 #include "CoreBridge.h"
 #include "KRunnerAdaptor.h"
 #include "PdfExporter.h"
+#include "PersonalRecorder.h"
+#include <QScopeGuard>
 #include "WingmateController.h"
 
 class WingmateKdeTest : public QObject {
@@ -140,6 +143,91 @@ private slots:
         QVERIFY(matches.first().text.contains(QStringLiteral("hello plasma")));
     }
 
+    void recordingDraftOnlyCommitsOnSaveAndCaptureStopsOnClose() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{QStringLiteral("welcomeFlowCompleted"), true}});
+        controller.addPhrase(QStringLiteral("Fixture"), {}, {}, {}, {});
+        const auto phrase = [&] { return controller.typing().value("phrases").toList().value(0).toMap(); };
+        QTRY_VERIFY(!phrase().isEmpty());
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto* page = engine.rootObjects().first()->property("activePage").value<QObject*>();
+        QVERIFY(page);
+        auto* dialog = page->findChild<QObject*>("phraseEditor");
+        QVERIFY(dialog);
+        auto* editor = dialog->findChild<QObject*>("phraseRecording");
+        QVERIFY(editor);
+        auto* recorder = editor->findChild<PersonalRecorder*>();
+        QVERIFY(recorder);
+        QSignalSpy ready(recorder, &PersonalRecorder::ready);
+        QSignalSpy failed(recorder, &PersonalRecorder::failed);
+
+        // Only fixture executables are reachable. No audio server, microphone or player is used.
+        const auto oldPath = qgetenv("PATH");
+        const auto restore = qScopeGuard([&] { qputenv("PATH", oldPath); });
+        QVERIFY(qputenv("PATH", tmp.path().toUtf8()));
+        const auto fake = [&](const QString& name, const QByteArray& script) {
+            QFile file(tmp.filePath(name));
+            QVERIFY(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+            file.write("#!/bin/sh\ncd \"${0%/*}\"\n");
+            file.write(script);
+            QVERIFY(file.setPermissions(QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner));
+        };
+        fake("pactl", "echo fixture_source");
+        fake("pw-record", "printf '\\001\\000\\377\\377'; : > live; exec /bin/sleep 30");
+        fake("pw-play", "if test \"$1\" = --raw; then /bin/cat >/dev/null; else test -s \"$1\" || exit 1; fi; : > previewed");
+        QVERIFY(QMetaObject::invokeMethod(dialog, "openForEdit", Q_ARG(QVariant, phrase())));
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        recorder->start();
+        QTRY_VERIFY(QFile::exists(tmp.filePath("live")));
+        QTRY_VERIFY(editor->property("capturing").toBool());
+        recorder->stop();
+        QCOMPARE(ready.size(), 1);
+        const auto take = editor->property("take").toString();
+        QVERIFY(QByteArray::fromBase64(take.toLatin1()).startsWith("RIFF"));
+        recorder->preview(take, {});
+        QTRY_VERIFY(QFile::exists(tmp.filePath("previewed")));
+        QTRY_VERIFY(!recorder->previewing());
+        QVERIFY(!controller.callAudioEnabled());
+        QVERIFY(QMetaObject::invokeMethod(dialog, "accept"));
+        QTRY_VERIFY(!phrase().value("recordingPath").toString().isEmpty());
+        const auto original = phrase().value("recordingPath").toString();
+        QVERIFY(QFile::exists(original));
+        QVERIFY(QFile::remove(tmp.filePath("previewed")));
+        controller.activateScreenButton({{"label", "Fixture"}, {"soundPath", original}});
+        QTRY_VERIFY(QFile::exists(tmp.filePath("previewed")));
+        QVERIFY(!controller.callAudioEnabled());
+        QVERIFY(!(QFileInfo(original).permissions() & (QFile::ReadGroup | QFile::ReadOther)));
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        QVERIFY(QMetaObject::invokeMethod(dialog, "openForEdit", Q_ARG(QVariant, phrase())));
+        QTRY_VERIFY(dialog->property("opened").toBool());
+
+        fake("pactl", "echo wingmate_virtual_mic");
+        recorder->start();
+        QTRY_COMPARE(failed.size(), 1);
+        fake("pactl", "echo fixture_source");
+        fake("pw-record", "exit 1");
+        recorder->start();
+        QTRY_COMPARE(failed.size(), 2);
+        fake("pw-record", "printf '\\001\\000'; exit 2");
+        recorder->start();
+        QTRY_COMPARE(failed.size(), 3);
+        QCOMPARE(ready.size(), 1);
+        QVERIFY(!recorder->capturing());
+        fake("pw-record", "printf '\\002\\000'; : > again; exec /bin/sleep 30");
+        recorder->start();
+        QTRY_VERIFY(QFile::exists(tmp.filePath("again")));
+        QVERIFY(QMetaObject::invokeMethod(dialog, "reject"));
+        QTRY_VERIFY(!recorder->capturing());
+        QCOMPARE(ready.size(), 1);
+        QCOMPARE(phrase().value("recordingPath").toString(), original);
+    }
+
     void photoIsPrivateAndUsableAfterTheOriginalIsGone() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
@@ -222,6 +310,59 @@ private slots:
         QCOMPARE(count(), 0);
         controller.updatePhrase(id, QStringLiteral("Example"), {}, {}, {}, {}, false);
         QTRY_COMPARE(count(), 1);
+    }
+
+    void undoDeleteRestoresOnlyTheLatestPhraseAndRetriesAfterFailure() {
+        QTemporaryDir tmp;
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{QStringLiteral("welcomeFlowCompleted"), true}});
+        const auto texts = [&controller] {
+            QStringList out;
+            for (const auto& p : controller.typing().value(QStringLiteral("phrases")).toList()) out << p.toMap().value(QStringLiteral("text")).toString();
+            return out;
+        };
+        const auto idOf = [&controller](const QString& text) {
+            for (const auto& p : controller.typing().value(QStringLiteral("phrases")).toList()) {
+                if (p.toMap().value(QStringLiteral("text")).toString() == text) return p.toMap().value(QStringLiteral("id")).toString();
+            }
+            return QString{};
+        };
+        for (const auto& text : {QStringLiteral("One"), QStringLiteral("Two"), QStringLiteral("Three")}) {
+            controller.addPhrase(text, {}, {}, {}, {});
+            QTRY_VERIFY(texts().contains(text));
+        }
+
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto* page = engine.rootObjects().first()->property("activePage").value<QObject*>();
+        QVERIFY(page);
+        auto* undoButton = page->findChild<QObject*>(QStringLiteral("phraseUndoButton"));
+        QVERIFY(undoButton);
+
+        controller.deletePhrase(idOf(QStringLiteral("One")));
+        QTRY_COMPARE(controller.deletedPhraseText(), QStringLiteral("One"));
+        controller.deletePhrase(idOf(QStringLiteral("Three")));
+        QTRY_COMPARE(controller.deletedPhraseText(), QStringLiteral("Three"));
+        QCOMPARE(texts(), QStringList{QStringLiteral("Two")});
+        QCOMPARE(controller.phraseUndoState(), QStringLiteral("ready"));
+
+        // Force an atomic state write failure even on systems where chmod cannot deny writes.
+        QDir dir(tmp.path());
+        QVERIFY(dir.rename(QStringLiteral("state.json"), QStringLiteral("saved.json")));
+        QVERIFY(dir.mkdir(QStringLiteral("state.json")));
+        QVERIFY(QMetaObject::invokeMethod(undoButton, "clicked"));
+        QTRY_COMPARE(controller.phraseUndoState(), QStringLiteral("failed"));
+        QCOMPARE(texts(), QStringList{QStringLiteral("Two")});
+        QVERIFY(dir.rmdir(QStringLiteral("state.json")));
+        QVERIFY(dir.rename(QStringLiteral("saved.json"), QStringLiteral("state.json")));
+        controller.dismissBanner();
+
+        QVERIFY(QMetaObject::invokeMethod(undoButton, "clicked"));
+        QTRY_COMPARE(controller.phraseUndoState(), QStringLiteral("none"));
+        QCOMPARE(texts(), (QStringList{QStringLiteral("Two"), QStringLiteral("Three")}));
     }
 
     void dwellLatchPreventsRunawayRepeatUntilPointerMoves() {

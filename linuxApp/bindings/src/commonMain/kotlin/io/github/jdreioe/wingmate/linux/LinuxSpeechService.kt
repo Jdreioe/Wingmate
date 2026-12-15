@@ -288,22 +288,25 @@ internal class LinuxSpeechService(
         paused = false
         val ok = host.playAudioFile(audioFilePath)
         playing = host.isAudioPlaying()
-        if (ok && !textForHistory.isNullOrBlank()) {
-            val settings = settingsRepository.get()
-            val now = Clock.System.now().toEpochMilliseconds()
-            record(
-                history,
-                SaidText(
-                    saidText = textForHistory,
-                    date = now,
-                    createdAt = now,
-                    voiceName = voice?.name ?: settings.voice,
-                    primaryLanguage = settings.primaryLanguage,
-                    audioFilePath = audioFilePath,
-                ),
-            )
-        }
+        if (ok && !textForHistory.isNullOrBlank()) recordMessage(textForHistory, voice, history, audioFilePath)
         return ok
+    }
+
+    suspend fun recordMessage(text: String, voice: Voice?, history: SpeechHistory, path: String? = null) {
+        if (history == SpeechHistory.Skip) return
+        val settings = settingsRepository.get()
+        val now = Clock.System.now().toEpochMilliseconds()
+        record(
+            history,
+            SaidText(
+                saidText = text,
+                date = now,
+                createdAt = now,
+                voiceName = voice?.name ?: settings.voice,
+                primaryLanguage = settings.primaryLanguage,
+                audioFilePath = path,
+            ),
+        )
     }
 
     private suspend fun record(history: SpeechHistory, entry: SaidText) {

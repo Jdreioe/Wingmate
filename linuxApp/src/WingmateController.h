@@ -61,6 +61,9 @@ class WingmateController : public QObject {
     Q_PROPERTY(QString statusBanner READ statusBanner NOTIFY statusBannerChanged)
     Q_PROPERTY(bool statusIsError READ statusIsError NOTIFY statusBannerChanged)
     Q_PROPERTY(bool canUndoClear READ canUndoClear NOTIFY canUndoClearChanged)
+    // Latest Phrase deletion offered for Undo: "none", "ready", "restoring" or "failed".
+    Q_PROPERTY(QString phraseUndoState READ phraseUndoState NOTIFY phraseUndoChanged)
+    Q_PROPERTY(QString deletedPhraseText READ deletedPhraseText NOTIFY phraseUndoChanged)
     Q_PROPERTY(QString corruptStoragePath READ corruptStoragePath NOTIFY corruptStoragePathChanged)
     Q_PROPERTY(QVariantList availableScreens READ availableScreens NOTIFY availableScreensChanged)
 
@@ -112,6 +115,8 @@ public:
     QString statusBanner() const { return m_statusBanner; }
     bool statusIsError() const { return m_statusIsError; }
     bool canUndoClear() const { return !m_lastClearedText.isEmpty(); }
+    QString phraseUndoState() const;
+    QString deletedPhraseText() const { return m_phraseUndo.text; }
     QString corruptStoragePath() const { return m_corruptStoragePath; }
     QVariantList availableScreens() const;
 
@@ -150,7 +155,7 @@ public:
     Q_INVOKABLE void clearPartnerOverrideText();
     Q_INVOKABLE void speakActiveMessage();
     Q_INVOKABLE void speakDirectText(const QString& text, bool recordHistory = false, const QString& recordingPath = {});
-    Q_INVOKABLE void speakExternalText(const QString& text);
+    Q_INVOKABLE void speakExternalText(const QString& text, const QString& recordingPath = {});
     Q_INVOKABLE void speakMessagePart(int index);
     Q_INVOKABLE void pauseSpeech();
     Q_INVOKABLE void resumeSpeech();
@@ -160,9 +165,14 @@ public:
     Q_INVOKABLE void playSelectionSound();
 
     // --- Typing Workspace & Typing Screen ---
-    Q_INVOKABLE void addPhrase(const QString& text, const QString& vocalization, const QString& categoryId, const QString& backgroundColor, const QString& imageUrl, bool isHidden = false);
-    Q_INVOKABLE void updatePhrase(const QString& id, const QString& text, const QString& vocalization, const QString& categoryId, const QString& backgroundColor, const QString& imageUrl, bool isHidden = false);
+    Q_INVOKABLE QObject* createRecorder(QObject* editor);
+    Q_INVOKABLE void saveButtonRecording(const QString& boardId, const QString& buttonId, const QString& recording);
+    Q_INVOKABLE void addPhrase(const QString& text, const QString& vocalization, const QString& categoryId, const QString& backgroundColor, const QString& imageUrl, bool isHidden = false, const QVariant& recording = {});
+    Q_INVOKABLE void updatePhrase(const QString& id, const QString& text, const QString& vocalization, const QString& categoryId, const QString& backgroundColor, const QString& imageUrl, bool isHidden = false, const QVariant& recording = {});
     Q_INVOKABLE void deletePhrase(const QString& id);
+    // Restores the latest deleted Phrase. A failed restore stays offered so it can be retried.
+    Q_INVOKABLE void undoDeletePhrase();
+    Q_INVOKABLE void dismissPhraseUndo();
     Q_INVOKABLE void movePhraseById(const QString& id, const QString& targetId);
     Q_INVOKABLE void addCategory(const QString& name);
     Q_INVOKABLE void renameCategory(const QString& id, const QString& name);
@@ -255,6 +265,7 @@ public:
     Q_INVOKABLE QUrl defaultExportFolderUrl() const;
 
 signals:
+    void buttonRecordingSaved(const QString& boardId, const QString& buttonId, bool success);
     void sessionChanged();
     void settingsChanged();
     void typingChanged();
@@ -299,9 +310,11 @@ signals:
     void quittingChanged();
     void partnerOverrideTextChanged();
     void canUndoClearChanged();
+    void phraseUndoChanged();
     void corruptStoragePathChanged();
 
 private:
+    void requestDirectSpeech(const QString& text, bool recordHistory, const QString& recordingPath, bool visibleInHistory);
     enum class Pool { Core, Speech, Network };
     void runAsync(const QString& method, const QJsonObject& params, std::function<void(const CoreReply&)> onDone, bool showBusy = false, Pool pool = Pool::Core, quint64 speechReqId = 0);
     void applyBootstrap(const QJsonObject& obj);
@@ -376,6 +389,14 @@ private:
     double m_dwellLatchY = -1.0;
     QString m_dwellLatchTargetId;
     QString m_lastClearedText;
+    enum class PhraseUndoState { None, Ready, Restoring, Failed };
+    struct PhraseUndo {
+        qint64 deletionId = 0;
+        QString text;
+        PhraseUndoState state = PhraseUndoState::None;
+    };
+    PhraseUndo m_phraseUndo;
+    void setPhraseUndo(PhraseUndo undo);
     QString m_corruptStoragePath;
     QString m_statusBanner;
     bool m_statusIsError = false;

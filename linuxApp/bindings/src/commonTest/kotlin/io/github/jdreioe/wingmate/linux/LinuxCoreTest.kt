@@ -13,6 +13,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -33,6 +34,7 @@ class LinuxCoreTest {
 
     private class FakeSpeechHost : LinuxSpeechHost {
         val spoken = mutableListOf<String>()
+        var acceptFiles = true
         val playedFiles = mutableListOf<String>()
         /** Runs while playback is still in progress, before the speech request completes. */
         var duringPlayback: (String) -> Unit = {}
@@ -44,7 +46,7 @@ class LinuxCoreTest {
         override fun playAudioFile(path: String): Boolean {
             playedFiles += path
             duringPlayback(path)
-            return true
+            return acceptFiles
         }
         override fun pauseAudio() = Unit
         override fun resumeAudio() = Unit
@@ -53,10 +55,198 @@ class LinuxCoreTest {
         override fun isAudioPaused(): Boolean = false
     }
 
+    // Synthetic mono 16 kHz PCM, two distinct square waves.
+    private val firstTake = "UklGRkQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YSAAAAAJAPf/CQD3/wkA9/8JAPf/CQD3/wkA9/8JAPf/CQD3/w=="
+    private val secondTake = "UklGRkQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YSAAAAAUAOz/FADs/xQA7P8UAOz/FADs/xQA7P8UAOz/FADs/w=="
+
+    @Test
+    fun recordedPartsSurviveReplacementAndReplayWithRequestTimeHistory() {
+        val (core, host, dir) = newCore()
+        fun call(method: String, params: String = "{}") =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok").jsonObject
+        fun history() = call("typing.state").getValue("history").jsonArray
+        try {
+            val phrase = call("phrases.add", """{"text":"Alpha","recording":"$firstTake"}""").getValue("phrase").jsonObject
+            val id = phrase.getValue("id").jsonPrimitive.content
+            val first = phrase.getValue("recordingPath").jsonPrimitive.content
+            call("session.activatePhrase", """{"phraseId":"$id","behavior":"SpeakAndAdd"}""")
+            assertEquals(listOf(first), host.playedFiles)
+            assertEquals(first, history().single().jsonObject.getValue("recordingPath").jsonPrimitive.content)
+            call("phrases.update", """{"id":"$id","recording":"$secondTake"}""")
+            val replaced = call("typing.state").getValue("phrases").jsonArray.single().jsonObject
+            val second = replaced.getValue("recordingPath").jsonPrimitive.content
+            assertTrue(first != second)
+            assertTrue(FileSystem.SYSTEM.exists(first.toPath()))
+            // Force an atomic state write failure even on systems where chmod cannot deny writes.
+            val state = dir / "state.json"
+            val saved = dir / "saved.json"
+            FileSystem.SYSTEM.atomicMove(state, saved)
+            FileSystem.SYSTEM.createDirectory(state)
+            try {
+                val failed = core.callJson("phrases.update", """{"id":"$id","recording":"$firstTake"}""")
+                assertTrue("error" in json.parseToJsonElement(failed).jsonObject)
+            } finally {
+                FileSystem.SYSTEM.delete(state)
+                FileSystem.SYSTEM.atomicMove(saved, state)
+            }
+            call("session.activatePhrase", """{"phraseId":"$id","behavior":"SpeakOnly"}""")
+            assertEquals(second, host.playedFiles.last())
+            call("settings.update", """{"historyVisible":false}""")
+            val prepared = call("session.prepareSpeak")
+            call("settings.update", """{"historyVisible":true}""")
+            call("session.speakPrepared", prepared.toString())
+            assertEquals(first, host.playedFiles.last())
+            assertEquals(2, history().size)
+            host.acceptFiles = false
+            call("session.speak")
+            assertEquals(listOf("Alpha"), host.spoken)
+            assertEquals("Alpha", call("session.state").getValue("activeText").jsonPrimitive.content.trim())
+            call("phrases.update", """{"id":"$id","recording":""}""")
+            host.acceptFiles = true
+            call("session.activatePhrase", """{"phraseId":"$id","behavior":"SpeakOnly"}""")
+            assertEquals(2, host.spoken.size)
+            call("editingAccess.setCode", """{"code":"1234"}""")
+            call("editingAccess.lock")
+            val locked = core.callJson("phrases.update", """{"id":"$id","recording":"$firstTake"}""")
+            assertTrue("error" in json.parseToJsonElement(locked).jsonObject)
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun buttonRecordingIsLockedExportedAndRetainedInMixedMessages() {
+        val (core, host, dir) = newCore()
+        fun call(method: String, params: String = "{}") =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok")
+        try {
+            val set = call("screens.create", """{"name":"Test","rows":1,"columns":1}""").jsonObject.getValue("boardSet").jsonObject
+            val board = set.getValue("rootBoardId").jsonPrimitive.content
+            val screen = set.getValue("id").jsonPrimitive.content
+            fun cell() = call("screens.snapshot", """{"boardId":"$board"}""").jsonObject.getValue("cells").jsonArray.single().jsonObject
+            call("screens.upsertButton", """{"boardId":"$board","label":"Beta","vocalization":"Bravo"}""")
+            val button = cell().getValue("buttonId").jsonPrimitive.content
+            fun edit(take: String) = """{"boardId":"$board","buttonId":"$button","recording":"$take"}"""
+            call("screens.setRecording", edit(firstTake))
+            val original = cell().getValue("soundPath").jsonPrimitive.content
+            call("screens.toggleLock", """{"boardSetId":"$screen"}""")
+            assertTrue("error" in json.parseToJsonElement(core.callJson("screens.setRecording", edit(secondTake))).jsonObject)
+            call("screens.toggleLock", """{"boardSetId":"$screen"}""")
+            call("session.editText", """{"text":"Alpha"}""")
+            call("session.appendScreenPart", """{"text":"Beta","screenId":"$screen","pageId":"$board","buttonId":"$button"}""")
+            call("screens.setRecording", edit(secondTake))
+            val replacement = cell().getValue("soundPath").jsonPrimitive.content
+            assertTrue(original != replacement)
+            call("session.speakPrepared", call("session.prepareSpeak").toString())
+            assertEquals(listOf(original), host.playedFiles)
+            assertEquals(listOf("Alpha"), host.spoken)
+            val history = call("typing.state").jsonObject.getValue("history").jsonArray
+            assertEquals("Alpha Bravo", history.single().jsonObject.getValue("text").jsonPrimitive.content)
+            call("phrases.add", """{"text":"Alpha","recording":"$firstTake"}""")
+            val archive = """{"path":"$dir/test.wingmate-backup"}"""
+            call("backup.exportToFile", archive)
+            call("screens.setRecording", edit(""))
+            FileSystem.SYSTEM.delete(original.toPath())
+            FileSystem.SYSTEM.delete(replacement.toPath())
+            call("backup.restoreFromFile", archive)
+            val restored = call("typing.state").jsonObject.getValue("phrases").jsonArray.single().jsonObject
+            val restoredPath = restored.getValue("recordingPath").jsonPrimitive.content.toPath()
+            assertTrue(FileSystem.SYSTEM.read(restoredPath) { readByteString().base64() } == firstTake)
+            val obz = dir / "test.obz"
+            call("screens.exportObz", """{"boardSetId":"$screen","path":"$obz"}""")
+            FileSystem.SYSTEM.openZip(obz).use { zip ->
+                val sound = zip.list("/sounds".toPath()).single()
+                assertTrue(sound.name.endsWith(".wav"))
+                assertTrue(zip.read(sound) { readByteString().base64() } == secondTake)
+            }
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
     private fun tempDir(): Path {
         val dir = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "wingmate-linux-test-${Random.nextLong().toString().replace('-', '0')}"
         FileSystem.SYSTEM.createDirectories(dir)
         return dir
+    }
+
+    @Test
+    fun undoRestoresEachDeletedPhraseInPlaceWithItsMediaAndSurvivesRestart() {
+        val (core, _, dir) = newCore()
+        fun reply(method: String, params: String = "{}") = json.parseToJsonElement(core.callJson(method, params)).jsonObject
+        fun call(method: String, params: String = "{}") = assertNotNull(reply(method, params)["ok"], "$method failed").jsonObject
+        fun id(item: JsonElement) = item.jsonObject.getValue("id").jsonPrimitive.content
+        fun texts(c: LinuxCore = core) = json.parseToJsonElement(c.callJson("typing.state")).jsonObject
+            .getValue("ok").jsonObject.getValue("phrases").jsonArray.map { it.jsonObject.getValue("text").jsonPrimitive.content }
+        fun undo(deletionId: Long) = reply("phrases.undoDelete", """{"deletionId":$deletionId}""")
+        try {
+            val removed = id(call("categories.add", """{"name":"Removed"}""").getValue("categories").jsonArray.single())
+            call("phrases.add", """{"text":"Before"}""")
+            val a = call("phrases.add", """{"text":"Alpha","vocalization":"Say alpha","categoryId":"$removed","recording":"$firstTake"}""")
+                .getValue("phrase").jsonObject
+            val aId = id(a)
+            val recording = a.getValue("recordingPath").jsonPrimitive.content
+            call("phrases.add", """{"text":"Middle"}""")
+            call("phrases.add", """{"text":"Beta"}""")
+            // Alpha's recorded part is Held while another Message is active.
+            call("session.activatePhrase", """{"phraseId":"$aId","behavior":"AddOnly"}""")
+            call("session.holdOrSwap")
+            call("session.editText", """{"text":"Still typing"}""")
+            call("phrases.update", """{"id":"$aId","isHidden":true}""")
+            val session = call("session.state")
+
+            val first = call("phrases.delete", """{"id":"$aId"}""")
+            val second = call("phrases.delete", """{"id":"${id(call("typing.state").getValue("phrases").jsonArray.last())}"}""")
+            val firstDeletion = first.getValue("deletionId").jsonPrimitive.content.toLong()
+            val secondDeletion = second.getValue("deletionId").jsonPrimitive.content.toLong()
+            assertTrue(firstDeletion != secondDeletion)
+            assertEquals(listOf("Alpha", "Beta"), listOf(first, second).map { it.getValue("text").jsonPrimitive.content })
+            call("categories.delete", """{"id":"$removed"}""")
+            assertEquals(listOf("Before", "Middle"), texts())
+
+            call("editingAccess.setCode", """{"code":"1234"}""")
+            call("editingAccess.lock")
+            assertEquals("editing_locked", undo(firstDeletion)["error"]?.jsonObject?.getValue("message")?.jsonPrimitive?.content)
+            call("editingAccess.unlock", """{"code":"1234"}""")
+            call("phrases.undoDelete", """{"deletionId":$firstDeletion}""")
+            assertEquals(listOf("Before", "Alpha", "Middle"), texts())
+
+            // Force an atomic state write failure even on systems where chmod cannot deny writes.
+            val state = dir / "state.json"
+            val saved = dir / "saved.json"
+            FileSystem.SYSTEM.atomicMove(state, saved)
+            FileSystem.SYSTEM.createDirectory(state)
+            try {
+                assertNotNull(undo(secondDeletion)["error"])
+            } finally {
+                FileSystem.SYSTEM.delete(state)
+                FileSystem.SYSTEM.atomicMove(saved, state)
+            }
+            assertEquals(listOf("Before", "Alpha", "Middle"), texts())
+            call("phrases.undoDelete", """{"deletionId":$secondDeletion}""")
+            assertNotNull(undo(secondDeletion)["error"])
+            assertNotNull(undo(firstDeletion)["error"])
+            assertEquals(session, call("session.state"))
+            assertTrue(FileSystem.SYSTEM.exists(recording.toPath()))
+        } finally {
+            core.close()
+        }
+        val restarted = LinuxCore(dataDirectory = dir.toString(), speechHost = FakeSpeechHost(), fileSystem = FileSystem.SYSTEM)
+        try {
+            assertEquals(listOf("Before", "Alpha", "Middle", "Beta"), texts(restarted))
+            val alpha = json.parseToJsonElement(restarted.callJson("typing.state")).jsonObject.getValue("ok").jsonObject
+                .getValue("phrases").jsonArray[1].jsonObject
+            assertTrue(alpha.getValue("isHidden").jsonPrimitive.boolean)
+            assertEquals("Say alpha", alpha.getValue("name").jsonPrimitive.content)
+            assertEquals(null, alpha["parentId"]?.jsonPrimitive?.contentOrNull)
+            val recording = alpha.getValue("recordingPath").jsonPrimitive.content
+            assertTrue(FileSystem.SYSTEM.exists(recording.toPath()))
+        } finally {
+            restarted.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
     }
 
     private fun newCore(dir: Path = tempDir(), host: FakeSpeechHost = FakeSpeechHost()): Triple<LinuxCore, FakeSpeechHost, Path> {
