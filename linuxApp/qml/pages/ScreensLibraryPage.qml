@@ -372,6 +372,9 @@ Kirigami.Page {
                         readonly property var bs: modelData.boardSet || {}
                         readonly property int pCount: modelData.pageCount || 1
 
+                        readonly property string conflictNotice: wingmate.folderConnected && modelData.syncConflict
+                                                                 ? i18n("Sync conflict. Both copies kept.") : ""
+                        Accessible.description: conflictNotice
                         showClickFeedback: true
                         activeFocusOnTab: true
                         Accessible.name: i18np("%2, 1 page", "%2, %1 pages", pCount, bs.name || i18n("Untitled Screen"))
@@ -396,9 +399,10 @@ Kirigami.Page {
                         }
 
                         contentItem: Controls.Label {
-                            text: screenCard.bs.isLocked
+                            readonly property string pageCountText: screenCard.bs.isLocked
                                   ? i18np("1 page · Locked", "%1 pages · Locked", screenCard.pCount)
                                   : i18np("1 page", "%1 pages", screenCard.pCount)
+                            text: screenCard.conflictNotice ? pageCountText + "\n" + screenCard.conflictNotice : pageCountText
                             wrapMode: Text.WordWrap
                             opacity: 0.72
                         }

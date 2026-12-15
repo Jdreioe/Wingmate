@@ -24,6 +24,10 @@ class WingmateController : public QObject {
     Q_PROPERTY(QVariantMap session READ session NOTIFY sessionChanged)
     Q_PROPERTY(QVariantMap settings READ settings NOTIFY settingsChanged)
     Q_PROPERTY(QVariantMap typing READ typing NOTIFY typingChanged)
+    Q_PROPERTY(bool folderPaused MEMBER m_folderPaused NOTIFY folderPausedChanged)
+    Q_PROPERTY(QString folderStatus READ folderStatus NOTIFY folderSyncChanged)
+    Q_PROPERTY(bool folderConnected READ folderConnected NOTIFY folderSyncChanged)
+    Q_PROPERTY(bool folderSyncing READ folderSyncing NOTIFY folderSyncChanged)
     Q_PROPERTY(QVariantList screens READ screens NOTIFY screensChanged)
     Q_PROPERTY(QVariantMap activeBoardSnapshot READ activeBoardSnapshot NOTIFY activeBoardChanged)
     Q_PROPERTY(QString activeScreenId READ activeScreenId NOTIFY activeBoardChanged)
@@ -88,6 +92,9 @@ public:
     QVariantMap session() const { return m_session; }
     QVariantMap settings() const { return m_settings; }
     QVariantMap typing() const { return m_typing; }
+    QString folderStatus() const { return m_folderStatus; }
+    bool folderConnected() const { return m_folderConnected; }
+    bool folderSyncing() const { return m_folderSyncing; }
     QVariantList screens() const { return m_screens; }
     QVariantMap activeBoardSnapshot() const { return m_activeBoardSnapshot; }
     QString activeScreenId() const { return m_activeScreenId; }
@@ -298,6 +305,9 @@ public:
     Q_INVOKABLE void lockEditing();
     Q_INVOKABLE void clearEditingPin(const QString& code);
     Q_INVOKABLE void exportBackup(const QString& path);
+    Q_INVOKABLE void connectFolder(const QUrl& folder);
+    Q_INVOKABLE void disconnectFolder();
+    Q_INVOKABLE void refreshFolder();
     Q_INVOKABLE void restoreBackup(const QString& path);
     Q_INVOKABLE void installDesktopIntegration();
     Q_INVOKABLE void uninstallDesktopIntegration();
@@ -310,6 +320,9 @@ signals:
     void sessionChanged();
     void settingsChanged();
     void typingChanged();
+    void folderPausedChanged();
+    void folderSyncChanged();
+    void screenEdited();
     void screensChanged();
     void activeBoardChanged();
     void pageStayChanged();
@@ -363,6 +376,7 @@ private:
     void requestDirectSpeech(const QString& text, bool recordHistory, const QString& recordingPath, bool visibleInHistory);
     enum class Pool { Core, Speech, Network };
     void runAsync(const QString& method, const QJsonObject& params, std::function<void(const CoreReply&)> onDone, bool showBusy = false, Pool pool = Pool::Core, quint64 speechReqId = 0);
+    void syncFolder(const QString& method, QJsonObject params = {});
     void applyBootstrap(const QJsonObject& obj);
     void applySession(const QJsonValue& val);
     void mergePlaybackAndNotice(const QJsonValue& val);
@@ -397,6 +411,10 @@ private:
     QVariantMap m_session;
     QVariantMap m_settings;
     QVariantMap m_typing;
+    QString m_folderStatus = QStringLiteral("Disconnected");
+    bool m_folderPaused = false;
+    bool m_folderConnected = false;
+    bool m_folderSyncing = false;
     QVariantList m_screens;
     QVariantMap m_activeBoardSnapshot;
     QString m_activeScreenId;

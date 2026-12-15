@@ -39,6 +39,35 @@ Kirigami.ApplicationWindow {
     readonly property bool activePageSearchOpen: !!(activePage && activePage.searchVisible === true)
     readonly property bool activePageInScanGroup: !!(activePage && activePage.scanningActive === true && activePage.scanInGroup === true)
 
+    Binding {
+        target: wingmate
+        property: "folderPaused"
+        value: root.currentWorkspace === "screens" && !!(root.activePage &&
+               (root.activePage.editMode === true || root.activePage.hasOpenDialog === true))
+    }
+
+    Timer {
+        id: pushChanges
+        interval: 1500
+        onTriggered: {
+            if (wingmate.folderSyncing) restart()
+            else wingmate.refreshFolder()
+        }
+    }
+
+    function checkFolder() {
+        if (wingmate.folderConnected && !pushChanges.running) wingmate.refreshFolder()
+    }
+
+    Timer {
+        interval: 45000
+        running: root.currentWorkspace === "screens" && wingmate.folderConnected
+        repeat: true
+        onTriggered: root.checkFolder()
+    }
+
+    onActiveChanged: if (active) checkFolder()
+
     // The Focus Mode button mirrors this; page toolbars use their own RestAction.
     RestAction { id: restAction }
 
@@ -348,10 +377,10 @@ Kirigami.ApplicationWindow {
             },
             KirigamiSettings.ConfigurationModule {
                 moduleId: "sync"
-                text: i18n("Backup & Restore")
+                text: i18n("Sync, Backup & Restore")
                 icon.name: "folder-sync-symbolic"
                 category: i18n("Access & Data")
-                keywords: ["backup", "restore", "export", "import", "wingmate-backup", "obz", "gridset", "local"]
+                keywords: ["sync", "folder", "backup", "restore", "export", "import", "wingmate-backup", "obz", "gridset", "local"]
                 page: () => Qt.createComponent(Qt.resolvedUrl("pages/settings/SyncBackupSettingsTab.qml"))
             },
             KirigamiSettings.ConfigurationModule {
@@ -394,6 +423,15 @@ Kirigami.ApplicationWindow {
 
     Connections {
         target: wingmate
+        function onScreenEdited() {
+            if (wingmate.folderConnected || wingmate.folderSyncing) pushChanges.restart()
+        }
+        function onFolderPausedChanged() {
+            if (!wingmate.folderPaused && wingmate.folderConnected) pushChanges.restart()
+        }
+        function onActiveBoardChanged() {
+            if (!wingmate.activeScreenId && wingmate.folderStatus === "Deferred") root.checkFolder()
+        }
         function onPartnerDisplayRequested() {
             // Do not call requestActivate() so Partner Display never steals keyboard focus from the composer
             root.partnerWindowOpen = true

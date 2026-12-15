@@ -76,6 +76,41 @@ private slots:
         QCOMPARE(arr.first().toObject().value(QStringLiteral("actionKind")).toString(), QStringLiteral("phrase"));
     }
 
+    void folderSyncWaitsForEditingAndReportsReadOnlyStorage() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto parent = tmp.filePath(QStringLiteral("shared"));
+        QVERIFY(QDir().mkpath(parent));
+        const auto file = parent + QStringLiteral("/Wingmate/Shapes.obz");
+        WingmateController controller(tmp.filePath(QStringLiteral("profile")));
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped() && !controller.folderSyncing());
+        controller.connectFolder(QUrl::fromLocalFile(parent));
+        QTRY_VERIFY(controller.folderConnected());
+        controller.createScreen(QStringLiteral("Shapes"), 2, 2, QStringLiteral("Home"));
+        QTRY_VERIFY(!controller.activeBoardId().isEmpty());
+        auto* root = engine.rootObjects().first();
+        auto* page = root->property("activePage").value<QObject*>();
+        QVERIFY(page && page->setProperty("editMode", true));
+        QTRY_VERIFY(controller.property("folderPaused").toBool());
+        controller.refreshFolder();
+        QVERIFY(!controller.folderSyncing());
+        QVERIFY(!QFileInfo::exists(file));
+        QVERIFY(page->setProperty("editMode", false));
+        QTRY_VERIFY(QFileInfo::exists(file) && !controller.folderSyncing());
+        QVERIFY(QFile::setPermissions(file, QFileDevice::ReadOwner));
+        if (!QFileInfo(file).isWritable()) {
+            controller.refreshFolder();
+            QTRY_COMPARE(controller.folderStatus(), QStringLiteral("ReadOnly"));
+        }
+        controller.disconnectFolder();
+        QTRY_VERIFY(!controller.folderConnected());
+        QCOMPARE(controller.screens().size(), 1);
+    }
+
     void audioSpeechEngineOrdersRequestsAndRejectsMissingFiles() {
         AudioSpeechEngine audio;
         QVERIFY(!audio.playAudioFile(QStringLiteral("/nonexistent/wingmate_missing_audio.wav")));

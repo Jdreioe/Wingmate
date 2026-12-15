@@ -263,6 +263,7 @@ data class LinuxKRunnerMatchDto(
 @Serializable
 data class LinuxScreenSummaryDto(
     val boardSet: ObfBoardSet,
+    val syncConflict: Boolean,
     val pageCount: Int,
     val pages: List<LinuxPageSummaryDto>,
 )

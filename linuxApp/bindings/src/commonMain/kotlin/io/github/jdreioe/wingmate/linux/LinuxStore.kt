@@ -29,6 +29,7 @@ import io.github.jdreioe.wingmate.domain.legacyCategoryFolders
 import io.github.jdreioe.wingmate.domain.obf.ObfBoard
 import io.github.jdreioe.wingmate.domain.obf.ObfSound
 import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
+import io.github.jdreioe.wingmate.domain.obf.SyncConnection
 import io.github.jdreioe.wingmate.platform.ShareService
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -47,6 +48,7 @@ internal data class LinuxStateSnapshot(
     val boards: List<ObfBoard> = emptyList(),
     val boardSets: List<ObfBoardSet> = emptyList(),
     val settings: Settings = Settings(),
+    val folder: SyncConnection? = null,
     val pronunciations: List<PronunciationEntry> = emptyList(),
     val phrases: List<Phrase> = emptyList(),
     val voices: List<Voice> = emptyList(),
@@ -445,13 +447,40 @@ internal class LinuxStore(
     override suspend fun getBoardSet(id: String): ObfBoardSet? = state.boardSets.firstOrNull { it.id == id }
 
     override suspend fun saveBoardSet(boardSet: ObfBoardSet) = writeMutex.withLock {
-        commitStateLocked(state.copy(boardSets = state.boardSets.filterNot { it.id == boardSet.id } + boardSet))
+        val previous = getBoardSet(boardSet.id)
+        // Periodic checks refresh only the timestamp. Avoid rewriting the whole profile for those.
+        val previousLink = previous?.remoteLink
+        if (previousLink != null) {
+            val refreshed = previousLink.copy(lastSyncedAt = boardSet.remoteLink?.lastSyncedAt)
+            if (boardSet == previous.copy(remoteLink = refreshed)) return@withLock
+        }
+        val sets = if (previous == null) state.boardSets + boardSet
+        else state.boardSets.map { if (it.id == boardSet.id) boardSet else it }
+        commitStateLocked(state.copy(boardSets = sets))
     }
 
     override suspend fun listBoardSets(): List<ObfBoardSet> = state.boardSets
 
     override suspend fun deleteBoardSet(id: String) = writeMutex.withLock {
         commitStateLocked(state.copy(boardSets = state.boardSets.filterNot { it.id == id }))
+    }
+
+    // Keep folder access separate from ordinary settings patches and portable backups.
+    val folder: SyncConnection? get() = state.folder
+
+    suspend fun setFolder(connection: SyncConnection?) = writeMutex.withLock {
+        // Disconnect suspends all I/O but retains baselines for a safe same-folder reconnect.
+        val sets = if (connection?.folderLocation == state.folder?.folderLocation) state.boardSets
+        else state.boardSets.map { it.copy(remoteLink = null) }
+        commitStateLocked(state.copy(folder = connection, boardSets = sets))
+    }
+
+    val folderSettings = object : SettingsRepository {
+        override suspend fun get() = Settings(syncConnections = listOfNotNull(folder))
+        override suspend fun update(settings: Settings): Settings {
+            setFolder(settings.syncConnections.singleOrNull())
+            return settings
+        }
     }
 
     // --- SettingsRepository ---
