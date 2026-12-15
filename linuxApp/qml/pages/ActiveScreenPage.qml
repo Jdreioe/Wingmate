@@ -798,15 +798,24 @@ Kirigami.Page {
             // every Screen button and arrow navigation skips hidden, empty, and span-covered cells.
             FocusScope {
                 id: gridHost
+                objectName: "screenGrid"
                 anchors.fill: parent
-                anchors.margins: Kirigami.Units.largeSpacing
                 visible: activeScreenPage.editMode || activeScreenPage.hasVisibleButtons
                 activeFocusOnTab: true
                 focus: true
 
-                readonly property real gap: Math.max(6, activeScreenPage.snapSettings.cellGapDp || 6)
-                readonly property real cellW: (width - gap * (activeScreenPage.gridCols - 1)) / activeScreenPage.gridCols
-                readonly property real cellH: (height - gap * (activeScreenPage.gridRows - 1)) / activeScreenPage.gridRows
+                // Keyguard geometry from the shared rules. Tiles cover exactly their cells and the gaps
+                // between spanned cells, so drawing, focus outlines and hit testing line up with the
+                // keyguard's openings and a press in a gap selects nothing.
+                readonly property var layout: wingmate.screenGridLayout(width, height,
+                                                                         activeScreenPage.gridCols, activeScreenPage.gridRows,
+                                                                         activeScreenPage.snapSettings.cellGapDp,
+                                                                         activeScreenPage.snapSettings.outerMarginDp)
+                readonly property real outerMargin: layout.outerMargin || 0
+                readonly property real columnGap: layout.columnGap || 0
+                readonly property real rowGap: layout.rowGap || 0
+                readonly property real cellW: layout.cellWidth !== undefined ? layout.cellWidth : width / activeScreenPage.gridCols
+                readonly property real cellH: layout.cellHeight !== undefined ? layout.cellHeight : height / activeScreenPage.gridRows
 
                 function focusCurrentTile() {
                     const nav = activeScreenPage.navigableFieldIndices
@@ -887,10 +896,12 @@ Kirigami.Page {
                         activeFocusOnTab: false
                         focusPolicy: Qt.ClickFocus
                         visible: activeScreenPage.editMode || (!isEmpty && !isHidden)
-                        x: modelData.column * (gridHost.cellW + gridHost.gap)
-                        y: modelData.row * (gridHost.cellH + gridHost.gap)
-                        width: Math.max(1, modelData.columnSpan || 1) * gridHost.cellW + (Math.max(1, modelData.columnSpan || 1) - 1) * gridHost.gap
-                        height: Math.max(1, modelData.rowSpan || 1) * gridHost.cellH + (Math.max(1, modelData.rowSpan || 1) - 1) * gridHost.gap
+                        readonly property int columnSpan: Math.max(1, modelData.columnSpan || 1)
+                        readonly property int rowSpan: Math.max(1, modelData.rowSpan || 1)
+                        x: gridHost.outerMargin + modelData.column * (gridHost.cellW + gridHost.columnGap)
+                        y: gridHost.outerMargin + modelData.row * (gridHost.cellH + gridHost.rowGap)
+                        width: columnSpan * gridHost.cellW + (columnSpan - 1) * gridHost.columnGap
+                        height: rowSpan * gridHost.cellH + (rowSpan - 1) * gridHost.rowGap
 
                         isEmptyCell: isEmpty
                         isDimmed: isHidden

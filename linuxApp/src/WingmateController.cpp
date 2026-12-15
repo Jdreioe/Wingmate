@@ -597,6 +597,20 @@ void WingmateController::runAsync(const QString& method, const QJsonObject& para
     }));
 }
 
+QVariantMap WingmateController::screenGridLayout(double width, double height, int columns, int rows, const QVariant& cellGapDp, const QVariant& outerMarginDp) const {
+    // Synchronous: a pure calculation that must follow every resize without a frame of stale layout.
+    const auto spacing = [](const QVariant& v) { return v.isValid() && !v.isNull() ? QJsonValue(v.toInt()) : QJsonValue(QJsonValue::Null); };
+    const CoreReply reply = m_core.call(QStringLiteral("screens.gridLayout"), {
+        {QStringLiteral("width"), width},
+        {QStringLiteral("height"), height},
+        {QStringLiteral("columns"), columns},
+        {QStringLiteral("rows"), rows},
+        {QStringLiteral("cellGapDp"), spacing(cellGapDp)},
+        {QStringLiteral("outerMarginDp"), spacing(outerMarginDp)}
+    });
+    return reply.ok ? reply.data.toObject().toVariantMap() : QVariantMap{};
+}
+
 QJsonArray WingmateController::queryKRunnerSync(const QString& query) const {
     const CoreReply reply = m_core.call(QStringLiteral("krunner.query"), {{QStringLiteral("query"), query}});
     return reply.ok ? reply.data.toArray() : QJsonArray{};

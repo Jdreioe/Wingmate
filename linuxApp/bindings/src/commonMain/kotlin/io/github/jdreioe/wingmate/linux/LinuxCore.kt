@@ -53,7 +53,10 @@ import io.github.jdreioe.wingmate.domain.resolvedProvider
 import io.github.jdreioe.wingmate.domain.obf.BoardActivationBehavior
 import io.github.jdreioe.wingmate.domain.obf.BoardReturnBehavior
 import io.github.jdreioe.wingmate.domain.obf.BoardSettingsOverrides
+import io.github.jdreioe.wingmate.domain.obf.MAX_KEYGUARD_CELL_GAP_DP
+import io.github.jdreioe.wingmate.domain.obf.MAX_KEYGUARD_OUTER_MARGIN_DP
 import io.github.jdreioe.wingmate.domain.obf.ObfBoard
+import io.github.jdreioe.wingmate.domain.obf.effectiveKeyguardSpacing
 import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
 import io.github.jdreioe.wingmate.domain.obf.PageBackgroundFit
 import io.github.jdreioe.wingmate.domain.obf.ResolvedBoardSettings
@@ -80,6 +83,7 @@ import kotlin.concurrent.Volatile
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -1032,6 +1036,17 @@ class LinuxCore(
             }
             json.encodeToJsonElement(pages)
         }
+        // Pure layout maths, called on every resize, so it takes no lock.
+        "screens.gridLayout" -> json.encodeToJsonElement(
+            linuxGridLayout(
+                viewportWidth = p.double("width"),
+                viewportHeight = p.double("height"),
+                columns = p.int("columns", 1),
+                rows = p.int("rows", 1),
+                cellGapDp = p["cellGapDp"]?.jsonPrimitive?.intOrNull,
+                outerMarginDp = p["outerMarginDp"]?.jsonPrimitive?.intOrNull,
+            ),
+        )
         "screens.settingsEditor" -> stateMutex.withLock {
             json.encodeToJsonElement(
                 boardSettingsEditor(p.str("boardSetId"), p.str("boardId"), p.bool("forPage", false)),
@@ -1066,8 +1081,8 @@ class LinuxCore(
                 activationBehavior = choices.activationBehavior,
                 returnBehavior = choices.returnBehavior,
                 cacheSpeech = kept.cacheSpeech,
-                cellGapDp = kept.cellGapDp,
-                outerMarginDp = kept.outerMarginDp,
+                cellGapDp = choices.cellGapDp,
+                outerMarginDp = choices.outerMarginDp,
             )
             background?.let { applyPageBackground(boardSetId, boardId, it) }
             val snap = boardsFacade.loadBoardSnapshot(boardId)
@@ -1695,6 +1710,8 @@ class LinuxCore(
                 messageBarEditable = draft.messageBarEditable,
                 activationBehavior = draft.activationBehavior,
                 returnBehavior = draft.returnBehavior,
+                cellGapDp = draft.cellGapDp,
+                outerMarginDp = draft.outerMarginDp,
             ),
             inherited = LinuxResolvedBoardSettingsDto(
                 showLabels = inherited.showLabels,
@@ -1707,10 +1724,12 @@ class LinuxCore(
                 returnBehavior = inherited.returnBehavior.name,
                 speechPolicy = inherited.speechPolicy?.name,
                 messageBarActions = inherited.messageBarActions.map { it.name },
-                cellGapDp = inherited.cellGapDp,
-                outerMarginDp = inherited.outerMarginDp,
+                cellGapDp = inherited.cellGapDp ?: LINUX_DEFAULT_CELL_GAP_DP,
+                outerMarginDp = inherited.outerMarginDp ?: LINUX_DEFAULT_OUTER_MARGIN_DP,
             ),
             background = if (forPage) pageBackgroundOf(board) else null,
+            maxCellGapDp = MAX_KEYGUARD_CELL_GAP_DP,
+            maxOuterMarginDp = MAX_KEYGUARD_OUTER_MARGIN_DP,
         )
     }
 
@@ -2142,6 +2161,14 @@ private fun JsonObject.boardSettingsChoices(): LinuxBoardSettingsChoicesDto {
         if (value != "inherit" && value !in allowed) throw IllegalArgumentException("invalid_board_setting")
         return value
     }
+    // Absent or null inherits; anything else must be a whole size the shared rules accept.
+    fun spacing(key: String, max: Int): Int? {
+        val value = this[key] as? JsonPrimitive ?: return null
+        if (value is JsonNull) return null
+        val size = value.takeUnless { it.isString }?.intOrNull
+        if (size == null || size !in 0..max) throw IllegalArgumentException("invalid_board_setting")
+        return size
+    }
     val toggle = setOf("on", "off")
     return LinuxBoardSettingsChoicesDto(
         showLabels = choice("showLabels", toggle),
@@ -2151,6 +2178,49 @@ private fun JsonObject.boardSettingsChoices(): LinuxBoardSettingsChoicesDto {
         messageBarEditable = choice("messageBarEditable", toggle),
         activationBehavior = choice("activationBehavior", BoardActivationBehavior.entries.map { it.name }.toSet()),
         returnBehavior = choice("returnBehavior", BoardReturnBehavior.entries.map { it.name }.toSet()),
+        cellGapDp = spacing("cellGapDp", MAX_KEYGUARD_CELL_GAP_DP),
+        outerMarginDp = spacing("outerMarginDp", MAX_KEYGUARD_OUTER_MARGIN_DP),
+    )
+}
+
+/** Qt's spacing where no Screen or Page sets one; the same look as before keyguard settings. */
+internal const val LINUX_DEFAULT_CELL_GAP_DP = 6
+internal const val LINUX_DEFAULT_OUTER_MARGIN_DP = 8
+
+/**
+ * Lays out a Page grid with the shared keyguard rules. Small windows shrink only this layout:
+ * the saved [cellGapDp] and [outerMarginDp] stay as chosen, so enlarging the window restores them.
+ * Null spacing uses the Qt defaults. One Cell gap applies between both columns and rows.
+ */
+internal fun linuxGridLayout(
+    viewportWidth: Double,
+    viewportHeight: Double,
+    columns: Int,
+    rows: Int,
+    cellGapDp: Int?,
+    outerMarginDp: Int?,
+): LinuxGridLayoutDto {
+    val cols = columns.coerceAtLeast(1)
+    val safeRows = rows.coerceAtLeast(1)
+    val width = viewportWidth.coerceAtLeast(0.0)
+    val height = viewportHeight.coerceAtLeast(0.0)
+    val gap = (cellGapDp ?: LINUX_DEFAULT_CELL_GAP_DP).coerceIn(0, MAX_KEYGUARD_CELL_GAP_DP).toDouble()
+    val margin = (outerMarginDp ?: LINUX_DEFAULT_OUTER_MARGIN_DP).coerceIn(0, MAX_KEYGUARD_OUTER_MARGIN_DP).toDouble()
+    val spacing = effectiveKeyguardSpacing(
+        viewportWidthDp = width,
+        viewportHeightDp = height,
+        columns = cols,
+        rows = safeRows,
+        desiredHorizontalGapDp = gap,
+        desiredVerticalGapDp = gap,
+        desiredOuterMarginDp = margin,
+    )
+    return LinuxGridLayoutDto(
+        outerMargin = spacing.outerMarginDp,
+        columnGap = spacing.horizontalGapDp,
+        rowGap = spacing.verticalGapDp,
+        cellWidth = ((width - spacing.outerMarginDp * 2 - spacing.horizontalGapDp * (cols - 1)) / cols).coerceAtLeast(0.0),
+        cellHeight = ((height - spacing.outerMarginDp * 2 - spacing.verticalGapDp * (safeRows - 1)) / safeRows).coerceAtLeast(0.0),
     )
 }
 
@@ -2236,6 +2306,9 @@ private fun JsonObject.int(key: String, default: Int = 0): Int =
 
 private fun JsonObject.long(key: String, default: Long = 0L): Long =
     this[key]?.jsonPrimitive?.longOrNull ?: default
+
+private fun JsonObject.double(key: String, default: Double = 0.0): Double =
+    this[key]?.jsonPrimitive?.doubleOrNull ?: default
 
 private fun JsonObject.bool(key: String, default: Boolean = false): Boolean =
     this[key]?.jsonPrimitive?.booleanOrNull ?: default
