@@ -10,6 +10,8 @@
 #include <QApplication>
 #include <QBuffer>
 #include <QImageReader>
+#include <QInputMethodQueryEvent>
+#include <QKeyEvent>
 #include <QPainter>
 #include <QCoreApplication>
 #include <QDateTime>
@@ -53,6 +55,13 @@ WingmateController::WingmateController(const QString& dataDir, QObject* parent, 
             {QStringLiteral("description"), i18n("Default system microphone")}
         }
     };
+
+    m_accessClock.start();
+    if (auto* app = QCoreApplication::instance()) app->installEventFilter(this);
+    // Keys released in another window never reach us, so start clean whenever focus moves.
+    if (qobject_cast<QGuiApplication*>(QCoreApplication::instance())) {
+        connect(qGuiApp, &QGuiApplication::focusWindowChanged, this, &WingmateController::resetAccessInput);
+    }
 
     m_editingExpiryTimer.setSingleShot(true);
     connect(&m_editingExpiryTimer, &QTimer::timeout, this, &WingmateController::refreshEditingAccess);
@@ -455,6 +464,132 @@ void WingmateController::releaseDwellTarget(const QString& targetId) {
 void WingmateController::clearDwellLatch() {
     m_dwellLatched = false;
     m_dwellLatchTargetId.clear();
+}
+
+namespace {
+// Same tokens as the shared normalizeKeyBinding(); only keys the Accessibility settings offer.
+QString accessKeyToken(int key) {
+    if (key == Qt::Key_Space) return QStringLiteral("Space");
+    if (key == Qt::Key_Return || key == Qt::Key_Enter) return QStringLiteral("Enter");
+    if (key >= Qt::Key_F1 && key <= Qt::Key_F12) return QStringLiteral("F%1").arg(key - Qt::Key_F1 + 1);
+    return {};
+}
+
+QString normalizedAccessBinding(const QString& raw) {
+    const QString lower = raw.trimmed().toLower();
+    if (raw == QLatin1String(" ") || lower == QLatin1String("space") || lower == QLatin1String("spacebar")) return QStringLiteral("Space");
+    if (lower == QLatin1String("enter") || lower == QLatin1String("return")) return QStringLiteral("Enter");
+    return raw.trimmed().toUpper();
+}
+
+bool focusAcceptsText() {
+    QObject* focus = QGuiApplication::focusObject();
+    if (!focus) return false;
+    QInputMethodQueryEvent query(Qt::ImEnabled);
+    QCoreApplication::sendEvent(focus, &query);
+    return query.value(Qt::ImEnabled).toBool();
+}
+}
+
+QString WingmateController::accessSelectKey() const {
+    return normalizedAccessBinding(m_settings.value(QStringLiteral("selectKeyBinding")).toString());
+}
+
+QString WingmateController::accessRestKey() const {
+    return normalizedAccessBinding(m_settings.value(QStringLiteral("restModeKeyBinding")).toString());
+}
+
+QString WingmateController::callAccess(const QString& method, QJsonObject params) {
+    if (!m_core.isValid()) return {};
+    params.insert(QStringLiteral("nowMillis"), static_cast<qint64>(m_accessClock.elapsed()));
+    // Synchronous on the GUI thread: access calls only touch in-memory input state and must
+    // keep key order, so they never queue behind slow storage or speech work.
+    const CoreReply reply = m_core.call(method, params);
+    if (!reply.ok) return {};
+    const QJsonObject state = reply.data.toObject();
+    const bool paused = state.value(QStringLiteral("isPaused")).toBool();
+    if (paused != m_accessPaused) {
+        m_accessPaused = paused;
+        if (!paused) setAccessResumeHoldActive(false);
+        emit accessPausedChanged();
+    }
+    return state.value(QStringLiteral("activatedTargetId")).toString();
+}
+
+void WingmateController::setAccessResumeHoldActive(bool active) {
+    if (m_accessResumeHoldActive == active) return;
+    m_accessResumeHoldActive = active;
+    emit accessResumeHoldActiveChanged();
+}
+
+void WingmateController::setAccessPaused(bool paused) {
+    callAccess(QStringLiteral("access.setPaused"), {{QStringLiteral("paused"), paused}});
+}
+
+void WingmateController::accessTargetEntered(const QString& targetId) {
+    callAccess(QStringLiteral("access.entered"), {{QStringLiteral("targetId"), targetId}});
+}
+
+void WingmateController::accessTargetExited(const QString& targetId) {
+    callAccess(QStringLiteral("access.exited"), {{QStringLiteral("targetId"), targetId}});
+}
+
+void WingmateController::accessTargetFocused(const QString& targetId) {
+    callAccess(QStringLiteral("access.focused"), {{QStringLiteral("targetId"), targetId}});
+}
+
+void WingmateController::accessTargetBlurred(const QString& targetId) {
+    callAccess(QStringLiteral("access.blurred"), {{QStringLiteral("targetId"), targetId}});
+}
+
+void WingmateController::resetAccessInput() {
+    // m_consumedAccessKeys stays: a key held across a page change must keep swallowing its
+    // repeats and release. Each fresh press overwrites its entry.
+    callAccess(QStringLiteral("access.clearTransientInput"));
+    setAccessResumeHoldActive(false);
+    emit accessInputReset();
+}
+
+bool WingmateController::eventFilter(QObject* watched, QEvent* event) {
+    // Window-level delivery happens before Qt Quick routes the key to the focused item, so a
+    // consumed Select press cannot also click a focused button.
+    if (watched->isWindowType() && (event->type() == QEvent::KeyPress || event->type() == QEvent::KeyRelease)) {
+        return handleAccessKey(static_cast<const QKeyEvent*>(event));
+    }
+    return QObject::eventFilter(watched, event);
+}
+
+bool WingmateController::handleAccessKey(const QKeyEvent* event) {
+    const QString token = accessKeyToken(event->key());
+    if (token.isEmpty() || event->modifiers() & (Qt::ControlModifier | Qt::AltModifier | Qt::MetaModifier)) return false;
+    // Auto-repeat never starts a new press; it follows whatever the first press did.
+    if (event->isAutoRepeat()) return m_consumedAccessKeys.contains(token);
+    const QString rest = accessRestKey();
+    const QString select = accessSelectKey();
+    const bool isRest = !rest.isEmpty() && token == rest;
+    const bool isSelect = !isRest && !select.isEmpty() && token == select;
+    if (event->type() == QEvent::KeyRelease) {
+        if (isRest || isSelect) {
+            callAccess(QStringLiteral("access.keyUp"), {{QStringLiteral("key"), token}});
+            setAccessResumeHoldActive(false);
+        }
+        return m_consumedAccessKeys.remove(token);
+    }
+    if (!isRest && !isSelect) return false;
+    if (isSelect) {
+        if ((token == QLatin1String("Space") || token == QLatin1String("Enter")) && focusAcceptsText()) return false;
+        // Switch scanning owns Select while it runs (its pages stop scanning during Rest).
+        if (!m_accessPaused && m_settings.value(QStringLiteral("scanningEnabled")).toBool()) return false;
+    }
+
+    const bool wasPaused = m_accessPaused;
+    const QString activated = callAccess(QStringLiteral("access.keyDown"), {{QStringLiteral("key"), token}});
+    const bool consumed = isRest || wasPaused || !activated.isEmpty();
+    if (consumed) m_consumedAccessKeys.insert(token);
+    else m_consumedAccessKeys.remove(token);
+    if (isSelect && wasPaused && m_accessPaused) setAccessResumeHoldActive(true);
+    if (!activated.isEmpty()) emit accessActivated(activated);
+    return consumed;
 }
 
 QString WingmateController::localizeCoreError(const QString& kind, const QString& rawMessage) const {

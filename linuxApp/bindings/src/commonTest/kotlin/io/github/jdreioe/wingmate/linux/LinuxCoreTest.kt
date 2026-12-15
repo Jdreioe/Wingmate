@@ -11,7 +11,9 @@ import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -23,7 +25,9 @@ import okio.use
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LinuxCoreTest {
@@ -177,6 +181,39 @@ class LinuxCoreTest {
             assertEquals(1, call("krunner.query", query).jsonArray.size)
             call("session.activatePhrase", activation)
             assertEquals(listOf("Hidden"), host.spoken)
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun savedSelectAndRestKeysDriveSharedAccessRules() {
+        val (core, _, dir) = newCore()
+        fun call(method: String, params: String = "{}") =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok").jsonObject
+        fun activated(state: JsonObject) = state["activatedTargetId"]?.jsonPrimitive?.contentOrNull
+        fun paused(state: JsonObject) = state.getValue("isPaused").jsonPrimitive.boolean
+        try {
+            val saved = call("settings.update", """{"selectKeyBinding":"F8","restModeKeyBinding":"F7"}""")
+            assertEquals("F7", saved.getValue("restModeKeyBinding").jsonPrimitive.content)
+            call("access.focused", """{"targetId":"speak","nowMillis":0}""")
+            assertEquals("speak", activated(call("access.keyDown", """{"key":"F8","nowMillis":10}""")))
+            call("access.keyUp", """{"key":"F8","nowMillis":20}""")
+
+            assertTrue(paused(call("access.keyDown", """{"key":"F7","nowMillis":30}""")))
+            call("access.keyUp", """{"key":"F7","nowMillis":40}""")
+            assertNull(activated(call("access.keyDown", """{"key":"F8","nowMillis":50}""")), "Rest blocks Select")
+            assertTrue(paused(call("access.keyUp", """{"key":"F8","nowMillis":60}""")), "a short press stays resting")
+
+            assertNull(activated(call("access.keyDown", """{"key":"F8","nowMillis":100}""")))
+            assertFalse(paused(call("access.keyUp", """{"key":"F8","nowMillis":2100}""")), "a two-second hold resumes")
+
+            // A press interrupted by leaving the window must not leave the key stuck.
+            call("access.keyDown", """{"key":"F8","nowMillis":3000}""")
+            call("access.clearTransientInput", """{"nowMillis":3010}""")
+            call("access.focused", """{"targetId":"speak","nowMillis":3020}""")
+            assertEquals("speak", activated(call("access.keyDown", """{"key":"F8","nowMillis":3030}""")))
         } finally {
             core.close()
             FileSystem.SYSTEM.deleteRecursively(dir)

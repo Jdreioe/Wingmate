@@ -35,7 +35,9 @@ Kirigami.Page {
     readonly property string scanSelectKey: wingmate.normalizedScanSelectKey
     readonly property int scanIntervalMs: Math.max(400, Math.round(((wingmate.settings && wingmate.settings.scanAutoAdvanceSeconds) ? wingmate.settings.scanAutoAdvanceSeconds : 1.2) * 1000))
     readonly property int totalScanSlots: 1 + wingmate.screens.length // 0 = Typing switcher, 1..N = Screen cards
+    // Rest mode stops scanning; resuming restarts it from the top.
     readonly property bool scanningActive: scanningEnabled
+                                           && !wingmate.accessPaused
                                            && libPage.isCurrentPage
                                            && !libPage.hasOpenDialog
                                            && !(appHost && appHost.anyOverlayOpen)
@@ -185,6 +187,7 @@ Kirigami.Page {
             displayHint: Kirigami.DisplayHint.KeepVisible
             onTriggered: if (libPage.appHost) libPage.appHost.openCallMicMenu(null)
         },
+        RestAction {},
         Kirigami.Action {
             text: i18n("Menu")
             icon.name: "application-menu-symbolic"

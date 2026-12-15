@@ -73,7 +73,9 @@ Kirigami.Page {
     readonly property string currentScannedNavId: (activeScanItem && activeScanItem.kind === "nav") ? activeScanItem.id : ""
     readonly property int currentScannedPhraseIndex: (activeScanItem && activeScanItem.kind === "phrase") ? activeScanItem.phraseIndex : -1
     readonly property bool isScreensButtonScanned: !!(activeScanItem && activeScanItem.kind === "workspace" && activeScanItem.workspace === "screens")
+    // Rest mode stops scanning; resuming restarts it from the top.
     readonly property bool scanningActive: scanningEnabled
+                                           && !wingmate.accessPaused
                                            && typingRoot.isCurrentPage
                                            && !typingRoot.editPhrasesMode
                                            && !typingRoot.hasOpenDialog
@@ -444,6 +446,7 @@ Kirigami.Page {
             displayHint: Kirigami.DisplayHint.KeepVisible
             onTriggered: if (typingRoot.appHost) typingRoot.appHost.openCallMicMenu(null)
         },
+        RestAction {},
         Kirigami.Action {
             text: i18n("Menu")
             icon.name: "application-menu-symbolic"

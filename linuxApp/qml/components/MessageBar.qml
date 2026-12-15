@@ -382,6 +382,7 @@ Controls.Pane {
                 // Fixed-slot primary CTA with Dwell: Speak / Preparing / Stop
                 Controls.Button {
                     id: speakBtn
+                    objectName: "speakButton"
                     focusPolicy: Qt.TabFocus
                     visible: wingmate.speechAvailable && msgBarRoot.showSpeakButton
                     Layout.preferredHeight: msgBarRoot.actionHeight
