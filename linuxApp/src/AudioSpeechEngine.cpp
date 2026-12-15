@@ -139,10 +139,17 @@ QString AudioSpeechEngine::secureRuntimeDir() const {
     return sub;
 }
 
+bool AudioSpeechEngine::playbackAvailable() const {
+    return !findExecutable({QStringLiteral("pw-play"), QStringLiteral("paplay"), QStringLiteral("ffplay")}).isEmpty();
+}
+
+bool AudioSpeechEngine::callRoutingAvailable() const {
+    return playbackAvailable() && !findExecutable({QStringLiteral("pactl")}).isEmpty();
+}
+
 bool AudioSpeechEngine::hasSystemSpeechBackend() const {
     const QString espeak = findExecutable({QStringLiteral("espeak-ng"), QStringLiteral("espeak")});
-    if (espeak.isEmpty()) return false;
-    return !findExecutable({QStringLiteral("pw-play"), QStringLiteral("paplay"), QStringLiteral("ffplay")}).isEmpty();
+    return !espeak.isEmpty() && playbackAvailable();
 }
 
 bool AudioSpeechEngine::hasAudioFilePlayerFor(const QString& path) const {
@@ -207,7 +214,9 @@ QString AudioSpeechEngine::resolveEspeakVoiceArg(const QString& voiceName, const
     discoverSystemVoices();
     QMutexLocker cacheLock(&m_voicesCacheMutex);
     if (!voiceName.isEmpty() && voiceName != QStringLiteral("default") && m_validEspeakVoices.contains(voiceName)) {
-        return voiceName;
+        // --voices uses underscores for spaces, but -v expects the original name.
+        // Keep the stored voice identifier stable across upgrades.
+        return QString(voiceName).replace(QLatin1Char('_'), QLatin1Char(' '));
     }
     if (!language.isEmpty()) {
         const QString norm = language.trimmed().toLower();

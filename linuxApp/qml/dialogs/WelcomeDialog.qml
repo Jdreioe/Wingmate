@@ -42,7 +42,7 @@ Kirigami.Dialog {
         Controls.CheckBox {
             id: installKRunnerCheck
             checked: false
-            visible: !wingmate.krunnerInstalled
+            visible: wingmate.plasmaAvailable && !wingmate.krunnerInstalled
             text: i18n("Also install the KDE KRunner plugin (optional — press Alt+Space and type 'say hello')")
         }
 
@@ -51,9 +51,10 @@ Kirigami.Dialog {
             spacing: Kirigami.Units.smallSpacing
             Controls.Button {
                 id: welcomeTestBtn
+                visible: wingmate.speechAvailable
                 text: i18n("Test Voice")
                 icon.name: "audio-speakers-symbolic"
-                onClicked: wingmate.testVoice(i18n("Welcome to Wingmate on KDE Plasma."))
+                onClicked: wingmate.testVoice(i18n("Welcome to Wingmate."))
                 DwellArea { target: welcomeTestBtn }
             }
             Item { Layout.fillWidth: true }

@@ -25,7 +25,33 @@ Native **C++20 / Qt 6 / QML / Kirigami 6** Linux desktop client for Wingmate, st
   - All communication data lives in `~/.local/share/wingmate/state.json` (active draft in lightweight `session.json`), with atomic crash-safe writes, corrupt-file quarantine, and atomic Complete Backup & Restore (`.wingmate-backup`).
   - **Known security note**: Cloud speech API keys and the PBKDF2 Editing Access PIN hash are stored locally in an owner-only (`0600`) `secrets.json` file (excluded from backups); KWallet / Freedesktop Secret Service integration via QtKeychain is planned for a future release.
 
-## Runtime Dependencies
+## Desktop build dependencies
+
+Both targets share the same controller, Kotlin C API, Typing, Screens and Message QML. Use CMake 3.22+, C++20 and matching builds of these libraries.
+
+- Qt 6 Core, Gui, Qml, Quick, QuickControls2, Widgets, Svg and PrintSupport. Deploy Qt Quick Controls, Layouts and Dialogs. Qt Test is only required with `BUILD_TESTING=ON`.
+- KF6 I18n and I18nQml, gettext tools for translations, Kirigami 6 and Kirigami Addons (formcard, settings, components and delegates). Deploy the QML plugins and an icon theme such as Breeze on both systems.
+- Linux additionally uses ECM, Qt DBus and the `org.kde.desktop` controls style for Plasma. The Linux Kotlin/Native archive links curl, zlib, threads, resolv, dl and m.
+- Windows uses Qt's default controls style. CMake excludes the Plasma launcher, tray, D-Bus, KRunner, Wayland activation and Linux audio backend. No Linux system libraries or KDE desktop session are required. The Windows Kotlin bridge is tracked in #491 and Windows speech in #492. Until a playback backend is present, selections compose text and speech and call controls stay hidden.
+
+With the Windows Qt and KF6 development packages on `CMAKE_PREFIX_PATH`, configure from the repository root and compile the Qt library independently of the bridge.
+
+```powershell
+cmake -S linuxApp -B build/windows -G Ninja -DCMAKE_BUILD_TYPE=Debug
+cmake --build build/windows --target wingmate_kde_lib --parallel 2
+```
+
+Linking the executable and running CTest require a Windows library exporting the functions in `src/wingmate_core_capi.h`. The default path is `linuxApp/bindings/build/bin/mingwX64/debugStatic/libwingmate_core.a`. Set `-DWINGMATE_CORE_LIB=<absolute-path>` to use another compatible archive or import library. The Windows package must supply the QML imports at runtime. ECM checks those imports at configure time on Plasma only.
+
+To exercise the shared UI without Plasma or audio on a Linux host, first build the Linux core as below, then use a separate build directory.
+
+```bash
+cmake -S linuxApp -B linuxApp/build/portable -G Ninja -DWINGMATE_LINUX_INTEGRATIONS=OFF
+cmake --build linuxApp/build/portable --parallel 2
+QT_QPA_PLATFORM=offscreen ctest --test-dir linuxApp/build/portable
+```
+
+## Linux runtime dependencies
 
 - `espeak-ng` — local offline system speech synthesis
 - `pw-play` (PipeWire), `paplay` (PulseAudio/PipeWire-Pulse), or `ffplay` — audio playback

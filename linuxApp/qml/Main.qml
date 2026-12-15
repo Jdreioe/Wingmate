@@ -165,10 +165,13 @@ Kirigami.ApplicationWindow {
     }
 
     function openSettingsModule(moduleId) {
-        if (switchExistingSettingsModule(settingsView.configViewItem, moduleId || "speech")) {
+        if (!moduleId || moduleId === "speech") {
+            moduleId = wingmate.speechAvailable ? "speech" : "display"
+        }
+        if (switchExistingSettingsModule(settingsView.configViewItem, moduleId)) {
             return
         }
-        settingsView.open(moduleId || "speech")
+        settingsView.open(moduleId)
     }
 
     function openAppMenu(anchorItem) {
@@ -250,6 +253,7 @@ Kirigami.ApplicationWindow {
             onTriggered: root.partnerWindowOpen = checked
         }
         Controls.MenuItem {
+            visible: wingmate.callAudioAvailable
             text: wingmate.callAudioEnabled ? i18n("Disable Call Virtual Mic") : i18n("Enable Call Virtual Mic")
             icon.name: "audio-input-microphone-symbolic"
             enabled: !wingmate.callAudioBusy
@@ -300,6 +304,7 @@ Kirigami.ApplicationWindow {
         modules: [
             KirigamiSettings.ConfigurationModule {
                 moduleId: "speech"
+                visible: wingmate.speechAvailable
                 text: i18n("Speech")
                 icon.name: "audio-speakers-symbolic"
                 category: i18n("Communication")
@@ -319,6 +324,7 @@ Kirigami.ApplicationWindow {
             },
             KirigamiSettings.ConfigurationModule {
                 moduleId: "pronunciation"
+                visible: wingmate.speechAvailable
                 text: i18n("Pronunciation")
                 icon.name: "accessories-dictionary-symbolic"
                 category: i18n("Communication")
@@ -354,7 +360,7 @@ Kirigami.ApplicationWindow {
                 text: i18n("Desktop Integration")
                 icon.name: "configure-symbolic"
                 category: i18n("Desktop")
-                keywords: ["kde", "plasma", "krunner", "dbus", "launcher", "shortcuts", "welcome"]
+                keywords: wingmate.plasmaAvailable ? ["kde", "plasma", "krunner", "dbus", "launcher", "shortcuts", "welcome"] : ["shortcuts", "welcome"]
                 page: () => Qt.createComponent(Qt.resolvedUrl("pages/settings/GeneralKdeSettingsTab.qml"))
             },
             KirigamiSettings.ConfigurationModule {
@@ -428,8 +434,8 @@ Kirigami.ApplicationWindow {
     }
 
     // Standard KDE desktop shortcuts (disabled while dialogs or settings overlays are open)
-    Shortcut { sequence: "Ctrl+Return"; enabled: !root.anyOverlayOpen; onActivated: wingmate.speakActiveMessage() }
-    Shortcut { sequence: "Ctrl+Enter"; enabled: !root.anyOverlayOpen; onActivated: wingmate.speakActiveMessage() }
+    Shortcut { sequence: "Ctrl+Return"; enabled: wingmate.speechAvailable && !root.anyOverlayOpen; onActivated: wingmate.speakActiveMessage() }
+    Shortcut { sequence: "Ctrl+Enter"; enabled: wingmate.speechAvailable && !root.anyOverlayOpen; onActivated: wingmate.speakActiveMessage() }
     Shortcut { sequence: "Ctrl+H"; enabled: !root.anyOverlayOpen; onActivated: wingmate.holdOrSwapMessage() }
     Shortcut { sequence: "Ctrl+L"; enabled: !root.anyOverlayOpen; onActivated: wingmate.clearMessage() }
     Shortcut { sequence: "Ctrl+1"; enabled: !root.anyOverlayOpen; onActivated: root.openTypingWorkspace() }

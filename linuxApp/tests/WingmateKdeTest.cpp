@@ -6,6 +6,8 @@
 #include <QQmlContext>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QScopeGuard>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 
 #include "AudioSpeechEngine.h"
@@ -82,6 +84,34 @@ private slots:
         audio.speakSystem(QStringLiteral("ignored stale"), QString(), QStringLiteral("en"), 1.0, 1.0);
         audio.setThreadSpeechRequestId(0);
         QVERIFY(!audio.isPlaying());
+    }
+
+    void selectedSystemVoiceReachesThePlayer() {
+        const auto synth = QStandardPaths::findExecutable("espeak-ng");
+        if (synth.isEmpty()) QSKIP("Requires espeak-ng");
+        QTemporaryDir tools;
+        QVERIFY(tools.isValid());
+        QVERIFY(QFile::link(synth, tools.filePath("espeak-ng")));
+        // Observe the private WAV without sending audio to the desktop.
+        QFile player(tools.filePath("pw-play"));
+        QVERIFY(player.open(QIODevice::WriteOnly));
+        player.write(R"(#!/bin/sh
+[ -s "$1" ] && : > "${0%pw-play}played"
+)");
+        player.close();
+        QVERIFY(player.setPermissions(QFile::ReadOwner | QFile::ExeOwner));
+        const auto path = qgetenv("PATH");
+        const auto restorePath = qScopeGuard([&] { qputenv("PATH", path); });
+        qputenv("PATH", tools.path().toUtf8());
+        AudioSpeechEngine audio;
+        for (const auto& voice : audio.discoverSystemVoices()) {
+            const auto entry = voice.toObject();
+            if (entry.value("language").toString() != "en-us") continue;
+            QVERIFY(audio.speakSystem("test", entry.value("name").toString(), "en-us", 1, 1));
+            QTRY_VERIFY(QFile::exists(tools.filePath("played")));
+            return;
+        }
+        QSKIP("Requires the en-us voice");
     }
 
     void shrinkGridCheckHonorsSpannedCells() {

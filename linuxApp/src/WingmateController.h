@@ -40,6 +40,9 @@ class WingmateController : public QObject {
     Q_PROPERTY(QVariantMap starterPreview READ starterPreview NOTIFY starterPreviewChanged)
     Q_PROPERTY(QVariantList speechImportPreview READ speechImportPreview NOTIFY speechImportPreviewChanged)
     Q_PROPERTY(QStringList recentFiles READ recentFiles NOTIFY screensChanged)
+    Q_PROPERTY(bool speechAvailable READ speechAvailable CONSTANT)
+    Q_PROPERTY(bool callAudioAvailable READ callAudioAvailable CONSTANT)
+    Q_PROPERTY(bool plasmaAvailable READ plasmaAvailable CONSTANT)
     Q_PROPERTY(bool callAudioEnabled READ callAudioEnabled NOTIFY callAudioChanged)
     Q_PROPERTY(bool callAudioBusy READ callAudioBusy NOTIFY callAudioChanged)
     Q_PROPERTY(QString callAudioStatus READ callAudioStatus NOTIFY callAudioChanged)
@@ -91,6 +94,9 @@ public:
     QVariantMap starterPreview() const { return m_starterPreview; }
     QVariantList speechImportPreview() const { return m_speechImportPreview; }
     QStringList recentFiles() const { return m_recentFiles; }
+    bool speechAvailable() const { return m_speechAvailable; }
+    bool callAudioAvailable() const { return m_callAudioAvailable; }
+    bool plasmaAvailable() const;
     bool callAudioEnabled() const { return m_audio.callAudioEnabled(); }
     bool callAudioBusy() const { return m_callAudioBusy; }
     QString callAudioStatus() const { return m_audio.callAudioStatus(); }
@@ -351,6 +357,8 @@ private:
     QVariantMap m_starterPreview;
     QVariantList m_speechImportPreview;
     QStringList m_recentFiles;
+    const bool m_speechAvailable = m_audio.playbackAvailable();
+    const bool m_callAudioAvailable = m_audio.callRoutingAvailable();
     bool m_krunnerInstalled = false;
     bool m_krunnerIncludeHistory = false;
     bool m_hideToTrayOnClose = false;

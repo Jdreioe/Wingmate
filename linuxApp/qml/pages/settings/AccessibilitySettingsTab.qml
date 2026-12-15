@@ -156,9 +156,9 @@ FormCard.FormCardPage {
                 scanIntervalTimer.restart()
             }
         }
-        FormCard.FormDelegateSeparator { visible: !!s.scanningEnabled }
+        FormCard.FormDelegateSeparator { visible: wingmate.speechAvailable && !!s.scanningEnabled }
         FormCard.FormSwitchDelegate {
-            visible: !!s.scanningEnabled
+            visible: wingmate.speechAvailable && !!s.scanningEnabled
             text: i18n("Auditory Scanning (Local Speaker Only)")
             description: i18n("Speak each highlighted row or button name privately through your local speakers (never routed to Call Virtual Mic)")
             checked: wingmate.auditoryScanningEnabled
