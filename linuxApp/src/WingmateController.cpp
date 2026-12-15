@@ -596,6 +596,40 @@ void WingmateController::queryKRunnerAsync(const QString& query, std::function<v
     }, false, Pool::Network);
 }
 
+QVariantMap WingmateController::startupDestination() const {
+    QVariantMap dest{
+        {QStringLiteral("workspace"), QStringLiteral("typing")},
+        {QStringLiteral("screenId"), QString{}},
+        {QStringLiteral("rootBoardId"), QString{}},
+        {QStringLiteral("missing"), false},
+    };
+    const QString mode = m_settings.value(QStringLiteral("startupMode")).toString();
+    if (mode.compare(QLatin1String("Screens"), Qt::CaseInsensitive) != 0) {
+        return dest;
+    }
+    const QString wanted = m_settings.value(QStringLiteral("startupBoardSetId")).toString().trimmed();
+    if (wanted.isEmpty()) {
+        dest[QStringLiteral("workspace")] = QStringLiteral("library");
+        return dest;
+    }
+    for (const auto& screenValue : m_screens) {
+        const QVariantMap boardSet = screenValue.toMap().value(QStringLiteral("boardSet")).toMap();
+        if (boardSet.value(QStringLiteral("id")).toString() != wanted) continue;
+        const QString kind = boardSet.value(QStringLiteral("kind")).toString();
+        const QString rootBoardId = boardSet.value(QStringLiteral("rootBoardId")).toString();
+        if (kind.compare(QLatin1String("typing"), Qt::CaseInsensitive) == 0 || rootBoardId.isEmpty()) {
+            break;
+        }
+        dest[QStringLiteral("workspace")] = QStringLiteral("screen");
+        dest[QStringLiteral("screenId")] = wanted;
+        dest[QStringLiteral("rootBoardId")] = rootBoardId;
+        return dest;
+    }
+    dest[QStringLiteral("workspace")] = QStringLiteral("library");
+    dest[QStringLiteral("missing")] = true;
+    return dest;
+}
+
 void WingmateController::bootstrap() {
     if (!m_core.isValid()) {
         showBanner(i18n("Could not initialize Wingmate local storage at %1. Basic offline system speech remains available.", m_dataDir), true);

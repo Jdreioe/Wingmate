@@ -20,6 +20,7 @@ import io.github.jdreioe.wingmate.application.SpeechFacade
 import io.github.jdreioe.wingmate.application.StarterScreenLanguage
 import io.github.jdreioe.wingmate.application.StarterScreenSize
 import io.github.jdreioe.wingmate.application.SymbolSearchFacade
+import io.github.jdreioe.wingmate.application.TYPING_SCREEN_ID
 import io.github.jdreioe.wingmate.application.TypingScreenFacade
 import io.github.jdreioe.wingmate.di.sharedModules
 import io.github.jdreioe.wingmate.domain.BoardRepository
@@ -37,6 +38,7 @@ import io.github.jdreioe.wingmate.domain.PronunciationDictionaryRepository
 import io.github.jdreioe.wingmate.domain.SaidTextRepository
 import io.github.jdreioe.wingmate.domain.Settings
 import io.github.jdreioe.wingmate.domain.SettingsRepository
+import io.github.jdreioe.wingmate.domain.StartupMode
 import io.github.jdreioe.wingmate.domain.SpeechSegment
 import io.github.jdreioe.wingmate.domain.SpeechService
 import io.github.jdreioe.wingmate.domain.SpeechServiceConfig
@@ -51,6 +53,7 @@ import io.github.jdreioe.wingmate.domain.isGridPhrase
 import io.github.jdreioe.wingmate.domain.likelyNextMessages
 import io.github.jdreioe.wingmate.domain.resolvedProvider
 import io.github.jdreioe.wingmate.domain.obf.BoardActivationBehavior
+import io.github.jdreioe.wingmate.domain.obf.ScreenKind
 import io.github.jdreioe.wingmate.infrastructure.AzureTtsClient
 import kotlinx.coroutines.Dispatchers
 import io.github.jdreioe.wingmate.infrastructure.BoardImportResult
@@ -62,6 +65,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.readRawBytes
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
@@ -1127,6 +1131,10 @@ class LinuxCore(
                 likelyNextPageEnabled = p["likelyNextPageEnabled"]?.jsonPrimitive?.booleanOrNull ?: current.likelyNextPageEnabled,
                 welcomeFlowCompleted = p["welcomeFlowCompleted"]?.jsonPrimitive?.booleanOrNull ?: current.welcomeFlowCompleted,
                 welcomeFlowStarted = p["welcomeFlowStarted"]?.jsonPrimitive?.booleanOrNull ?: current.welcomeFlowStarted,
+                startupMode = p["startupMode"]?.jsonPrimitive?.contentOrNull?.let { name ->
+                    StartupMode.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                } ?: current.startupMode,
+                startupBoardSetId = resolveStartupBoardSetId(p, current.startupBoardSetId),
                 dwellToSelectMillis = p["dwellToSelectMillis"]?.jsonPrimitive?.longOrNull?.coerceIn(0, 5_000) ?: current.dwellToSelectMillis,
                 dwellRearmDelayMillis = p["dwellRearmDelayMillis"]?.jsonPrimitive?.longOrNull?.coerceIn(0, 500) ?: current.dwellRearmDelayMillis,
                 scanningEnabled = p["scanningEnabled"]?.jsonPrimitive?.booleanOrNull ?: current.scanningEnabled,
@@ -1469,24 +1477,36 @@ class LinuxCore(
         else -> throw IllegalArgumentException("Unknown method '$method'")
     }
 
-    private suspend fun buildBootstrap(): LinuxBootstrapDto = LinuxBootstrapDto(
-        session = sessionDto(),
-        settings = settingsFacade.getSettings(),
-        typing = buildTypingState(),
-        screens = listScreenSummaries(),
-        voices = listVoicesForActiveEngine(),
-        selectedVoice = resolveActiveVoice(),
-        speechConfigs = buildSpeechConfigs(),
-        pronunciations = pronunciationFacade.list().entries,
-        editingAccess = editingAccessDto(),
-        recentFiles = store.recentFiles(),
-        krunnerIncludeHistory = store.krunnerIncludeHistory(),
-        hideToTrayOnClose = store.hideToTrayOnClose(),
-        auditoryScanningEnabled = store.auditoryScanningEnabled(),
-        dbusExternalControlEnabled = store.dbusExternalControlEnabled(),
-        stateCorruptBackupPath = store.stateCorruptBackupPath,
-        secretsCorruptBackupPath = store.secretsCorruptBackupPath,
-    )
+    // The session snapshot is loaded on a background coroutine. Startup has to see it,
+    // or a restart drops the active and held drafts.
+    private suspend fun awaitSessionReady() {
+        repeat(200) {
+            if (sessionFacade.state().isLoaded) return
+            delay(10)
+        }
+    }
+
+    private suspend fun buildBootstrap(): LinuxBootstrapDto {
+        awaitSessionReady()
+        return LinuxBootstrapDto(
+            session = sessionDto(),
+            settings = settingsFacade.getSettings(),
+            typing = buildTypingState(),
+            screens = listScreenSummaries(),
+            voices = listVoicesForActiveEngine(),
+            selectedVoice = resolveActiveVoice(),
+            speechConfigs = buildSpeechConfigs(),
+            pronunciations = pronunciationFacade.list().entries,
+            editingAccess = editingAccessDto(),
+            recentFiles = store.recentFiles(),
+            krunnerIncludeHistory = store.krunnerIncludeHistory(),
+            hideToTrayOnClose = store.hideToTrayOnClose(),
+            auditoryScanningEnabled = store.auditoryScanningEnabled(),
+            dbusExternalControlEnabled = store.dbusExternalControlEnabled(),
+            stateCorruptBackupPath = store.stateCorruptBackupPath,
+            secretsCorruptBackupPath = store.secretsCorruptBackupPath,
+        )
+    }
 
     private fun sessionDto(): LinuxSessionDto {
         val s = sessionFacade.state()
@@ -1538,6 +1558,19 @@ class LinuxCore(
             phraseColumns = tray?.phraseColumns ?: settings.gridColumns,
             activationBehavior = (tray?.activationBehavior ?: BoardActivationBehavior.SpeakOnly).name,
         )
+    }
+
+    /**
+     * A missing key keeps the saved Screen. Null or blank clears it.
+     * The built-in Typing Screen is never a startup Screen.
+     */
+    private suspend fun resolveStartupBoardSetId(patch: JsonObject, current: String?): String? {
+        if (!patch.containsKey("startupBoardSetId")) return current
+        val id = patch["startupBoardSetId"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+            ?: return null
+        if (id == TYPING_SCREEN_ID) return current
+        if (store.getBoardSet(id)?.kind == ScreenKind.Typing) return current
+        return id
     }
 
     private suspend fun listScreenSummaries(): List<LinuxScreenSummaryDto> {

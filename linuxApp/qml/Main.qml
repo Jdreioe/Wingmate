@@ -23,6 +23,9 @@ Kirigami.ApplicationWindow {
     property int preFocusVisibility: Window.Windowed
     property bool partnerWindowOpen: false
     property bool welcomeChecked: false
+    property bool startupDestinationApplied: false
+    property bool startupScreenMissing: false
+    property bool startupMissingNoticeShown: false
 
     readonly property bool anyModalOpen: welcomeDialog.opened
                                          || editingAccessDialog.opened
@@ -48,7 +51,45 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    onVisibleChanged: maybeShowWelcome()
+    // One launch decision per process, after startup state is loaded and onboarding is done.
+    // Raising this window later must not run it again.
+    function applyStartupDestination() {
+        if (root.startupDestinationApplied || !wingmate.bootstrapped) return
+        if (wingmate.settings && wingmate.settings.welcomeFlowCompleted === false) return
+        root.startupDestinationApplied = true
+        const dest = wingmate.startupDestination()
+        if (dest.workspace === "screen" && dest.screenId) {
+            root.openScreenPage(dest.screenId, dest.rootBoardId || "")
+            return
+        }
+        if (dest.workspace === "library") {
+            root.openScreensWorkspace()
+            if (dest.missing) root.noteMissingStartupScreen()
+        }
+    }
+
+    function noteMissingStartupScreen() {
+        root.startupScreenMissing = true
+        root.offerStartupScreenChange()
+    }
+
+    function offerStartupScreenChange() {
+        if (!root.startupScreenMissing || root.startupMissingNoticeShown || !root.visible) return
+        root.startupMissingNoticeShown = true
+        root.showPassiveNotification(
+            i18n("The Screen chosen for startup is no longer available."),
+            "long",
+            i18n("Change"),
+            function() { root.openSettingsModule("general") }
+        )
+    }
+
+    onVisibleChanged: {
+        maybeShowWelcome()
+        if (visible) offerStartupScreenChange()
+    }
+
+    Component.onCompleted: Qt.callLater(function() { root.applyStartupDestination() })
 
     onClosing: function(close) {
         if (!wingmate.quitting && hasSystemTray && wingmate.hideToTrayOnClose) {
@@ -188,7 +229,10 @@ Kirigami.ApplicationWindow {
     }
 
     // Shared dialogs
-    WelcomeDialog { id: welcomeDialog }
+    WelcomeDialog {
+        id: welcomeDialog
+        objectName: "welcomeDialog"
+    }
     EditingAccessDialog { id: editingAccessDialog }
     SymbolSearchDialog { id: symbolSearchDialog }
     WordFinderDialog { id: wordFinderDialog }
@@ -354,7 +398,7 @@ Kirigami.ApplicationWindow {
                 text: i18n("Desktop Integration")
                 icon.name: "configure-symbolic"
                 category: i18n("Desktop")
-                keywords: ["kde", "plasma", "krunner", "dbus", "launcher", "shortcuts", "welcome"]
+                keywords: ["kde", "plasma", "krunner", "dbus", "launcher", "shortcuts", "welcome", "startup", "typing", "screen"]
                 page: () => Qt.createComponent(Qt.resolvedUrl("pages/settings/GeneralKdeSettingsTab.qml"))
             },
             KirigamiSettings.ConfigurationModule {
@@ -396,6 +440,10 @@ Kirigami.ApplicationWindow {
         }
         function onBootstrappedChanged() {
             root.maybeShowWelcome()
+            root.applyStartupDestination()
+        }
+        function onSettingsChanged() {
+            root.applyStartupDestination()
         }
         function onCorruptStoragePathChanged() {
             if (wingmate.corruptStoragePath.length > 0 && root.contentItem) {

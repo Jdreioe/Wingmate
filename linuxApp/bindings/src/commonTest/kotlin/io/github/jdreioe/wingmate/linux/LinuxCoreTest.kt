@@ -1,5 +1,6 @@
 package io.github.jdreioe.wingmate.linux
 
+import io.github.jdreioe.wingmate.application.TYPING_SCREEN_ID
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -12,6 +13,7 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -24,6 +26,7 @@ import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LinuxCoreTest {
@@ -460,6 +463,105 @@ class LinuxCoreTest {
             assertTrue(!cleared["speechConfigs"]!!.jsonObject["azureConfigured"]!!.jsonPrimitive.boolean)
         } finally {
             core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun startupPreferenceKeepsDraftsAndSkipsTheTypingScreen() {
+        val dir = tempDir()
+        fun textOrNull(element: JsonElement?) = element?.jsonPrimitive?.contentOrNull
+        try {
+            val (core, _, _) = newCore(dir)
+            var setId = ""
+            try {
+                val defaults = json.parseToJsonElement(core.callJson("settings.get", "{}")).jsonObject.getValue("ok").jsonObject
+                assertEquals("Keyboard", defaults.getValue("startupMode").jsonPrimitive.content)
+                assertNull(textOrNull(defaults["startupBoardSetId"]))
+
+                val created = json.parseToJsonElement(
+                    core.callJson("screens.create", """{"name":"Garden","rows":2,"columns":2,"rootBoardName":"Home"}"""),
+                ).jsonObject.getValue("ok").jsonObject
+                setId = created.getValue("boardSet").jsonObject.getValue("id").jsonPrimitive.content
+
+                val saved = json.parseToJsonElement(
+                    core.callJson(
+                        "settings.update",
+                        """{"startupMode":"Screens","startupBoardSetId":"$setId","welcomeFlowCompleted":true}""",
+                    ),
+                ).jsonObject.getValue("ok").jsonObject
+                assertEquals("Screens", saved.getValue("startupMode").jsonPrimitive.content)
+                assertEquals(setId, saved.getValue("startupBoardSetId").jsonPrimitive.content)
+
+                val fontOnly = json.parseToJsonElement(
+                    core.callJson("settings.update", """{"fontSizeScale":1.25}"""),
+                ).jsonObject.getValue("ok").jsonObject
+                assertEquals("Screens", fontOnly.getValue("startupMode").jsonPrimitive.content)
+                assertEquals(setId, fontOnly.getValue("startupBoardSetId").jsonPrimitive.content)
+                assertEquals("1.25", fontOnly.getValue("fontSizeScale").jsonPrimitive.content)
+
+                val rejected = json.parseToJsonElement(
+                    core.callJson("settings.update", """{"startupBoardSetId":"$TYPING_SCREEN_ID"}"""),
+                ).jsonObject.getValue("ok").jsonObject
+                assertEquals(setId, rejected.getValue("startupBoardSetId").jsonPrimitive.content)
+
+                core.callJson("typing.state", "{}")
+                val listed = json.parseToJsonElement(core.callJson("screens.list", "{}")).jsonObject.getValue("ok").jsonArray
+                assertTrue(listed.any { it.jsonObject.getValue("boardSet").jsonObject.getValue("id").jsonPrimitive.content == setId })
+                assertTrue(listed.none {
+                    val boardSet = it.jsonObject.getValue("boardSet").jsonObject
+                    boardSet.getValue("id").jsonPrimitive.content == TYPING_SCREEN_ID ||
+                        boardSet["kind"]?.jsonPrimitive?.content == "typing"
+                })
+
+                core.callJson("screens.rename", """{"boardSetId":"$setId","name":"Garden west"}""")
+                core.callJson("session.editText", """{"text":"alpha-draft"}""")
+                core.callJson("session.holdOrSwap", "{}")
+                core.callJson("session.editText", """{"text":"beta-draft"}""")
+            } finally {
+                core.close()
+            }
+
+            val (restarted, _, _) = newCore(dir)
+            try {
+                val boot = json.parseToJsonElement(restarted.callJson("app.bootstrap", "{}")).jsonObject.getValue("ok").jsonObject
+                val settings = boot.getValue("settings").jsonObject
+                assertEquals("Screens", settings.getValue("startupMode").jsonPrimitive.content)
+                assertEquals(setId, settings.getValue("startupBoardSetId").jsonPrimitive.content)
+                val session = boot.getValue("session").jsonObject
+                assertEquals("beta-draft", session.getValue("activeText").jsonPrimitive.content)
+                assertEquals("alpha-draft", session.getValue("heldText").jsonPrimitive.content)
+                val renamed = boot.getValue("screens").jsonArray.single {
+                    it.jsonObject.getValue("boardSet").jsonObject.getValue("id").jsonPrimitive.content == setId
+                }
+                assertEquals("Garden west", renamed.jsonObject.getValue("boardSet").jsonObject.getValue("name").jsonPrimitive.content)
+
+                restarted.callJson("screens.delete", """{"boardSetId":"$setId"}""")
+            } finally {
+                restarted.close()
+            }
+
+            val (afterDelete, _, _) = newCore(dir)
+            try {
+                val boot = json.parseToJsonElement(afterDelete.callJson("app.bootstrap", "{}")).jsonObject.getValue("ok").jsonObject
+                val settings = boot.getValue("settings").jsonObject
+                assertEquals(setId, settings.getValue("startupBoardSetId").jsonPrimitive.content)
+                assertTrue(boot.getValue("screens").jsonArray.none {
+                    it.jsonObject.getValue("boardSet").jsonObject.getValue("id").jsonPrimitive.content == setId
+                })
+                val session = boot.getValue("session").jsonObject
+                assertEquals("beta-draft", session.getValue("activeText").jsonPrimitive.content)
+                assertEquals("alpha-draft", session.getValue("heldText").jsonPrimitive.content)
+
+                val cleared = json.parseToJsonElement(
+                    afterDelete.callJson("settings.update", """{"startupBoardSetId":""}"""),
+                ).jsonObject.getValue("ok").jsonObject
+                assertEquals("Screens", cleared.getValue("startupMode").jsonPrimitive.content)
+                assertNull(textOrNull(cleared["startupBoardSetId"]))
+            } finally {
+                afterDelete.close()
+            }
+        } finally {
             FileSystem.SYSTEM.deleteRecursively(dir)
         }
     }
