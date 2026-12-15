@@ -301,6 +301,111 @@ private slots:
         QTRY_COMPARE(returnBehavior(), QStringLiteral("StartPage"));
     }
 
+    void pageBackgroundPreviewFollowsThePageAndOnlySaveAppliesIt() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{QStringLiteral("welcomeFlowCompleted"), true}});
+        QSignalSpy created(&controller, &WingmateController::screenCreated);
+        controller.createScreen(QStringLiteral("Backgrounds"), 2, 3, QStringLiteral("Home"));
+        QTRY_COMPARE(created.size(), 1);
+        const QString screenId = created.first().at(0).toString();
+        const QString homeId = created.first().at(1).toString();
+
+        const QString source = tmp.filePath(QStringLiteral("holiday.png"));
+        const auto writeSource = [&] {
+            QImage photo(2000, 1000, QImage::Format_RGB32);
+            photo.fill(Qt::red);
+            QVERIFY(photo.save(source));
+        };
+        writeSource();
+
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QMetaObject::invokeMethod(window, "openScreenPage", Q_ARG(QVariant, screenId), Q_ARG(QVariant, homeId)));
+        QTRY_COMPARE(controller.activeBoardId(), homeId);
+        auto* page = window->property("activePage").value<QObject*>();
+        QVERIFY(page);
+        auto* dialog = page->findChild<QObject*>(QStringLiteral("boardSettingsDialog"));
+        auto* picker = dialog ? dialog->findChild<QObject*>(QStringLiteral("pageBackgroundPhotoPicker")) : nullptr;
+        auto* pageBackground = page->findChild<QObject*>(QStringLiteral("activePageBackground"));
+        QVERIFY(dialog && picker && pageBackground);
+
+        const auto savedBackground = [&] {
+            return controller.activeBoardSnapshot().value(QStringLiteral("background")).toMap();
+        };
+        const auto draft = [&](const QString& key) {
+            return dialog->property("backgroundDraft").value<QJSValue>().property(key).toString();
+        };
+        const auto openPageSettings = [&] {
+            QVERIFY(QMetaObject::invokeMethod(dialog, "openFor", Q_ARG(QVariant, screenId), Q_ARG(QVariant, homeId), Q_ARG(QVariant, true)));
+            QTRY_COMPARE(dialog->property("phase").toString(), QStringLiteral("ready"));
+        };
+        const auto pick = [&] {
+            QVERIFY(QMetaObject::invokeMethod(picker, "prepare", Q_ARG(QVariant, QUrl::fromLocalFile(source))));
+            QTRY_VERIFY(!picker->property("busy").toBool());
+        };
+
+        // The preview takes the Page's shape and follows window resizes.
+        window->resize(1200, 800);
+        QTRY_VERIFY(dialog->property("pageAspect").toReal() > 1.0);
+        window->resize(700, 1100);
+        QTRY_VERIFY(dialog->property("pageAspect").toReal() < 1.0);
+        QCOMPARE(dialog->property("pageColumns").toInt(), 3);
+
+        // Cancel discards a picked photo even after its source file is gone.
+        openPageSettings();
+        pick();
+        QVERIFY(draft(QStringLiteral("imageUrl")).startsWith(QStringLiteral("data:image/png;base64,")));
+        QVERIFY(QFile::remove(source));
+        QVERIFY(QMetaObject::invokeMethod(dialog, "setBackgroundFit", Q_ARG(QVariant, QStringLiteral("Fit"))));
+        QVERIFY(QMetaObject::invokeMethod(dialog, "close"));
+        QTRY_VERIFY(!dialog->property("opened").toBool());
+        QVERIFY(savedBackground().value(QStringLiteral("imageUrl")).toString().isEmpty());
+        QVERIFY(!pageBackground->property("visible").toBool());
+
+        // A photo that cannot be read leaves the draft as it was.
+        openPageSettings();
+        QVERIFY(QMetaObject::invokeMethod(dialog, "setBackgroundColor", Q_ARG(QVariant, QStringLiteral("#336699"))));
+        pick();
+        QVERIFY(picker->property("failed").toBool());
+        QCOMPARE(draft(QStringLiteral("image")), QStringLiteral("keep"));
+        QVERIFY(draft(QStringLiteral("imageUrl")).isEmpty());
+
+        writeSource();
+        pick();
+        QVERIFY(QMetaObject::invokeMethod(dialog, "setBackgroundFit", Q_ARG(QVariant, QStringLiteral("Fit"))));
+        QVERIFY(QMetaObject::invokeMethod(dialog, "save"));
+        QTRY_VERIFY(!dialog->property("opened").toBool());
+        QTRY_VERIFY(savedBackground().value(QStringLiteral("imageUrl")).toUrl().isLocalFile());
+        const QString saved = savedBackground().value(QStringLiteral("imageUrl")).toUrl().toLocalFile();
+        QVERIFY(saved.startsWith(tmp.filePath(QStringLiteral("media/"))));
+        QCOMPARE(QImage(saved).size(), QSize(1280, 640));
+        QCOMPARE(savedBackground().value(QStringLiteral("fit")).toString(), QStringLiteral("Fit"));
+        QCOMPARE(savedBackground().value(QStringLiteral("color")).toString(), QStringLiteral("#336699"));
+
+        auto* photo = pageBackground->findChild<QQuickItem*>(QStringLiteral("pageBackgroundPhoto"));
+        QVERIFY(photo);
+        QTRY_VERIFY(pageBackground->property("visible").toBool());
+        QTRY_VERIFY(photo->isVisible());
+        QCOMPARE(photo->property("fillMode").toInt(), 1); // Image.PreserveAspectFit
+
+        // A missing photo leaves the color and says so in the editor.
+        QVERIFY(QFile::remove(saved));
+        openPageSettings();
+        auto* preview = dialog->findChild<QObject*>(QStringLiteral("pageBackgroundPreview"));
+        QVERIFY(preview);
+        QTRY_VERIFY(preview->property("imageMissing").toBool());
+        QVERIFY(QMetaObject::invokeMethod(dialog, "close"));
+        QTRY_VERIFY(!dialog->property("opened").toBool());
+    }
+
+
     void keyguardSpacingAlignsTilesAndGapsSelectNothing() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
@@ -462,6 +567,7 @@ private slots:
         QTRY_COMPARE(layout("columnGap"), 48.0);
         verifyAligned();
     }
+
 
     void dwellLatchPreventsRunawayRepeatUntilPointerMoves() {
         QTemporaryDir tmp;

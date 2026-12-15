@@ -604,6 +604,10 @@ internal class LinuxStore(
         return filesDir / clean
     }
 
+    /** A `file://` URL Qt can draw for media an import stored under [filesDir], or null when it is gone. */
+    fun privateFileUrl(fileName: String): String? =
+        resolvePrivateFile(fileName).takeIf { fileSystem.exists(it) }?.let { "file://$it" }
+
     override suspend fun save(fileName: String, content: String) {
         try {
             val target = resolvePrivateFile(fileName)
