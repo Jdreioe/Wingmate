@@ -57,3 +57,20 @@ internal actual fun fsyncFile(path: String) {
 internal actual fun fsyncDirectory(path: String) {
     // Directory fsync is POSIX-specific; no-op on JVM test target
 }
+
+internal actual fun canWrite(path: String) = File(path).canWrite()
+
+// JVM test host has no renameat2. Keep the previous inode for the same verification as Linux.
+internal actual fun publishPackage(staged: String, target: String, replace: Boolean) {
+    val source = File(staged).toPath()
+    val destination = File(target).toPath()
+    if (!replace) {
+        java.nio.file.Files.createLink(destination, source)
+        java.nio.file.Files.delete(source)
+        return
+    }
+    val previous = source.resolveSibling("${source.fileName}.previous")
+    java.nio.file.Files.createLink(previous, destination)
+    java.nio.file.Files.move(source, destination, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+    java.nio.file.Files.move(previous, source)
+}

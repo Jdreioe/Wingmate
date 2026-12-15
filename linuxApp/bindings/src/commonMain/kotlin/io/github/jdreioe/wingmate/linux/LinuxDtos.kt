@@ -7,6 +7,8 @@ import io.github.jdreioe.wingmate.domain.Settings
 import io.github.jdreioe.wingmate.domain.Voice
 import io.github.jdreioe.wingmate.domain.obf.ObfBoard
 import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
+import io.github.jdreioe.wingmate.domain.obf.ObfButtonActionEffect
+import io.github.jdreioe.wingmate.domain.obf.parseObfButtonAction
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -68,11 +70,49 @@ data class LinuxBoardCellDto(
     val imageUrl: String?,
     val hidden: Boolean,
     val actions: List<String>,
+    /** [actions] in order, classified by the shared OBF action parser for the Button inspector. */
+    val actionDetails: List<LinuxButtonActionDto> = emptyList(),
     val soundPath: String? = null,
     val shape: String = "rounded",
     val language: String? = null,
     val mathMode: Boolean = false,
 )
+
+/**
+ * How the shared OBF action parser reads one raw Button action. The inspector edits only the kinds the
+ * mobile editor offers; every other kind, including [Unsupported], is shown read-only and saved verbatim.
+ */
+@Serializable
+enum class LinuxButtonActionKind {
+    Insert, Space, Backspace, Clear, Speak, Home, Prediction,
+    Wrap, NativeKeyboard, Pause, Resume, Stop, SecondaryLanguage, HoldMessage,
+    Unsupported,
+}
+
+/** One raw Button action string (whitespace intact) with its shared-parser [kind]. */
+@Serializable
+data class LinuxButtonActionDto(val raw: String, val kind: LinuxButtonActionKind)
+
+internal fun describeButtonAction(raw: String): LinuxButtonActionDto {
+    val kind = when (parseObfButtonAction(raw)) {
+        is ObfButtonActionEffect.AppendText ->
+            if (raw.startsWith("+")) LinuxButtonActionKind.Insert else LinuxButtonActionKind.Space
+        is ObfButtonActionEffect.WrapSelection -> LinuxButtonActionKind.Wrap
+        ObfButtonActionEffect.Backspace -> LinuxButtonActionKind.Backspace
+        ObfButtonActionEffect.Clear -> LinuxButtonActionKind.Clear
+        ObfButtonActionEffect.Speak -> LinuxButtonActionKind.Speak
+        ObfButtonActionEffect.Home -> LinuxButtonActionKind.Home
+        ObfButtonActionEffect.NativeKeyboard -> LinuxButtonActionKind.NativeKeyboard
+        ObfButtonActionEffect.Predictions -> LinuxButtonActionKind.Prediction
+        ObfButtonActionEffect.Pause -> LinuxButtonActionKind.Pause
+        ObfButtonActionEffect.Resume -> LinuxButtonActionKind.Resume
+        ObfButtonActionEffect.Stop -> LinuxButtonActionKind.Stop
+        ObfButtonActionEffect.ToggleSecondaryLanguage -> LinuxButtonActionKind.SecondaryLanguage
+        ObfButtonActionEffect.SwapHeldMessage -> LinuxButtonActionKind.HoldMessage
+        is ObfButtonActionEffect.Unsupported -> LinuxButtonActionKind.Unsupported
+    }
+    return LinuxButtonActionDto(raw, kind)
+}
 
 @Serializable
 data class LinuxBoardFieldDto(
@@ -223,6 +263,7 @@ data class LinuxKRunnerMatchDto(
 @Serializable
 data class LinuxScreenSummaryDto(
     val boardSet: ObfBoardSet,
+    val syncConflict: Boolean,
     val pageCount: Int,
     val pages: List<LinuxPageSummaryDto>,
 )

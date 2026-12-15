@@ -134,7 +134,7 @@ Controls.Pane {
                     wrapMode: Text.WordWrap
                     text: {
                         if (msgBarRoot.noticeType === "SpeechFallback") {
-                            return i18n("Cloud voice unavailable — spoke using the Linux system voice instead.")
+                            return i18n("Cloud voice unavailable — spoke using the system voice instead.")
                         }
                         if (msgBarRoot.noticeType === "PlaybackFailed") {
                             return i18n("Speech playback failed. Your message was kept.")
@@ -242,7 +242,7 @@ Controls.Pane {
                         }
 
                         Keys.onPressed: function(event) {
-                            if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !(event.modifiers & Qt.ShiftModifier)) {
+                            if (wingmate.speechAvailable && (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) && !(event.modifiers & Qt.ShiftModifier)) {
                                 event.accepted = true
                                 if (msgBarRoot.allowsAction("speak")) wingmate.speakActiveMessage()
                             }
@@ -309,12 +309,13 @@ Controls.Pane {
                         }
                     }
                 }
+
             }
 
             // Structured message parts (honors fontSizeScale + Dwell)
             Flow {
                 Layout.fillWidth: true
-                visible: msgBarRoot.messageParts.length > 1
+                visible: wingmate.speechAvailable && msgBarRoot.messageParts.length > 1
                 spacing: Kirigami.Units.smallSpacing
                 Repeater {
                     model: msgBarRoot.messageParts

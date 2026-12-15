@@ -1,11 +1,15 @@
 #pragma once
 
 #include "AudioSpeechEngine.h"
+#include "ButtonPreviews.h"
 #include "CoreBridge.h"
 
+#include <QElapsedTimer>
 #include <QJsonArray>
+#include <QElapsedTimer>
 #include <QJsonObject>
 #include <QObject>
+#include <QSet>
 #include <QString>
 #include <QStringList>
 #include <QThreadPool>
@@ -14,17 +18,26 @@
 #include <QVariantMap>
 #include <functional>
 
+class QKeyEvent;
+
 class WingmateController : public QObject {
     Q_OBJECT
 
+    Q_PROPERTY(ButtonPreviews* previews READ previews CONSTANT)
     Q_PROPERTY(QVariantMap session READ session NOTIFY sessionChanged)
     Q_PROPERTY(QVariantMap settings READ settings NOTIFY settingsChanged)
     Q_PROPERTY(QVariantMap typing READ typing NOTIFY typingChanged)
+    Q_PROPERTY(bool folderPaused MEMBER m_folderPaused NOTIFY folderPausedChanged)
+    Q_PROPERTY(QString folderStatus READ folderStatus NOTIFY folderSyncChanged)
+    Q_PROPERTY(bool folderConnected READ folderConnected NOTIFY folderSyncChanged)
+    Q_PROPERTY(bool folderSyncing READ folderSyncing NOTIFY folderSyncChanged)
     Q_PROPERTY(QVariantList screens READ screens NOTIFY screensChanged)
     Q_PROPERTY(QVariantMap activeBoardSnapshot READ activeBoardSnapshot NOTIFY activeBoardChanged)
     Q_PROPERTY(QString activeScreenId READ activeScreenId NOTIFY activeBoardChanged)
     Q_PROPERTY(QString activeBoardId READ activeBoardId NOTIFY activeBoardChanged)
     Q_PROPERTY(QStringList boardStack READ boardStack NOTIFY activeBoardChanged)
+    Q_PROPERTY(bool canStayOnCurrentPage READ canStayOnCurrentPage NOTIFY pageStayChanged)
+    Q_PROPERTY(bool stayOnCurrentPage READ stayOnCurrentPage NOTIFY pageStayChanged)
     Q_PROPERTY(QVariantList voices READ voices NOTIFY voicesChanged)
     Q_PROPERTY(QVariantMap selectedVoice READ selectedVoice NOTIFY voicesChanged)
     Q_PROPERTY(QVariantMap speechConfigs READ speechConfigs NOTIFY speechConfigsChanged)
@@ -40,6 +53,9 @@ class WingmateController : public QObject {
     Q_PROPERTY(QVariantMap starterPreview READ starterPreview NOTIFY starterPreviewChanged)
     Q_PROPERTY(QVariantList speechImportPreview READ speechImportPreview NOTIFY speechImportPreviewChanged)
     Q_PROPERTY(QStringList recentFiles READ recentFiles NOTIFY screensChanged)
+    Q_PROPERTY(bool speechAvailable READ speechAvailable CONSTANT)
+    Q_PROPERTY(bool callAudioAvailable READ callAudioAvailable CONSTANT)
+    Q_PROPERTY(bool plasmaAvailable READ plasmaAvailable CONSTANT)
     Q_PROPERTY(bool callAudioEnabled READ callAudioEnabled NOTIFY callAudioChanged)
     Q_PROPERTY(bool callAudioBusy READ callAudioBusy NOTIFY callAudioChanged)
     Q_PROPERTY(QString callAudioStatus READ callAudioStatus NOTIFY callAudioChanged)
@@ -54,6 +70,11 @@ class WingmateController : public QObject {
     Q_PROPERTY(bool quitting READ quitting NOTIFY quittingChanged)
     Q_PROPERTY(bool coreAvailable READ coreAvailable NOTIFY bootstrappedChanged)
     Q_PROPERTY(QString normalizedScanSelectKey READ normalizedScanSelectKey NOTIFY settingsChanged)
+    Q_PROPERTY(QString accessSelectKey READ accessSelectKey NOTIFY settingsChanged)
+    Q_PROPERTY(QString accessRestKey READ accessRestKey NOTIFY settingsChanged)
+    Q_PROPERTY(bool accessPaused READ accessPaused NOTIFY accessPausedChanged)
+    Q_PROPERTY(bool accessResumeHoldActive READ accessResumeHoldActive NOTIFY accessResumeHoldActiveChanged)
+    Q_PROPERTY(int accessResumeHoldMillis READ accessResumeHoldMillis CONSTANT)
     Q_PROPERTY(QString partnerOverrideText READ partnerOverrideText NOTIFY partnerOverrideTextChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
     Q_PROPERTY(bool bootstrapped READ bootstrapped NOTIFY bootstrappedChanged)
@@ -61,6 +82,9 @@ class WingmateController : public QObject {
     Q_PROPERTY(QString statusBanner READ statusBanner NOTIFY statusBannerChanged)
     Q_PROPERTY(bool statusIsError READ statusIsError NOTIFY statusBannerChanged)
     Q_PROPERTY(bool canUndoClear READ canUndoClear NOTIFY canUndoClearChanged)
+    // Latest Phrase deletion offered for Undo: "none", "ready", "restoring" or "failed".
+    Q_PROPERTY(QString phraseUndoState READ phraseUndoState NOTIFY phraseUndoChanged)
+    Q_PROPERTY(QString deletedPhraseText READ deletedPhraseText NOTIFY phraseUndoChanged)
     Q_PROPERTY(QString corruptStoragePath READ corruptStoragePath NOTIFY corruptStoragePathChanged)
     Q_PROPERTY(QVariantList availableScreens READ availableScreens NOTIFY availableScreensChanged)
 
@@ -68,14 +92,22 @@ public:
     WingmateController(const QString& dataDir, QObject* parent = nullptr, bool isPrimaryInstance = false);
     ~WingmateController() override;
 
+    ButtonPreviews* previews() { return &m_previews; }
     QVariantMap session() const { return m_session; }
     QVariantMap settings() const { return m_settings; }
     QVariantMap typing() const { return m_typing; }
+    QString folderStatus() const { return m_folderStatus; }
+    bool folderConnected() const { return m_folderConnected; }
+    bool folderSyncing() const { return m_folderSyncing; }
     QVariantList screens() const { return m_screens; }
     QVariantMap activeBoardSnapshot() const { return m_activeBoardSnapshot; }
     QString activeScreenId() const { return m_activeScreenId; }
     QString activeBoardId() const { return m_activeBoardId; }
     QStringList boardStack() const { return m_boardStack; }
+    /** Whether a selection on the active Page would navigate away, so Stay Here is offered. */
+    bool canStayOnCurrentPage() const { return m_canStayOnCurrentPage; }
+    /** The Communicator's temporary Stay Here choice for this visit to the active Page. */
+    bool stayOnCurrentPage() const { return !m_stayPageId.isEmpty() && m_stayPageId == m_activeBoardId; }
     QVariantList voices() const { return m_voices; }
     QVariantMap selectedVoice() const { return m_selectedVoice; }
     QVariantMap speechConfigs() const { return m_speechConfigs; }
@@ -91,6 +123,9 @@ public:
     QVariantMap starterPreview() const { return m_starterPreview; }
     QVariantList speechImportPreview() const { return m_speechImportPreview; }
     QStringList recentFiles() const { return m_recentFiles; }
+    bool speechAvailable() const { return m_speechAvailable; }
+    bool callAudioAvailable() const { return m_callAudioAvailable; }
+    bool plasmaAvailable() const;
     bool callAudioEnabled() const { return m_audio.callAudioEnabled(); }
     bool callAudioBusy() const { return m_callAudioBusy; }
     QString callAudioStatus() const { return m_audio.callAudioStatus(); }
@@ -105,6 +140,12 @@ public:
     bool quitting() const { return m_quitting; }
     bool coreAvailable() const { return m_core.isValid(); }
     QString normalizedScanSelectKey() const;
+    QString accessSelectKey() const;
+    QString accessRestKey() const;
+    bool accessPaused() const { return m_accessPaused; }
+    bool accessResumeHoldActive() const { return m_accessResumeHoldActive; }
+    // Mirrors SELECT_HOLD_RESUME_MILLIS in the shared AccessInputController; used for progress only.
+    int accessResumeHoldMillis() const { return 2000; }
     QString partnerOverrideText() const { return m_partnerOverrideText; }
     bool busy() const { return m_busy; }
     bool bootstrapped() const { return m_bootstrapped; }
@@ -112,6 +153,8 @@ public:
     QString statusBanner() const { return m_statusBanner; }
     bool statusIsError() const { return m_statusIsError; }
     bool canUndoClear() const { return !m_lastClearedText.isEmpty(); }
+    QString phraseUndoState() const;
+    QString deletedPhraseText() const { return m_phraseUndo.text; }
     QString corruptStoragePath() const { return m_corruptStoragePath; }
     QVariantList availableScreens() const;
 
@@ -141,8 +184,27 @@ public:
     Q_INVOKABLE void releaseDwellTarget(const QString& targetId);
     Q_INVOKABLE void clearDwellLatch();
 
+    // Per-target repeat suppression (shared SelectionDebouncer, `selectionDebounceMillis`).
+    // Returns false for a repeat of the same communication target inside the window; callers
+    // must then neither give selection feedback nor change the Message. Runs synchronously.
+    Q_INVOKABLE bool acceptSelection(const QString& targetId);
+
+    // --- Rest mode and Select key (shared AccessInputController via the core) ---
+    // DwellArea reports hover/focus targets; the Select key activates the current one through
+    // accessActivated. Rest pauses dwell and Select until resumed by control, Rest key or a held Select.
+    Q_INVOKABLE void setAccessPaused(bool paused);
+    Q_INVOKABLE void accessTargetEntered(const QString& targetId);
+    Q_INVOKABLE void accessTargetExited(const QString& targetId);
+    Q_INVOKABLE void accessTargetFocused(const QString& targetId);
+    Q_INVOKABLE void accessTargetBlurred(const QString& targetId);
+    // Drops held keys, hover/focus targets and dwell progress, e.g. on window or workspace changes.
+    Q_INVOKABLE void resetAccessInput();
+    bool eventFilter(QObject* watched, QEvent* event) override;
+
     // --- Bootstrap & Status ---
     Q_INVOKABLE void bootstrap();
+    // workspace: "typing" | "library" | "screen". missing is true when a saved Screen is gone.
+    Q_INVOKABLE QVariantMap startupDestination() const;
     Q_INVOKABLE void dismissBanner();
 
     // --- Message & Communication Session ---
@@ -159,7 +221,7 @@ public:
     Q_INVOKABLE void clearPartnerOverrideText();
     Q_INVOKABLE void speakActiveMessage();
     Q_INVOKABLE void speakDirectText(const QString& text, bool recordHistory = false, const QString& recordingPath = {});
-    Q_INVOKABLE void speakExternalText(const QString& text);
+    Q_INVOKABLE void speakExternalText(const QString& text, const QString& recordingPath = {});
     Q_INVOKABLE void speakMessagePart(int index);
     Q_INVOKABLE void pauseSpeech();
     Q_INVOKABLE void resumeSpeech();
@@ -169,9 +231,14 @@ public:
     Q_INVOKABLE void playSelectionSound();
 
     // --- Typing Workspace & Typing Screen ---
-    Q_INVOKABLE void addPhrase(const QString& text, const QString& vocalization, const QString& categoryId, const QString& backgroundColor, const QString& imageUrl, bool isHidden = false);
-    Q_INVOKABLE void updatePhrase(const QString& id, const QString& text, const QString& vocalization, const QString& categoryId, const QString& backgroundColor, const QString& imageUrl, bool isHidden = false);
+    Q_INVOKABLE QObject* createRecorder(QObject* editor);
+    Q_INVOKABLE void saveButtonRecording(const QString& boardId, const QString& buttonId, const QString& recording);
+    Q_INVOKABLE void addPhrase(const QString& text, const QString& vocalization, const QString& categoryId, const QString& backgroundColor, const QString& imageUrl, bool isHidden = false, const QVariant& recording = {});
+    Q_INVOKABLE void updatePhrase(const QString& id, const QString& text, const QString& vocalization, const QString& categoryId, const QString& backgroundColor, const QString& imageUrl, bool isHidden = false, const QVariant& recording = {});
     Q_INVOKABLE void deletePhrase(const QString& id);
+    // Restores the latest deleted Phrase. A failed restore stays offered so it can be retried.
+    Q_INVOKABLE void undoDeletePhrase();
+    Q_INVOKABLE void dismissPhraseUndo();
     Q_INVOKABLE void movePhraseById(const QString& id, const QString& targetId);
     Q_INVOKABLE void addCategory(const QString& name);
     Q_INVOKABLE void renameCategory(const QString& id, const QString& name);
@@ -186,6 +253,8 @@ public:
     Q_INVOKABLE void navigateToBoard(const QString& boardId, bool pushToStack = true);
     Q_INVOKABLE void navigateBackBoard();
     Q_INVOKABLE void navigateHomeBoard();
+    /** Toggle Stay Here: suppress automatic returns on the active Page until the Communicator leaves it. Never saved. */
+    Q_INVOKABLE void toggleStayOnCurrentPage();
     Q_INVOKABLE void createScreen(const QString& name, int rows, int columns, const QString& rootBoardName);
     Q_INVOKABLE void createKeyboardScreen(const QString& name, const QString& preset);
     Q_INVOKABLE void renameScreen(const QString& screenId, const QString& name);
@@ -260,6 +329,9 @@ public:
     Q_INVOKABLE void lockEditing();
     Q_INVOKABLE void clearEditingPin(const QString& code);
     Q_INVOKABLE void exportBackup(const QString& path);
+    Q_INVOKABLE void connectFolder(const QUrl& folder);
+    Q_INVOKABLE void disconnectFolder();
+    Q_INVOKABLE void refreshFolder();
     Q_INVOKABLE void restoreBackup(const QString& path);
     Q_INVOKABLE void installDesktopIntegration();
     Q_INVOKABLE void uninstallDesktopIntegration();
@@ -268,11 +340,16 @@ public:
     Q_INVOKABLE QUrl defaultExportFolderUrl() const;
 
 signals:
+    void buttonRecordingSaved(const QString& boardId, const QString& buttonId, bool success);
     void sessionChanged();
     void settingsChanged();
     void typingChanged();
+    void folderPausedChanged();
+    void folderSyncChanged();
+    void screenEdited();
     void screensChanged();
     void activeBoardChanged();
+    void pageStayChanged();
     void voicesChanged();
     void speechConfigsChanged();
     void elevenLabsUsageChanged();
@@ -315,25 +392,40 @@ signals:
     void quittingChanged();
     void partnerOverrideTextChanged();
     void canUndoClearChanged();
+    void phraseUndoChanged();
     void corruptStoragePathChanged();
+    void accessPausedChanged();
+    void accessResumeHoldActiveChanged();
+    void accessActivated(const QString& targetId);
+    void accessInputReset();
 
 private:
+    void requestDirectSpeech(const QString& text, bool recordHistory, const QString& recordingPath, bool visibleInHistory);
     enum class Pool { Core, Speech, Network };
     void runAsync(const QString& method, const QJsonObject& params, std::function<void(const CoreReply&)> onDone, bool showBusy = false, Pool pool = Pool::Core, quint64 speechReqId = 0);
+    void syncFolder(const QString& method, QJsonObject params = {});
     void applyBootstrap(const QJsonObject& obj);
     void applySession(const QJsonValue& val);
     void mergePlaybackAndNotice(const QJsonValue& val);
     void applyTyping(const QJsonValue& val);
     void applyScreens(const QJsonValue& val);
     void applyBoardSnapshotIfCurrent(const QJsonObject& snapObj, const QString& expectedBoardId);
+    /** After a vocabulary Button selection, move to the Page the shared return rule picks (Stay, Previous or Start Page). */
+    void returnAfterSelection();
+    /** On every Page change: drop Stay Here once the Communicator left its Page, then re-ask the core whether to offer it. */
+    void refreshPageStay();
     void applyEditingAccess(const QJsonObject& obj);
     QVariantList buildMessageBarScanItems(const QStringList& actions) const;
     QString localizeCoreError(const QString& kind, const QString& rawMessage) const;
     void showBanner(const QString& msg, bool isError = false);
     void setBusy(bool b);
+    QString callAccess(const QString& method, QJsonObject params = {});
+    bool handleAccessKey(const QKeyEvent* event);
+    void setAccessResumeHoldActive(bool active);
 
     QString m_dataDir;
     AudioSpeechEngine m_audio;
+    ButtonPreviews m_previews;
     CoreBridge m_core;
     QThreadPool m_corePool;
     QThreadPool m_speechPool;
@@ -347,6 +439,10 @@ private:
     QVariantMap m_session;
     QVariantMap m_settings;
     QVariantMap m_typing;
+    QString m_folderStatus = QStringLiteral("Disconnected");
+    bool m_folderPaused = false;
+    bool m_folderConnected = false;
+    bool m_folderSyncing = false;
     QVariantList m_screens;
     QVariantMap m_activeBoardSnapshot;
     QString m_activeScreenId;
@@ -367,6 +463,8 @@ private:
     QVariantMap m_starterPreview;
     QVariantList m_speechImportPreview;
     QStringList m_recentFiles;
+    const bool m_speechAvailable = m_audio.playbackAvailable();
+    const bool m_callAudioAvailable = m_audio.callRoutingAvailable();
     bool m_krunnerInstalled = false;
     bool m_krunnerIncludeHistory = false;
     bool m_hideToTrayOnClose = false;
@@ -381,6 +479,10 @@ private:
     bool m_bootstrapped = false;
     bool m_symbolSearchBusy = false;
     quint64 m_navGen = 0;
+    quint64 m_pageStayGen = 0;
+    bool m_canStayOnCurrentPage = false;
+    QString m_canStayPageId;  // Page the availability was last answered for
+    QString m_stayPageId;     // Page pinned by Stay Here; empty when off
     quint64 m_speakGen = 0;
     quint64 m_lastSpeechRequestId = 0;
     quint64 m_sessionRev = 0;
@@ -392,7 +494,20 @@ private:
     double m_dwellLatchX = -1.0;
     double m_dwellLatchY = -1.0;
     QString m_dwellLatchTargetId;
+    QElapsedTimer m_selectionClock;
+    QElapsedTimer m_accessClock;
+    QSet<QString> m_consumedAccessKeys;
+    bool m_accessPaused = false;
+    bool m_accessResumeHoldActive = false;
     QString m_lastClearedText;
+    enum class PhraseUndoState { None, Ready, Restoring, Failed };
+    struct PhraseUndo {
+        qint64 deletionId = 0;
+        QString text;
+        PhraseUndoState state = PhraseUndoState::None;
+    };
+    PhraseUndo m_phraseUndo;
+    void setPhraseUndo(PhraseUndo undo);
     QString m_corruptStoragePath;
     QString m_statusBanner;
     bool m_statusIsError = false;

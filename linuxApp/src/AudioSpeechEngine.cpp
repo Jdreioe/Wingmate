@@ -4,6 +4,7 @@
 
 #include <QDir>
 #include <QFile>
+#include <QFileInfo>
 #include <QJsonObject>
 #include <QProcess>
 #include <QRegularExpression>
@@ -139,14 +140,28 @@ QString AudioSpeechEngine::secureRuntimeDir() const {
     return sub;
 }
 
-bool AudioSpeechEngine::hasSystemSpeechBackend() const {
-    const QString espeak = findExecutable({QStringLiteral("espeak-ng"), QStringLiteral("espeak")});
-    if (espeak.isEmpty()) return false;
+bool AudioSpeechEngine::playbackAvailable() const {
     return !findExecutable({QStringLiteral("pw-play"), QStringLiteral("paplay"), QStringLiteral("ffplay")}).isEmpty();
 }
 
+bool AudioSpeechEngine::callRoutingAvailable() const {
+    return playbackAvailable() && !findExecutable({QStringLiteral("pactl")}).isEmpty();
+}
+
+bool AudioSpeechEngine::hasSystemSpeechBackend() const {
+    const QString espeak = findExecutable({QStringLiteral("espeak-ng"), QStringLiteral("espeak")});
+    return !espeak.isEmpty() && playbackAvailable();
+}
+
 bool AudioSpeechEngine::hasAudioFilePlayerFor(const QString& path) const {
-    if (path.isEmpty() || !QFile::exists(path)) return false;
+    if (path.isEmpty() || !QFileInfo(path).isFile()) return false;
+    QFile source(path);
+    if (!source.open(QIODevice::ReadOnly) || source.size() == 0) return false;
+    // Reject damaged recordings before enqueue so the core can still speak the text.
+    if (path.endsWith(QStringLiteral(".wav"), Qt::CaseInsensitive)) {
+        const auto header = source.read(12);
+        if (source.size() <= 44 || !header.startsWith("RIFF") || !header.endsWith("WAVE")) return false;
+    }
     const QString pwPlay = findExecutable({QStringLiteral("pw-play"), QStringLiteral("paplay")});
     const QString ffplay = findExecutable({QStringLiteral("ffplay")});
     if (path.endsWith(QStringLiteral(".wav"), Qt::CaseInsensitive)) {
@@ -207,7 +222,9 @@ QString AudioSpeechEngine::resolveEspeakVoiceArg(const QString& voiceName, const
     discoverSystemVoices();
     QMutexLocker cacheLock(&m_voicesCacheMutex);
     if (!voiceName.isEmpty() && voiceName != QStringLiteral("default") && m_validEspeakVoices.contains(voiceName)) {
-        return voiceName;
+        // --voices uses underscores for spaces, but -v expects the original name.
+        // Keep the stored voice identifier stable across upgrades.
+        return QString(voiceName).replace(QLatin1Char('_'), QLatin1Char(' '));
     }
     if (!language.isEmpty()) {
         const QString norm = language.trimmed().toLower();
