@@ -599,6 +599,9 @@ QString WingmateController::localizeCoreError(const QString& kind, const QString
     if (rawMessage == QLatin1String("editing_locked")) {
         return i18n("Editing is locked. Unlock Editing Access first.");
     }
+    if (rawMessage == QLatin1String("screen_locked")) {
+        return i18n("This Screen is locked. Unlock it from the Screens library to edit.");
+    }
     if (rawMessage == QLatin1String("Incorrect editing access code")) {
         return i18n("Incorrect editing access PIN.");
     }

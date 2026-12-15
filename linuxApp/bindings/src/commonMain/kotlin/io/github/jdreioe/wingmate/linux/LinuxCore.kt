@@ -759,6 +759,9 @@ class LinuxCore(
         "screens.upsertButton" -> stateMutex.withLock {
             requireEditingUnlocked()
             val boardId = p.str("boardId")
+            if (boardsFacade.listBoardSets().any { it.isLocked && boardId in it.boardIds }) {
+                throw IllegalArgumentException("screen_locked")
+            }
             val row = p.int("row")
             val col = p.int("col")
             val actions = p["actions"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: emptyList()
@@ -1956,6 +1959,7 @@ private fun io.github.jdreioe.wingmate.application.IosBoardCell.toDto() = LinuxB
     imageUrl = imageUrl,
     hidden = hidden,
     actions = actions,
+    actionDetails = actions.map(::describeButtonAction),
     soundPath = soundPath,
     shape = shape,
     language = language,

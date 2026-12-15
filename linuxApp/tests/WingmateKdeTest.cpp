@@ -708,6 +708,78 @@ private slots:
         QCOMPARE(enabledSpaceShortcuts, 1);
     }
 
+    void buttonInspectorEditsOrderedActionsWithoutLosingImportedOnes() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{QStringLiteral("welcomeFlowCompleted"), true}});
+
+        QString screenId;
+        QString boardId;
+        QObject::connect(&controller, &WingmateController::screenCreated, &controller, [&](const QString& sid, const QString& bid) {
+            screenId = sid;
+            boardId = bid;
+        });
+        controller.createScreen(QStringLiteral("Actions"), 1, 1, QStringLiteral("Home"));
+        QTRY_VERIFY(!screenId.isEmpty());
+
+        const QStringList imported{QStringLiteral(":vendor-unfamiliar"), QStringLiteral("+ hi "), QStringLiteral(":speak")};
+        controller.upsertButtonMap({
+            {QStringLiteral("boardId"), boardId}, {QStringLiteral("row"), 0}, {QStringLiteral("col"), 0},
+            {QStringLiteral("label"), QStringLiteral("Hi")},
+            {QStringLiteral("backgroundColor"), QStringLiteral("rgb(10, 20, 30)")},
+            {QStringLiteral("actions"), imported}
+        });
+
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        QTRY_VERIFY(!engine.rootObjects().isEmpty());
+        QObject* rootObj = engine.rootObjects().first();
+        QVERIFY(QMetaObject::invokeMethod(rootObj, "openScreenPage", Q_ARG(QVariant, screenId), Q_ARG(QVariant, boardId)));
+        QTRY_VERIFY(controller.activeBoardId() == boardId);
+
+        auto savedCell = [&]() {
+            const QVariantList cells = controller.activeBoardSnapshot().value(QStringLiteral("cells")).toList();
+            return cells.isEmpty() ? QVariantMap{} : cells.first().toMap();
+        };
+        QTRY_COMPARE(savedCell().value(QStringLiteral("actions")).toStringList(), imported);
+
+        QObject* page = rootObj->property("pageStack").value<QObject*>()->property("currentItem").value<QObject*>();
+        QVERIFY(page != nullptr);
+        QObject* inspector = page->findChild<QObject*>(QStringLiteral("screenInspector"));
+        QObject* labelField = page->findChild<QObject*>(QStringLiteral("buttonLabelField"));
+        QVERIFY(inspector != nullptr && labelField != nullptr);
+        auto inspectorActions = [&]() {
+            QStringList raws;
+            for (const QVariant& item : inspector->property("actionItems").toList()) raws << item.toMap().value(QStringLiteral("raw")).toString();
+            return raws;
+        };
+
+        page->setProperty("editMode", true);
+        QVERIFY(QMetaObject::invokeMethod(page, "selectCellForEdit", Q_ARG(QVariant, 0), Q_ARG(QVariant, 0)));
+        QCOMPARE(inspectorActions(), imported);
+        QCOMPARE(inspector->property("actionItems").toList().first().toMap().value(QStringLiteral("kind")).toString(),
+                 QStringLiteral("Unsupported"));
+
+        // Label-only edit: the unfamiliar first action, insertion whitespace and colour string survive.
+        labelField->setProperty("text", QStringLiteral("Hello"));
+        QVERIFY(QMetaObject::invokeMethod(inspector, "applyCurrentButton"));
+        QTRY_COMPARE(savedCell().value(QStringLiteral("label")).toString(), QStringLiteral("Hello"));
+        QCOMPARE(savedCell().value(QStringLiteral("actions")).toStringList(), imported);
+        QCOMPARE(savedCell().value(QStringLiteral("backgroundColor")).toString(), QStringLiteral("rgb(10, 20, 30)"));
+
+        // Reorder two supported actions without dragging, then reopen the Button.
+        const QStringList reordered{QStringLiteral(":vendor-unfamiliar"), QStringLiteral(":speak"), QStringLiteral("+ hi ")};
+        QVERIFY(QMetaObject::invokeMethod(inspector, "moveAction", Q_ARG(QVariant, 2), Q_ARG(QVariant, -1)));
+        QTRY_COMPARE(savedCell().value(QStringLiteral("actions")).toStringList(), reordered);
+        QVERIFY(QMetaObject::invokeMethod(page, "selectCellForEdit", Q_ARG(QVariant, 0), Q_ARG(QVariant, 0)));
+        QCOMPARE(inspectorActions(), reordered);
+        QCOMPARE(labelField->property("text").toString(), QStringLiteral("Hello"));
+    }
+
     void cloudTtsDialogOpensInsideSettingsWindowAndLocalizesErrors() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
