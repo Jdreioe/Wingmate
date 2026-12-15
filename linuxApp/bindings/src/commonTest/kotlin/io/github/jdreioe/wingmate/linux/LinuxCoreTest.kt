@@ -11,6 +11,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -151,7 +152,7 @@ class LinuxCoreTest {
             val history = call("typing.state").jsonObject.getValue("history").jsonArray
             assertEquals("Alpha Bravo", history.single().jsonObject.getValue("text").jsonPrimitive.content)
             call("phrases.add", """{"text":"Alpha","recording":"$firstTake"}""")
-            val archive = """{"path":"$dir/test.wingmate-backup"}"""
+            val archive = """{"path":${JsonPrimitive(dir.toString() + "/test.wingmate-backup")}}"""
             call("backup.exportToFile", archive)
             call("screens.setRecording", edit(""))
             FileSystem.SYSTEM.delete(original.toPath())
@@ -161,7 +162,7 @@ class LinuxCoreTest {
             val restoredPath = restored.getValue("recordingPath").jsonPrimitive.content.toPath()
             assertTrue(FileSystem.SYSTEM.read(restoredPath) { readByteString().base64() } == firstTake)
             val obz = dir / "test.obz"
-            call("screens.exportObz", """{"boardSetId":"$screen","path":"$obz"}""")
+            call("screens.exportObz", """{"boardSetId":"$screen","path":${JsonPrimitive(obz.toString())}}""")
             FileSystem.SYSTEM.openZip(obz).use { zip ->
                 val sound = zip.list("/sounds".toPath()).single()
                 assertTrue(sound.name.endsWith(".wav"))
@@ -387,7 +388,7 @@ class LinuxCoreTest {
             val screen = call("screens.create", """{"name":"Photo","rows":1,"columns":1}""")
             val board = screen.jsonObject.getValue("boardSet").jsonObject.getValue("rootBoardId").jsonPrimitive.content
             call("screens.upsertButton", """{"boardId":"$board","label":"Tile","imageUrl":"$photo"}""")
-            val archive = """{"path":"$dir/test.wingmate-backup"}"""
+            val archive = """{"path":${JsonPrimitive(dir.toString() + "/test.wingmate-backup")}}"""
             call("backup.exportToFile", archive)
             call("phrases.delete", """{"id":"$first"}""")
             // Restore must supply the media even when the original app-owned copy is gone.
@@ -401,14 +402,14 @@ class LinuxCoreTest {
             val hidden = inA.last().jsonObject
             assertTrue(hidden.getValue("isHidden").jsonPrimitive.boolean)
             val url = hidden.getValue("imageUrl").jsonPrimitive.content
-            assertTrue(url.startsWith("file://$dir/media/"))
+            assertTrue(url.startsWith("${dir.localFileUrl()}/media/"))
             assertTrue(FileSystem.SYSTEM.exists(dir / "media" / url.substringAfterLast('/')))
             val page = call("screens.snapshot", """{"boardId":"$board"}""")
             val tile = page.jsonObject.getValue("cells").jsonArray.single().jsonObject
             assertEquals(url, tile.getValue("imageUrl").jsonPrimitive.content)
             val screenId = id(screen.jsonObject.getValue("boardSet"))
             val obz = dir / "photo.obz"
-            call("screens.exportObz", """{"boardSetId":"$screenId","path":"$obz"}""")
+            call("screens.exportObz", """{"boardSetId":"$screenId","path":${JsonPrimitive(obz.toString())}}""")
             FileSystem.SYSTEM.openZip(obz).use { zip ->
                 val image = zip.list("/images".toPath()).single()
                 assertTrue(zip.read(image) { readByteString().base64() } == photo.substringAfter(','))
@@ -515,11 +516,11 @@ class LinuxCoreTest {
             // Complete backup export & restore
             val backupPath = (dir / "backup.wingmate-backup").toString()
             val exportRes = json.parseToJsonElement(
-                core.callJson("backup.exportToFile", """{"path":"$backupPath"}"""),
+                core.callJson("backup.exportToFile", """{"path":${JsonPrimitive(backupPath.toString())}}"""),
             ).jsonObject
             assertNotNull(exportRes["ok"])
             val restoreRes = json.parseToJsonElement(
-                core.callJson("backup.restoreFromFile", """{"path":"$backupPath"}"""),
+                core.callJson("backup.restoreFromFile", """{"path":${JsonPrimitive(backupPath.toString())}}"""),
             ).jsonObject
             assertNotNull(restoreRes["ok"])
         } finally {
@@ -559,7 +560,7 @@ class LinuxCoreTest {
                         """"cellGapDp":8,"outerMarginDp":16,"returnBehavior":"start_page"}}""",
                 )
             }
-            val set = ok("screens.importFile", """{"path":"$obf"}""").jsonObject.getValue("boardSet")
+            val set = ok("screens.importFile", """{"path":${JsonPrimitive(obf.toString())}}""").jsonObject.getValue("boardSet")
             val setId = text(set, "id")
             val home = text(set, "rootBoardId")
             val food = text(ok("screens.addPage", """{"boardSetId":"$setId","name":"Food"}"""), "board", "id")
@@ -627,8 +628,8 @@ class LinuxCoreTest {
             assertSettingsKept(setId, home, food)
 
             val obz = dir / "settings.obz"
-            ok("screens.exportObz", """{"boardSetId":"$setId","path":"$obz"}""")
-            val copy = ok("screens.importFile", """{"path":"$obz"}""").jsonObject.getValue("boardSet")
+            ok("screens.exportObz", """{"boardSetId":"$setId","path":${JsonPrimitive(obz.toString())}}""")
+            val copy = ok("screens.importFile", """{"path":${JsonPrimitive(obz.toString())}}""").jsonObject.getValue("boardSet")
             val copyId = text(copy, "id")
             val pages = ok("screens.list").jsonArray
                 .single { text(it, "boardSet", "id") == copyId }
@@ -670,7 +671,7 @@ class LinuxCoreTest {
             val saved = save(setId, home, """{"color":"#336699","image":"$photo","fit":"Fit"}""")
             assertEquals("Fit", text(saved, "editor", "background", "fit"))
             val homeUrl = text(background(home), "imageUrl")!!
-            assertTrue(homeUrl.startsWith("file://$dir/media/"), homeUrl)
+            assertTrue(homeUrl.startsWith("${dir.localFileUrl()}/media/"), homeUrl)
             assertEquals("#336699", text(background(home), "color"))
             save(setId, food, """{"color":"#aa0000","image":"keep","fit":"Fill"}""")
             assertEquals(null, text(background(food), "imageUrl"))
@@ -707,23 +708,23 @@ class LinuxCoreTest {
             assertEquals("#336699", text(background(home), "color"))
 
             // A photo missing from app storage still leaves a working Page.
-            FileSystem.SYSTEM.delete(homeUrl.removePrefix("file://").toPath())
+            FileSystem.SYSTEM.delete(homeUrl.localFilePath())
             assertEquals("yes", text(ok("screens.snapshot", """{"boardId":"$home"}""").jsonObject.getValue("cells").jsonArray.single(), "label"))
 
             val backup = dir / "backgrounds.wingmate-backup"
             ok("screens.updateSettings", saveParams(setId, home, """{"image":"$photo","fit":"Fit"}"""))
-            ok("backup.exportToFile", """{"path":"$backup"}""")
+            ok("backup.exportToFile", """{"path":${JsonPrimitive(backup.toString())}}""")
             FileSystem.SYSTEM.list(dir / "media").forEach { FileSystem.SYSTEM.delete(it) }
-            ok("backup.restoreFromFile", """{"path":"$backup"}""")
+            ok("backup.restoreFromFile", """{"path":${JsonPrimitive(backup.toString())}}""")
             core.close()
             core = newCore(dir).first
             val restoredUrl = text(background(home), "imageUrl")!!
-            assertTrue(FileSystem.SYSTEM.exists(restoredUrl.removePrefix("file://").toPath()), restoredUrl)
+            assertTrue(FileSystem.SYSTEM.exists(restoredUrl.localFilePath()), restoredUrl)
             assertEquals("Fit", text(background(home), "fit"))
             assertEquals("#aa0000", text(background(food), "color"))
 
             val obz = dir / "backgrounds.obz"
-            ok("screens.exportObz", """{"boardSetId":"$setId","path":"$obz"}""")
+            ok("screens.exportObz", """{"boardSetId":"$setId","path":${JsonPrimitive(obz.toString())}}""")
             FileSystem.SYSTEM.openZip(obz).use { zip ->
                 assertEquals(2, zip.list("/images".toPath()).size)
                 zip.list("/".toPath()).filter { it.name.endsWith(".obf") }.forEach { board ->
@@ -731,14 +732,14 @@ class LinuxCoreTest {
                     assertTrue("file://" !in content && dir.toString() !in content, "local path in ${board.name}")
                 }
             }
-            val copy = ok("screens.importFile", """{"path":"$obz"}""").jsonObject.getValue("boardSet")
+            val copy = ok("screens.importFile", """{"path":${JsonPrimitive(obz.toString())}}""").jsonObject.getValue("boardSet")
             val copyId = text(copy, "id")!!
             val pages = ok("screens.list").jsonArray.single { text(it, "boardSet", "id") == copyId }.jsonObject.getValue("pages").jsonArray
             fun pageNamed(name: String) = text(pages.single { text(it, "name") == name }, "id")!!
             val copyHome = background(pageNamed("Home"))
             assertEquals("Fit", text(copyHome, "fit"))
             assertEquals("#336699", text(copyHome, "color"))
-            assertTrue(FileSystem.SYSTEM.exists(text(copyHome, "imageUrl")!!.removePrefix("file://").toPath()))
+            assertTrue(FileSystem.SYSTEM.exists(text(copyHome, "imageUrl")!!.localFilePath()))
             assertEquals("Fit", text(background(pageNamed("Food")), "fit"))
 
             // Removing the photo and color of one Page leaves the other alone.
@@ -756,7 +757,7 @@ class LinuxCoreTest {
                         """"buttons":[{"id":"b1","label":"yes"}],"grid":{"rows":1,"columns":1,"order":[["b1"]]}}""",
                 )
             }
-            val rgbSet = ok("screens.importFile", """{"path":"$obf"}""").jsonObject.getValue("boardSet")
+            val rgbSet = ok("screens.importFile", """{"path":${JsonPrimitive(obf.toString())}}""").jsonObject.getValue("boardSet")
             val rgbPage = text(rgbSet, "rootBoardId")!!
             assertEquals("#ffcc00", text(background(rgbPage), "color"))
             save(text(rgbSet, "id")!!, rgbPage, """{"image":"keep","fit":"Fit"}""")
@@ -818,7 +819,7 @@ class LinuxCoreTest {
             }
             assertEquals(48, size(resolved(food), "cellGapDp"))
 
-            val backup = """{"path":"$dir/spacing.wingmate-backup"}"""
+            val backup = """{"path":${JsonPrimitive(dir.toString() + "/spacing.wingmate-backup")}}"""
             ok("backup.exportToFile", backup)
             ok("screens.updateSettings", params(setId, food, true, ""))
             assertEquals(0, size(resolved(food), "cellGapDp"))
@@ -836,8 +837,8 @@ class LinuxCoreTest {
             assertSpacingKept(setId, home, food)
 
             val obz = dir / "spacing.obz"
-            ok("screens.exportObz", """{"boardSetId":"$setId","path":"$obz"}""")
-            val copy = ok("screens.importFile", """{"path":"$obz"}""").jsonObject.getValue("boardSet").jsonObject
+            ok("screens.exportObz", """{"boardSetId":"$setId","path":${JsonPrimitive(obz.toString())}}""")
+            val copy = ok("screens.importFile", """{"path":${JsonPrimitive(obz.toString())}}""").jsonObject.getValue("boardSet").jsonObject
             val copyId = copy.getValue("id").jsonPrimitive.content
             val pages = ok("screens.list").jsonArray
                 .single { it.jsonObject.getValue("boardSet").jsonObject.getValue("id").jsonPrimitive.content == copyId }
@@ -925,7 +926,7 @@ class LinuxCoreTest {
                         """"ext_wingmate_page_settings":{"messageBarActions":["hold","clear"]}}""",
                 )
             }
-            val imported = ok("screens.importFile", """{"path":"$obf"}""").jsonObject.getValue("boardSet")
+            val imported = ok("screens.importFile", """{"path":${JsonPrimitive(obf.toString())}}""").jsonObject.getValue("boardSet")
             val setId = text(imported, "id")
             val home = text(imported, "rootBoardId")
             val food = text(ok("screens.addPage", """{"boardSetId":"$setId","name":"Food"}"""), "board", "id")
@@ -1002,8 +1003,8 @@ class LinuxCoreTest {
                 .jsonObject.getValue("pages").jsonArray
             fun transfer(id: String, file: String): String {
                 val obz = dir / file
-                ok("screens.exportObz", """{"boardSetId":"$id","path":"$obz"}""")
-                return text(ok("screens.importFile", """{"path":"$obz"}""").jsonObject.getValue("boardSet"), "id")
+                ok("screens.exportObz", """{"boardSetId":"$id","path":${JsonPrimitive(obz.toString())}}""")
+                return text(ok("screens.importFile", """{"path":${JsonPrimitive(obz.toString())}}""").jsonObject.getValue("boardSet"), "id")
             }
             val copyId = transfer(setId, "screen.obz")
             assertEquals(listOf("DeleteLast", "Hold"), saved(copyId))
@@ -1141,7 +1142,7 @@ class LinuxCoreTest {
                     "grid":{"rows":1,"columns":1,"order":[["b1"]]}}""",
                 )
             }
-            val imported = call("screens.importFile", """{"path":"$obf"}""").jsonObject.getValue("boardSet")
+            val imported = call("screens.importFile", """{"path":${JsonPrimitive(obf.toString())}}""").jsonObject.getValue("boardSet")
             val board = rootOf(imported)
             val original = cell(board)
             assertEquals(listOf(":vendor-unfamiliar", "+ hi there ", ":speak"), actions(original))
@@ -1159,7 +1160,7 @@ class LinuxCoreTest {
             assertEquals(reordered, actions(cell(board)))
 
             val obz = dir / "roundtrip.obz"
-            call("screens.exportObz", """{"boardSetId":"${imported.jsonObject.getValue("id").jsonPrimitive.content}","path":"$obz"}""")
+            call("screens.exportObz", """{"boardSetId":"${imported.jsonObject.getValue("id").jsonPrimitive.content}","path":${JsonPrimitive(obz.toString())}}""")
             FileSystem.SYSTEM.openZip(obz).use { zip ->
                 // The imported recording is still attached to the Button after both edits.
                 val exported = zip.listRecursively("/".toPath()).single { it.name.endsWith(".obf") }
@@ -1167,7 +1168,7 @@ class LinuxCoreTest {
                 val soundId = page.getValue("buttons").jsonArray.single().jsonObject.getValue("sound_id").jsonPrimitive.content
                 assertEquals(soundId, page.getValue("sounds").jsonArray.single().jsonObject.getValue("id").jsonPrimitive.content)
             }
-            val reimported = cell(rootOf(call("screens.importFile", """{"path":"$obz"}""").jsonObject.getValue("boardSet")))
+            val reimported = cell(rootOf(call("screens.importFile", """{"path":${JsonPrimitive(obz.toString())}}""").jsonObject.getValue("boardSet")))
             assertEquals(reordered, actions(reimported))
             assertEquals(listOf("Unsupported", "Speak", "Insert"), kinds(reimported))
             assertEquals("Hello", reimported.getValue("label").jsonPrimitive.content)
@@ -1266,7 +1267,7 @@ class LinuxCoreTest {
             val (core1, _, _) = newCore(dir)
             try {
                 core1.callJson("phrases.add", """{"text":"Recovered phrase"}""")
-                val exp = json.parseToJsonElement(core1.callJson("backup.exportToFile", """{"path":"$backupPath"}""")).jsonObject
+                val exp = json.parseToJsonElement(core1.callJson("backup.exportToFile", """{"path":${JsonPrimitive(backupPath.toString())}}""")).jsonObject
                 assertNotNull(exp["ok"])
             } finally {
                 core1.close()
@@ -1280,7 +1281,7 @@ class LinuxCoreTest {
                 assertNotNull(boot1["stateCorruptBackupPath"]?.takeUnless { it is kotlinx.serialization.json.JsonNull })
 
                 val restored = json.parseToJsonElement(
-                    core2.callJson("backup.restoreFromFile", """{"path":"$backupPath"}"""),
+                    core2.callJson("backup.restoreFromFile", """{"path":${JsonPrimitive(backupPath.toString())}}"""),
                 ).jsonObject["ok"]!!.jsonObject
                 assertEquals(null, restored["stateCorruptBackupPath"]?.takeUnless { it is kotlinx.serialization.json.JsonNull })
                 val phrases = restored["typing"]!!.jsonObject["phrases"]!!.jsonArray

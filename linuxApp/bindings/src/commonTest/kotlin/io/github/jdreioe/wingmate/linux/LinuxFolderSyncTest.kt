@@ -2,6 +2,7 @@ package io.github.jdreioe.wingmate.linux
 
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -42,7 +43,7 @@ class LinuxFolderSyncTest {
         checkNotNull(Json.parseToJsonElement(callJson(method, params)).jsonObject["ok"]) { method }
 
     private fun Profile.sync(method: String = "refresh", active: String = "") =
-        call("sync.$method", """{"path":"$parent","activeId":"$active"}""").jsonObject.getValue("status").jsonPrimitive.content
+        call("sync.$method", """{"path":${JsonPrimitive(parent.toString())},"activeId":"$active"}""").jsonObject.getValue("status").jsonPrimitive.content
 
     private fun Profile.screen() = call("screens.list").jsonArray.single().jsonObject.getValue("boardSet").jsonObject
     private fun Profile.id() = screen().getValue("id").jsonPrimitive.content
@@ -142,8 +143,8 @@ class LinuxFolderSyncTest {
     @Test
     fun restoreDoesNotReconnectAndLinkedFilesCannotRedirectWrites() = profiles { a, b ->
         val backup = root / "backup.wingmate-backup"
-        b.call("backup.exportToFile", """{"path":"$backup"}""")
-        b.call("backup.restoreFromFile", """{"path":"$backup"}""")
+        b.call("backup.exportToFile", """{"path":${JsonPrimitive(backup.toString())}}""")
+        b.call("backup.restoreFromFile", """{"path":${JsonPrimitive(backup.toString())}}""")
         assertEquals("Disconnected", b.sync())
         val outside = root / "outside.obz"
         fs.atomicMove(file, outside)

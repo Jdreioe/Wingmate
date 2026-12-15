@@ -8,6 +8,12 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.RandomAccessFile
+import java.nio.file.Files
+import java.nio.file.attribute.AclEntry
+import java.nio.file.attribute.AclEntryFlag
+import java.nio.file.attribute.AclEntryPermission
+import java.nio.file.attribute.AclEntryType
+import java.nio.file.attribute.AclFileAttributeView
 import java.security.SecureRandom
 
 private val secureRandom = SecureRandom()
@@ -27,9 +33,23 @@ internal actual fun createPlatformHttpClient(): HttpClient = HttpClient(OkHttp) 
 internal actual fun platformSecureRandomBytes(size: Int): ByteArray =
     ByteArray(size).also(secureRandom::nextBytes)
 
+// Fail closed if a Windows volume cannot enforce a private profile.
+private fun restrictWindowsAccess(file: File) {
+    val path = file.toPath()
+    val view = checkNotNull(Files.getFileAttributeView(path, AclFileAttributeView::class.java))
+    val owner = path.fileSystem.userPrincipalLookupService.lookupPrincipalByName(System.getProperty("user.name"))
+    val entry = AclEntry.newBuilder()
+        .setPrincipal(owner)
+        .setType(AclEntryType.ALLOW)
+        .setPermissions(AclEntryPermission.entries.toSet())
+    if (file.isDirectory) entry.setFlags(AclEntryFlag.FILE_INHERIT, AclEntryFlag.DIRECTORY_INHERIT)
+    view.acl = listOf(entry.build())
+}
+
 internal actual fun restrictFileToOwner(path: String) {
     val file = File(path)
     if (!file.exists()) return
+    if (File.separatorChar == '\\') return restrictWindowsAccess(file)
     file.setReadable(false, false)
     file.setWritable(false, false)
     file.setExecutable(false, false)
@@ -40,6 +60,7 @@ internal actual fun restrictFileToOwner(path: String) {
 internal actual fun restrictDirectoryToOwner(path: String) {
     val dir = File(path)
     if (!dir.exists()) return
+    if (File.separatorChar == '\\') return restrictWindowsAccess(dir)
     dir.setReadable(false, false)
     dir.setWritable(false, false)
     dir.setExecutable(false, false)
@@ -49,9 +70,7 @@ internal actual fun restrictDirectoryToOwner(path: String) {
 }
 
 internal actual fun fsyncFile(path: String) {
-    runCatching {
-        RandomAccessFile(path, "r").use { raf -> raf.fd.sync() }
-    }
+    RandomAccessFile(path, "rw").use { it.fd.sync() }
 }
 
 internal actual fun fsyncDirectory(path: String) {
@@ -60,7 +79,7 @@ internal actual fun fsyncDirectory(path: String) {
 
 internal actual fun canWrite(path: String) = File(path).canWrite()
 
-// JVM test host has no renameat2. Keep the previous inode for the same verification as Linux.
+// The JVM has no renameat2. Keep the previous inode for the same verification as Linux.
 internal actual fun publishPackage(staged: String, target: String, replace: Boolean) {
     val source = File(staged).toPath()
     val destination = File(target).toPath()

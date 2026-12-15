@@ -118,12 +118,13 @@ import org.koin.dsl.module
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.time.Clock
+import kotlin.jvm.JvmOverloads
 
 /**
  * Isolated Linux KDE Wingmate core built directly on `:shared` Koin modules and facades.
  * All calls enter through [callJson], returning `{"ok": ...}` or `{"error": {...}}`.
  */
-class LinuxCore(
+class LinuxCore @JvmOverloads constructor(
     dataDirectory: String,
     private val speechHost: LinuxSpeechHost = NoopLinuxSpeechHost,
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
@@ -797,7 +798,7 @@ class LinuxCore(
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
             buildJsonObject {
                 put("editor", json.encodeToJsonElement(messageBarActionsEditor(boardSetId)))
-                put("snapshot", json.encodeToJsonElement(snap.toDto()))
+                put("snapshot", json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board))))
             }
         }
         "screens.addPage" -> stateMutex.withLock {
@@ -848,7 +849,7 @@ class LinuxCore(
             require(!set.isLocked) { "editing_locked" }
             require("recording" in p)
             store.setButtonRecording(set, boardId, buttonId, savedRecording(p.str("recording")))
-            json.encodeToJsonElement(boardsFacade.loadBoardSnapshot(boardId)?.toDto())
+            json.encodeToJsonElement(boardsFacade.loadBoardSnapshot(boardId)?.let { it.toDto(pageBackgroundOf(it.board)) })
         }
         "screens.upsertButton" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -1233,7 +1234,7 @@ class LinuxCore(
                         store.atomicWriteBytes(dest.toString(), bytes, ownerOnly = true)
                     }
                 }
-                val resolved = if (fileSystem.exists(dest)) "file://${dest}" else url
+                val resolved = if (fileSystem.exists(dest)) dest.localFileUrl() else url
                 buildJsonObject { put("localUrl", resolved) }
             }
         }
@@ -1715,7 +1716,7 @@ class LinuxCore(
         val bytes = Base64.decode(url.removePrefix(prefix)).toByteString()
         val path = store.mediaDir / "photo-${bytes.sha256().hex()}.png"
         if (!fileSystem.exists(path)) store.atomicWriteBytes(path.toString(), bytes.toByteArray(), ownerOnly = true)
-        return "file://$path"
+        return path.localFileUrl()
     }
 
     private suspend fun buildTypingState(): LinuxTypingStateDto {
@@ -2506,6 +2507,7 @@ private fun String.toOverride(): Boolean? = when (this) {
     "on" -> true
     "off" -> false
     else -> null
+}
 
 /**
  * Reads `actions` for `screens.updateMessageBarActions`: an array of [MessageBarAction] names,

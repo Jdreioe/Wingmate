@@ -835,8 +835,8 @@ QVariantMap WingmateController::startupDestination() const {
 void WingmateController::bootstrap() {
     if (!m_core.isValid()) {
         showBanner(m_audio.hasSystemSpeechBackend()
-            ? i18n("Could not initialize Wingmate local storage at %1. Basic offline system speech remains available.", m_dataDir)
-            : i18n("Could not initialize Wingmate local storage at %1.", m_dataDir), true);
+            ? i18n("Could not initialize Wingmate. Basic offline system speech remains available.")
+            : i18n("Could not initialize Wingmate. Check the runtime and local storage permissions."), true);
         if (!m_bootstrapped) {
             m_bootstrapped = true;
             emit bootstrappedChanged();
