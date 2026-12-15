@@ -10,6 +10,7 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.jsonArray
@@ -242,6 +243,134 @@ class LinuxCoreTest {
                 core.callJson("backup.restoreFromFile", """{"path":"$backupPath"}"""),
             ).jsonObject
             assertNotNull(restoreRes["ok"])
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun messageBarActionsKeepEmptyApartFromDefaultsAndSurviveReopenAndObz() {
+        val dir = tempDir()
+        var core = newCore(dir).first
+        fun call(method: String, params: String = "{}") =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject
+        fun ok(method: String, params: String = "{}") = call(method, params).let { reply ->
+            reply["ok"] ?: error("$method failed: ${reply["error"]}")
+        }
+        fun errorMessage(method: String, params: String) =
+            call(method, params).getValue("error").jsonObject.getValue("message").jsonPrimitive.content
+        fun text(element: JsonElement, vararg path: String) =
+            path.fold(element) { node, key -> node.jsonObject.getValue(key) }.jsonPrimitive.content
+        fun names(element: JsonElement?) = (element as? JsonArray)?.map { it.jsonPrimitive.content }
+        fun editor(setId: String) = ok("screens.messageBarActions", """{"boardSetId":"$setId"}""").jsonObject
+        fun saved(setId: String) = names(editor(setId)["actions"])
+        fun resolved(boardId: String) = names(
+            ok("screens.snapshot", """{"boardId":"$boardId"}""").jsonObject.getValue("settings").jsonObject["messageBarActions"],
+        )
+        fun setParams(setId: String, boardId: String, actions: String) =
+            """{"boardSetId":"$setId","boardId":"$boardId","actions":$actions}"""
+        fun set(setId: String, boardId: String, actions: String) =
+            ok("screens.updateMessageBarActions", setParams(setId, boardId, actions))
+        try {
+            // An imported Screen: Home has its own Page list, Food follows the Screen.
+            val obf = dir / "home.obf"
+            FileSystem.SYSTEM.write(obf) {
+                writeUtf8(
+                    """{"format":"open-board-0.1","id":"home","name":"Home",""" +
+                        """"buttons":[{"id":"b1","label":"yes"}],"grid":{"rows":1,"columns":1,"order":[["b1"]]},""" +
+                        """"ext_wingmate_page_settings":{"messageBarActions":["hold","clear"]}}""",
+                )
+            }
+            val imported = ok("screens.importFile", """{"path":"$obf"}""").jsonObject.getValue("boardSet")
+            val setId = text(imported, "id")
+            val home = text(imported, "rootBoardId")
+            val food = text(ok("screens.addPage", """{"boardSetId":"$setId","name":"Food"}"""), "board", "id")
+            val other = ok("screens.create", """{"name":"Other"}""").jsonObject.getValue("boardSet")
+            val otherId = text(other, "id")
+            val otherHome = text(other, "rootBoardId")
+
+            // Defaults: nothing saved, Speak from the speak setting.
+            assertEquals(null, saved(setId))
+            assertEquals(listOf("Speak"), names(editor(setId)["defaultActions"]))
+            assertEquals(listOf("Home"), names(editor(setId)["pagesWithOwnActions"]))
+
+            // Unrelated Screen choices set elsewhere must survive every Message bar edit.
+            ok(
+                "screens.updateSettings",
+                """{"boardSetId":"$setId","boardId":"$home","forPage":false,"returnBehavior":"Previous","labelAtTop":"on"}""",
+            )
+            // The defaults follow the app's speak setting.
+            ok("settings.update", """{"boardShowSpeakButton":false}""")
+            assertEquals(emptyList(), names(editor(setId)["defaultActions"]))
+            assertEquals(emptyList(), resolved(food))
+
+            // A reordered subset reaches Pages that follow the Screen; Home keeps its own list.
+            val reply = set(setId, food, """["Clear","Speak"]""")
+            assertEquals(listOf("Clear", "Speak"), names(reply.jsonObject.getValue("editor").jsonObject["actions"]))
+            assertEquals(listOf("Clear", "Speak"), resolved(food))
+            assertEquals(listOf("Hold", "Clear"), resolved(home))
+            assertEquals(null, saved(otherId))
+
+            // Removing every action is saved as empty, not as the defaults.
+            set(setId, food, "[]")
+            assertEquals(emptyList(), saved(setId))
+            assertEquals(emptyList(), resolved(food))
+            // Restoring defaults clears the list, so it follows the speak setting again.
+            set(setId, food, "null")
+            assertEquals(null, saved(setId))
+            ok("settings.update", """{"boardShowSpeakButton":true}""")
+            assertEquals(listOf("Speak"), resolved(food))
+
+            set(setId, food, """["DeleteLast","Hold"]""")
+            set(otherId, otherHome, "[]")
+            val foodSettings = ok("screens.snapshot", """{"boardId":"$food"}""").jsonObject.getValue("settings")
+            assertEquals("Previous", text(foodSettings, "returnBehavior"))
+            assertEquals("true", text(foodSettings, "labelAtTop"))
+
+            // Malformed requests are rejected rather than resetting or dropping choices.
+            assertEquals("invalid_message_bar_actions", errorMessage("screens.updateMessageBarActions", setParams(setId, food, """["Dance"]""")))
+            assertEquals(
+                "invalid_message_bar_actions",
+                errorMessage("screens.updateMessageBarActions", """{"boardSetId":"$setId","boardId":"$food"}"""),
+            )
+
+            // Screen lock and Editing Access both block a save.
+            ok("screens.toggleLock", """{"boardSetId":"$setId"}""")
+            assertEquals("true", text(editor(setId), "isLocked"))
+            assertEquals("screen_locked", errorMessage("screens.updateMessageBarActions", setParams(setId, food, "null")))
+            ok("screens.toggleLock", """{"boardSetId":"$setId"}""")
+            ok("editingAccess.setCode", """{"code":"1234"}""")
+            ok("editingAccess.lock")
+            assertEquals("editing_locked", errorMessage("screens.updateMessageBarActions", setParams(setId, food, "null")))
+            ok("editingAccess.unlock", """{"code":"1234"}""")
+            ok("editingAccess.clear", """{"code":"1234"}""")
+            assertEquals(listOf("DeleteLast", "Hold"), saved(setId))
+
+            core.close()
+            core = newCore(dir).first
+            assertEquals(listOf("DeleteLast", "Hold"), saved(setId))
+            assertEquals(listOf("DeleteLast", "Hold"), resolved(food))
+            assertEquals(emptyList(), saved(otherId))
+
+            // OBZ transfer keeps the order, the explicit empty list and the Page's own list.
+            fun pagesOf(copyId: String) = ok("screens.list").jsonArray
+                .single { text(it, "boardSet", "id") == copyId }
+                .jsonObject.getValue("pages").jsonArray
+            fun transfer(id: String, file: String): String {
+                val obz = dir / file
+                ok("screens.exportObz", """{"boardSetId":"$id","path":"$obz"}""")
+                return text(ok("screens.importFile", """{"path":"$obz"}""").jsonObject.getValue("boardSet"), "id")
+            }
+            val copyId = transfer(setId, "screen.obz")
+            assertEquals(listOf("DeleteLast", "Hold"), saved(copyId))
+            val copyPages = pagesOf(copyId)
+            fun pageNamed(name: String) = text(copyPages.single { text(it, "name") == name }, "id")
+            assertEquals(listOf("DeleteLast", "Hold"), resolved(pageNamed("Food")))
+            assertEquals(listOf("Hold", "Clear"), resolved(pageNamed("Home")))
+            val otherCopy = transfer(otherId, "other.obz")
+            assertEquals(emptyList(), saved(otherCopy))
+            assertEquals(emptyList(), resolved(text(pagesOf(otherCopy).single(), "id")))
         } finally {
             core.close()
             FileSystem.SYSTEM.deleteRecursively(dir)

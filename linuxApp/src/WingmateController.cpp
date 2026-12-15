@@ -461,6 +461,12 @@ QString WingmateController::localizeCoreError(const QString& kind, const QString
     if (rawMessage == QLatin1String("editing_locked")) {
         return i18n("Editing is locked. Unlock Editing Access first.");
     }
+    if (rawMessage == QLatin1String("screen_locked")) {
+        return i18n("This Screen is locked. Unlock it from the Screens library to change its settings.");
+    }
+    if (rawMessage == QLatin1String("invalid_message_bar_actions")) {
+        return i18n("Those Message bar controls could not be saved. Choose from Speak, Hold, Delete Last and Clear.");
+    }
     if (rawMessage == QLatin1String("Incorrect editing access code")) {
         return i18n("Incorrect editing access PIN.");
     }
@@ -1538,6 +1544,34 @@ void WingmateController::setStartPage(const QString& screenId, const QString& bo
     runAsync(QStringLiteral("screens.setStartPage"), {{QStringLiteral("boardSetId"), screenId}, {QStringLiteral("boardId"), boardId}}, [this](const CoreReply& r) {
         if (r.ok) applyScreens(r.data);
     });
+}
+
+void WingmateController::loadMessageBarActions(const QString& screenId) {
+    const quint64 gen = ++m_messageBarActionsGen;
+    runAsync(QStringLiteral("screens.messageBarActions"), {{QStringLiteral("boardSetId"), screenId}}, [this, gen](const CoreReply& r) {
+        if (gen != m_messageBarActionsGen) return;
+        if (r.ok) emit messageBarActionsLoaded(r.data.toObject().toVariantMap());
+        else emit messageBarActionsFailed(localizeCoreError(r.errorKind, r.errorMessage));
+    });
+}
+
+void WingmateController::saveMessageBarActions(const QString& screenId, const QString& boardId, const QVariant& actions) {
+    const quint64 gen = ++m_messageBarActionsGen;
+    const bool restoreDefaults = !actions.isValid() || actions.isNull();
+    runAsync(QStringLiteral("screens.updateMessageBarActions"), {
+        {QStringLiteral("boardSetId"), screenId},
+        {QStringLiteral("boardId"), boardId},
+        {QStringLiteral("actions"), restoreDefaults ? QJsonValue(QJsonValue::Null) : QJsonValue(QJsonArray::fromStringList(actions.toStringList()))}
+    }, [this, gen, boardId](const CoreReply& r) {
+        if (r.ok) {
+            const QJsonObject obj = r.data.toObject();
+            // The saved controls apply to the open Page even if the editor was reopened meanwhile.
+            applyBoardSnapshotIfCurrent(obj.value(QStringLiteral("snapshot")).toObject(), boardId);
+            if (gen == m_messageBarActionsGen) emit messageBarActionsSaved(obj.value(QStringLiteral("editor")).toObject().toVariantMap());
+        } else if (gen == m_messageBarActionsGen) {
+            emit messageBarActionsFailed(localizeCoreError(r.errorKind, r.errorMessage));
+        }
+    }, true);
 }
 
 void WingmateController::deletePage(const QString& screenId, const QString& boardId) {
