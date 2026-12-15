@@ -51,6 +51,16 @@ internal object NoopLinuxSpeechHost : LinuxSpeechHost {
     override fun isAudioPaused(): Boolean = false
 }
 
+/**
+ * Whether a speech request writes a History entry. [Record.visibleInHistory] is captured from
+ * `Settings.historyVisible` when the speech is requested, so a settings change during synthesis
+ * or playback cannot retroactively expose or hide the entry (matches `QueuedCommunicationSession`).
+ */
+internal sealed interface SpeechHistory {
+    data object Skip : SpeechHistory
+    data class Record(val visibleInHistory: Boolean) : SpeechHistory
+}
+
 internal class LinuxSpeechService(
     private val host: LinuxSpeechHost,
     private val httpClient: HttpClient,
@@ -79,8 +89,8 @@ internal class LinuxSpeechService(
         rate: Double?,
         cacheAudio: Boolean,
     ) {
-        val engine = settingsRepository.get().ttsEngine
-        speakInternal(text, voice, pitch, rate, cacheAudio, engine, recordHistory = true)
+        val settings = settingsRepository.get()
+        speakInternal(text, voice, pitch, rate, cacheAudio, settings.ttsEngine, SpeechHistory.Record(settings.historyVisible))
     }
 
     override suspend fun speakSegments(
@@ -99,8 +109,8 @@ internal class LinuxSpeechService(
         rate: Double?,
         cacheAudio: Boolean,
     ) {
-        val engine = settingsRepository.get().ttsEngine
-        speakSegmentsInternal(segments, voice, pitch, rate, cacheAudio, engine, recordHistory = true)
+        val settings = settingsRepository.get()
+        speakSegmentsInternal(segments, voice, pitch, rate, cacheAudio, settings.ttsEngine, SpeechHistory.Record(settings.historyVisible))
     }
 
     override suspend fun speakWithoutHistory(
@@ -111,7 +121,7 @@ internal class LinuxSpeechService(
         cacheAudio: Boolean,
         engine: TtsEngine,
     ) {
-        speakInternal(text, voice, pitch, rate, cacheAudio, engine, recordHistory = false)
+        speakInternal(text, voice, pitch, rate, cacheAudio, engine, SpeechHistory.Skip)
     }
 
     override suspend fun speakWithoutHistory(
@@ -123,7 +133,7 @@ internal class LinuxSpeechService(
         engine: TtsEngine,
         audioRoute: AudioRouteDecision,
     ) {
-        speakInternal(text, voice, pitch, rate, cacheAudio, engine, recordHistory = false)
+        speakInternal(text, voice, pitch, rate, cacheAudio, engine, SpeechHistory.Skip)
     }
 
     override suspend fun speakSegmentsWithoutHistory(
@@ -134,7 +144,7 @@ internal class LinuxSpeechService(
         cacheAudio: Boolean,
         engine: TtsEngine,
     ) {
-        speakSegmentsInternal(segments, voice, pitch, rate, cacheAudio, engine, recordHistory = false)
+        speakSegmentsInternal(segments, voice, pitch, rate, cacheAudio, engine, SpeechHistory.Skip)
     }
 
     override suspend fun speakSegmentsWithoutHistory(
@@ -146,7 +156,18 @@ internal class LinuxSpeechService(
         engine: TtsEngine,
         audioRoute: AudioRouteDecision,
     ) {
-        speakSegmentsInternal(segments, voice, pitch, rate, cacheAudio, engine, recordHistory = false)
+        speakSegmentsInternal(segments, voice, pitch, rate, cacheAudio, engine, SpeechHistory.Skip)
+    }
+
+    /** Speaks [segments] on [engine], recording History per the request-time [history] decision. */
+    suspend fun speakSegments(
+        segments: List<SpeechSegment>,
+        voice: Voice?,
+        cacheAudio: Boolean,
+        engine: TtsEngine,
+        history: SpeechHistory,
+    ) {
+        speakSegmentsInternal(segments, voice, null, null, cacheAudio, engine, history)
     }
 
     private suspend fun speakSegmentsInternal(
@@ -156,7 +177,7 @@ internal class LinuxSpeechService(
         rate: Double?,
         cacheAudio: Boolean,
         engine: TtsEngine,
-        recordHistory: Boolean,
+        history: SpeechHistory,
     ) {
         val activeSegments = segments.filter { it.text.isNotBlank() }
         if (activeSegments.isEmpty()) return
@@ -169,7 +190,7 @@ internal class LinuxSpeechService(
         val hasPauses = activeSegments.any { it.pauseDurationMs > 0 }
         if (!hasLanguageOverride && !hasPauses) {
             val joined = activeSegments.joinToString(" ") { it.text.trim() }.trim()
-            speakInternal(joined, voice, pitch, rate, cacheAudio, engine, recordHistory = recordHistory)
+            speakInternal(joined, voice, pitch, rate, cacheAudio, engine, history)
             return
         }
 
@@ -196,7 +217,7 @@ internal class LinuxSpeechService(
                 rate = rate,
                 cacheAudio = cacheAudio,
                 engine = engine,
-                recordHistory = false,
+                history = SpeechHistory.Skip,
                 languageOverride = segLang,
             )
             if (seg.pauseDurationMs > 0) {
@@ -204,10 +225,11 @@ internal class LinuxSpeechService(
             }
         }
 
-        if (recordHistory && combinedText.isNotEmpty()) {
+        if (combinedText.isNotEmpty()) {
             val now = Clock.System.now().toEpochMilliseconds()
             val primaryVoice = voice ?: voiceRepository.getSelected()
-            saidTextRepository.add(
+            record(
+                history,
                 SaidText(
                     saidText = combinedText,
                     date = now,
@@ -247,26 +269,50 @@ internal class LinuxSpeechService(
         audioFilePath: String,
         textForHistory: String?,
         voice: Voice?,
+    ): Boolean = playRecording(
+        audioFilePath,
+        textForHistory,
+        voice,
+        SpeechHistory.Record(settingsRepository.get().historyVisible),
+    )
+
+    /** Plays a recorded Phrase, recording [textForHistory] per the request-time [history] decision. */
+    suspend fun playRecording(
+        audioFilePath: String,
+        textForHistory: String?,
+        voice: Voice?,
+        history: SpeechHistory,
     ): Boolean {
         requestId += 1
         playing = true
         paused = false
         val ok = host.playAudioFile(audioFilePath)
         playing = host.isAudioPlaying()
-        if (ok && !textForHistory.isNullOrBlank()) {
-            val settings = settingsRepository.get()
-            saidTextRepository.add(
-                SaidText(
-                    saidText = textForHistory,
-                    date = Clock.System.now().toEpochMilliseconds(),
-                    createdAt = Clock.System.now().toEpochMilliseconds(),
-                    voiceName = voice?.name ?: settings.voice,
-                    primaryLanguage = settings.primaryLanguage,
-                    audioFilePath = audioFilePath,
-                ),
-            )
-        }
+        if (ok && !textForHistory.isNullOrBlank()) recordMessage(textForHistory, voice, history, audioFilePath)
         return ok
+    }
+
+    suspend fun recordMessage(text: String, voice: Voice?, history: SpeechHistory, path: String? = null) {
+        if (history == SpeechHistory.Skip) return
+        val settings = settingsRepository.get()
+        val now = Clock.System.now().toEpochMilliseconds()
+        record(
+            history,
+            SaidText(
+                saidText = text,
+                date = now,
+                createdAt = now,
+                voiceName = voice?.name ?: settings.voice,
+                primaryLanguage = settings.primaryLanguage,
+                audioFilePath = path,
+            ),
+        )
+    }
+
+    private suspend fun record(history: SpeechHistory, entry: SaidText) {
+        if (history is SpeechHistory.Record) {
+            saidTextRepository.add(entry.copy(visibleInHistory = history.visibleInHistory))
+        }
     }
 
     private suspend fun speakInternal(
@@ -276,7 +322,7 @@ internal class LinuxSpeechService(
         rate: Double?,
         cacheAudio: Boolean,
         engine: TtsEngine,
-        recordHistory: Boolean,
+        history: SpeechHistory,
         languageOverride: String? = null,
     ) {
         val normalized = SpeechTextProcessor.normalizeShorthandSsml(rawText).trim()
@@ -406,19 +452,18 @@ internal class LinuxSpeechService(
                 }
             }
 
-            if (recordHistory) {
-                val now = Clock.System.now().toEpochMilliseconds()
-                saidTextRepository.add(
-                    SaidText(
-                        saidText = rawText,
-                        date = now,
-                        createdAt = now,
-                        voiceName = effectiveVoice.name ?: settings.voice,
-                        primaryLanguage = language,
-                        audioFilePath = cachedPath,
-                    ),
-                )
-            }
+            val now = Clock.System.now().toEpochMilliseconds()
+            record(
+                history,
+                SaidText(
+                    saidText = rawText,
+                    date = now,
+                    createdAt = now,
+                    voiceName = effectiveVoice.name ?: settings.voice,
+                    primaryLanguage = language,
+                    audioFilePath = cachedPath,
+                ),
+            )
         } finally {
             playing = host.isAudioPlaying()
             paused = host.isAudioPaused()

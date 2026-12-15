@@ -1,0 +1,6 @@
+<RCC>
+    <qresource prefix="/desktop">
+        <file alias="wingmate-krunner.desktop">data/wingmate-krunner.desktop</file>
+        <file alias="io.github.jdreioe.wingmate.desktop">data/io.github.jdreioe.wingmate.desktop</file>
+    </qresource>
+</RCC>

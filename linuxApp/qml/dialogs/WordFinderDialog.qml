@@ -15,7 +15,8 @@ Kirigami.Dialog {
 
     property string screenId: ""
     property int scanSlot: 0
-    readonly property bool scanningEnabled: !!(wingmate.settings && wingmate.settings.scanningEnabled)
+    // Rest mode stops scanning here too.
+    readonly property bool scanningEnabled: !!(wingmate.settings && wingmate.settings.scanningEnabled) && !wingmate.accessPaused
     readonly property string scanSelectKey: wingmate.normalizedScanSelectKey
     readonly property int scanIntervalMs: Math.max(400, Math.round(((wingmate.settings && wingmate.settings.scanAutoAdvanceSeconds) ? wingmate.settings.scanAutoAdvanceSeconds : 1.2) * 1000))
     readonly property int totalScanSlots: 1 + wingmate.wordFinderResults.length
