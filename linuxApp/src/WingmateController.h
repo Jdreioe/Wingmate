@@ -61,6 +61,9 @@ class WingmateController : public QObject {
     Q_PROPERTY(QString statusBanner READ statusBanner NOTIFY statusBannerChanged)
     Q_PROPERTY(bool statusIsError READ statusIsError NOTIFY statusBannerChanged)
     Q_PROPERTY(bool canUndoClear READ canUndoClear NOTIFY canUndoClearChanged)
+    // Latest Phrase deletion offered for Undo: "none", "ready", "restoring" or "failed".
+    Q_PROPERTY(QString phraseUndoState READ phraseUndoState NOTIFY phraseUndoChanged)
+    Q_PROPERTY(QString deletedPhraseText READ deletedPhraseText NOTIFY phraseUndoChanged)
     Q_PROPERTY(QString corruptStoragePath READ corruptStoragePath NOTIFY corruptStoragePathChanged)
     Q_PROPERTY(QVariantList availableScreens READ availableScreens NOTIFY availableScreensChanged)
 
@@ -112,6 +115,8 @@ public:
     QString statusBanner() const { return m_statusBanner; }
     bool statusIsError() const { return m_statusIsError; }
     bool canUndoClear() const { return !m_lastClearedText.isEmpty(); }
+    QString phraseUndoState() const;
+    QString deletedPhraseText() const { return m_phraseUndo.text; }
     QString corruptStoragePath() const { return m_corruptStoragePath; }
     QVariantList availableScreens() const;
 
@@ -165,6 +170,9 @@ public:
     Q_INVOKABLE void addPhrase(const QString& text, const QString& vocalization, const QString& categoryId, const QString& backgroundColor, const QString& imageUrl, bool isHidden = false, const QVariant& recording = {});
     Q_INVOKABLE void updatePhrase(const QString& id, const QString& text, const QString& vocalization, const QString& categoryId, const QString& backgroundColor, const QString& imageUrl, bool isHidden = false, const QVariant& recording = {});
     Q_INVOKABLE void deletePhrase(const QString& id);
+    // Restores the latest deleted Phrase. A failed restore stays offered so it can be retried.
+    Q_INVOKABLE void undoDeletePhrase();
+    Q_INVOKABLE void dismissPhraseUndo();
     Q_INVOKABLE void movePhraseById(const QString& id, const QString& targetId);
     Q_INVOKABLE void addCategory(const QString& name);
     Q_INVOKABLE void renameCategory(const QString& id, const QString& name);
@@ -302,6 +310,7 @@ signals:
     void quittingChanged();
     void partnerOverrideTextChanged();
     void canUndoClearChanged();
+    void phraseUndoChanged();
     void corruptStoragePathChanged();
 
 private:
@@ -380,6 +389,14 @@ private:
     double m_dwellLatchY = -1.0;
     QString m_dwellLatchTargetId;
     QString m_lastClearedText;
+    enum class PhraseUndoState { None, Ready, Restoring, Failed };
+    struct PhraseUndo {
+        qint64 deletionId = 0;
+        QString text;
+        PhraseUndoState state = PhraseUndoState::None;
+    };
+    PhraseUndo m_phraseUndo;
+    void setPhraseUndo(PhraseUndo undo);
     QString m_corruptStoragePath;
     QString m_statusBanner;
     bool m_statusIsError = false;

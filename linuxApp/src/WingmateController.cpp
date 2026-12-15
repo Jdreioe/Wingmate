@@ -1195,8 +1195,54 @@ void WingmateController::updatePhrase(const QString& id, const QString& text, co
 
 void WingmateController::deletePhrase(const QString& id) {
     runAsync(QStringLiteral("phrases.delete"), {{QStringLiteral("id"), id}}, [this](const CoreReply& r) {
-        if (r.ok) applyTyping(r.data);
+        if (!r.ok) return;
+        const QJsonObject obj = r.data.toObject();
+        applyTyping(obj.value(QStringLiteral("typing")));
+        // Each deletion gets its own id, so Undo never restores an earlier Phrase by mistake.
+        setPhraseUndo({obj.value(QStringLiteral("deletionId")).toInteger(), obj.value(QStringLiteral("text")).toString(), PhraseUndoState::Ready});
     });
+}
+
+QString WingmateController::phraseUndoState() const {
+    switch (m_phraseUndo.state) {
+    case PhraseUndoState::None: return QStringLiteral("none");
+    case PhraseUndoState::Ready: return QStringLiteral("ready");
+    case PhraseUndoState::Restoring: return QStringLiteral("restoring");
+    case PhraseUndoState::Failed: return QStringLiteral("failed");
+    }
+    return QStringLiteral("none");
+}
+
+void WingmateController::setPhraseUndo(PhraseUndo undo) {
+    m_phraseUndo = std::move(undo);
+    emit phraseUndoChanged();
+}
+
+void WingmateController::undoDeletePhrase() {
+    if (m_phraseUndo.state != PhraseUndoState::Ready && m_phraseUndo.state != PhraseUndoState::Failed) return;
+    PhraseUndo undo = m_phraseUndo;
+    undo.state = PhraseUndoState::Restoring;
+    setPhraseUndo(undo);
+    runAsync(QStringLiteral("phrases.undoDelete"), {{QStringLiteral("deletionId"), undo.deletionId}}, [this, undo](const CoreReply& r) {
+        if (r.ok) applyTyping(r.data);
+        // A newer deletion replaced this offer while the restore was running.
+        if (m_phraseUndo.deletionId != undo.deletionId) return;
+        if (r.ok) {
+            setPhraseUndo({});
+            showBanner(i18n("Restored \"%1\".", undo.text));
+        } else if (r.errorKind == QLatin1String("notfound")) {
+            setPhraseUndo({});
+        } else {
+            PhraseUndo failed = undo;
+            failed.state = PhraseUndoState::Failed;
+            setPhraseUndo(failed);
+        }
+    });
+}
+
+void WingmateController::dismissPhraseUndo() {
+    if (m_phraseUndo.state == PhraseUndoState::Restoring) return;
+    setPhraseUndo({});
 }
 
 void WingmateController::movePhraseById(const QString& id, const QString& targetId) {

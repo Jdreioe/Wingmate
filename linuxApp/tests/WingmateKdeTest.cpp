@@ -1,6 +1,7 @@
 #include <KLocalizedQmlContext>
 #include <KLocalizedString>
 #include <QtTest/QtTest>
+#include <QDir>
 #include <QFileInfo>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
@@ -309,6 +310,59 @@ private slots:
         QCOMPARE(count(), 0);
         controller.updatePhrase(id, QStringLiteral("Example"), {}, {}, {}, {}, false);
         QTRY_COMPARE(count(), 1);
+    }
+
+    void undoDeleteRestoresOnlyTheLatestPhraseAndRetriesAfterFailure() {
+        QTemporaryDir tmp;
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{QStringLiteral("welcomeFlowCompleted"), true}});
+        const auto texts = [&controller] {
+            QStringList out;
+            for (const auto& p : controller.typing().value(QStringLiteral("phrases")).toList()) out << p.toMap().value(QStringLiteral("text")).toString();
+            return out;
+        };
+        const auto idOf = [&controller](const QString& text) {
+            for (const auto& p : controller.typing().value(QStringLiteral("phrases")).toList()) {
+                if (p.toMap().value(QStringLiteral("text")).toString() == text) return p.toMap().value(QStringLiteral("id")).toString();
+            }
+            return QString{};
+        };
+        for (const auto& text : {QStringLiteral("One"), QStringLiteral("Two"), QStringLiteral("Three")}) {
+            controller.addPhrase(text, {}, {}, {}, {});
+            QTRY_VERIFY(texts().contains(text));
+        }
+
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto* page = engine.rootObjects().first()->property("activePage").value<QObject*>();
+        QVERIFY(page);
+        auto* undoButton = page->findChild<QObject*>(QStringLiteral("phraseUndoButton"));
+        QVERIFY(undoButton);
+
+        controller.deletePhrase(idOf(QStringLiteral("One")));
+        QTRY_COMPARE(controller.deletedPhraseText(), QStringLiteral("One"));
+        controller.deletePhrase(idOf(QStringLiteral("Three")));
+        QTRY_COMPARE(controller.deletedPhraseText(), QStringLiteral("Three"));
+        QCOMPARE(texts(), QStringList{QStringLiteral("Two")});
+        QCOMPARE(controller.phraseUndoState(), QStringLiteral("ready"));
+
+        // Force an atomic state write failure even on systems where chmod cannot deny writes.
+        QDir dir(tmp.path());
+        QVERIFY(dir.rename(QStringLiteral("state.json"), QStringLiteral("saved.json")));
+        QVERIFY(dir.mkdir(QStringLiteral("state.json")));
+        QVERIFY(QMetaObject::invokeMethod(undoButton, "clicked"));
+        QTRY_COMPARE(controller.phraseUndoState(), QStringLiteral("failed"));
+        QCOMPARE(texts(), QStringList{QStringLiteral("Two")});
+        QVERIFY(dir.rmdir(QStringLiteral("state.json")));
+        QVERIFY(dir.rename(QStringLiteral("saved.json"), QStringLiteral("state.json")));
+        controller.dismissBanner();
+
+        QVERIFY(QMetaObject::invokeMethod(undoButton, "clicked"));
+        QTRY_COMPARE(controller.phraseUndoState(), QStringLiteral("none"));
+        QCOMPARE(texts(), (QStringList{QStringLiteral("Two"), QStringLiteral("Three")}));
     }
 
     void dwellLatchPreventsRunawayRepeatUntilPointerMoves() {
