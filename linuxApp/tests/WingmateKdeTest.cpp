@@ -175,18 +175,46 @@ class WingmateKdeTest : public QObject {
         engine.load(QUrl::fromLocalFile(QFileInfo(QString::fromUtf8(__FILE__)).absolutePath() + QStringLiteral("/../qml/Main.qml")));
     }
 
-    static QObject* findNamed(QObject* root, const QString& name) {
-        if (!root) return nullptr;
-        if (root->objectName() == name) return root;
-        return root->findChild<QObject*>(name, Qt::FindChildrenRecursively);
-    }
-
     static QObject* findNamedAnywhere(const QString& name) {
         const QList<QWindow*> windows = QGuiApplication::topLevelWindows();
         for (QWindow* window : windows) {
             if (QObject* found = findNamed(window, name)) return found;
         }
         return nullptr;
+    }
+
+    static bool applyTiming(WingmateController& controller, int holdMs, int debounceMs) {
+        controller.updateSettings({
+            {QStringLiteral("holdToSelectMillis"), holdMs},
+            {QStringLiteral("selectionDebounceMillis"), debounceMs},
+        });
+        QElapsedTimer t;
+        t.start();
+        while (t.elapsed() < 5000) {
+            const QVariantMap s = controller.settings();
+            if (s.value(QStringLiteral("holdToSelectMillis")).toInt() == holdMs
+                && s.value(QStringLiteral("selectionDebounceMillis")).toInt() == debounceMs) {
+                return true;
+            }
+            QTest::qWait(10);
+        }
+        return false;
+    }
+
+    // Pages from Kirigami's PagePool are not QObject children of the window, so walk the item tree.
+    static QQuickItem* findItem(QQuickItem* root, const QString& objectName) {
+        if (!root) return nullptr;
+        if (root->objectName() == objectName) return root;
+        for (QQuickItem* child : root->childItems()) {
+            if (QQuickItem* found = findItem(child, objectName)) return found;
+        }
+        return nullptr;
+    }
+
+    // Sends a key through the controller's window filter; returns whether it was consumed.
+    static bool sendAccessKey(WingmateController& controller, QWindow& window, QEvent::Type type, Qt::Key key, bool autoRepeat = false) {
+        QKeyEvent event(type, key, Qt::NoModifier, QString(), autoRepeat);
+        return controller.eventFilter(&window, &event);
     }
 
     static QString screenName(const WingmateController& controller, const QString& screenId) {

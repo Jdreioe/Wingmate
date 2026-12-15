@@ -797,7 +797,7 @@ class LinuxCore(
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
             buildJsonObject {
                 put("editor", json.encodeToJsonElement(messageBarActionsEditor(boardSetId)))
-                put("snapshot", json.encodeToJsonElement(snap.toDto()))
+                put("snapshot", json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board))))
             }
         }
         "screens.addPage" -> stateMutex.withLock {
@@ -848,7 +848,7 @@ class LinuxCore(
             require(!set.isLocked) { "editing_locked" }
             require("recording" in p)
             store.setButtonRecording(set, boardId, buttonId, savedRecording(p.str("recording")))
-            json.encodeToJsonElement(boardsFacade.loadBoardSnapshot(boardId)?.toDto())
+            json.encodeToJsonElement(boardsFacade.loadBoardSnapshot(boardId)?.let { it.toDto(pageBackgroundOf(it.board)) })
         }
         "screens.upsertButton" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -1238,6 +1238,75 @@ class LinuxCore(
             }
         }
 
+        // --- Access Controller (dwell / switch / rest mode) ---
+        // Returns whether a communication target may activate now. Kept off stateMutex so the UI
+        // thread can ask synchronously before giving selection feedback.
+        "selection.tryActivate" -> selectionMutex.withLock {
+            JsonPrimitive(
+                selectionDebouncer.tryActivate(
+                    targetId = p.str("targetId").also { require(it.isNotBlank()) { "targetId is required" } },
+                    nowMillis = p.long("nowMillis"),
+                    debounceMillis = settingsStateManager.getCurrentSettings().selectionDebounceMillis,
+                ),
+            )
+        }
+        "access.entered" -> {
+            accessController.targetEntered(p.str("targetId"), p.long("nowMillis"))
+            json.encodeToJsonElement(accessDto())
+        }
+        "access.exited" -> {
+            accessController.targetExited(p.str("targetId"), p.long("nowMillis"))
+            json.encodeToJsonElement(accessDto())
+        }
+        "access.tick" -> {
+            val dwell = settingsFacade.getSettings().dwellToSelectMillis
+            val eff = accessController.tick(p.long("nowMillis"), dwell)
+            json.encodeToJsonElement(accessDto(eff?.targetId))
+        }
+        "access.focused" -> {
+            accessController.targetFocused(p.str("targetId"), p.long("nowMillis"))
+            json.encodeToJsonElement(accessDto())
+        }
+        "access.blurred" -> {
+            accessController.targetBlurred(p.str("targetId"), p.long("nowMillis"))
+            json.encodeToJsonElement(accessDto())
+        }
+        "access.setPaused" -> {
+            accessController.setPaused(p.bool("paused", false), p.long("nowMillis"))
+            json.encodeToJsonElement(accessDto())
+        }
+        // Select and Rest keys use the saved bindings so every client applies one rule set.
+        "access.keyDown" -> {
+            val settings = settingsStateManager.getCurrentSettings()
+            val effect = accessController.keyDown(
+                key = p.str("key"),
+                selectBinding = settings.selectKeyBinding,
+                restModeBinding = settings.restModeKeyBinding,
+                nowMillis = p.long("nowMillis"),
+            )
+            json.encodeToJsonElement(accessDto((effect as? AccessInputEffect.Activate)?.targetId))
+        }
+        "access.keyUp" -> {
+            accessController.keyUp(p.str("key"), p.long("nowMillis"))
+            json.encodeToJsonElement(accessDto())
+        }
+        "access.clearTransientInput" -> {
+            accessController.clearTransientInput(p.long("nowMillis"))
+            json.encodeToJsonElement(accessDto())
+        }
+
+        // --- KRunner Unified Instant Search ---
+        "krunner.query" -> json.encodeToJsonElement(buildKRunnerMatches(p.str("query")))
+
+        else -> if (method.startsWith("speech.")) {
+            dispatchSpeech(method, p)
+        } else {
+            dispatchSettings(method, p)
+        }
+    }
+
+    /** Settings, Editing Access and backup calls, split from [dispatch] to stay within the JVM method size limit. */
+    private suspend fun dispatchSettings(method: String, p: JsonObject): JsonElement = when (method) {
         // --- Settings & Editing Access ---
         "settings.get" -> stateMutex.withLock { json.encodeToJsonElement(settingsFacade.getSettings()) }
         "settings.update" -> stateMutex.withLock {
@@ -1391,72 +1460,7 @@ class LinuxCore(
                 json.encodeToJsonElement(buildBootstrap())
             }
         }
-
-        // --- Access Controller (dwell / switch / rest mode) ---
-        // Returns whether a communication target may activate now. Kept off stateMutex so the UI
-        // thread can ask synchronously before giving selection feedback.
-        "selection.tryActivate" -> selectionMutex.withLock {
-            JsonPrimitive(
-                selectionDebouncer.tryActivate(
-                    targetId = p.str("targetId").also { require(it.isNotBlank()) { "targetId is required" } },
-                    nowMillis = p.long("nowMillis"),
-                    debounceMillis = settingsStateManager.getCurrentSettings().selectionDebounceMillis,
-                ),
-            )
-        }
-        "access.entered" -> {
-            accessController.targetEntered(p.str("targetId"), p.long("nowMillis"))
-            json.encodeToJsonElement(accessDto())
-        }
-        "access.exited" -> {
-            accessController.targetExited(p.str("targetId"), p.long("nowMillis"))
-            json.encodeToJsonElement(accessDto())
-        }
-        "access.tick" -> {
-            val dwell = settingsFacade.getSettings().dwellToSelectMillis
-            val eff = accessController.tick(p.long("nowMillis"), dwell)
-            json.encodeToJsonElement(accessDto(eff?.targetId))
-        }
-        "access.focused" -> {
-            accessController.targetFocused(p.str("targetId"), p.long("nowMillis"))
-            json.encodeToJsonElement(accessDto())
-        }
-        "access.blurred" -> {
-            accessController.targetBlurred(p.str("targetId"), p.long("nowMillis"))
-            json.encodeToJsonElement(accessDto())
-        }
-        "access.setPaused" -> {
-            accessController.setPaused(p.bool("paused", false), p.long("nowMillis"))
-            json.encodeToJsonElement(accessDto())
-        }
-        // Select and Rest keys use the saved bindings so every client applies one rule set.
-        "access.keyDown" -> {
-            val settings = settingsStateManager.getCurrentSettings()
-            val effect = accessController.keyDown(
-                key = p.str("key"),
-                selectBinding = settings.selectKeyBinding,
-                restModeBinding = settings.restModeKeyBinding,
-                nowMillis = p.long("nowMillis"),
-            )
-            json.encodeToJsonElement(accessDto((effect as? AccessInputEffect.Activate)?.targetId))
-        }
-        "access.keyUp" -> {
-            accessController.keyUp(p.str("key"), p.long("nowMillis"))
-            json.encodeToJsonElement(accessDto())
-        }
-        "access.clearTransientInput" -> {
-            accessController.clearTransientInput(p.long("nowMillis"))
-            json.encodeToJsonElement(accessDto())
-        }
-
-        // --- KRunner Unified Instant Search ---
-        "krunner.query" -> json.encodeToJsonElement(buildKRunnerMatches(p.str("query")))
-
-        else -> if (method.startsWith("speech.")) {
-            dispatchSpeech(method, p)
-        } else {
-            throw IllegalArgumentException("Unknown method '$method'")
-        }
+        else -> throw IllegalArgumentException("Unknown method '$method'")
     }
 
     private suspend fun speechStatePayload(voices: List<Voice>, selected: Voice?): JsonObject = buildJsonObject {
@@ -2506,6 +2510,7 @@ private fun String.toOverride(): Boolean? = when (this) {
     "on" -> true
     "off" -> false
     else -> null
+}
 
 /**
  * Reads `actions` for `screens.updateMessageBarActions`: an array of [MessageBarAction] names,
