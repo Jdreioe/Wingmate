@@ -178,6 +178,7 @@ Window {
 
                 Controls.Button {
                     id: partnerSpeakBtn
+                    visible: wingmate.speechAvailable
                     text: i18n("Speak")
                     icon.name: "audio-speakers-symbolic"
                     highlighted: true

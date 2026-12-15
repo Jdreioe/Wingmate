@@ -1,5 +1,8 @@
 #include "WingmateController.h"
+#ifdef WINGMATE_LINUX_INTEGRATIONS
 #include "DesktopIntegration.h"
+#include <QProcess>
+#endif
 #include "PdfExporter.h"
 
 #include <KLocalizedString>
@@ -13,7 +16,6 @@
 #include <QDir>
 #include <QGuiApplication>
 #include <QMetaObject>
-#include <QProcess>
 #include <QRegularExpression>
 #include <QRunnable>
 #include <QScreen>
@@ -36,8 +38,10 @@ WingmateController::WingmateController(const QString& dataDir, QObject* parent, 
     : QObject(parent)
     , m_dataDir(dataDir)
     , m_audio(this, isPrimaryInstance)
-    , m_core(dataDir, &m_audio)
-    , m_krunnerInstalled(DesktopIntegration::isKRunnerInstalled()) {
+    , m_core(dataDir, &m_audio) {
+#ifdef WINGMATE_LINUX_INTEGRATIONS
+    m_krunnerInstalled = DesktopIntegration::isKRunnerInstalled();
+#endif
     // Separate pools so network HTTP calls and cloud TTS NEVER block local AAC composition/navigation
     m_corePool.setMaxThreadCount(1);      // Strictly FIFO local state/session/editing queue
     m_speechPool.setMaxThreadCount(2);    // Speech synthesis & playback (guarded by monotonic request IDs)
@@ -119,7 +123,8 @@ void WingmateController::moveWindowToScreen(QObject* windowObj, int screenIndex)
     const bool wasVisible = win->isVisible();
     const bool wasFullScreen = (win->visibility() == QWindow::FullScreen);
     // On Wayland, moving a window across outputs requires hide -> setScreen -> show
-    if (wasVisible) {
+    const bool needsRemap = wasVisible && QGuiApplication::platformName().startsWith(QStringLiteral("wayland"));
+    if (needsRemap) {
         win->hide();
     }
     win->setScreen(target);
@@ -129,7 +134,7 @@ void WingmateController::moveWindowToScreen(QObject* windowObj, int screenIndex)
         const int y = avail.y() + qMax(0, (avail.height() - win->height()) / 2);
         win->setPosition(x, y);
     }
-    if (wasVisible) {
+    if (needsRemap) {
         if (wasFullScreen) win->showFullScreen();
         else win->showNormal();
     }
@@ -169,7 +174,7 @@ QVariantList WingmateController::buildMessageBarScanItems(bool showSpeakButton) 
     const bool hasMsg = !activeText.isEmpty();
     const bool hasHeld = !heldText.isEmpty();
     const bool isBusy = (playback != QLatin1String("Idle"));
-    if (showSpeakButton && (hasMsg || isBusy)) {
+    if (speechAvailable() && showSpeakButton && (hasMsg || isBusy)) {
         barItems.append(QVariantMap{
             {QStringLiteral("key"), QStringLiteral("bar:speak")},
             {QStringLiteral("kind"), QStringLiteral("bar")},
@@ -177,7 +182,7 @@ QVariantList WingmateController::buildMessageBarScanItems(bool showSpeakButton) 
             {QStringLiteral("label"), isBusy ? i18n("Stop") : i18n("Speak")}
         });
     }
-    if (isBusy) {
+    if (speechAvailable() && isBusy) {
         barItems.append(QVariantMap{
             {QStringLiteral("key"), QStringLiteral("bar:pause")},
             {QStringLiteral("kind"), QStringLiteral("bar")},
@@ -598,7 +603,9 @@ void WingmateController::queryKRunnerAsync(const QString& query, std::function<v
 
 void WingmateController::bootstrap() {
     if (!m_core.isValid()) {
-        showBanner(i18n("Could not initialize Wingmate local storage at %1. Basic offline system speech remains available.", m_dataDir), true);
+        showBanner(m_audio.hasSystemSpeechBackend()
+            ? i18n("Could not initialize Wingmate local storage at %1. Basic offline system speech remains available.", m_dataDir)
+            : i18n("Could not initialize Wingmate local storage at %1.", m_dataDir), true);
         if (!m_bootstrapped) {
             m_bootstrapped = true;
             emit bootstrappedChanged();
@@ -806,7 +813,8 @@ void WingmateController::activatePhrase(const QString& phraseId, const QString& 
     clearPartnerOverrideText();
     const quint64 rev = ++m_sessionRev;
     QJsonObject params{{QStringLiteral("phraseId"), phraseId}, {QStringLiteral("speakInline"), false}};
-    if (!behaviorOverride.isEmpty()) params[QStringLiteral("behavior")] = behaviorOverride;
+    if (!speechAvailable()) params[QStringLiteral("behavior")] = QStringLiteral("AddOnly");
+    else if (!behaviorOverride.isEmpty()) params[QStringLiteral("behavior")] = behaviorOverride;
     runAsync(QStringLiteral("session.activatePhrase"), params, [this, rev](const CoreReply& r) {
         if (!r.ok) return;
         const QJsonObject obj = r.data.toObject();
@@ -936,6 +944,7 @@ void WingmateController::clearPartnerOverrideText() {
 }
 
 void WingmateController::speakActiveMessage() {
+    if (!speechAvailable()) return;
     const QString curText = m_session.value(QStringLiteral("activeText")).toString();
     if (curText.trimmed().isEmpty()) return;
     if (!m_core.isValid()) {
@@ -994,6 +1003,7 @@ void WingmateController::speakActiveMessage() {
 }
 
 void WingmateController::speakDirectText(const QString& text, bool recordHistory, const QString& recordingPath) {
+    if (!speechAvailable()) return;
     if (text.trimmed().isEmpty() && recordingPath.isEmpty()) return;
     const quint64 rev = m_sessionRev;
     const quint64 gen = ++m_speakGen;
@@ -1044,6 +1054,7 @@ void WingmateController::speakExternalText(const QString& text) {
 }
 
 void WingmateController::speakMessagePart(int index) {
+    if (!speechAvailable()) return;
     const quint64 rev = m_sessionRev;
     const quint64 gen = ++m_speakGen;
     const quint64 reqId = m_audio.nextSpeechRequestId();
@@ -1122,12 +1133,14 @@ void WingmateController::retryStorage() {
 }
 
 void WingmateController::playSelectionSound() {
+#ifdef WINGMATE_LINUX_INTEGRATIONS
     const QString canberra = QStandardPaths::findExecutable(QStringLiteral("canberra-gtk-play"));
     if (!canberra.isEmpty()) {
         QProcess::startDetached(canberra, {QStringLiteral("-i"), QStringLiteral("button-pressed")});
-    } else {
-        QApplication::beep();
+        return;
     }
+#endif
+    QApplication::beep();
 }
 
 // --- Typing & Phrases ---
@@ -1504,7 +1517,7 @@ void WingmateController::activateScreenButton(const QVariantMap& cell) {
         ? m_settings.value(QStringLiteral("speechPolicy"), QStringLiteral("Immediate")).toString()
         : screenSpeechPolicy;
 
-    const bool shouldAdd = (behavior == QLatin1String("SpeakAndAdd") || behavior == QLatin1String("AddOnly"));
+    const bool shouldAdd = !speechAvailable() || (behavior == QLatin1String("SpeakAndAdd") || behavior == QLatin1String("AddOnly"));
     const bool immediateAllowed = (speechPolicy != QLatin1String("SentenceOnly"));
     const bool shouldSpeak = (behavior == QLatin1String("SpeakOnly")) || (behavior == QLatin1String("SpeakAndAdd") && immediateAllowed);
 
@@ -1798,6 +1811,7 @@ void WingmateController::refreshVoices() {
 }
 
 void WingmateController::testVoice(const QString& sampleText) {
+    if (!speechAvailable()) return;
     const quint64 reqId = m_audio.nextSpeechRequestId();
     m_lastSpeechRequestId = reqId;
     QJsonObject params;
@@ -2002,6 +2016,7 @@ void WingmateController::deletePronunciation(const QString& word) {
 }
 
 void WingmateController::setCallAudioEnabled(bool enabled) {
+    if (!callAudioAvailable()) return;
     if (m_callAudioBusy) return;
     m_callAudioBusy = true;
     emit callAudioChanged();
@@ -2023,6 +2038,7 @@ void WingmateController::setCallAudioEnabled(bool enabled) {
 }
 
 void WingmateController::setCallMixRealMic(bool enabled) {
+    if (!callAudioAvailable()) return;
     if (m_callAudioBusy) return;
     m_callAudioBusy = true;
     emit callAudioChanged();
@@ -2036,6 +2052,7 @@ void WingmateController::setCallMixRealMic(bool enabled) {
 }
 
 void WingmateController::setCallRealMicSource(const QString& sourceName) {
+    if (!callAudioAvailable()) return;
     if (m_callAudioBusy) return;
     m_callAudioBusy = true;
     emit callAudioChanged();
@@ -2049,6 +2066,7 @@ void WingmateController::setCallRealMicSource(const QString& sourceName) {
 }
 
 void WingmateController::refreshMicrophones() {
+    if (!callAudioAvailable()) return;
     m_callAudioPool.start(new LambdaTask([this]() {
         QVariantList mics = m_audio.discoverRealMicrophones();
         QVariantList out;
@@ -2270,7 +2288,16 @@ void WingmateController::restoreBackup(const QString& path) {
     }, true, Pool::Network);
 }
 
+bool WingmateController::plasmaAvailable() const {
+#ifdef WINGMATE_LINUX_INTEGRATIONS
+    return true;
+#else
+    return false;
+#endif
+}
+
 void WingmateController::installDesktopIntegration() {
+#ifdef WINGMATE_LINUX_INTEGRATIONS
     QString err;
     const QString exe = QCoreApplication::applicationFilePath();
     if (DesktopIntegration::installAll(exe, &err)) {
@@ -2280,11 +2307,14 @@ void WingmateController::installDesktopIntegration() {
     } else {
         showBanner(err.isEmpty() ? i18n("Failed to install KDE integration.") : err, true);
     }
+#endif
 }
 
 void WingmateController::uninstallDesktopIntegration() {
+#ifdef WINGMATE_LINUX_INTEGRATIONS
     DesktopIntegration::uninstallAll();
     m_krunnerInstalled = DesktopIntegration::isKRunnerInstalled();
     emit desktopIntegrationChanged();
     showBanner(i18n("Removed local KDE KRunner plugin and D-Bus service."));
+#endif
 }

@@ -139,10 +139,17 @@ QString AudioSpeechEngine::secureRuntimeDir() const {
     return sub;
 }
 
+bool AudioSpeechEngine::playbackAvailable() const {
+    return !findExecutable({QStringLiteral("pw-play"), QStringLiteral("paplay"), QStringLiteral("ffplay")}).isEmpty();
+}
+
+bool AudioSpeechEngine::callRoutingAvailable() const {
+    return playbackAvailable() && !findExecutable({QStringLiteral("pactl")}).isEmpty();
+}
+
 bool AudioSpeechEngine::hasSystemSpeechBackend() const {
     const QString espeak = findExecutable({QStringLiteral("espeak-ng"), QStringLiteral("espeak")});
-    if (espeak.isEmpty()) return false;
-    return !findExecutable({QStringLiteral("pw-play"), QStringLiteral("paplay"), QStringLiteral("ffplay")}).isEmpty();
+    return !espeak.isEmpty() && playbackAvailable();
 }
 
 bool AudioSpeechEngine::hasAudioFilePlayerFor(const QString& path) const {

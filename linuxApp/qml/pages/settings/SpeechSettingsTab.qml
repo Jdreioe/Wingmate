@@ -26,7 +26,7 @@ FormCard.FormCardPage {
         Kirigami.Action {
             text: i18n("Test Voice")
             icon.name: "audio-speakers-symbolic"
-            onTriggered: wingmate.testVoice(i18n("Hello, this is my Wingmate voice on KDE Plasma."))
+            onTriggered: wingmate.testVoice(i18n("Hello, this is my Wingmate voice."))
         },
         Kirigami.Action {
             text: i18n("Refresh Voices")
@@ -43,7 +43,7 @@ FormCard.FormCardPage {
         onTriggered: wingmate.updateSettings({ speechRate: pendingRate })
     }
 
-    Component.onCompleted: wingmate.refreshMicrophones()
+    Component.onCompleted: if (wingmate.callAudioAvailable) wingmate.refreshMicrophones()
 
     Component.onDestruction: {
         if (rateSaveTimer.running) {
@@ -183,8 +183,9 @@ FormCard.FormCardPage {
         }
     }
 
-    FormCard.FormHeader { title: i18n("Speak into Calls & Apps (PipeWire)") }
+    FormCard.FormHeader { visible: wingmate.callAudioAvailable; title: i18n("Speak into Calls & Apps (PipeWire)") }
     FormCard.FormCard {
+        visible: wingmate.callAudioAvailable
         FormCard.FormSwitchDelegate {
             text: i18n("Enable Wingmate Virtual Microphone")
             description: wingmate.callAudioStatus

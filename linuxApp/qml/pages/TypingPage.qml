@@ -645,7 +645,7 @@ Kirigami.Page {
         readonly property bool canMove: !typingRoot.isReadOnlyPage && !typingRoot.searchQuery.length && targetIndex >= 0
 
         Kirigami.Action {
-            text: i18n("Speak or Insert")
+            text: wingmate.speechAvailable ? i18n("Speak or Insert") : i18n("Insert")
             visible: !!phraseContextMenu.targetPhrase && !phraseContextMenu.targetPhrase.isHidden
             icon.name: "audio-speakers-symbolic"
             onTriggered: if (phraseContextMenu.targetPhrase) wingmate.activatePhrase(phraseContextMenu.targetPhrase.id)
@@ -845,7 +845,7 @@ Kirigami.Page {
 
                 Controls.ToolButton {
                     id: typingCallMicDwellBtn
-                    visible: !!(wingmate.settings && wingmate.settings.dwellToSelectMillis > 0)
+                    visible: wingmate.callAudioAvailable && !!(wingmate.settings && wingmate.settings.dwellToSelectMillis > 0)
                     icon.name: "audio-input-microphone-symbolic"
                     text: wingmate.callAudioEnabled ? i18n("Disable Call Virtual Mic") : i18n("Enable Call Virtual Mic")
                     display: Controls.AbstractButton.IconOnly
