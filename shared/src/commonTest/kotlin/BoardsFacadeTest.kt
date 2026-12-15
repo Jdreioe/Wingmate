@@ -68,6 +68,17 @@ class BoardsFacadeTest {
         assertEquals("Immediate", settings.speechPolicy)
         assertEquals("SpeakOnly", settings.activationBehavior)
         assertEquals(false, settings.showMessageBar)
+
+        // The settings form does not show the speech policy, so saving it must keep the import's choice.
+        facade.updateBoardSettings(
+            boardSetId = created.id, boardId = created.rootBoardId, forPage = false,
+            showLabels = "on", showSymbols = "off", labelAtTop = "inherit",
+            showMessageBar = "on", showSpeakButton = "inherit", messageBarEditable = "inherit",
+            activationBehavior = "SpeakOnly", returnBehavior = "Stay", cacheSpeech = "inherit",
+        )
+        val edited = facade.resolveBoardSettings(created.rootBoardId)
+        assertEquals(true, edited.showMessageBar)
+        assertEquals("Immediate", edited.speechPolicy)
     }
 
     @Test

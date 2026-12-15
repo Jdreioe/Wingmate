@@ -56,10 +56,21 @@ import io.github.jdreioe.wingmate.domain.isGridPhrase
 import io.github.jdreioe.wingmate.domain.likelyNextMessages
 import io.github.jdreioe.wingmate.domain.resolvedProvider
 import io.github.jdreioe.wingmate.domain.obf.BoardActivationBehavior
-    import io.github.jdreioe.wingmate.domain.obf.MessageBarAction
-    import io.github.jdreioe.wingmate.domain.obf.ScreenKind
-    import io.github.jdreioe.wingmate.domain.obf.pageSettingsOverrides
-    import io.github.jdreioe.wingmate.domain.obf.resolveBoardSettings
+import io.github.jdreioe.wingmate.domain.obf.BoardReturnBehavior
+import io.github.jdreioe.wingmate.domain.obf.BoardSettingsOverrides
+import io.github.jdreioe.wingmate.domain.obf.MAX_KEYGUARD_CELL_GAP_DP
+import io.github.jdreioe.wingmate.domain.obf.MAX_KEYGUARD_OUTER_MARGIN_DP
+import io.github.jdreioe.wingmate.domain.obf.MessageBarAction
+import io.github.jdreioe.wingmate.domain.obf.ObfBoard
+import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
+import io.github.jdreioe.wingmate.domain.obf.PageBackgroundFit
+import io.github.jdreioe.wingmate.domain.obf.ResolvedBoardSettings
+import io.github.jdreioe.wingmate.domain.obf.ScreenKind
+import io.github.jdreioe.wingmate.domain.obf.backgroundImage
+import io.github.jdreioe.wingmate.domain.obf.effectiveKeyguardSpacing
+import io.github.jdreioe.wingmate.domain.obf.pageSettingsOverrides
+import io.github.jdreioe.wingmate.domain.obf.resolveBoardSettings
+import io.github.jdreioe.wingmate.domain.obf.withBackgroundImage
 import io.github.jdreioe.wingmate.infrastructure.AzureTtsClient
 import kotlinx.coroutines.Dispatchers
 import io.github.jdreioe.wingmate.domain.obf.UnsupportedRemoteScreenCredentialStorage
@@ -688,7 +699,7 @@ class LinuxCore(
         "screens.snapshot" -> stateMutex.withLock {
             val snap = boardsFacade.loadBoardSnapshot(p.str("boardId"))
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto())
+            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
         }
         "screens.returnAfterSelection" -> stateMutex.withLock {
             // Where a vocabulary Button selection lands, via the shared return rule. The
@@ -817,7 +828,7 @@ class LinuxCore(
             )
             val snap = boardsFacade.loadBoardSnapshot(p.str("boardId"))
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto())
+            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
         }
         "screens.setStartPage" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -880,7 +891,7 @@ class LinuxCore(
             }
             val snap = boardsFacade.loadBoardSnapshot(boardId)
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto())
+            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
         }
         "screens.clearButton" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -888,7 +899,7 @@ class LinuxCore(
             boardsFacade.clearBoardCellButton(boardId, p.int("row"), p.int("col"))
             val snap = boardsFacade.loadBoardSnapshot(boardId)
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto())
+            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
         }
         "screens.moveCell" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -904,7 +915,7 @@ class LinuxCore(
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
             buildJsonObject {
                 put("moved", moved)
-                put("snapshot", json.encodeToJsonElement(snap.toDto()))
+                put("snapshot", json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board))))
             }
         }
         "screens.resizeCell" -> stateMutex.withLock {
@@ -919,7 +930,7 @@ class LinuxCore(
             )
             val snap = boardsFacade.loadBoardSnapshot(boardId)
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto())
+            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
         }
         "screens.toggleButtonHidden" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -927,7 +938,7 @@ class LinuxCore(
             boardsFacade.toggleButtonHidden(p.str("boardSetId"), boardId, p.str("buttonId"))
             val snap = boardsFacade.loadBoardSnapshot(boardId)
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto())
+            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
         }
         "screens.wordFinder" -> {
             val matches = boardsFacade.findWords(
@@ -1108,27 +1119,61 @@ class LinuxCore(
             }
             json.encodeToJsonElement(pages)
         }
-        "screens.updateSettings" -> stateMutex.withLock {
-            requireEditingUnlocked()
-            boardsFacade.updateBoardSettings(
-                boardSetId = p.str("boardSetId"),
-                boardId = p.str("boardId"),
-                forPage = p.bool("forPage", false),
-                showLabels = p.str("showLabels", "inherit"),
-                showSymbols = p.str("showSymbols", "inherit"),
-                labelAtTop = p.str("labelAtTop", "inherit"),
-                showMessageBar = p.str("showMessageBar", "inherit"),
-                showSpeakButton = p.str("showSpeakButton", "inherit"),
-                messageBarEditable = p.str("messageBarEditable", "inherit"),
-                activationBehavior = p.str("activationBehavior", "inherit"),
-                returnBehavior = p.str("returnBehavior", "inherit"),
-                cacheSpeech = p.str("cacheSpeech", "inherit"),
+        // Pure layout maths, called on every resize, so it takes no lock.
+        "screens.gridLayout" -> json.encodeToJsonElement(
+            linuxGridLayout(
+                viewportWidth = p.double("width"),
+                viewportHeight = p.double("height"),
+                columns = p.int("columns", 1),
+                rows = p.int("rows", 1),
                 cellGapDp = p["cellGapDp"]?.jsonPrimitive?.intOrNull,
                 outerMarginDp = p["outerMarginDp"]?.jsonPrimitive?.intOrNull,
+            ),
+        )
+        "screens.settingsEditor" -> stateMutex.withLock {
+            json.encodeToJsonElement(
+                boardSettingsEditor(p.str("boardSetId"), p.str("boardId"), p.bool("forPage", false)),
             )
-            val snap = boardsFacade.loadBoardSnapshot(p.str("boardId"))
+        }
+        "screens.updateSettings" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            val boardSetId = p.str("boardSetId")
+            val boardId = p.str("boardId")
+            val forPage = p.bool("forPage", false)
+            val set = store.getBoardSet(boardSetId)?.takeIf { boardId in it.boardIds }
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto())
+            if (set.isLocked) throw IllegalArgumentException("screen_locked")
+            val choices = p.boardSettingsChoices()
+            requireCommunicationCue(set, boardId, forPage, choices)
+            val background = p["background"]?.let { element ->
+                if (!forPage) throw IllegalArgumentException("invalid_page_background")
+                element.jsonObject.pageBackgroundEdit()
+            }
+            // Settings this editor does not own keep their saved override.
+            val kept = boardsFacade.boardSettingsDraft(boardSetId, boardId, forPage)
+            boardsFacade.updateBoardSettings(
+                boardSetId = boardSetId,
+                boardId = boardId,
+                forPage = forPage,
+                showLabels = choices.showLabels,
+                showSymbols = choices.showSymbols,
+                labelAtTop = choices.labelAtTop,
+                showMessageBar = choices.showMessageBar,
+                showSpeakButton = kept.showSpeakButton,
+                messageBarEditable = choices.messageBarEditable,
+                activationBehavior = choices.activationBehavior,
+                returnBehavior = choices.returnBehavior,
+                cacheSpeech = kept.cacheSpeech,
+                cellGapDp = choices.cellGapDp,
+                outerMarginDp = choices.outerMarginDp,
+            )
+            background?.let { applyPageBackground(boardSetId, boardId, it) }
+            val snap = boardsFacade.loadBoardSnapshot(boardId)
+                ?: throw NativeFailure(NativeFailureKind.NotFound)
+            buildJsonObject {
+                put("editor", json.encodeToJsonElement(boardSettingsEditor(boardSetId, boardId, forPage)))
+                put("snapshot", json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board))))
+            }
         }
 
         // --- Pronunciation Dictionary ---
@@ -1814,6 +1859,135 @@ class LinuxCore(
         )
     }
 
+    /** Reads one inheritance level and what `inherit` currently resolves to there. */
+    private suspend fun boardSettingsEditor(boardSetId: String, boardId: String, forPage: Boolean): LinuxBoardSettingsEditorDto {
+        val set = store.getBoardSet(boardSetId)?.takeIf { boardId in it.boardIds }
+            ?: throw NativeFailure(NativeFailureKind.NotFound)
+        val board = store.getBoard(boardId) ?: throw NativeFailure(NativeFailureKind.NotFound)
+        val draft = boardsFacade.boardSettingsDraft(boardSetId, boardId, forPage)
+        val inherited = resolveWithAppDefaults(screen = if (forPage) set.screenSettings else BoardSettingsOverrides())
+        return LinuxBoardSettingsEditorDto(
+            forPage = forPage,
+            boardSetId = boardSetId,
+            boardId = boardId,
+            screenName = set.name,
+            pageName = board.name.orEmpty(),
+            isLocked = set.isLocked,
+            choices = LinuxBoardSettingsChoicesDto(
+                showLabels = draft.showLabels,
+                showSymbols = draft.showSymbols,
+                labelAtTop = draft.labelAtTop,
+                showMessageBar = draft.showMessageBar,
+                messageBarEditable = draft.messageBarEditable,
+                activationBehavior = draft.activationBehavior,
+                returnBehavior = draft.returnBehavior,
+                cellGapDp = draft.cellGapDp,
+                outerMarginDp = draft.outerMarginDp,
+            ),
+            inherited = LinuxResolvedBoardSettingsDto(
+                showLabels = inherited.showLabels,
+                showSymbols = inherited.showSymbols,
+                labelAtTop = inherited.labelAtTop,
+                showMessageBar = inherited.showMessageBar,
+                showSpeakButton = inherited.showSpeakButton,
+                messageBarEditable = inherited.messageBarEditable,
+                activationBehavior = inherited.activationBehavior.name,
+                returnBehavior = inherited.returnBehavior.name,
+                speechPolicy = inherited.speechPolicy?.name,
+                messageBarActions = inherited.messageBarActions.map { it.name },
+                cellGapDp = inherited.cellGapDp ?: LINUX_DEFAULT_CELL_GAP_DP,
+                outerMarginDp = inherited.outerMarginDp ?: LINUX_DEFAULT_OUTER_MARGIN_DP,
+            ),
+            background = if (forPage) pageBackgroundOf(board) else null,
+            maxCellGapDp = MAX_KEYGUARD_CELL_GAP_DP,
+            maxOuterMarginDp = MAX_KEYGUARD_OUTER_MARGIN_DP,
+        )
+    }
+
+    /** The Page's background with its image resolved to a URL Qt can draw, including media an OBZ import stored. */
+    private fun pageBackgroundOf(board: ObfBoard): LinuxPageBackgroundDto {
+        val background = board.backgroundImage
+        val image = background?.let { bg -> board.images.firstOrNull { it.id == bg.imageId } }
+        val url = image?.let { boardsFacade.backgroundImageUrl(board) ?: it.path?.let(store::privateFileUrl) }
+        return LinuxPageBackgroundDto(
+            color = board.backgroundColor?.let(::displayHexColor),
+            imageUrl = url,
+            fit = background?.fit?.name ?: PageBackgroundFit.Fill.name,
+        )
+    }
+
+    /** Writes a validated background edit through the shared `BoardsFacade` operations, skipping what did not change. */
+    private suspend fun applyPageBackground(boardSetId: String, boardId: String, edit: PageBackgroundEdit) {
+        val board = store.getBoard(boardId) ?: throw NativeFailure(NativeFailureKind.NotFound)
+        val saved = board.backgroundImage
+        when (val image = edit.image) {
+            PageBackgroundImageEdit.Keep -> if (saved != null && saved.fit != edit.fit) {
+                // Re-attach the stored image entry so imported media keeps its archive path.
+                val entry = board.images.first { it.id == saved.imageId }
+                store.saveBoard(board.withBackgroundImage(entry, edit.fit))
+                boardsFacade.touchBoardSet(boardSetId)
+            }
+            PageBackgroundImageEdit.Remove -> if (saved != null) {
+                boardsFacade.setBoardBackgroundImage(boardSetId, boardId, null, edit.fit.name)
+            }
+            is PageBackgroundImageEdit.Replace -> boardsFacade.setBoardBackgroundImage(
+                boardSetId, boardId, savedImageUrl(image.pngDataUrl), edit.fit.name,
+            )
+        }
+        val color = edit.color
+        if (color is PageBackgroundColorEdit.Set && color.hex != board.backgroundColor) {
+            boardsFacade.setBoardBackgroundColor(boardSetId, boardId, color.hex)
+        }
+    }
+
+    private suspend fun resolveWithAppDefaults(
+        screen: BoardSettingsOverrides,
+        page: BoardSettingsOverrides = BoardSettingsOverrides(),
+    ): ResolvedBoardSettings {
+        val app = settingsFacade.getSettings()
+        return resolveBoardSettings(
+            appShowLabels = app.showLabels,
+            appShowSymbols = app.showSymbols,
+            appLabelAtTop = app.labelAtTop,
+            appShowMessageBar = app.boardShowMessageBar,
+            appShowSpeakButton = app.boardShowSpeakButton,
+            appMessageBarEditable = app.boardMessageBarEditable,
+            appActivationBehavior = app.boardActivationBehavior,
+            appReturnBehavior = app.boardReturnBehavior,
+            screen = screen,
+            page = page,
+        )
+    }
+
+    /**
+     * Rejects a save that would leave a Page with neither labels nor symbols. A Screen edit is
+     * checked against every Page, because Pages that inherit a choice pick up the new value.
+     */
+    private suspend fun requireCommunicationCue(
+        set: ObfBoardSet,
+        boardId: String,
+        forPage: Boolean,
+        choices: LinuxBoardSettingsChoicesDto,
+    ) {
+        val app = settingsFacade.getSettings()
+        val edited = BoardSettingsOverrides(
+            showLabels = choices.showLabels.toOverride(),
+            showSymbols = choices.showSymbols.toOverride(),
+        )
+        val affected = if (forPage) listOf(boardId) else set.boardIds
+        val unusable = affected.any { id ->
+            val (screen, page) = if (forPage) {
+                set.screenSettings to edited
+            } else {
+                edited to (store.getBoard(id)?.pageSettingsOverrides() ?: BoardSettingsOverrides())
+            }
+            val showLabels = page.showLabels ?: screen.showLabels ?: app.showLabels
+            val showSymbols = page.showSymbols ?: screen.showSymbols ?: app.showSymbols
+            !showLabels && !showSymbols
+        }
+        if (unusable) throw IllegalArgumentException("no_communication_cue")
+    }
+
     private suspend fun requireEditingUnlocked() {
         if (editingAccess.requiresUnlock()) {
             editingUnlockedUntilMillis = 0L
@@ -2150,7 +2324,7 @@ private fun io.github.jdreioe.wingmate.application.IosBoardCell.toDto() = LinuxB
     mathMode = mathMode,
 )
 
-private fun io.github.jdreioe.wingmate.application.IosBoardSnapshot.toDto() = LinuxBoardSnapshotDto(
+private fun io.github.jdreioe.wingmate.application.IosBoardSnapshot.toDto(background: LinuxPageBackgroundDto) = LinuxBoardSnapshotDto(
     board = board,
     settings = LinuxResolvedBoardSettingsDto(
         showLabels = settings.showLabels,
@@ -2170,6 +2344,7 @@ private fun io.github.jdreioe.wingmate.application.IosBoardSnapshot.toDto() = Li
     fieldItems = fieldItems.map { LinuxBoardFieldDto(it.row, it.column, it.rowSpan, it.columnSpan, it.buttonId) },
     rows = board.grid?.rows ?: 0,
     columns = board.grid?.columns ?: 0,
+    background = background,
 )
 
 private fun NativeFailureKind.defaultMessage(): String = when (this) {
@@ -2191,6 +2366,146 @@ private fun stableHexDigest128(input: String): String {
     }
     return h1.toULong().toString(16).padStart(16, '0') + h2.toULong().toString(16).padStart(16, '0')
 }
+
+/** Reads the editor's choices and rejects values the shared facade would silently treat as `inherit`. */
+private fun JsonObject.boardSettingsChoices(): LinuxBoardSettingsChoicesDto {
+    fun choice(key: String, allowed: Set<String>): String {
+        val value = str(key, "inherit")
+        if (value != "inherit" && value !in allowed) throw IllegalArgumentException("invalid_board_setting")
+        return value
+    }
+    // Absent or null inherits; anything else must be a whole size the shared rules accept.
+    fun spacing(key: String, max: Int): Int? {
+        val value = this[key] as? JsonPrimitive ?: return null
+        if (value is JsonNull) return null
+        val size = value.takeUnless { it.isString }?.intOrNull
+        if (size == null || size !in 0..max) throw IllegalArgumentException("invalid_board_setting")
+        return size
+    }
+    val toggle = setOf("on", "off")
+    return LinuxBoardSettingsChoicesDto(
+        showLabels = choice("showLabels", toggle),
+        showSymbols = choice("showSymbols", toggle),
+        labelAtTop = choice("labelAtTop", toggle),
+        showMessageBar = choice("showMessageBar", toggle),
+        messageBarEditable = choice("messageBarEditable", toggle),
+        activationBehavior = choice("activationBehavior", BoardActivationBehavior.entries.map { it.name }.toSet()),
+        returnBehavior = choice("returnBehavior", BoardReturnBehavior.entries.map { it.name }.toSet()),
+        cellGapDp = spacing("cellGapDp", MAX_KEYGUARD_CELL_GAP_DP),
+        outerMarginDp = spacing("outerMarginDp", MAX_KEYGUARD_OUTER_MARGIN_DP),
+    )
+}
+
+/** Qt's spacing where no Screen or Page sets one; the same look as before keyguard settings. */
+internal const val LINUX_DEFAULT_CELL_GAP_DP = 6
+internal const val LINUX_DEFAULT_OUTER_MARGIN_DP = 8
+
+/**
+ * Lays out a Page grid with the shared keyguard rules. Small windows shrink only this layout:
+ * the saved [cellGapDp] and [outerMarginDp] stay as chosen, so enlarging the window restores them.
+ * Null spacing uses the Qt defaults. One Cell gap applies between both columns and rows.
+ */
+internal fun linuxGridLayout(
+    viewportWidth: Double,
+    viewportHeight: Double,
+    columns: Int,
+    rows: Int,
+    cellGapDp: Int?,
+    outerMarginDp: Int?,
+): LinuxGridLayoutDto {
+    val cols = columns.coerceAtLeast(1)
+    val safeRows = rows.coerceAtLeast(1)
+    val width = viewportWidth.coerceAtLeast(0.0)
+    val height = viewportHeight.coerceAtLeast(0.0)
+    val gap = (cellGapDp ?: LINUX_DEFAULT_CELL_GAP_DP).coerceIn(0, MAX_KEYGUARD_CELL_GAP_DP).toDouble()
+    val margin = (outerMarginDp ?: LINUX_DEFAULT_OUTER_MARGIN_DP).coerceIn(0, MAX_KEYGUARD_OUTER_MARGIN_DP).toDouble()
+    val spacing = effectiveKeyguardSpacing(
+        viewportWidthDp = width,
+        viewportHeightDp = height,
+        columns = cols,
+        rows = safeRows,
+        desiredHorizontalGapDp = gap,
+        desiredVerticalGapDp = gap,
+        desiredOuterMarginDp = margin,
+    )
+    return LinuxGridLayoutDto(
+        outerMargin = spacing.outerMarginDp,
+        columnGap = spacing.horizontalGapDp,
+        rowGap = spacing.verticalGapDp,
+        cellWidth = ((width - spacing.outerMarginDp * 2 - spacing.horizontalGapDp * (cols - 1)) / cols).coerceAtLeast(0.0),
+        cellHeight = ((height - spacing.outerMarginDp * 2 - spacing.verticalGapDp * (safeRows - 1)) / safeRows).coerceAtLeast(0.0),
+    )
+}
+
+/** What a Page Settings save does to the Page's background image. */
+private sealed interface PageBackgroundImageEdit {
+    data object Keep : PageBackgroundImageEdit
+    data object Remove : PageBackgroundImageEdit
+    /** A photo prepared by the Qt picker: re-encoded PNG pixels with no source path or metadata. */
+    data class Replace(val pngDataUrl: String) : PageBackgroundImageEdit
+}
+
+/** A Page background color edit. [Set] with a null hex removes the color. */
+private sealed interface PageBackgroundColorEdit {
+    data object Keep : PageBackgroundColorEdit
+    data class Set(val hex: String?) : PageBackgroundColorEdit
+}
+
+private data class PageBackgroundEdit(
+    val color: PageBackgroundColorEdit,
+    val image: PageBackgroundImageEdit,
+    val fit: PageBackgroundFit,
+)
+
+private val hexColor = Regex("#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})")
+private const val PNG_DATA_URL_PREFIX = "data:image/png;base64,"
+
+/**
+ * Reads `{color?, image, fit}`. A missing `color` keeps the saved one, so an imported OBF color
+ * survives an unrelated edit; an empty one removes it. `image` is `keep`, `remove` or a PNG data URL.
+ */
+private fun JsonObject.pageBackgroundEdit(): PageBackgroundEdit {
+    fun invalid(): Nothing = throw IllegalArgumentException("invalid_page_background")
+    val color = if ("color" in this) {
+        val hex = strOrNull("color")?.trim()?.takeIf(String::isNotEmpty)
+        if (hex != null && !hexColor.matches(hex)) invalid()
+        PageBackgroundColorEdit.Set(hex)
+    } else {
+        PageBackgroundColorEdit.Keep
+    }
+    val image = when (val value = str("image", "keep")) {
+        "keep" -> PageBackgroundImageEdit.Keep
+        "remove" -> PageBackgroundImageEdit.Remove
+        else -> {
+            val decoded = if (value.startsWith(PNG_DATA_URL_PREFIX)) {
+                runCatching { Base64.decode(value.removePrefix(PNG_DATA_URL_PREFIX)) }.getOrNull()
+            } else null
+            if (decoded == null || decoded.isEmpty()) invalid()
+            PageBackgroundImageEdit.Replace(value)
+        }
+    }
+    val fit = PageBackgroundFit.entries.firstOrNull { it.name == str("fit", PageBackgroundFit.Fill.name) } ?: invalid()
+    return PageBackgroundEdit(color, image, fit)
+}
+
+private val rgbColor = Regex("""rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,\s*([0-9.]+)\s*)?\)""")
+
+/** An OBF color (`#hex`, `rgb()` or `rgba()`) as `#RRGGBB` or `#AARRGGBB` for Qt, or null when unreadable. */
+private fun displayHexColor(value: String): String? {
+    val trimmed = value.trim()
+    if (hexColor.matches(trimmed)) return trimmed
+    val match = rgbColor.matchEntire(trimmed) ?: return null
+    val (r, g, b) = match.groupValues.drop(1).take(3).map { it.toInt().coerceIn(0, 255) }
+    val alpha = match.groupValues[4].toDoubleOrNull()?.coerceIn(0.0, 1.0)
+    fun hex(v: Int) = v.toString(16).padStart(2, '0')
+    val rgb = hex(r) + hex(g) + hex(b)
+    return if (alpha == null || alpha >= 1.0) "#$rgb" else "#${hex((alpha * 255).toInt())}$rgb"
+}
+
+private fun String.toOverride(): Boolean? = when (this) {
+    "on" -> true
+    "off" -> false
+    else -> null
 
 /**
  * Reads `actions` for `screens.updateMessageBarActions`: an array of [MessageBarAction] names,
@@ -2217,6 +2532,9 @@ private fun JsonObject.int(key: String, default: Int = 0): Int =
 
 private fun JsonObject.long(key: String, default: Long = 0L): Long =
     this[key]?.jsonPrimitive?.longOrNull ?: default
+
+private fun JsonObject.double(key: String, default: Double = 0.0): Double =
+    this[key]?.jsonPrimitive?.doubleOrNull ?: default
 
 /** The Page history sent as `boardStack`, oldest first. */
 private fun JsonObject.boardStack(): List<String> =

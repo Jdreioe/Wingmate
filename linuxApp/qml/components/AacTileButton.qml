@@ -23,6 +23,8 @@ Controls.AbstractButton {
     property bool showFolderBadge: false
     property bool allowPreview: true
     property bool allowDwell: true
+    // Over a Page background a see-through Button color would let the photo show behind the label.
+    property bool overPageBackground: false
     property bool highContrast: !!(wingmate.settings && wingmate.settings.highContrastMode)
     property real fontScale: (wingmate.settings && wingmate.settings.fontSizeScale) ? wingmate.settings.fontSizeScale : 1.0
 
@@ -51,7 +53,10 @@ Controls.AbstractButton {
     readonly property bool hasCustomBg: customBackgroundColor.length > 0 && customBackgroundColor !== "#00000000"
     readonly property color baseBg: {
         if (isEmptyCell) return "transparent"
-        if (hasCustomBg) return Qt.color(customBackgroundColor)
+        if (hasCustomBg) {
+            const custom = Qt.color(customBackgroundColor)
+            return overPageBackground ? Qt.rgba(custom.r, custom.g, custom.b, 1) : custom
+        }
         return tilePalette.Kirigami.Theme.backgroundColor
     }
     readonly property color fgColor: {

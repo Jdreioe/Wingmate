@@ -627,6 +627,15 @@ QString WingmateController::localizeCoreError(const QString& kind, const QString
     if (rawMessage == QLatin1String("screen_locked")) {
         return i18n("This Screen is locked. Unlock it from the Screens library to edit.");
     }
+    if (rawMessage == QLatin1String("no_communication_cue")) {
+        return i18n("Every Page needs labels or symbols. Turn one of them on before saving.");
+    }
+    if (rawMessage == QLatin1String("invalid_page_background")) {
+        return i18n("This background could not be saved. Choose another color or photo and try again.");
+    }
+    if (rawMessage == QLatin1String("invalid_board_setting")) {
+        return i18n("One of these settings is not supported. Choose another value and try again.");
+    }
     if (rawMessage == QLatin1String("invalid_message_bar_actions")) {
         return i18n("Those Message bar controls could not be saved. Choose from Speak, Hold, Delete Last and Clear.");
     }
@@ -762,6 +771,20 @@ void WingmateController::runAsync(const QString& method, const QJsonObject& para
             }
         }, Qt::QueuedConnection);
     }));
+}
+
+QVariantMap WingmateController::screenGridLayout(double width, double height, int columns, int rows, const QVariant& cellGapDp, const QVariant& outerMarginDp) const {
+    // Synchronous: a pure calculation that must follow every resize without a frame of stale layout.
+    const auto spacing = [](const QVariant& v) { return v.isValid() && !v.isNull() ? QJsonValue(v.toInt()) : QJsonValue(QJsonValue::Null); };
+    const CoreReply reply = m_core.call(QStringLiteral("screens.gridLayout"), {
+        {QStringLiteral("width"), width},
+        {QStringLiteral("height"), height},
+        {QStringLiteral("columns"), columns},
+        {QStringLiteral("rows"), rows},
+        {QStringLiteral("cellGapDp"), spacing(cellGapDp)},
+        {QStringLiteral("outerMarginDp"), spacing(outerMarginDp)}
+    });
+    return reply.ok ? reply.data.toObject().toVariantMap() : QVariantMap{};
 }
 
 QJsonArray WingmateController::queryKRunnerSync(const QString& query) const {
@@ -1911,6 +1934,33 @@ void WingmateController::setStartPage(const QString& screenId, const QString& bo
     });
 }
 
+void WingmateController::loadBoardSettings(const QString& screenId, const QString& boardId, bool forPage) {
+    const quint64 gen = ++m_boardSettingsGen;
+    runAsync(QStringLiteral("screens.settingsEditor"), {
+        {QStringLiteral("boardSetId"), screenId},
+        {QStringLiteral("boardId"), boardId},
+        {QStringLiteral("forPage"), forPage}
+    }, [this, gen](const CoreReply& r) {
+        if (gen != m_boardSettingsGen) return;
+        if (r.ok) emit boardSettingsLoaded(r.data.toObject().toVariantMap());
+        else emit boardSettingsFailed(localizeCoreError(r.errorKind, r.errorMessage));
+    });
+}
+
+void WingmateController::saveBoardSettings(const QString& screenId, const QString& boardId, bool forPage, const QVariantMap& choices) {
+    const quint64 gen = ++m_boardSettingsGen;
+    QJsonObject params = QJsonObject::fromVariantMap(choices);
+    params.insert(QStringLiteral("boardSetId"), screenId);
+    params.insert(QStringLiteral("boardId"), boardId);
+    params.insert(QStringLiteral("forPage"), forPage);
+    runAsync(QStringLiteral("screens.updateSettings"), params, [this, gen, boardId](const CoreReply& r) {
+        if (r.ok) {
+            const QJsonObject obj = r.data.toObject();
+            // The saved settings apply even if the editor has since been reopened.
+            applyBoardSnapshotIfCurrent(obj.value(QStringLiteral("snapshot")).toObject(), boardId);
+            if (gen == m_boardSettingsGen) emit boardSettingsSaved(obj.value(QStringLiteral("editor")).toObject().toVariantMap());
+        } else if (gen == m_boardSettingsGen) {
+            emit boardSettingsFailed(localizeCoreError(r.errorKind, r.errorMessage));
 void WingmateController::loadMessageBarActions(const QString& screenId) {
     const quint64 gen = ++m_messageBarActionsGen;
     runAsync(QStringLiteral("screens.messageBarActions"), {{QStringLiteral("boardSetId"), screenId}}, [this, gen](const CoreReply& r) {
@@ -2472,7 +2522,7 @@ void WingmateController::refreshMicrophones() {
 
 // --- Symbols ---
 // Decode off the UI thread and copy only pixels, leaving the source path and photo metadata behind.
-static QString photoPreview(const QUrl& file) {
+static QString photoPreview(const QUrl& file, int maxEdge) {
     if (!file.isLocalFile() || !file.host().isEmpty()) return {};
     const QFileInfo info(file.toLocalFile());
     if (!info.isFile() || info.size() > 32 * 1024 * 1024) return {};
@@ -2483,8 +2533,8 @@ static QString photoPreview(const QUrl& file) {
     if (format != "jpeg" && format != "png" && format != "webp") return {};
     const QSize size = reader.size();
     if (size.isEmpty() || qint64(size.width()) * size.height() > 64000000) return {};
-    if (size.width() > 512 || size.height() > 512)
-        reader.setScaledSize(size.scaled(512, 512, Qt::KeepAspectRatio));
+    if (size.width() > maxEdge || size.height() > maxEdge)
+        reader.setScaledSize(size.scaled(maxEdge, maxEdge, Qt::KeepAspectRatio));
     const QImage decoded = reader.read();
     if (decoded.isNull()) return {};
 
@@ -2496,10 +2546,11 @@ static QString photoPreview(const QUrl& file) {
     return QStringLiteral("data:image/png;base64,") + QString::fromLatin1(png.data().toBase64());
 }
 
-quint64 WingmateController::preparePhoto(const QUrl& file) {
+quint64 WingmateController::preparePhoto(const QUrl& file, int maxEdge) {
     const auto id = ++m_photoRequestId;
-    m_networkPool.start([this, id, file] {
-        const QString preview = photoPreview(file);
+    maxEdge = qBound(64, maxEdge, 2048);
+    m_networkPool.start([this, id, file, maxEdge] {
+        const QString preview = photoPreview(file, maxEdge);
         QMetaObject::invokeMethod(this, [this, id, preview] {
             emit photoPrepared(id, preview);
         }, Qt::QueuedConnection);

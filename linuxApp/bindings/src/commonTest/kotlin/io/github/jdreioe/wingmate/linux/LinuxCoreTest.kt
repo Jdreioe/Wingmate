@@ -17,6 +17,8 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.double
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -527,6 +529,370 @@ class LinuxCoreTest {
     }
 
     @Test
+    fun screenAndPageSettingsInheritResetAndSurviveReopenAndObz() {
+        val dir = tempDir()
+        var core = newCore(dir).first
+        fun call(method: String, params: String = "{}") =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject
+        fun ok(method: String, params: String = "{}") = call(method, params).let { reply ->
+            reply["ok"] ?: error("$method failed: ${reply["error"]}")
+        }
+        fun errorMessage(method: String, params: String) =
+            call(method, params).getValue("error").jsonObject.getValue("message").jsonPrimitive.content
+        fun text(element: JsonElement, vararg path: String) =
+            path.fold(element) { node, key -> node.jsonObject.getValue(key) }.jsonPrimitive.content
+        fun editor(setId: String, boardId: String, forPage: Boolean) =
+            ok("screens.settingsEditor", """{"boardSetId":"$setId","boardId":"$boardId","forPage":$forPage}""")
+        fun resolved(boardId: String) = ok("screens.snapshot", """{"boardId":"$boardId"}""").jsonObject.getValue("settings")
+        fun saveParams(setId: String, boardId: String, forPage: Boolean, choices: String) =
+            """{"boardSetId":"$setId","boardId":"$boardId","forPage":$forPage$choices}"""
+        fun save(setId: String, boardId: String, forPage: Boolean, choices: String = "") =
+            ok("screens.updateSettings", saveParams(setId, boardId, forPage, choices))
+        try {
+            // A Page whose stored overrides include settings this editor does not own.
+            val obf = dir / "home.obf"
+            FileSystem.SYSTEM.write(obf) {
+                writeUtf8(
+                    """{"format":"open-board-0.1","id":"home","name":"Home",""" +
+                        """"buttons":[{"id":"b1","label":"yes"}],"grid":{"rows":1,"columns":1,"order":[["b1"]]},""" +
+                        """"ext_wingmate_page_settings":{"cacheSpeech":true,"messageBarActions":["hold","clear"],""" +
+                        """"cellGapDp":8,"outerMarginDp":16,"returnBehavior":"start_page"}}""",
+                )
+            }
+            val set = ok("screens.importFile", """{"path":"$obf"}""").jsonObject.getValue("boardSet")
+            val setId = text(set, "id")
+            val home = text(set, "rootBoardId")
+            val food = text(ok("screens.addPage", """{"boardSetId":"$setId","name":"Food"}"""), "board", "id")
+
+            val screenEditor = editor(setId, home, forPage = false)
+            assertEquals("inherit", text(screenEditor, "choices", "returnBehavior"))
+            assertEquals("Stay", text(screenEditor, "inherited", "returnBehavior"))
+            assertEquals("Home", text(screenEditor, "pageName"))
+
+            // A Screen default reaches inheriting Pages; an explicit Page choice wins.
+            save(setId, home, forPage = false, ""","returnBehavior":"Previous","showMessageBar":"off"""")
+            assertEquals("Previous", text(resolved(food), "returnBehavior"))
+            assertEquals("false", text(resolved(food), "showMessageBar"))
+            assertEquals("StartPage", text(resolved(home), "returnBehavior"))
+            val homeEditor = editor(setId, home, forPage = true)
+            assertEquals("StartPage", text(homeEditor, "choices", "returnBehavior"))
+            assertEquals("Previous", text(homeEditor, "inherited", "returnBehavior"))
+
+            val foodChoices = ""","showSymbols":"off","messageBarEditable":"off","returnBehavior":"StartPage""""
+            val saved = save(setId, food, forPage = true, foodChoices)
+            assertEquals("off", text(saved, "editor", "choices", "showSymbols"))
+            assertEquals("false", text(saved, "snapshot", "settings", "showSymbols"))
+            assertEquals("StartPage", text(resolved(food), "returnBehavior"))
+
+            // Labels may not disappear where symbols are already off, from either level.
+            // A save writes the whole level, so this is Food's draft with labels hidden too.
+            val hideFoodLabels = saveParams(setId, food, true, "$foodChoices,\"showLabels\":\"off\"")
+            assertEquals("no_communication_cue", errorMessage("screens.updateSettings", hideFoodLabels))
+            val hideScreenLabels = saveParams(setId, home, false, ""","showLabels":"off","returnBehavior":"Previous","showMessageBar":"off"""")
+            assertEquals("no_communication_cue", errorMessage("screens.updateSettings", hideScreenLabels))
+            assertEquals("inherit", text(editor(setId, food, forPage = true), "choices", "showLabels"))
+            assertEquals("inherit", text(editor(setId, home, forPage = false), "choices", "showLabels"))
+            val unknown = saveParams(setId, food, true, ""","returnBehavior":"Home"""")
+            assertEquals("invalid_board_setting", errorMessage("screens.updateSettings", unknown))
+
+            // Resetting Home clears only the choices this editor owns, keyguard spacing included.
+            save(setId, home, forPage = true)
+            val homeReset = resolved(home)
+            assertEquals("Previous", text(homeReset, "returnBehavior"))
+            assertEquals(null, homeReset.jsonObject["cellGapDp"]?.jsonPrimitive?.intOrNull)
+            assertEquals(listOf("Hold", "Clear"), homeReset.jsonObject.getValue("messageBarActions").jsonArray.map { it.jsonPrimitive.content })
+
+            ok("screens.toggleLock", """{"boardSetId":"$setId"}""")
+            assertEquals("true", text(editor(setId, food, forPage = true), "isLocked"))
+            assertEquals("screen_locked", errorMessage("screens.updateSettings", hideFoodLabels))
+            ok("screens.toggleLock", """{"boardSetId":"$setId"}""")
+            ok("editingAccess.setCode", """{"code":"1234"}""")
+            ok("editingAccess.lock")
+            assertEquals("editing_locked", errorMessage("screens.updateSettings", saveParams(setId, food, true, "")))
+            ok("editingAccess.unlock", """{"code":"1234"}""")
+            ok("editingAccess.clear", """{"code":"1234"}""")
+
+            core.close()
+            core = newCore(dir).first
+            fun assertSettingsKept(setId: String, home: String, food: String) {
+                assertEquals("Previous", text(editor(setId, home, forPage = false), "choices", "returnBehavior"))
+                assertEquals("inherit", text(editor(setId, home, forPage = true), "choices", "returnBehavior"))
+                val foodEditor = editor(setId, food, forPage = true)
+                assertEquals("off", text(foodEditor, "choices", "showSymbols"))
+                assertEquals("off", text(foodEditor, "choices", "messageBarEditable"))
+                assertEquals("StartPage", text(foodEditor, "choices", "returnBehavior"))
+                assertEquals("Previous", text(resolved(home), "returnBehavior"))
+                assertEquals("StartPage", text(resolved(food), "returnBehavior"))
+            }
+            assertSettingsKept(setId, home, food)
+
+            val obz = dir / "settings.obz"
+            ok("screens.exportObz", """{"boardSetId":"$setId","path":"$obz"}""")
+            val copy = ok("screens.importFile", """{"path":"$obz"}""").jsonObject.getValue("boardSet")
+            val copyId = text(copy, "id")
+            val pages = ok("screens.list").jsonArray
+                .single { text(it, "boardSet", "id") == copyId }
+                .jsonObject.getValue("pages").jsonArray
+            fun pageNamed(name: String) = text(pages.single { text(it, "name") == name }, "id")
+            assertSettingsKept(copyId, pageNamed("Home"), pageNamed("Food"))
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun pageBackgroundsStayOnTheirPageAndSurviveReopenBackupAndObz() {
+        val dir = tempDir()
+        var core = newCore(dir).first
+        fun call(method: String, params: String = "{}") =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject
+        fun ok(method: String, params: String = "{}") = call(method, params).let { reply ->
+            reply["ok"] ?: error("$method failed: ${reply["error"]}")
+        }
+        fun errorMessage(method: String, params: String) =
+            call(method, params).getValue("error").jsonObject.getValue("message").jsonPrimitive.content
+        fun text(element: JsonElement, vararg path: String) =
+            path.fold(element) { node, key -> node.jsonObject.getValue(key) }.jsonPrimitive.contentOrNull
+        fun background(boardId: String) = ok("screens.snapshot", """{"boardId":"$boardId"}""").jsonObject.getValue("background")
+        fun saveParams(setId: String, boardId: String, background: String, forPage: Boolean = true) =
+            """{"boardSetId":"$setId","boardId":"$boardId","forPage":$forPage,"background":$background}"""
+        fun save(setId: String, boardId: String, background: String) =
+            ok("screens.updateSettings", saveParams(setId, boardId, background))
+        val photo = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+        try {
+            val set = ok("screens.create", """{"name":"Backgrounds","rows":2,"columns":2,"rootBoardName":"Home"}""").jsonObject.getValue("boardSet")
+            val setId = text(set, "id")!!
+            val home = text(set, "rootBoardId")!!
+            val food = text(ok("screens.addPage", """{"boardSetId":"$setId","name":"Food"}"""), "board", "id")!!
+            ok("screens.upsertButton", """{"boardId":"$home","row":0,"col":0,"label":"yes"}""")
+
+            val saved = save(setId, home, """{"color":"#336699","image":"$photo","fit":"Fit"}""")
+            assertEquals("Fit", text(saved, "editor", "background", "fit"))
+            val homeUrl = text(background(home), "imageUrl")!!
+            assertTrue(homeUrl.startsWith("file://$dir/media/"), homeUrl)
+            assertEquals("#336699", text(background(home), "color"))
+            save(setId, food, """{"color":"#aa0000","image":"keep","fit":"Fill"}""")
+            assertEquals(null, text(background(food), "imageUrl"))
+            assertEquals("#336699", text(background(home), "color"))
+            assertEquals(null, text(ok("screens.settingsEditor", """{"boardSetId":"$setId","boardId":"$home"}"""), "background"))
+
+            // Changing only the fit keeps the photo; leaving color out keeps the color.
+            save(setId, home, """{"image":"keep","fit":"Fill"}""")
+            assertEquals(homeUrl, text(background(home), "imageUrl"))
+            assertEquals("Fill", text(background(home), "fit"))
+            assertEquals("#336699", text(background(home), "color"))
+            save(setId, food, """{"image":"$photo","fit":"Fit"}""")
+            assertEquals("Fit", text(background(food), "fit"))
+            assertEquals("Fill", text(background(home), "fit"))
+
+            // Rejected edits change nothing: arbitrary paths, unknown values, Screen level, locks.
+            val rejected = listOf(
+                saveParams(setId, home, """{"image":"file:///etc/hostname","fit":"Fill"}"""),
+                saveParams(setId, home, """{"color":"red","image":"remove","fit":"Fill"}"""),
+                saveParams(setId, home, """{"image":"remove","fit":"Stretch"}"""),
+                saveParams(setId, home, """{"image":"remove","fit":"Fill"}""", forPage = false),
+            )
+            rejected.forEach { assertEquals("invalid_page_background", errorMessage("screens.updateSettings", it)) }
+            val removeHome = saveParams(setId, home, """{"color":"","image":"remove","fit":"Fill"}""")
+            ok("screens.toggleLock", """{"boardSetId":"$setId"}""")
+            assertEquals("screen_locked", errorMessage("screens.updateSettings", removeHome))
+            ok("screens.toggleLock", """{"boardSetId":"$setId"}""")
+            ok("editingAccess.setCode", """{"code":"1234"}""")
+            ok("editingAccess.lock")
+            assertEquals("editing_locked", errorMessage("screens.updateSettings", removeHome))
+            ok("editingAccess.unlock", """{"code":"1234"}""")
+            ok("editingAccess.clear", """{"code":"1234"}""")
+            assertEquals(homeUrl, text(background(home), "imageUrl"))
+            assertEquals("#336699", text(background(home), "color"))
+
+            // A photo missing from app storage still leaves a working Page.
+            FileSystem.SYSTEM.delete(homeUrl.removePrefix("file://").toPath())
+            assertEquals("yes", text(ok("screens.snapshot", """{"boardId":"$home"}""").jsonObject.getValue("cells").jsonArray.single(), "label"))
+
+            val backup = dir / "backgrounds.wingmate-backup"
+            ok("screens.updateSettings", saveParams(setId, home, """{"image":"$photo","fit":"Fit"}"""))
+            ok("backup.exportToFile", """{"path":"$backup"}""")
+            FileSystem.SYSTEM.list(dir / "media").forEach { FileSystem.SYSTEM.delete(it) }
+            ok("backup.restoreFromFile", """{"path":"$backup"}""")
+            core.close()
+            core = newCore(dir).first
+            val restoredUrl = text(background(home), "imageUrl")!!
+            assertTrue(FileSystem.SYSTEM.exists(restoredUrl.removePrefix("file://").toPath()), restoredUrl)
+            assertEquals("Fit", text(background(home), "fit"))
+            assertEquals("#aa0000", text(background(food), "color"))
+
+            val obz = dir / "backgrounds.obz"
+            ok("screens.exportObz", """{"boardSetId":"$setId","path":"$obz"}""")
+            FileSystem.SYSTEM.openZip(obz).use { zip ->
+                assertEquals(2, zip.list("/images".toPath()).size)
+                zip.list("/".toPath()).filter { it.name.endsWith(".obf") }.forEach { board ->
+                    val content = zip.read(board) { readUtf8() }
+                    assertTrue("file://" !in content && dir.toString() !in content, "local path in ${board.name}")
+                }
+            }
+            val copy = ok("screens.importFile", """{"path":"$obz"}""").jsonObject.getValue("boardSet")
+            val copyId = text(copy, "id")!!
+            val pages = ok("screens.list").jsonArray.single { text(it, "boardSet", "id") == copyId }.jsonObject.getValue("pages").jsonArray
+            fun pageNamed(name: String) = text(pages.single { text(it, "name") == name }, "id")!!
+            val copyHome = background(pageNamed("Home"))
+            assertEquals("Fit", text(copyHome, "fit"))
+            assertEquals("#336699", text(copyHome, "color"))
+            assertTrue(FileSystem.SYSTEM.exists(text(copyHome, "imageUrl")!!.removePrefix("file://").toPath()))
+            assertEquals("Fit", text(background(pageNamed("Food")), "fit"))
+
+            // Removing the photo and color of one Page leaves the other alone.
+            save(setId, home, """{"color":"","image":"remove","fit":"Fill"}""")
+            assertEquals(null, text(background(home), "imageUrl"))
+            assertEquals(null, text(background(home), "color"))
+            assertEquals("#aa0000", text(background(food), "color"))
+            assertNotNull(text(background(food), "imageUrl"))
+
+            // An imported OBF rgb() color shows in Qt and survives a save that leaves color alone.
+            val obf = dir / "rgb.obf"
+            FileSystem.SYSTEM.write(obf) {
+                writeUtf8(
+                    """{"format":"open-board-0.1","id":"rgb","name":"Rgb","background_color":"rgb(255, 204, 0)",""" +
+                        """"buttons":[{"id":"b1","label":"yes"}],"grid":{"rows":1,"columns":1,"order":[["b1"]]}}""",
+                )
+            }
+            val rgbSet = ok("screens.importFile", """{"path":"$obf"}""").jsonObject.getValue("boardSet")
+            val rgbPage = text(rgbSet, "rootBoardId")!!
+            assertEquals("#ffcc00", text(background(rgbPage), "color"))
+            save(text(rgbSet, "id")!!, rgbPage, """{"image":"keep","fit":"Fit"}""")
+            val stored = ok("screens.snapshot", """{"boardId":"$rgbPage"}""").jsonObject.getValue("board")
+            assertEquals("rgb(255, 204, 0)", text(stored, "background_color"))
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun keyguardSpacingInheritsKeepsZeroAndSurvivesRestartBackupAndObz() {
+        val dir = tempDir()
+        var core = newCore(dir).first
+        fun call(method: String, params: String = "{}") =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject
+        fun ok(method: String, params: String = "{}") = call(method, params).let { reply ->
+            reply["ok"] ?: error("$method failed: ${reply["error"]}")
+        }
+        fun errorMessage(method: String, params: String) =
+            call(method, params).getValue("error").jsonObject.getValue("message").jsonPrimitive.content
+        fun size(element: JsonElement, vararg path: String): Int? =
+            path.fold<String, JsonElement?>(element) { node, key -> node?.jsonObject?.get(key) }?.jsonPrimitive?.intOrNull
+        fun editor(setId: String, boardId: String, forPage: Boolean) =
+            ok("screens.settingsEditor", """{"boardSetId":"$setId","boardId":"$boardId","forPage":$forPage}""")
+        fun resolved(boardId: String) = ok("screens.snapshot", """{"boardId":"$boardId"}""").jsonObject.getValue("settings")
+        fun params(setId: String, boardId: String, forPage: Boolean, spacing: String) =
+            """{"boardSetId":"$setId","boardId":"$boardId","forPage":$forPage$spacing}"""
+        try {
+            val set = ok("screens.create", """{"name":"Keyguard","rows":2,"columns":3}""").jsonObject.getValue("boardSet")
+            val setId = set.jsonObject.getValue("id").jsonPrimitive.content
+            val home = set.jsonObject.getValue("rootBoardId").jsonPrimitive.content
+            val food = ok("screens.addPage", """{"boardSetId":"$setId","name":"Food"}""")
+                .jsonObject.getValue("board").jsonObject.getValue("id").jsonPrimitive.content
+
+            // Nothing set: the editor shows the Qt defaults as what `inherit` means.
+            val fresh = editor(setId, home, forPage = false)
+            assertEquals(null, size(fresh, "choices", "cellGapDp"))
+            assertEquals(LINUX_DEFAULT_CELL_GAP_DP, size(fresh, "inherited", "cellGapDp"))
+            assertEquals(LINUX_DEFAULT_OUTER_MARGIN_DP, size(fresh, "inherited", "outerMarginDp"))
+
+            // An explicit zero on the Screen reaches inheriting Pages and is not mistaken for `inherit`.
+            ok("screens.updateSettings", params(setId, home, false, ""","cellGapDp":0,"outerMarginDp":0"""))
+            assertEquals(0, size(editor(setId, home, forPage = false), "choices", "cellGapDp"))
+            assertEquals(0, size(editor(setId, food, forPage = true), "inherited", "outerMarginDp"))
+            assertEquals(0, size(resolved(food), "cellGapDp"))
+            assertEquals(0, size(resolved(food), "outerMarginDp"))
+
+            // The largest values on one Page win over the Screen there only.
+            ok("screens.updateSettings", params(setId, food, true, ""","cellGapDp":48,"outerMarginDp":64"""))
+            assertEquals(48, size(resolved(food), "cellGapDp"))
+            assertEquals(64, size(resolved(food), "outerMarginDp"))
+            assertEquals(0, size(resolved(home), "cellGapDp"))
+
+            // Out-of-range, fractional and text sizes are refused rather than clamped or dropped.
+            for (bad in listOf(""","cellGapDp":49""", ""","outerMarginDp":-1""", ""","cellGapDp":2.5""", ""","cellGapDp":"8"""")) {
+                assertEquals("invalid_board_setting", errorMessage("screens.updateSettings", params(setId, food, true, bad)))
+            }
+            assertEquals(48, size(resolved(food), "cellGapDp"))
+
+            val backup = """{"path":"$dir/spacing.wingmate-backup"}"""
+            ok("backup.exportToFile", backup)
+            ok("screens.updateSettings", params(setId, food, true, ""))
+            assertEquals(0, size(resolved(food), "cellGapDp"))
+            ok("backup.restoreFromFile", backup)
+
+            core.close()
+            core = newCore(dir).first
+            fun assertSpacingKept(setId: String, home: String, food: String) {
+                assertEquals(0, size(editor(setId, home, forPage = false), "choices", "cellGapDp"))
+                assertEquals(0, size(editor(setId, home, forPage = false), "choices", "outerMarginDp"))
+                assertEquals(null, size(editor(setId, home, forPage = true), "choices", "cellGapDp"))
+                assertEquals(48, size(editor(setId, food, forPage = true), "choices", "cellGapDp"))
+                assertEquals(64, size(editor(setId, food, forPage = true), "choices", "outerMarginDp"))
+            }
+            assertSpacingKept(setId, home, food)
+
+            val obz = dir / "spacing.obz"
+            ok("screens.exportObz", """{"boardSetId":"$setId","path":"$obz"}""")
+            val copy = ok("screens.importFile", """{"path":"$obz"}""").jsonObject.getValue("boardSet").jsonObject
+            val copyId = copy.getValue("id").jsonPrimitive.content
+            val pages = ok("screens.list").jsonArray
+                .single { it.jsonObject.getValue("boardSet").jsonObject.getValue("id").jsonPrimitive.content == copyId }
+                .jsonObject.getValue("pages").jsonArray
+            fun pageNamed(name: String) = pages.single { it.jsonObject.getValue("name").jsonPrimitive.content == name }
+                .jsonObject.getValue("id").jsonPrimitive.content
+            assertSpacingKept(copyId, pageNamed("Home"), pageNamed("Food"))
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun gridLayoutClampsOnlyTheCurrentWindowAndRestoresSavedSpacing() {
+        fun layout(width: Double, height: Double, gap: Int?, margin: Int?) =
+            linuxGridLayout(width, height, columns = 4, rows = 3, cellGapDp = gap, outerMarginDp = margin)
+
+        // Zero spacing: cells meet edge to edge and fill the window exactly.
+        val zero = layout(800.0, 600.0, gap = 0, margin = 0)
+        assertEquals(LinuxGridLayoutDto(0.0, 0.0, 0.0, 200.0, 200.0), zero)
+
+        // Unset spacing keeps the Qt defaults.
+        val defaults = layout(800.0, 600.0, gap = null, margin = null)
+        assertEquals(LINUX_DEFAULT_OUTER_MARGIN_DP.toDouble(), defaults.outerMargin)
+        assertEquals(LINUX_DEFAULT_CELL_GAP_DP.toDouble(), defaults.columnGap)
+
+        // Large values fit a large window as saved, shrink on a small one, and return when it grows again.
+        val large = layout(1200.0, 900.0, gap = 48, margin = 64)
+        assertEquals(LinuxGridLayoutDto(64.0, 48.0, 48.0, (1200.0 - 128 - 144) / 4, (900.0 - 128 - 96) / 3), large)
+        val small = layout(160.0, 120.0, gap = 48, margin = 64)
+        assertTrue(small.outerMargin < 64.0 && small.columnGap < 48.0 && small.rowGap < 48.0)
+        assertTrue(small.cellWidth >= 24.0 - 1e-9 && small.cellHeight >= 24.0 - 1e-9)
+        val columnsSpan = small.outerMargin * 2 + small.cellWidth * 4 + small.columnGap * 3
+        assertEquals(160.0, columnsSpan, 1e-9)
+        assertEquals(large, layout(1200.0, 900.0, gap = 48, margin = 64))
+
+        // The core call the Qt grid uses gives the same numbers; null spacing means unset.
+        val core = newCore().first
+        try {
+            val reply = json.parseToJsonElement(
+                core.callJson("screens.gridLayout", """{"width":160,"height":120,"columns":4,"rows":3,"cellGapDp":48,"outerMarginDp":64}"""),
+            ).jsonObject.getValue("ok").jsonObject
+            assertEquals(small.cellWidth, reply.getValue("cellWidth").jsonPrimitive.double)
+            assertEquals(small.rowGap, reply.getValue("rowGap").jsonPrimitive.double)
+            val unset = json.parseToJsonElement(
+                core.callJson("screens.gridLayout", """{"width":800,"height":600,"columns":4,"rows":3,"cellGapDp":null}"""),
+            ).jsonObject.getValue("ok").jsonObject
+            assertEquals(defaults.columnGap, unset.getValue("columnGap").jsonPrimitive.double)
+        } finally {
+            core.close()
+        }
+    }
+
+    @Test
     fun messageBarActionsKeepEmptyApartFromDefaultsAndSurviveReopenAndObz() {
         val dir = tempDir()
         var core = newCore(dir).first
@@ -653,8 +1019,6 @@ class LinuxCoreTest {
             FileSystem.SYSTEM.deleteRecursively(dir)
         }
     }
-
-    @Test
 
     @Test
     fun returnAfterSelectionResolvesPageOverScreenAndFollowsTheSharedRule() {

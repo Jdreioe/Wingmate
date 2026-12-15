@@ -134,6 +134,7 @@ qt_add_qml_module(wingmate-kde
         qml/components/RestAction.qml
         qml/components/MessageBar.qml
         qml/components/PhotoPicker.qml
+        qml/components/PageBackgroundView.qml
         qml/components/RecordingEditor.qml
         qml/pages/TypingPage.qml
         qml/pages/ScreensLibraryPage.qml
@@ -156,6 +157,7 @@ qt_add_qml_module(wingmate-kde
         qml/dialogs/MessageBarActionsDialog.qml
         qml/dialogs/EditingAccessDialog.qml
         qml/dialogs/WelcomeDialog.qml
+        qml/dialogs/BoardSettingsDialog.qml
 )
 
 target_link_libraries(wingmate-kde PRIVATE wingmate_kde_lib)

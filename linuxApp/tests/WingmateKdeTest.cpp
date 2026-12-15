@@ -16,6 +16,9 @@
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QWindow>
+#include <functional>
+#include <memory>
+#include <vector>
 
 #include "AudioSpeechEngine.h"
 #include "CoreBridge.h"
@@ -550,23 +553,348 @@ private slots:
         QTRY_COMPARE(count(), 1);
     }
 
-    static bool applyTiming(WingmateController& controller, int holdMs, int debounceMs) {
-        controller.updateSettings({
-            {QStringLiteral("holdToSelectMillis"), holdMs},
-            {QStringLiteral("selectionDebounceMillis"), debounceMs},
-        });
-        QElapsedTimer t;
-        t.start();
-        while (t.elapsed() < 5000) {
-            const QVariantMap s = controller.settings();
-            if (s.value(QStringLiteral("holdToSelectMillis")).toInt() == holdMs
-                && s.value(QStringLiteral("selectionDebounceMillis")).toInt() == debounceMs) {
-                return true;
+    void boardSettingsCancelKeepsSavedValuesAndFailedSaveKeepsDraft() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{QStringLiteral("welcomeFlowCompleted"), true}});
+        QSignalSpy created(&controller, &WingmateController::screenCreated);
+        controller.createScreen(QStringLiteral("Settings"), 2, 2, QStringLiteral("Home"));
+        QTRY_COMPARE(created.size(), 1);
+        const QString screenId = created.first().at(0).toString();
+        const QString homeId = created.first().at(1).toString();
+
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        QObject* root = engine.rootObjects().first();
+        QVERIFY(QMetaObject::invokeMethod(root, "openScreenPage", Q_ARG(QVariant, screenId), Q_ARG(QVariant, homeId)));
+        QTRY_COMPARE(controller.activeBoardId(), homeId);
+        auto* page = root->property("activePage").value<QObject*>();
+        QVERIFY(page);
+        auto* dialog = page->findChild<QObject*>(QStringLiteral("boardSettingsDialog"));
+        QVERIFY(dialog);
+
+        const auto returnBehavior = [&] {
+            return controller.activeBoardSnapshot().value(QStringLiteral("settings")).toMap().value(QStringLiteral("returnBehavior")).toString();
+        };
+        const auto draftChoice = [&](const QString& key) {
+            const QVariant draft = dialog->property("draft");
+            const QJSValue js = draft.value<QJSValue>();
+            return js.isObject() ? js.property(key).toString() : draft.toMap().value(key).toString();
+        };
+        const auto openPageSettings = [&] {
+            QVERIFY(QMetaObject::invokeMethod(dialog, "openFor", Q_ARG(QVariant, screenId), Q_ARG(QVariant, homeId), Q_ARG(QVariant, true)));
+            QTRY_COMPARE(dialog->property("phase").toString(), QStringLiteral("ready"));
+        };
+        const auto choose = [&](const QString& key, const QString& value) {
+            QVERIFY(QMetaObject::invokeMethod(dialog, "setChoice", Q_ARG(QVariant, key), Q_ARG(QVariant, value)));
+        };
+        QCOMPARE(returnBehavior(), QStringLiteral("Stay"));
+
+        openPageSettings();
+        choose(QStringLiteral("returnBehavior"), QStringLiteral("Previous"));
+        QVERIFY(QMetaObject::invokeMethod(dialog, "close"));
+        QTRY_VERIFY(!dialog->property("opened").toBool());
+        openPageSettings();
+        QCOMPARE(draftChoice(QStringLiteral("returnBehavior")), QStringLiteral("inherit"));
+        QCOMPARE(returnBehavior(), QStringLiteral("Stay"));
+
+        // Locking the Screen behind the open editor makes the save fail; the draft must survive for a retry.
+        choose(QStringLiteral("returnBehavior"), QStringLiteral("StartPage"));
+        const auto screenLocked = [&] {
+            for (const QVariant& s : controller.screens()) {
+                const QVariantMap set = s.toMap().value(QStringLiteral("boardSet")).toMap();
+                if (set.value(QStringLiteral("id")).toString() == screenId) return set.value(QStringLiteral("isLocked")).toBool();
             }
-            QTest::qWait(10);
-        }
-        return false;
+            return false;
+        };
+        controller.toggleScreenLock(screenId);
+        QTRY_VERIFY(screenLocked());
+        QVERIFY(QMetaObject::invokeMethod(dialog, "save"));
+        QTRY_VERIFY(!dialog->property("errorText").toString().isEmpty());
+        QVERIFY(dialog->property("opened").toBool());
+        QVERIFY(!dialog->property("saving").toBool());
+        QCOMPARE(draftChoice(QStringLiteral("returnBehavior")), QStringLiteral("StartPage"));
+        QCOMPARE(returnBehavior(), QStringLiteral("Stay"));
+
+        controller.toggleScreenLock(screenId);
+        QTRY_VERIFY(!screenLocked());
+        QVERIFY(QMetaObject::invokeMethod(dialog, "save"));
+        QTRY_VERIFY(!dialog->property("opened").toBool());
+        QTRY_COMPARE(returnBehavior(), QStringLiteral("StartPage"));
     }
+
+    void pageBackgroundPreviewFollowsThePageAndOnlySaveAppliesIt() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{QStringLiteral("welcomeFlowCompleted"), true}});
+        QSignalSpy created(&controller, &WingmateController::screenCreated);
+        controller.createScreen(QStringLiteral("Backgrounds"), 2, 3, QStringLiteral("Home"));
+        QTRY_COMPARE(created.size(), 1);
+        const QString screenId = created.first().at(0).toString();
+        const QString homeId = created.first().at(1).toString();
+
+        const QString source = tmp.filePath(QStringLiteral("holiday.png"));
+        const auto writeSource = [&] {
+            QImage photo(2000, 1000, QImage::Format_RGB32);
+            photo.fill(Qt::red);
+            QVERIFY(photo.save(source));
+        };
+        writeSource();
+
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QMetaObject::invokeMethod(window, "openScreenPage", Q_ARG(QVariant, screenId), Q_ARG(QVariant, homeId)));
+        QTRY_COMPARE(controller.activeBoardId(), homeId);
+        auto* page = window->property("activePage").value<QObject*>();
+        QVERIFY(page);
+        auto* dialog = page->findChild<QObject*>(QStringLiteral("boardSettingsDialog"));
+        auto* picker = dialog ? dialog->findChild<QObject*>(QStringLiteral("pageBackgroundPhotoPicker")) : nullptr;
+        auto* pageBackground = page->findChild<QObject*>(QStringLiteral("activePageBackground"));
+        QVERIFY(dialog && picker && pageBackground);
+
+        const auto savedBackground = [&] {
+            return controller.activeBoardSnapshot().value(QStringLiteral("background")).toMap();
+        };
+        const auto draft = [&](const QString& key) {
+            return dialog->property("backgroundDraft").value<QJSValue>().property(key).toString();
+        };
+        const auto openPageSettings = [&] {
+            QVERIFY(QMetaObject::invokeMethod(dialog, "openFor", Q_ARG(QVariant, screenId), Q_ARG(QVariant, homeId), Q_ARG(QVariant, true)));
+            QTRY_COMPARE(dialog->property("phase").toString(), QStringLiteral("ready"));
+        };
+        const auto pick = [&] {
+            QVERIFY(QMetaObject::invokeMethod(picker, "prepare", Q_ARG(QVariant, QUrl::fromLocalFile(source))));
+            QTRY_VERIFY(!picker->property("busy").toBool());
+        };
+
+        // The preview takes the Page's shape and follows window resizes.
+        window->resize(1200, 800);
+        QTRY_VERIFY(dialog->property("pageAspect").toReal() > 1.0);
+        window->resize(700, 1100);
+        QTRY_VERIFY(dialog->property("pageAspect").toReal() < 1.0);
+        QCOMPARE(dialog->property("pageColumns").toInt(), 3);
+
+        // Cancel discards a picked photo even after its source file is gone.
+        openPageSettings();
+        pick();
+        QVERIFY(draft(QStringLiteral("imageUrl")).startsWith(QStringLiteral("data:image/png;base64,")));
+        QVERIFY(QFile::remove(source));
+        QVERIFY(QMetaObject::invokeMethod(dialog, "setBackgroundFit", Q_ARG(QVariant, QStringLiteral("Fit"))));
+        QVERIFY(QMetaObject::invokeMethod(dialog, "close"));
+        QTRY_VERIFY(!dialog->property("opened").toBool());
+        QVERIFY(savedBackground().value(QStringLiteral("imageUrl")).toString().isEmpty());
+        QVERIFY(!pageBackground->property("visible").toBool());
+
+        // A photo that cannot be read leaves the draft as it was.
+        openPageSettings();
+        QVERIFY(QMetaObject::invokeMethod(dialog, "setBackgroundColor", Q_ARG(QVariant, QStringLiteral("#336699"))));
+        pick();
+        QVERIFY(picker->property("failed").toBool());
+        QCOMPARE(draft(QStringLiteral("image")), QStringLiteral("keep"));
+        QVERIFY(draft(QStringLiteral("imageUrl")).isEmpty());
+
+        writeSource();
+        pick();
+        QVERIFY(QMetaObject::invokeMethod(dialog, "setBackgroundFit", Q_ARG(QVariant, QStringLiteral("Fit"))));
+        QVERIFY(QMetaObject::invokeMethod(dialog, "save"));
+        QTRY_VERIFY(!dialog->property("opened").toBool());
+        QTRY_VERIFY(savedBackground().value(QStringLiteral("imageUrl")).toUrl().isLocalFile());
+        const QString saved = savedBackground().value(QStringLiteral("imageUrl")).toUrl().toLocalFile();
+        QVERIFY(saved.startsWith(tmp.filePath(QStringLiteral("media/"))));
+        QCOMPARE(QImage(saved).size(), QSize(1280, 640));
+        QCOMPARE(savedBackground().value(QStringLiteral("fit")).toString(), QStringLiteral("Fit"));
+        QCOMPARE(savedBackground().value(QStringLiteral("color")).toString(), QStringLiteral("#336699"));
+
+        auto* photo = pageBackground->findChild<QQuickItem*>(QStringLiteral("pageBackgroundPhoto"));
+        QVERIFY(photo);
+        QTRY_VERIFY(pageBackground->property("visible").toBool());
+        QTRY_VERIFY(photo->isVisible());
+        QCOMPARE(photo->property("fillMode").toInt(), 1); // Image.PreserveAspectFit
+
+        // A missing photo leaves the color and says so in the editor.
+        QVERIFY(QFile::remove(saved));
+        openPageSettings();
+        auto* preview = dialog->findChild<QObject*>(QStringLiteral("pageBackgroundPreview"));
+        QVERIFY(preview);
+        QTRY_VERIFY(preview->property("imageMissing").toBool());
+        QVERIFY(QMetaObject::invokeMethod(dialog, "close"));
+        QTRY_VERIFY(!dialog->property("opened").toBool());
+    }
+
+
+    void keyguardSpacingAlignsTilesAndGapsSelectNothing() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{QStringLiteral("welcomeFlowCompleted"), true}});
+        QSignalSpy created(&controller, &WingmateController::screenCreated);
+        controller.createScreen(QStringLiteral("Keyguard"), 3, 3, QStringLiteral("Home"));
+        QTRY_COMPARE(created.size(), 1);
+        const QString screenId = created.first().at(0).toString();
+        const QString homeId = created.first().at(1).toString();
+
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(1100, 900);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(QMetaObject::invokeMethod(window, "openScreenPage", Q_ARG(QVariant, screenId), Q_ARG(QVariant, homeId)));
+        QTRY_COMPARE(controller.activeBoardId(), homeId);
+
+        // A 2x2 spanned Button with one neighbour to its right and one below.
+        const auto addButton = [&](int row, int col, const QString& label, int span) {
+            const auto saved = [&] {
+                for (const QVariant& c : controller.activeBoardSnapshot().value(QStringLiteral("cells")).toList()) {
+                    if (c.toMap().value(QStringLiteral("label")).toString() == label) return true;
+                }
+                return false;
+            };
+            controller.upsertButtonMap({{QStringLiteral("boardId"), homeId}, {QStringLiteral("row"), row}, {QStringLiteral("col"), col},
+                                        {QStringLiteral("label"), label}, {QStringLiteral("rowSpan"), span}, {QStringLiteral("columnSpan"), span}});
+            QTRY_VERIFY(saved());
+        };
+        addButton(0, 0, QStringLiteral("Wide"), 2);
+        addButton(0, 2, QStringLiteral("Right"), 1);
+        addButton(2, 0, QStringLiteral("Below"), 1);
+
+        auto* page = window->property("activePage").value<QObject*>();
+        QVERIFY(page);
+        auto* grid = page->findChild<QQuickItem*>(QStringLiteral("screenGrid"));
+        QVERIFY(grid);
+        const auto tile = [&](const QString& label) -> QQuickItem* {
+            for (QQuickItem* child : grid->childItems()) {
+                if (child->property("labelText").toString() == label && child->isVisible()) return child;
+            }
+            return nullptr;
+        };
+        const QStringList labels{QStringLiteral("Wide"), QStringLiteral("Right"), QStringLiteral("Below")};
+        const auto tilesReady = [&] {
+            for (const QString& label : labels) if (!tile(label)) return false;
+            return true;
+        };
+        QTRY_VERIFY(tilesReady());
+        // Delegates are rebuilt with each snapshot and selections can resize the grid (the
+        // Message bar and Predictions grow), so tiles and points are resolved at click time.
+        // The point is (fx * width + dx, fy * height + dy) in the tile named by label.
+        // Real pointer events: this checks Qt's own hit testing, not just item geometry.
+        const auto clickedAt = [&](const QString& label, double fx, double fy, double dx, double dy) {
+            std::vector<std::pair<QString, std::unique_ptr<QSignalSpy>>> spies;
+            for (const QString& l : labels) spies.emplace_back(l, std::make_unique<QSignalSpy>(tile(l), SIGNAL(clicked())));
+            QQuickItem* target = tile(label);
+            const QPointF local(fx * target->width() + dx, fy * target->height() + dy);
+            QTest::mouseClick(window, Qt::LeftButton, {}, target->mapToScene(local).toPoint());
+            QStringList hit;
+            for (const auto& [l, spy] : spies) if (!spy->isEmpty()) hit.append(l);
+            return hit.join(QLatin1Char(','));
+        };
+        const auto layout = [&](const char* key) { return grid->property(key).toDouble(); };
+        const auto savedGap = [&] {
+            return controller.activeBoardSnapshot().value(QStringLiteral("settings")).toMap().value(QStringLiteral("cellGapDp"));
+        };
+        const auto saveSpacing = [&](bool forPage, const QVariantMap& spacing) {
+            QSignalSpy saved(&controller, &WingmateController::boardSettingsSaved);
+            controller.saveBoardSettings(screenId, homeId, forPage, spacing);
+            QTRY_COMPARE(saved.size(), 1);
+            QTRY_VERIFY(tilesReady());
+        };
+        // Tiles cover whole cells plus the gaps a span crosses, starting inside the outer margin.
+        const auto verifyAligned = [&] {
+            QQuickItem* wide = tile(QStringLiteral("Wide"));
+            QQuickItem* right = tile(QStringLiteral("Right"));
+            QQuickItem* below = tile(QStringLiteral("Below"));
+            const double margin = layout("outerMargin"), colGap = layout("columnGap"), rowGap = layout("rowGap");
+            const double cellW = layout("cellW"), cellH = layout("cellH");
+            QCOMPARE(wide->x(), margin);
+            QCOMPARE(wide->y(), margin);
+            QCOMPARE(wide->width(), 2 * cellW + colGap);
+            QCOMPARE(wide->height(), 2 * cellH + rowGap);
+            QCOMPARE(right->x(), wide->x() + wide->width() + colGap);
+            QCOMPARE(below->y(), wide->y() + wide->height() + rowGap);
+            QVERIFY(cellW >= 24.0 - 1e-6 && cellH >= 24.0 - 1e-6);
+        };
+        const QString wide = QStringLiteral("Wide");
+
+        // The largest Screen values: every edge of the spanned Button selects it, every gap selects nothing.
+        saveSpacing(false, {{QStringLiteral("cellGapDp"), 48}, {QStringLiteral("outerMarginDp"), 64}});
+        QTRY_COMPARE(savedGap().toInt(), 48);
+        QTRY_COMPARE(layout("columnGap"), 48.0);
+        QCOMPARE(layout("rowGap"), 48.0);
+        QCOMPARE(layout("outerMargin"), 64.0);
+        verifyAligned();
+        QCOMPARE(clickedAt(wide, 0, 0.5, 1, 0), wide);       // left edge
+        QCOMPARE(clickedAt(wide, 1, 0.5, -2, 0), wide);      // right edge
+        QCOMPARE(clickedAt(wide, 0.5, 0, 0, 1), wide);       // top edge
+        QCOMPARE(clickedAt(wide, 0.5, 1, 0, -2), wide);      // bottom edge
+        QCOMPARE(clickedAt(wide, 1, 0.25, 24, 0), QString()); // gap to Right
+        QCOMPARE(clickedAt(wide, 0.25, 1, 0, 24), QString()); // gap above Below
+        QCOMPARE(clickedAt(wide, 0, 0.5, -32, 0), QString()); // outer margin
+        QCOMPARE(clickedAt(QStringLiteral("Right"), 0, 0, 1, 1), QStringLiteral("Right"));
+        QCOMPARE(clickedAt(QStringLiteral("Below"), 0, 0, 1, 1), QStringLiteral("Below"));
+
+        // The smallest window cannot fit them: only the current layout shrinks, and enlarging
+        // the window again restores the saved sizes.
+        window->resize(window->minimumWidth(), window->minimumHeight());
+        QTRY_VERIFY(layout("rowGap") < 48.0);
+        verifyAligned();
+        QCOMPARE(savedGap().toInt(), 48);
+        window->resize(1100, 900);
+        QTRY_COMPARE(layout("rowGap"), 48.0);
+        QCOMPARE(layout("columnGap"), 48.0);
+        QCOMPARE(layout("outerMargin"), 64.0);
+        verifyAligned();
+
+        // An explicit zero on the Page, chosen in the settings dialog: Buttons meet edge to edge and
+        // each side of the seam selects its own Button.
+        auto* dialog = page->findChild<QObject*>(QStringLiteral("boardSettingsDialog"));
+        QVERIFY(dialog);
+        const auto saveInDialog = [&](const std::function<void()>& edit) {
+            QVERIFY(QMetaObject::invokeMethod(dialog, "openFor", Q_ARG(QVariant, screenId), Q_ARG(QVariant, homeId), Q_ARG(QVariant, true)));
+            QTRY_COMPARE(dialog->property("phase").toString(), QStringLiteral("ready"));
+            edit();
+            QVERIFY(QMetaObject::invokeMethod(dialog, "save"));
+            QTRY_VERIFY(!dialog->property("opened").toBool());
+            QTRY_VERIFY(tilesReady());
+        };
+        saveInDialog([&] {
+            for (const char* key : {"cellGapDp", "outerMarginDp"}) {
+                QVERIFY(QMetaObject::invokeMethod(dialog, "setChoice", Q_ARG(QVariant, QString::fromLatin1(key)), Q_ARG(QVariant, 0)));
+            }
+            QVERIFY(dialog->property("hasOverrides").toBool());
+        });
+        QTRY_COMPARE(savedGap().toInt(), 0);
+        QTRY_COMPARE(layout("columnGap"), 0.0);
+        QCOMPARE(layout("outerMargin"), 0.0);
+        verifyAligned();
+        QCOMPARE(tile(QStringLiteral("Right"))->x(), tile(wide)->width());
+        QCOMPARE(clickedAt(wide, 1, 0, -1, 1), wide);
+        QCOMPARE(clickedAt(QStringLiteral("Right"), 0, 0, 1, 1), QStringLiteral("Right"));
+
+        // Resetting the Page in the dialog inherits the Screen's spacing again.
+        saveInDialog([&] {
+            QVERIFY(QMetaObject::invokeMethod(dialog, "resetLevel"));
+            QVERIFY(!dialog->property("hasOverrides").toBool());
+        });
+        QTRY_COMPARE(savedGap().toInt(), 48);
+        QTRY_COMPARE(layout("columnGap"), 48.0);
+        verifyAligned();
+    }
+
+
 
     void holdToSelectActivatesOnceAfterThresholdAndCancelsSafely() {
         QTemporaryDir tmp;
@@ -796,6 +1124,8 @@ Window {
         QTRY_COMPARE(controller.phraseUndoState(), QStringLiteral("none"));
         QCOMPARE(texts(), (QStringList{QStringLiteral("Two"), QStringLiteral("Three")}));
     }
+
+
 
 
 

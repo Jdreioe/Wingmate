@@ -265,6 +265,9 @@ public:
     Q_INVOKABLE void renamePage(const QString& screenId, const QString& boardId, const QString& name);
     Q_INVOKABLE void resizePage(const QString& screenId, const QString& boardId, int rows, int columns);
     Q_INVOKABLE void setStartPage(const QString& screenId, const QString& boardId);
+    // Screen or Page settings editor. Results arrive as boardSettingsLoaded/Saved/Failed.
+    Q_INVOKABLE void loadBoardSettings(const QString& screenId, const QString& boardId, bool forPage);
+    Q_INVOKABLE void saveBoardSettings(const QString& screenId, const QString& boardId, bool forPage, const QVariantMap& choices);
     Q_INVOKABLE void deletePage(const QString& screenId, const QString& boardId);
     // Message bar actions editor for one Screen. Results arrive as messageBarActionsLoaded/Saved/Failed.
     // `actions` is a list of MessageBarAction names (empty = no controls) or null to restore defaults.
@@ -276,6 +279,9 @@ public:
     Q_INVOKABLE void moveCell(const QString& boardId, int fromRow, int fromCol, int toRow, int toCol);
     Q_INVOKABLE void resizeCell(const QString& boardId, int row, int col, int rowSpan, int columnSpan);
     Q_INVOKABLE bool canShrinkPageWithoutDataLoss(int newRows, int newCols) const;
+    // Page grid geometry from the shared keyguard rules: outerMargin, columnGap, rowGap,
+    // cellWidth and cellHeight in logical pixels. Null spacing uses the Qt defaults.
+    Q_INVOKABLE QVariantMap screenGridLayout(double width, double height, int columns, int rows, const QVariant& cellGapDp, const QVariant& outerMarginDp) const;
     Q_INVOKABLE void activateScreenButton(const QVariantMap& cell);
     Q_INVOKABLE void toggleButtonHidden(const QString& screenId, const QString& boardId, const QString& buttonId);
     Q_INVOKABLE void runWordFinder(const QString& screenId, const QString& query, bool includeHidden = false);
@@ -314,7 +320,8 @@ public:
     // --- Symbols ---
     Q_INVOKABLE void searchSymbols(const QString& query, const QString& symbolPackage = QStringLiteral("all"));
     Q_INVOKABLE void clearSymbolResults();
-    Q_INVOKABLE quint64 preparePhoto(const QUrl& file);
+    // Copies a local photo's pixels into a PNG data URL no larger than maxEdge on either side.
+    Q_INVOKABLE quint64 preparePhoto(const QUrl& file, int maxEdge = 512);
     Q_INVOKABLE void cacheSymbolImage(const QString& url);
 
     // --- Settings, Editing Access, Backup & KDE Desktop Integration ---
@@ -378,6 +385,9 @@ signals:
     void messageBarActionsFailed(const QString& message);
     void screenCreated(const QString& screenId, const QString& rootBoardId);
     void screenInvalidated();
+    void boardSettingsLoaded(const QVariantMap& editor);
+    void boardSettingsSaved(const QVariantMap& editor);
+    void boardSettingsFailed(const QString& message);
     void windowActivationRequested(const QString& activationToken = {});
     void windowHiddenToTray();
     void partnerDisplayRequested();
@@ -490,6 +500,7 @@ private:
     quint64 m_symbolSearchGen = 0;
     quint64 m_messageBarActionsGen = 0;
     quint64 m_starterPreviewGen = 0;
+    quint64 m_boardSettingsGen = 0;
     bool m_dwellLatched = false;
     double m_dwellLatchX = -1.0;
     double m_dwellLatchY = -1.0;

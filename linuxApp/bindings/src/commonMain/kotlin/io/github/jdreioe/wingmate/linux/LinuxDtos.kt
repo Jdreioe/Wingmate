@@ -139,6 +139,70 @@ data class LinuxResolvedBoardSettingsDto(
     val outerMarginDp: Int? = null,
 )
 
+/**
+ * The Screen or Page choices the Qt settings editor owns. Booleans are `inherit`, `on` or `off`;
+ * activation and return use the shared `BoardsFacade` names, or `inherit`. Keyguard spacing is a
+ * size in dp (Qt logical pixels), where null inherits and 0 is an explicit choice.
+ */
+@Serializable
+data class LinuxBoardSettingsChoicesDto(
+    val showLabels: String = "inherit",
+    val showSymbols: String = "inherit",
+    val labelAtTop: String = "inherit",
+    val showMessageBar: String = "inherit",
+    val messageBarEditable: String = "inherit",
+    val activationBehavior: String = "inherit",
+    val returnBehavior: String = "inherit",
+    val cellGapDp: Int? = null,
+    val outerMarginDp: Int? = null,
+)
+
+/**
+ * One inheritance level opened for editing. [inherited] is what `inherit` resolves to at this
+ * level: app settings for a Screen, the Screen's effective settings for a Page. Its keyguard
+ * spacing is never null: without a Screen value it is the Qt default.
+ */
+@Serializable
+data class LinuxBoardSettingsEditorDto(
+    val forPage: Boolean,
+    val boardSetId: String,
+    val boardId: String,
+    val screenName: String,
+    val pageName: String,
+    val isLocked: Boolean,
+    val choices: LinuxBoardSettingsChoicesDto,
+    val inherited: LinuxResolvedBoardSettingsDto,
+    /** The Page's saved background. Only set when [forPage]; a Screen has no background of its own. */
+    val background: LinuxPageBackgroundDto? = null,
+    val maxCellGapDp: Int,
+    val maxOuterMarginDp: Int,
+)
+
+/**
+ * A Page's background as Qt draws it. [imageUrl] is a local `file://` or `data:` URL, or null when
+ * the Page has no image. [fit] is a `PageBackgroundFit` name.
+ */
+@Serializable
+data class LinuxPageBackgroundDto(
+    val color: String? = null,
+    val imageUrl: String? = null,
+    val fit: String = "Fill",
+)
+
+/**
+ * Where a Page's grid sits in a viewport, in Qt logical pixels. Button `(row, column)` with spans
+ * starts at `outerMargin + column * (cellWidth + columnGap)` and covers whole cells plus the gaps
+ * between them, so drawing, focus and pointer hit testing all share these numbers.
+ */
+@Serializable
+data class LinuxGridLayoutDto(
+    val outerMargin: Double,
+    val columnGap: Double,
+    val rowGap: Double,
+    val cellWidth: Double,
+    val cellHeight: Double,
+)
+
 @Serializable
 data class LinuxBoardSnapshotDto(
     val board: ObfBoard,
@@ -147,6 +211,7 @@ data class LinuxBoardSnapshotDto(
     val fieldItems: List<LinuxBoardFieldDto>,
     val rows: Int,
     val columns: Int,
+    val background: LinuxPageBackgroundDto,
 )
 
 @Serializable
