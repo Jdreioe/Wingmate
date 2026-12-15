@@ -318,3 +318,18 @@ data class LinuxBootstrapDto(
     val stateCorruptBackupPath: String? = null,
     val secretsCorruptBackupPath: String? = null,
 )
+
+/**
+ * A Screen's Message bar actions as the Qt editor sees them. [actions] is `null` while the
+ * Screen uses its defaults and empty when a Supporter chose no controls. [defaultActions] is
+ * what the defaults resolve to. Pages in [pagesWithOwnActions] keep their own imported list.
+ */
+@Serializable
+data class LinuxMessageBarActionsEditorDto(
+    val boardSetId: String,
+    val screenName: String,
+    val isLocked: Boolean,
+    val actions: List<String>?,
+    val defaultActions: List<String>,
+    val pagesWithOwnActions: List<String>,
+)

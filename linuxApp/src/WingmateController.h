@@ -165,6 +165,15 @@ public:
     Q_INVOKABLE void announceScanCue(const QString& text);
     Q_INVOKABLE QVariantList buildTypingScanGroups(const QVariantList& pageNavItems, const QVariantList& displayedPhrases, int gridCols) const;
     Q_INVOKABLE QVariantList buildScreenScanGroups(const QVariantList& fields, const QVariantList& cells, const QVariantMap& snapSettings, int pageCount) const;
+    /**
+     * Message bar control ids, in display order, for a Screen's resolved settings.
+     * Maps the shared `messageBarActions` (`Speak`, `Hold`, `DeleteLast`, `Clear`) to
+     * `speak`, `hold`, `deleteLast` and `clear`. An empty list or a hidden Message bar
+     * yields no controls; the shared resolver already applied the legacy Speak preference.
+     */
+    Q_INVOKABLE static QStringList screenMessageBarActions(const QVariantMap& snapSettings);
+    /** The Typing workspace's fixed Message bar controls, independent of any Screen. */
+    Q_INVOKABLE static QStringList typingMessageBarActions();
 
     QJsonArray queryKRunnerSync(const QString& query) const;
     void queryKRunnerAsync(const QString& query, std::function<void(const QJsonArray&)> onDone);
@@ -257,6 +266,10 @@ public:
     Q_INVOKABLE void resizePage(const QString& screenId, const QString& boardId, int rows, int columns);
     Q_INVOKABLE void setStartPage(const QString& screenId, const QString& boardId);
     Q_INVOKABLE void deletePage(const QString& screenId, const QString& boardId);
+    // Message bar actions editor for one Screen. Results arrive as messageBarActionsLoaded/Saved/Failed.
+    // `actions` is a list of MessageBarAction names (empty = no controls) or null to restore defaults.
+    Q_INVOKABLE void loadMessageBarActions(const QString& screenId);
+    Q_INVOKABLE void saveMessageBarActions(const QString& screenId, const QString& boardId, const QVariant& actions);
     Q_INVOKABLE void upsertButton(const QString& boardId, int row, int col, const QString& label, const QString& vocalization, const QString& backgroundColor, const QString& borderColor, const QString& linkedBoardId, const QString& imageUrl, bool clearImage, const QStringList& actions, const QString& wordType, bool hidden, const QString& shape);
     Q_INVOKABLE void upsertButtonMap(const QVariantMap& data);
     Q_INVOKABLE void clearButton(const QString& boardId, int row, int col);
@@ -360,6 +373,9 @@ signals:
     void cloudConfigSaved(const QString& provider, bool ok, const QString& errorMessage);
     void starterInstallFinished(bool ok, const QString& errorMessage);
     void editingUnlockResult(bool ok, const QString& message);
+    void messageBarActionsLoaded(const QVariantMap& editor);
+    void messageBarActionsSaved(const QVariantMap& editor);
+    void messageBarActionsFailed(const QString& message);
     void screenCreated(const QString& screenId, const QString& rootBoardId);
     void screenInvalidated();
     void windowActivationRequested(const QString& activationToken = {});
@@ -399,7 +415,7 @@ private:
     /** On every Page change: drop Stay Here once the Communicator left its Page, then re-ask the core whether to offer it. */
     void refreshPageStay();
     void applyEditingAccess(const QJsonObject& obj);
-    QVariantList buildMessageBarScanItems(bool showSpeakButton) const;
+    QVariantList buildMessageBarScanItems(const QStringList& actions) const;
     QString localizeCoreError(const QString& kind, const QString& rawMessage) const;
     void showBanner(const QString& msg, bool isError = false);
     void setBusy(bool b);
@@ -472,6 +488,7 @@ private:
     quint64 m_sessionRev = 0;
     quint64 m_photoRequestId = 0;
     quint64 m_symbolSearchGen = 0;
+    quint64 m_messageBarActionsGen = 0;
     quint64 m_starterPreviewGen = 0;
     bool m_dwellLatched = false;
     double m_dwellLatchX = -1.0;

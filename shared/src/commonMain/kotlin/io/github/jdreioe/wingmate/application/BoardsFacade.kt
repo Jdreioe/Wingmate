@@ -907,14 +907,15 @@ class BoardsFacade(
     /**
      * Sets the Screen's message bar buttons, in order. Takes [MessageBarAction] names;
      * unknown names are rejected, and duplicates or more than four are dropped.
+     * An empty list means no buttons; `null` restores the defaults from the speak setting.
      */
     @Throws(NativeFailure::class, CancellationException::class)
-    suspend fun updateMessageBarActions(boardSetId: String, actions: List<String>) = nativeCall {
+    suspend fun updateMessageBarActions(boardSetId: String, actions: List<String>?) = nativeCall {
         val graph = boardSetUseCase.loadBoardSetGraph(boardSetId) ?: throw NativeFailure(NativeFailureKind.NotFound)
         if (graph.boardSet.isLocked) throw NativeFailure(NativeFailureKind.Validation)
-        val parsed = actions.map { name ->
+        val parsed = actions?.map { name ->
             MessageBarAction.entries.firstOrNull { it.name == name } ?: throw NativeFailure(NativeFailureKind.Validation)
-        }.distinct().take(MAX_MESSAGE_BAR_ACTIONS)
+        }?.distinct()?.take(MAX_MESSAGE_BAR_ACTIONS)
         val screen = graph.boardSet.screenSettings.copy(messageBarActions = parsed)
         boardSetUseCase.saveBoardSetGraph(graph.copy(boardSet = graph.boardSet.copy(screenSettings = screen)))
             .getOrElse { throw NativeFailure(NativeFailureKind.Persistence) }

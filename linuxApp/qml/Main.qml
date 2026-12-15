@@ -11,6 +11,8 @@ import "dialogs"
 Kirigami.ApplicationWindow {
     id: root
     readonly property var activePage: pageStack.currentItem
+    // Message bar controls on the current page; shortcuts may only run these.
+    readonly property var activeMessageBarActions: (activePage && activePage.messageBarActions) ? activePage.messageBarActions : []
     title: (activePage && activePage.title ? activePage.title + " — " : "") + i18n("Wingmate")
     width: 1180
     height: 760
@@ -543,10 +545,10 @@ Kirigami.ApplicationWindow {
     }
 
     // Standard KDE desktop shortcuts (disabled while dialogs or settings overlays are open)
-    Shortcut { sequence: "Ctrl+Return"; enabled: wingmate.speechAvailable && !root.anyOverlayOpen; onActivated: wingmate.speakActiveMessage() }
-    Shortcut { sequence: "Ctrl+Enter"; enabled: wingmate.speechAvailable && !root.anyOverlayOpen; onActivated: wingmate.speakActiveMessage() }
-    Shortcut { sequence: "Ctrl+H"; enabled: !root.anyOverlayOpen; onActivated: wingmate.holdOrSwapMessage() }
-    Shortcut { sequence: "Ctrl+L"; enabled: !root.anyOverlayOpen; onActivated: wingmate.clearMessage() }
+    Shortcut { sequence: "Ctrl+Return"; enabled: wingmate.speechAvailable && !root.anyOverlayOpen && root.activeMessageBarActions.indexOf("speak") >= 0; onActivated: wingmate.speakActiveMessage() }
+    Shortcut { sequence: "Ctrl+Enter"; enabled: wingmate.speechAvailable && !root.anyOverlayOpen && root.activeMessageBarActions.indexOf("speak") >= 0; onActivated: wingmate.speakActiveMessage() }
+    Shortcut { sequence: "Ctrl+H"; enabled: !root.anyOverlayOpen && root.activeMessageBarActions.indexOf("hold") >= 0; onActivated: wingmate.holdOrSwapMessage() }
+    Shortcut { sequence: "Ctrl+L"; enabled: !root.anyOverlayOpen && root.activeMessageBarActions.indexOf("clear") >= 0; onActivated: wingmate.clearMessage() }
     Shortcut { sequence: "Ctrl+1"; enabled: !root.anyOverlayOpen; onActivated: root.openTypingWorkspace() }
     Shortcut { sequence: "Ctrl+2"; enabled: !root.anyOverlayOpen; onActivated: root.openScreensWorkspace() }
     Shortcut { sequence: "Ctrl+,"; enabled: !root.anyOverlayOpen; onActivated: root.openSettingsModule("speech") }

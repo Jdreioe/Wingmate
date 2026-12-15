@@ -5,6 +5,7 @@ import org.kde.kirigami as Kirigami
 import org.kde.kirigamiaddons.formcard as FormCard
 
 import "../components"
+import "../dialogs"
 
 Kirigami.Page {
     id: activeScreenPage
@@ -35,7 +36,7 @@ Kirigami.Page {
     property var pendingSelectCell: null
     property string highlightedButtonId: ""
 
-    readonly property bool hasOpenDialog: addPageDialog.opened
+    readonly property bool hasOpenDialog: messageBarActionsDialog.opened || addPageDialog.opened
                                           || renamePageDialog.opened
                                           || deletePageConfirm.opened
     readonly property bool scanningEnabled: !!(wingmate.settings && wingmate.settings.scanningEnabled)
@@ -79,6 +80,7 @@ Kirigami.Page {
     readonly property bool isBarGroupScanned: !!(scanningActive && !scanInGroup && activeScanGroup && activeScanGroup.key === "bar")
     readonly property bool isNavGroupScanned: !!(scanningActive && !scanInGroup && activeScanGroup && activeScanGroup.key === "nav")
     readonly property int scannedRowGroupIndex: (scanningActive && !scanInGroup && activeScanGroup && activeScanGroup.rowIndex !== undefined) ? activeScanGroup.rowIndex : -1
+    readonly property var messageBarActions: screenMessageBar.actions
     readonly property string currentScannedBarAction: (activeScanItem && activeScanItem.kind === "bar") ? activeScanItem.action : ""
     readonly property string currentScannedNavAction: (activeScanItem && activeScanItem.kind === "nav") ? activeScanItem.action : ""
     readonly property int currentScannedFieldIndex: (activeScanItem && activeScanItem.kind === "field") ? activeScanItem.fieldIndex : -1
@@ -495,6 +497,19 @@ Kirigami.Page {
             onTriggered: deletePageConfirm.open()
         },
         Kirigami.Action {
+            text: i18n("Message Bar Controls…")
+            icon.name: "configure-toolbars-symbolic"
+            tooltip: i18n("Choose and order the controls beside the Message on this Screen")
+            visible: activeScreenPage.editMode
+            displayHint: Kirigami.DisplayHint.AlwaysHide
+            onTriggered: {
+                inspectorPanel.flushPendingEdits()
+                activeScreenPage.canEditNow(function() {
+                    messageBarActionsDialog.openFor(wingmate.activeScreenId, wingmate.activeBoardId)
+                })
+            }
+        },
+        Kirigami.Action {
             text: activeScreenPage.inspectorVisible ? i18n("Hide Inspector") : i18n("Show Inspector")
             icon.name: "view-right-new-symbolic"
             visible: activeScreenPage.editMode
@@ -582,17 +597,22 @@ Kirigami.Page {
         }
     }
 
+    MessageBarActionsDialog {
+        id: messageBarActionsDialog
+        editingAccessDialog: activeScreenPage.editingAccessDialog
+    }
+
     // Message Bar + Large, Dwell-enabled in-Screen Page Navigation strip
     header: ColumnLayout {
         spacing: 0
 
         MessageBar {
             id: screenMessageBar
+            objectName: "screenMessageBar"
             Layout.fillWidth: true
             visible: activeScreenPage.snapSettings.showMessageBar !== false
             editable: activeScreenPage.snapSettings.messageBarEditable !== false
-            showSpeakButton: activeScreenPage.snapSettings.showSpeakButton !== false
-            screenActions: activeScreenPage.snapSettings.messageBarActions || []
+            actions: wingmate.screenMessageBarActions(activeScreenPage.snapSettings)
             scannedAction: activeScreenPage.currentScannedBarAction
             groupScanned: activeScreenPage.isBarGroupScanned
             showPredictions: true
