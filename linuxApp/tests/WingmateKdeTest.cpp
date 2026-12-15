@@ -2,6 +2,8 @@
 #include <KLocalizedString>
 #include <QtTest/QtTest>
 #include <QFileInfo>
+#include <QProcess>
+#include <QStandardPaths>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickItem>
@@ -9,6 +11,7 @@
 #include <QTemporaryDir>
 
 #include "AudioSpeechEngine.h"
+#include "AudioExport.h"
 #include "CoreBridge.h"
 #include "KRunnerAdaptor.h"
 #include "PdfExporter.h"
@@ -61,14 +64,6 @@ class WingmateKdeTest : public QObject {
                           tile->mapToScene(tile->boundingRect().center()).toPoint());
     }
 
-    static QQuickItem* namedItem(QQuickItem* parent, const QString& name) {
-        for (auto* child : parent->childItems()) {
-            if (child->objectName() == name) return child;
-            if (auto* item = namedItem(child, name)) return item;
-        }
-        return nullptr;
-    }
-
     /** Maps each Screen ID to its Page IDs. */
     static QMap<QString, QStringList> screenPages(const WingmateController& controller) {
         QMap<QString, QStringList> pages;
@@ -80,6 +75,106 @@ class WingmateKdeTest : public QObject {
     }
 
 private slots:
+    void audioExportAllowsEditingWhileFakeSynthesisIsInFlight() {
+        if (QStandardPaths::findExecutable("ffmpeg").isEmpty()) QSKIP("Requires FFmpeg");
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto path = qgetenv("PATH");
+        const auto restorePath = qScopeGuard([path] { qputenv("PATH", path); });
+        QFile clip(tmp.filePath("fixture.wav"));
+        QVERIFY(clip.open(QIODevice::WriteOnly));
+        clip.write(QByteArray::fromHex("524946462401000057415645666d74201000000001000100c05d000080bb0000020010006461746100010000"));
+        clip.write(QByteArray(256, 1));
+        clip.close();
+        QFile stub(tmp.filePath("espeak-ng"));
+        QVERIFY(stub.open(QIODevice::WriteOnly));
+        stub.write(R"STUB(#!/bin/sh
+dir=${0%/*}
+while [ "$#" -gt 0 ]; do
+    if [ "$1" = "-w" ]; then
+        [ "$(cat)" = "Snapshot" ] || exit 1
+        touch "$dir/started"
+        for i in $(seq 1 200); do
+            if [ -f "$dir/finish" ]; then exec cat "$dir/fixture.wav" > "$2"; fi
+            sleep 0.05
+        done
+        exit 1
+    fi
+    shift
+done
+)STUB");
+        QVERIFY(stub.setPermissions(QFile::ReadOwner | QFile::ExeOwner));
+        stub.close();
+        qputenv("PATH", tmp.path().toUtf8() + ":" + path);
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        QSignalSpy ready(&controller, &WingmateController::audioExportReady);
+        QSignalSpy saved(&controller, &WingmateController::audioSaved);
+        controller.editMessageText("Snapshot");
+        controller.prepareAudioExport();
+        QTRY_COMPARE(ready.size(), 1);
+        QVERIFY(ready.first().first().toString().isEmpty());
+        controller.saveAudio(QUrl::fromLocalFile(tmp.filePath("output.wav")));
+        QTRY_VERIFY(QFile::exists(tmp.filePath("started")));
+        controller.editMessageText("Next");
+        controller.holdOrSwapMessage();
+        QTRY_COMPARE(controller.session().value("heldText").toString(), QString("Next"));
+        QVERIFY(controller.exportingAudio());
+        QFile finish(tmp.filePath("finish"));
+        QVERIFY(finish.open(QIODevice::WriteOnly));
+        QTRY_COMPARE(saved.size(), 1);
+        QCOMPARE(controller.session().value("heldText").toString(), QString("Next"));
+        QVERIFY(controller.typing().value("history").toList().isEmpty());
+    }
+
+    void audioExportOrdersSpeechSilenceAndRecordingAndCommitsOnlyOnSuccess() {
+        if (QStandardPaths::findExecutable("ffmpeg").isEmpty()) QSKIP("Requires FFmpeg");
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto output = tmp.filePath("output.wav");
+        const auto recording = tmp.filePath("clip.wav");
+        auto wave = [](char sample) {
+            return QByteArray::fromHex("524946462401000057415645666d74201000000001000100c05d000080bb0000020010006461746100010000")
+                + QByteArray(256, sample);
+        };
+        QFile clip(recording);
+        QVERIFY(clip.open(QIODevice::WriteOnly));
+        QCOMPARE(clip.write(wave(2)), 300);
+        clip.close();
+        const QJsonArray parts{
+            QJsonObject{{"type", "speech"}, {"text", "first"}},
+            QJsonObject{{"type", "pause"}, {"millis", 100}},
+            QJsonObject{{"type", "recording"}, {"path", recording}},
+            QJsonObject{{"type", "speech"}, {"text", "last"}}
+        };
+        std::atomic_bool cancelled{false};
+        auto synth = [&](const QJsonObject& part) { return wave(part.value("text") == "first" ? 1 : 3); };
+        using namespace AudioExport;
+        QCOMPARE(save(output, parts, synth, cancelled), Result::Saved);
+        QProcess decoder;
+        decoder.start("ffmpeg", {"-v", "error", "-i", output, "-f", "s16le", "pipe:1"});
+        QVERIFY(decoder.waitForFinished());
+        QCOMPARE(decoder.exitCode(), 0);
+        QCOMPARE(decoder.readAllStandardOutput(), QByteArray(256, 1) + QByteArray(4800, 0)
+                 + QByteArray(256, 2) + QByteArray(256, 3));
+
+        QFile saved(output);
+        QVERIFY(saved.open(QIODevice::ReadOnly));
+        const auto original = saved.readAll();
+        saved.close();
+        QCOMPARE(save(output, parts, [&](const QJsonObject& part) {
+            if (part.value("text") == "last") cancelled = true;
+            return synth(part);
+        }, cancelled), Result::Cancelled);
+        cancelled = false;
+        QCOMPARE(save(output, parts, [](const auto&) { return QByteArray{}; }, cancelled), Result::SynthesisFailed);
+        QCOMPARE(save(tmp.filePath("missing/file.wav"), parts, synth, cancelled), Result::WriteFailed);
+        QVERIFY(saved.open(QIODevice::ReadOnly));
+        QCOMPARE(saved.readAll(), original);
+        QCOMPARE(QDir(tmp.path()).entryList(QDir::Files | QDir::Hidden).size(), 2);
+    }
+
     void initTestCase() {
         KLocalizedString::setApplicationDomain("wingmate-kde");
     }

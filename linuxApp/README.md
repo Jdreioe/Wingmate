@@ -27,12 +27,17 @@ Native **C++20 / Qt 6 / QML / Kirigami 6** Linux desktop client for Wingmate, st
   - All communication data lives in `~/.local/share/wingmate/state.json` (active draft in lightweight `session.json`), with atomic crash-safe writes, corrupt-file quarantine, and atomic Complete Backup & Restore (`.wingmate-backup`).
   - **Known security note**: Cloud speech API keys and the PBKDF2 Editing Access PIN hash are stored locally in an owner-only (`0600`) `secrets.json` file (excluded from backups); KWallet / Freedesktop Secret Service integration via QtKeychain is planned for a future release.
 
+## Save Audio
+
+Choose **Save Audio…** in the application menu to save the active Message as a mono 24 kHz WAV. Available recordings replace synthesis for their parts. Cloud voices require confirmation before sending unrecorded text. You can continue composing or choose **Cancel Audio Export** in the menu. Cancellation discards the output, but a provider request already sent may still complete. On desktops with KDE Purpose, choose **Share…** in the confirmation to share the saved file.
+
 ## Runtime Dependencies
 
 - `espeak-ng` — local offline system speech synthesis
 - `pw-play` (PipeWire), `paplay` (PulseAudio/PipeWire-Pulse), or `ffplay` — audio playback
 - `pactl` (PipeWire-Pulse) — optional, for the **Wingmate Virtual Mic** call audio bridge
-- `ffmpeg` — optional, for playing MP3 cloud audio into PipeWire when `ffplay` is not preferred
+- `ffmpeg` — required for Save Audio and optional for playing MP3 cloud audio into PipeWire
+- KDE Purpose QML module (`org.kde.purpose`) — optional desktop sharing after Save Audio
 
 ## Build & Verify
 

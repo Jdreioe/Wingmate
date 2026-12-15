@@ -81,6 +81,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.intOrNull
@@ -398,6 +399,14 @@ class LinuxCore(
             communicationSession.accept(CommunicationAction.SwapHeldMessage)
             communicationSession.accept(CommunicationAction.ReplaceMessage(savedActive))
             json.encodeToJsonElement(sessionDto())
+        }
+        "session.prepareAudioExport" -> stateMutex.withLock {
+            val service = speechService as LinuxSpeechService
+            json.encodeToJsonElement(service.prepareExport(sessionFacade.state().activeMessage, resolveActiveVoice()))
+        }
+        "session.synthesizeExport" -> {
+            val part = json.decodeFromJsonElement<ExportPart.Speech>(p)
+            JsonPrimitive((speechService as LinuxSpeechService).synthesizeExport(part).toByteString().base64())
         }
         "session.prepareSpeak" -> stateMutex.withLock {
             store.flushSessionToDisk()

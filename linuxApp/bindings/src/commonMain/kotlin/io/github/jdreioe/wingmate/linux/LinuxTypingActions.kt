@@ -113,13 +113,32 @@ internal fun Message.applyTypingEffect(
  * Splits the Message into speech segments at language changes from secondary-language
  * spans or per-part languages. Text keeps its own spacing.
  */
-internal fun Message.speechSegments(): List<SpeechSegment> {
+internal fun Message.speechSegments(): List<SpeechSegment> = buildList {
+    visitSpeech({ false }, { addAll(it) }, {})
+}
+
+/** Flush text on both sides of each available recording without losing absolute span offsets. */
+internal fun Message.visitSpeech(
+    available: (String) -> Boolean,
+    speech: (List<SpeechSegment>) -> Unit,
+    recording: (String) -> Unit,
+) {
     val chunks = mutableListOf<SpeechSegment>()
+    fun flush() {
+        speech(chunks.map { it.copy(text = it.text.trim()) }.filter { it.text.isNotEmpty() })
+        chunks.clear()
+    }
     var offset = 0
     for (part in parts) {
         val partStart = offset
         val partEnd = partStart + part.displayText.length
         offset = partEnd
+        val path = part.recordingPath
+        if (!path.isNullOrBlank() && available(path)) {
+            flush()
+            recording(path)
+            continue
+        }
         val boundaries = buildSet {
             add(partStart)
             add(partEnd)
@@ -141,7 +160,7 @@ internal fun Message.speechSegments(): List<SpeechSegment> {
             }
         }
     }
-    return chunks.map { it.copy(text = it.text.trim()) }.filter { it.text.isNotEmpty() }
+    flush()
 }
 
 private val pauseShorthand = Regex("""\[(\d+(?:\.\d+)?)s\]""")
