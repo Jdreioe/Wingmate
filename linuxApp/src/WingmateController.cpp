@@ -999,7 +999,7 @@ void WingmateController::speakNextPrepared(const std::shared_ptr<MessageSpeech>&
     }, false, Pool::Speech, speech->requestId);
 }
 
-void WingmateController::speakDirectText(const QString& text, bool recordHistory, const QString& recordingPath) {
+void WingmateController::speakDirectText(const QString& text, bool recordHistory, const QString& recordingPath, const QString& languageTag) {
     if (text.trimmed().isEmpty() && recordingPath.isEmpty()) return;
     const quint64 rev = m_sessionRev;
     const quint64 gen = ++m_speakGen;
@@ -1020,6 +1020,7 @@ void WingmateController::speakDirectText(const QString& text, bool recordHistory
         {QStringLiteral("text"), text},
         {QStringLiteral("recordHistory"), recordHistory}
     };
+    if (!languageTag.isEmpty()) params[QStringLiteral("languageTag")] = languageTag;
     if (!recordingPath.isEmpty()) params[QStringLiteral("recordingPath")] = recordingPath;
     runAsync(QStringLiteral("session.speakText"), params, [this, gen, rev, recordHistory](const CoreReply& r) {
         if (gen != m_speakGen) return;
@@ -1416,6 +1417,18 @@ void WingmateController::resizePage(const QString& screenId, const QString& boar
     });
 }
 
+void WingmateController::setButtonProperty(const QString& boardId, const QString& buttonId, const QString& field, const QString& value) {
+    if (boardId.isEmpty() || boardId != m_activeBoardId || buttonId.isEmpty()) return;
+    runAsync(QStringLiteral("screens.setButtonProperty"), {
+        {QStringLiteral("boardId"), boardId},
+        {QStringLiteral("buttonId"), buttonId},
+        {QStringLiteral("field"), field},
+        {QStringLiteral("value"), value}
+    }, [this, boardId](const CoreReply& r) {
+        if (r.ok) applyBoardSnapshotIfCurrent(r.data.toObject(), boardId);
+    });
+}
+
 void WingmateController::upsertButtonMap(const QVariantMap& data) {
     const QString boardId = data.value(QStringLiteral("boardId"), m_activeBoardId).toString();
     const int row = data.value(QStringLiteral("row"), -1).toInt();
@@ -1563,7 +1576,7 @@ void WingmateController::activateScreenButton(const QVariantMap& cell, int start
         );
     }
     if (shouldSpeak && !spoken.isEmpty()) {
-        speakDirectText(spoken, behavior == QLatin1String("SpeakOnly"));
+        speakDirectText(spoken, behavior == QLatin1String("SpeakOnly"), {}, cell.value(QStringLiteral("language")).toString());
     }
 
     // Honor per-Screen / per-Page returnBehavior after selection

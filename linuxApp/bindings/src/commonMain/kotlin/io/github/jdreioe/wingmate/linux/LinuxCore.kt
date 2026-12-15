@@ -52,6 +52,8 @@ import io.github.jdreioe.wingmate.domain.likelyNextMessages
 import io.github.jdreioe.wingmate.domain.resolvedProvider
 import io.github.jdreioe.wingmate.domain.obf.BoardActivationBehavior
 import io.github.jdreioe.wingmate.domain.obf.ObfButtonActionEffect
+import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
+import io.github.jdreioe.wingmate.domain.obf.ObfButtonShape
 import io.github.jdreioe.wingmate.domain.obf.orderedPredictionButtonIds
 import io.github.jdreioe.wingmate.domain.obf.parseObfButtonAction
 import io.github.jdreioe.wingmate.infrastructure.AzureTtsClient
@@ -514,7 +516,7 @@ class LinuxCore(
             if (recordingPath != null) {
                 speechService.speakRecordedAudio(recordingPath, text.ifBlank { null }, voice)
             } else if (text.isNotBlank()) {
-                speakTextWithFallback(text, voice, recordHistory = recordHistory)
+                speakTextWithFallback(text, voice, recordHistory, p.strOrNull("languageTag"))
             }
             stateMutex.withLock { json.encodeToJsonElement(sessionDto()) }
         }
@@ -785,9 +787,29 @@ class LinuxCore(
             boardsFacade.deleteBoard(p.str("boardSetId"), p.str("boardId"))
             json.encodeToJsonElement(listScreenSummaries())
         }
-        "screens.upsertButton" -> stateMutex.withLock {
-            requireEditingUnlocked()
+        "screens.setButtonProperty" -> stateMutex.withLock {
             val boardId = p.str("boardId")
+            val screen = requireEditableScreen(boardId)
+            val board = store.getBoard(boardId) ?: throw NativeFailure(NativeFailureKind.NotFound)
+            val button = board.buttons.firstOrNull { it.id == p.str("buttonId") }
+                ?: throw NativeFailure(NativeFailureKind.NotFound)
+            // Edit the original OBF record. Snapshot labels, links and media are resolved for display.
+            val value = p.str("value").trim()
+            val updated = when (p.str("field")) {
+                "shape" -> button.withShape(ObfButtonShape.entries.firstOrNull { it.wireValue == value }
+                    ?: throw NativeFailure(NativeFailureKind.Validation))
+                "language" -> button.copy(locale = value.ifEmpty { null })
+                "borderColor" -> button.copy(borderColor = value.ifEmpty { null })
+                else -> throw NativeFailure(NativeFailureKind.Validation)
+            }
+            store.saveBoard(board.copy(buttons = board.buttons.map { if (it.id == button.id) updated else it }))
+            boardsFacade.touchBoardSet(screen.id)
+            val snap = boardsFacade.loadBoardSnapshot(boardId) ?: throw NativeFailure(NativeFailureKind.NotFound)
+            json.encodeToJsonElement(snap.toDto())
+        }
+        "screens.upsertButton" -> stateMutex.withLock {
+            val boardId = p.str("boardId")
+            requireEditableScreen(boardId)
             val row = p.int("row")
             val col = p.int("col")
             val actions = p["actions"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: emptyList()
@@ -1669,6 +1691,14 @@ class LinuxCore(
         )
     }
 
+    private suspend fun requireEditableScreen(boardId: String): ObfBoardSet {
+        requireEditingUnlocked()
+        val screen = store.listBoardSets().firstOrNull { boardId in it.boardIds }
+            ?: throw NativeFailure(NativeFailureKind.NotFound)
+        if (screen.isLocked) throw NativeFailure(NativeFailureKind.Validation)
+        return screen
+    }
+
     private suspend fun requireEditingUnlocked() {
         if (editingAccess.requiresUnlock()) {
             editingUnlockedUntilMillis = 0L
@@ -1692,52 +1722,38 @@ class LinuxCore(
         return result
     }
 
-    private suspend fun speakTextWithFallback(text: String, voice: Voice?, recordHistory: Boolean) {
+    private suspend fun speakTextWithFallback(text: String, voice: Voice?, recordHistory: Boolean, languageTag: String? = null) {
         val engine = settingsFacade.getSettings().ttsEngine
-        if (recordHistory) {
-            try {
-                speechService.speakWithCachePolicy(text, voice, cacheAudio = true)
-                localSpeechNotice = null
+        val segments = listOf(SpeechSegment(text = text, languageTag = languageTag))
+        try {
+            if (recordHistory) {
+                speechService.speakSegmentsWithCachePolicy(segments, voice, cacheAudio = true)
                 predictionService.refresh()
-            } catch (err: Throwable) {
-                if (engine != TtsEngine.SYSTEM) {
-                    try {
-                        speechService.speakWithoutHistory(text, voice, cacheAudio = false, engine = TtsEngine.SYSTEM)
-                        localSpeechNotice = "SpeechFallback"
-                        saidTextRepository.add(
-                            io.github.jdreioe.wingmate.domain.SaidText(
-                                saidText = text,
-                                date = Clock.System.now().toEpochMilliseconds(),
-                                createdAt = Clock.System.now().toEpochMilliseconds(),
-                                primaryLanguage = settingsFacade.getSettings().primaryLanguage,
-                            ),
-                        )
-                    } catch (_: Throwable) {
-                        localSpeechNotice = "PlaybackFailed"
-                        throw IllegalStateException("Audio playback failed")
-                    }
-                } else {
-                    localSpeechNotice = "PlaybackFailed"
-                    throw IllegalStateException(err.message?.ifBlank { null } ?: "System speech synthesis failed")
-                }
+            } else {
+                speechService.speakSegmentsWithoutHistory(segments, voice, cacheAudio = true, engine = engine)
             }
-        } else {
+            localSpeechNotice = null
+        } catch (err: Throwable) {
+            if (engine == TtsEngine.SYSTEM) {
+                localSpeechNotice = "PlaybackFailed"
+                throw IllegalStateException(err.message?.ifBlank { null } ?: "System speech synthesis failed")
+            }
             try {
-                speechService.speakWithoutHistory(text, voice, cacheAudio = true, engine = engine)
-                localSpeechNotice = null
-            } catch (err: Throwable) {
-                if (engine != TtsEngine.SYSTEM) {
-                    try {
-                        speechService.speakWithoutHistory(text, voice, cacheAudio = false, engine = TtsEngine.SYSTEM)
-                        localSpeechNotice = "SpeechFallback"
-                    } catch (_: Throwable) {
-                        localSpeechNotice = "PlaybackFailed"
-                        throw IllegalStateException("Audio playback failed")
-                    }
-                } else {
-                    localSpeechNotice = "PlaybackFailed"
-                    throw IllegalStateException(err.message?.ifBlank { null } ?: "System speech synthesis failed")
+                speechService.speakSegmentsWithoutHistory(segments, voice, cacheAudio = false, engine = TtsEngine.SYSTEM)
+                localSpeechNotice = "SpeechFallback"
+                if (recordHistory) {
+                    saidTextRepository.add(
+                        io.github.jdreioe.wingmate.domain.SaidText(
+                            saidText = text,
+                            date = Clock.System.now().toEpochMilliseconds(),
+                            createdAt = Clock.System.now().toEpochMilliseconds(),
+                            primaryLanguage = settingsFacade.getSettings().primaryLanguage,
+                        ),
+                    )
                 }
+            } catch (_: Throwable) {
+                localSpeechNotice = "PlaybackFailed"
+                throw IllegalStateException("Audio playback failed")
             }
         }
     }

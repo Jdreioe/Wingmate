@@ -150,7 +150,7 @@ public:
     Q_INVOKABLE void showOnPartnerDisplay(const QString& text);
     Q_INVOKABLE void clearPartnerOverrideText();
     Q_INVOKABLE void speakActiveMessage();
-    Q_INVOKABLE void speakDirectText(const QString& text, bool recordHistory = false, const QString& recordingPath = {});
+    Q_INVOKABLE void speakDirectText(const QString& text, bool recordHistory = false, const QString& recordingPath = {}, const QString& languageTag = {});
     Q_INVOKABLE void speakExternalText(const QString& text);
     Q_INVOKABLE void speakMessagePart(int index);
     Q_INVOKABLE void pauseSpeech();
@@ -191,6 +191,7 @@ public:
     Q_INVOKABLE void setStartPage(const QString& screenId, const QString& boardId);
     Q_INVOKABLE void deletePage(const QString& screenId, const QString& boardId);
     Q_INVOKABLE void upsertButton(const QString& boardId, int row, int col, const QString& label, const QString& vocalization, const QString& backgroundColor, const QString& borderColor, const QString& linkedBoardId, const QString& imageUrl, bool clearImage, const QStringList& actions, const QString& wordType, bool hidden, const QString& shape);
+    Q_INVOKABLE void setButtonProperty(const QString& boardId, const QString& buttonId, const QString& field, const QString& value);
     Q_INVOKABLE void upsertButtonMap(const QVariantMap& data);
     Q_INVOKABLE void clearButton(const QString& boardId, int row, int col);
     Q_INVOKABLE void moveCell(const QString& boardId, int fromRow, int fromCol, int toRow, int toCol);
