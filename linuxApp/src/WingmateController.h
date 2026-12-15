@@ -180,6 +180,7 @@ public:
     Q_INVOKABLE void navigateHomeBoard();
     Q_INVOKABLE void createScreen(const QString& name, int rows, int columns, const QString& rootBoardName);
     Q_INVOKABLE void createKeyboardScreen(const QString& name, const QString& preset);
+    Q_INVOKABLE void createCalculatorScreen(const QString& name);
     Q_INVOKABLE void renameScreen(const QString& screenId, const QString& name);
     Q_INVOKABLE void deleteScreen(const QString& screenId);
     Q_INVOKABLE void duplicateScreen(const QString& screenId);

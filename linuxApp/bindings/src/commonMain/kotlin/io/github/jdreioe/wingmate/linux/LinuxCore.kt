@@ -713,6 +713,14 @@ class LinuxCore(
                 put("screens", json.encodeToJsonElement(listScreenSummaries()))
             }
         }
+        "screens.createCalculator" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            val created = boardsFacade.createCalculatorBoardSet(p.str("name").trim().ifEmpty { "Calculator" })
+            buildJsonObject {
+                put("boardSet", json.encodeToJsonElement(created))
+                put("screens", json.encodeToJsonElement(listScreenSummaries()))
+            }
+        }
         "screens.rename" -> stateMutex.withLock {
             requireEditingUnlocked()
             boardsFacade.renameBoardSet(p.str("boardSetId"), p.str("name"))
