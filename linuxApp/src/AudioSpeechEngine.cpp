@@ -207,7 +207,9 @@ QString AudioSpeechEngine::resolveEspeakVoiceArg(const QString& voiceName, const
     discoverSystemVoices();
     QMutexLocker cacheLock(&m_voicesCacheMutex);
     if (!voiceName.isEmpty() && voiceName != QStringLiteral("default") && m_validEspeakVoices.contains(voiceName)) {
-        return voiceName;
+        // --voices uses underscores for spaces, but -v expects the original name.
+        // Keep the stored voice identifier stable across upgrades.
+        return QString(voiceName).replace(QLatin1Char('_'), QLatin1Char(' '));
     }
     if (!language.isEmpty()) {
         const QString norm = language.trimmed().toLower();
