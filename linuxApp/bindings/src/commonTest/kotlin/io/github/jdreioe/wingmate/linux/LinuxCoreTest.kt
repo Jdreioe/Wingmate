@@ -184,6 +184,30 @@ class LinuxCoreTest {
     }
 
     @Test
+    fun buttonEditsPreserveSelectionLanguageAndTypedPrefix() {
+        val (core, _, dir) = newCore()
+        fun call(method: String, params: String) =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok").jsonObject
+        fun edit(params: String) = call("session.buttonEdit", params)
+        try {
+            call("settings.update", """{"secondaryLanguage":"da"}""")
+            call("session.editText", """{"text":"a bc"}""")
+            edit("""{"kind":"language","start":2,"end":4}""")
+            val wrapped = edit("""{"kind":"wrap","start":2,"end":4,"prefix":"[","suffix":"] "}""")
+            assertEquals("a [bc] ", wrapped.getValue("activeText").jsonPrimitive.content)
+            val span = wrapped.getValue("activeMessage").jsonObject.getValue("languageSpans").jsonArray.single().jsonObject
+            assertEquals("da", span.getValue("languageTag").jsonPrimitive.content)
+            edit("""{"kind":"append","text":"qu😀"}""")
+            edit("""{"kind":"backspace"}""")
+            val completed = edit("""{"kind":"prediction","word":"quick"}""")
+            assertEquals("a [bc] quick", completed.getValue("activeText").jsonPrimitive.content)
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
     fun screensEditorWordFinderAndBackupRoundTrip() {
         val (core, _, dir) = newCore()
         try {

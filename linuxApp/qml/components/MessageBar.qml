@@ -5,6 +5,8 @@ import org.kde.kirigami as Kirigami
 
 Controls.Pane {
     id: msgBarRoot
+    readonly property int selectionStart: visible ? messageInput.selectionStart : 0
+    readonly property int selectionEnd: visible ? messageInput.selectionEnd : 0
     property bool editable: true
     property bool showSpeakButton: true
     property bool showPredictions: true

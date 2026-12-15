@@ -51,6 +51,9 @@ import io.github.jdreioe.wingmate.domain.isGridPhrase
 import io.github.jdreioe.wingmate.domain.likelyNextMessages
 import io.github.jdreioe.wingmate.domain.resolvedProvider
 import io.github.jdreioe.wingmate.domain.obf.BoardActivationBehavior
+import io.github.jdreioe.wingmate.domain.obf.ObfButtonActionEffect
+import io.github.jdreioe.wingmate.domain.obf.orderedPredictionButtonIds
+import io.github.jdreioe.wingmate.domain.obf.parseObfButtonAction
 import io.github.jdreioe.wingmate.infrastructure.AzureTtsClient
 import kotlinx.coroutines.Dispatchers
 import io.github.jdreioe.wingmate.infrastructure.BoardImportResult
@@ -62,7 +65,6 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.readRawBytes
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -255,9 +257,38 @@ class LinuxCore(
             sessionFacade.replaceRange(p.int("start"), p.int("end"), p.str("replacement"))
             json.encodeToJsonElement(sessionDto())
         }
-        "session.appendSpace" -> stateMutex.withLock {
-            val len = sessionFacade.state().activeMessage.displayText.length
-            sessionFacade.replaceRange(len, len, " ")
+        // Read the current Message on the FIFO session queue, including earlier keys
+        // whose replies have not yet reached the Qt event loop.
+        "session.buttonEdit" -> stateMutex.withLock {
+            val message = sessionFacade.state().activeMessage
+            val text = message.displayText
+            val end = p.int("end").coerceIn(0, text.length)
+            val start = p.int("start").coerceIn(0, end)
+            fun Message.insert(at: Int, value: String): Message {
+                if (value.isEmpty()) return this
+                val part = MessagePart(value, languageTag = p.strOrNull("language"), mathMode = p.bool("mathMode", false))
+                return replaceRange(at, at, part)
+            }
+            val edited = when (p.str("kind")) {
+                "append" -> message.insert(text.length, p.str("text"))
+                "prediction" -> message.insert(text.length, boardsFacade.nGramPredictionInsertion(text, p.str("word")))
+                "wrap" -> if (end > start) {
+                    message.insert(end, p.str("suffix")).insert(start, p.str("prefix"))
+                } else {
+                    message.insert(text.length, p.str("prefix") + p.str("fallback") + p.str("suffix"))
+                }
+                "backspace" -> if (text.isNotEmpty()) {
+                    val count = if (text.last().isLowSurrogate() && text.getOrNull(text.lastIndex - 1)?.isHighSurrogate() == true) 2 else 1
+                    message.replaceRange(text.length - count, text.length, null)
+                } else message
+                "language" -> {
+                    if (end > start) sessionFacade.toggleSecondaryLanguage(start, end)
+                    else sessionFacade.toggleSecondaryLanguage(0, text.length)
+                    message
+                }
+                else -> throw NativeFailure(NativeFailureKind.Validation)
+            }
+            if (edited !== message) communicationSession.accept(CommunicationAction.ReplaceMessage(edited))
             json.encodeToJsonElement(sessionDto())
         }
         "session.toggleSecondaryLanguage" -> stateMutex.withLock {
@@ -640,25 +671,15 @@ class LinuxCore(
             val context = p.str("context")
             val maxWords = p.int("maxWords", 6)
             val maxLetters = p.int("maxLetters", 5)
-            val res = predictionService.predictions(context, maxWords, maxLetters).first()
+            val res = predictionService.predictionSnapshot(context, maxWords, maxLetters)
             json.encodeToJsonElement(
                 LinuxPredictionDto(
-                    words = res.words,
-                    letters = res.letters.map { it.toString() },
+                    loading = res == null,
+                    words = res?.words.orEmpty(),
+                    letters = res?.letters.orEmpty().map { it.toString() },
                 ),
             )
         }
-        "predictions.apply" -> stateMutex.withLock {
-            val text = p.str("text")
-            val word = p.str("word")
-            val next = boardsFacade.nGramPredictionInsertion(text, word)
-            sessionFacade.editText(next)
-            buildJsonObject {
-                put("text", next)
-                put("session", json.encodeToJsonElement(sessionDto()))
-            }
-        }
-
         // --- Screens workspace & Editor ---
         "screens.list" -> stateMutex.withLock { json.encodeToJsonElement(listScreenSummaries()) }
         "screens.snapshot" -> stateMutex.withLock {
@@ -1913,7 +1934,35 @@ class LinuxCore(
 
 private data class Quad4<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
 
-private fun io.github.jdreioe.wingmate.application.IosBoardCell.toDto() = LinuxBoardCellDto(
+private fun ObfButtonActionEffect.toDto() = buildJsonObject {
+    val kind = when (val effect = this@toDto) {
+        is ObfButtonActionEffect.AppendText -> {
+            put("text", effect.text)
+            "append"
+        }
+        is ObfButtonActionEffect.WrapSelection -> {
+            put("prefix", effect.prefix)
+            put("suffix", effect.suffix)
+            put("fallback", effect.fallback)
+            "wrap"
+        }
+        ObfButtonActionEffect.Backspace -> "backspace"
+        ObfButtonActionEffect.Clear -> "clear"
+        ObfButtonActionEffect.Speak -> "speak"
+        ObfButtonActionEffect.Home -> "home"
+        ObfButtonActionEffect.NativeKeyboard -> "typing"
+        ObfButtonActionEffect.Predictions -> "prediction"
+        ObfButtonActionEffect.Pause -> "pause"
+        ObfButtonActionEffect.Resume -> "resume"
+        ObfButtonActionEffect.Stop -> "stop"
+        ObfButtonActionEffect.ToggleSecondaryLanguage -> "language"
+        ObfButtonActionEffect.SwapHeldMessage -> "swap"
+        is ObfButtonActionEffect.Unsupported -> "unsupported"
+    }
+    put("kind", kind)
+}
+
+private fun io.github.jdreioe.wingmate.application.IosBoardCell.toDto(predictionIndex: Int = -1) = LinuxBoardCellDto(
     row = row,
     col = col,
     buttonId = buttonId,
@@ -1928,6 +1977,10 @@ private fun io.github.jdreioe.wingmate.application.IosBoardCell.toDto() = LinuxB
     imageUrl = imageUrl,
     hidden = hidden,
     actions = actions,
+    effects = actions.map { parseObfButtonAction(it).toDto() }.ifEmpty {
+        if (predictionIndex >= 0) listOf(ObfButtonActionEffect.Predictions.toDto()) else emptyList()
+    },
+    predictionIndex = predictionIndex,
     soundPath = soundPath,
     shape = shape,
     language = language,
@@ -1950,7 +2003,9 @@ private fun io.github.jdreioe.wingmate.application.IosBoardSnapshot.toDto() = Li
         cellGapDp = settings.cellGapDp,
         outerMarginDp = settings.outerMarginDp,
     ),
-    cells = cells.map { it.toDto() },
+    cells = orderedPredictionButtonIds(board, showHiddenButtons = false).let { ids ->
+        cells.map { it.toDto(ids.indexOf(it.buttonId)) }
+    },
     fieldItems = fieldItems.map { LinuxBoardFieldDto(it.row, it.column, it.rowSpan, it.columnSpan, it.buttonId) },
     rows = board.grid?.rows ?: 0,
     columns = board.grid?.columns ?: 0,

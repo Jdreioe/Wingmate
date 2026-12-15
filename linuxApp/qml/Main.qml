@@ -381,6 +381,7 @@ Kirigami.ApplicationWindow {
 
     Connections {
         target: wingmate
+        function onTypingWorkspaceRequested() { root.openTypingWorkspace() }
         function onPartnerDisplayRequested() {
             // Do not call requestActivate() so Partner Display never steals keyboard focus from the composer
             root.partnerWindowOpen = true

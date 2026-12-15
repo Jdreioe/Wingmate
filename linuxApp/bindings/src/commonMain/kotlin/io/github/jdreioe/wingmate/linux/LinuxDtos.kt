@@ -8,6 +8,7 @@ import io.github.jdreioe.wingmate.domain.Voice
 import io.github.jdreioe.wingmate.domain.obf.ObfBoard
 import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 
 @Serializable
 data class LinuxErrorBody(
@@ -48,6 +49,7 @@ data class LinuxTypingStateDto(
 
 @Serializable
 data class LinuxPredictionDto(
+    val loading: Boolean,
     val words: List<String>,
     val letters: List<String>,
 )
@@ -68,6 +70,8 @@ data class LinuxBoardCellDto(
     val imageUrl: String?,
     val hidden: Boolean,
     val actions: List<String>,
+    val effects: List<JsonObject>,
+    val predictionIndex: Int,
     val soundPath: String? = null,
     val shape: String = "rounded",
     val language: String? = null,

@@ -13,6 +13,7 @@
 #include <QVariantList>
 #include <QVariantMap>
 #include <functional>
+#include <memory>
 
 class WingmateController : public QObject {
     Q_OBJECT
@@ -194,7 +195,7 @@ public:
     Q_INVOKABLE void moveCell(const QString& boardId, int fromRow, int fromCol, int toRow, int toCol);
     Q_INVOKABLE void resizeCell(const QString& boardId, int row, int col, int rowSpan, int columnSpan);
     Q_INVOKABLE bool canShrinkPageWithoutDataLoss(int newRows, int newCols) const;
-    Q_INVOKABLE void activateScreenButton(const QVariantMap& cell);
+    Q_INVOKABLE void activateScreenButton(const QVariantMap& cell, int start = 0, int end = 0);
     Q_INVOKABLE void toggleButtonHidden(const QString& screenId, const QString& boardId, const QString& buttonId);
     Q_INVOKABLE void runWordFinder(const QString& screenId, const QString& query, bool includeHidden = false);
     Q_INVOKABLE void importScreenFile(const QString& path);
@@ -255,6 +256,7 @@ public:
     Q_INVOKABLE QUrl defaultExportFolderUrl() const;
 
 signals:
+    void typingWorkspaceRequested();
     void sessionChanged();
     void settingsChanged();
     void typingChanged();
@@ -305,6 +307,15 @@ private:
     enum class Pool { Core, Speech, Network };
     void runAsync(const QString& method, const QJsonObject& params, std::function<void(const CoreReply&)> onDone, bool showBusy = false, Pool pool = Pool::Core, quint64 speechReqId = 0);
     void applyBootstrap(const QJsonObject& obj);
+    struct MessageSpeech {
+        quint64 generation;
+        quint64 requestId;
+        QList<QJsonObject> pending;
+    };
+    void queueMessageSpeech(std::shared_ptr<MessageSpeech>& speech);
+    void speakNextPrepared(const std::shared_ptr<MessageSpeech>& speech);
+    void applyButtonEdit(const QJsonObject& edit);
+    void invalidatePredictions();
     void applySession(const QJsonValue& val);
     void mergePlaybackAndNotice(const QJsonValue& val);
     void applyTyping(const QJsonValue& val);
@@ -326,6 +337,7 @@ private:
     QTimer m_predictionTimer;
     QTimer m_editingExpiryTimer;
     QTimer m_undoClearTimer;
+    quint64 m_predictionRev = 0;
     QString m_pendingPredictionContext;
 
     QVariantMap m_session;
