@@ -3,6 +3,7 @@
 #include "wingmate_core_capi.h"
 
 #include <QDir>
+#include <QImage>
 
 CoreBridge::CoreBridge(const QString& dataDir, AudioSpeechEngine* audioEngine)
     : m_audio(audioEngine) {
@@ -18,6 +19,9 @@ CoreBridge::CoreBridge(const QString& dataDir, AudioSpeechEngine* audioEngine)
         &CoreBridge::onStop,
         &CoreBridge::onIsPlaying,
         &CoreBridge::onIsPaused,
+        [](const char* data, int size) -> int {
+            return !QImage::fromData(reinterpret_cast<const uchar*>(data), size, "PNG").isNull();
+        },
         this
     );
 }

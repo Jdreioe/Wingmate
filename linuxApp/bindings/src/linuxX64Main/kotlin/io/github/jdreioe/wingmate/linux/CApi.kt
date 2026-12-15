@@ -7,6 +7,8 @@ import kotlinx.cinterop.CFunction
 import kotlinx.cinterop.COpaquePointer
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.StableRef
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.allocArray
 import kotlinx.cinterop.asStableRef
 import kotlinx.cinterop.cstr
@@ -93,6 +95,7 @@ fun wmCreate(
     stopFn: WmSimpleAudioFn?,
     isPlayingFn: WmQueryAudioFn?,
     isPausedFn: WmQueryAudioFn?,
+    decodePng: CPointer<CFunction<(CPointer<ByteVar>, Int) -> Int>>,
     userData: COpaquePointer?,
 ): COpaquePointer? = runCatching {
     val dir = dataDirectory?.toKString().orEmpty()
@@ -107,7 +110,9 @@ fun wmCreate(
         isPausedFn = isPausedFn,
         userData = userData,
     )
-    StableRef.create(LinuxCore(dataDirectory = dir, speechHost = host)).asCPointer()
+    StableRef.create(LinuxCore(dataDirectory = dir, speechHost = host, canDecodePng = { bytes ->
+        bytes.usePinned { decodePng(it.addressOf(0), bytes.size) != 0 }
+    })).asCPointer()
 }.getOrNull()
 
 @CName("wm_call_json")

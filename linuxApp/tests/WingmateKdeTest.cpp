@@ -1153,6 +1153,41 @@ Window {
         QVERIFY(controller.isDwellAllowed(200.0, 200.0, 12.0, QStringLiteral("btnC")));
     }
 
+    void offlinePictogramsRenderAndPrint() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        AudioSpeechEngine audio;
+        QJsonObject screen;
+        {
+            CoreBridge core(tmp.path(), &audio);
+            screen = core.call("screens.create", {{"name", "Sample"}, {"rows", 1}, {"columns", 1}})
+                         .data.toObject().value("boardSet").toObject();
+            QVERIFY(core.call("screens.upsertButton", {
+                {"boardId", screen.value("rootBoardId")}, {"label", "Tile"},
+                {"imageUrl", "https://static.arasaac.org/pictograms/42/42_300.png"}
+            }).ok);
+            QVERIFY(core.call("phrases.add", {{"text", "Sample"}, {"imageUrl", "https://api.arasaac.org/api/pictograms/42?download=false&resolution=500"}}).ok);
+        }
+        // Seed the existing single-symbol cache for ID 42 without contacting ARASAAC.
+        QImage sample(32, 32, QImage::Format_RGB32);
+        sample.fill(Qt::green);
+        QVERIFY(sample.save(tmp.filePath("media/sym-a6cb5bd4f19405df74367fd0f2fdb4bc.png")));
+        CoreBridge restarted(tmp.path(), &audio);
+        const auto snapshot = restarted.call("screens.snapshot", {{"boardId", screen.value("rootBoardId")}});
+        const auto typing = restarted.call("typing.state");
+        for (const auto& items : {snapshot.data.toObject().value("cells"), typing.data.toObject().value("phrases")}) {
+            const auto url = items.toArray().first().toObject().value("imageUrl").toString();
+            const QImage rendered(QUrl(url).toLocalFile());
+            QVERIFY(!rendered.isNull());
+            QCOMPARE(rendered.pixelColor(0, 0), QColor(Qt::green));
+        }
+        const auto pages = restarted.call("screens.printPages", {{"boardSetId", screen.value("id")}});
+        QFile pdf(tmp.filePath("offline.pdf"));
+        QVERIFY(PdfExporter::exportScreenToPdf("Sample", pages.data.toArray(), pdf.fileName()));
+        QVERIFY(pdf.open(QIODevice::ReadOnly));
+        QVERIFY(pdf.readAll().contains("/Subtype /Image"));
+    }
+
     void pdfExporterWritesValidPdf() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());

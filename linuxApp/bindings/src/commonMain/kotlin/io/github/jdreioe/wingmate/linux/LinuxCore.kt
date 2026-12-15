@@ -127,6 +127,7 @@ class LinuxCore(
     dataDirectory: String,
     private val speechHost: LinuxSpeechHost = NoopLinuxSpeechHost,
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
+    canDecodePng: (ByteArray) -> Boolean = { true },
     httpClientFactory: () -> HttpClient = ::createPlatformHttpClient,
 ) {
     private val json = Json {
@@ -137,6 +138,7 @@ class LinuxCore(
     private val store = LinuxStore(dataDirectory, fileSystem = fileSystem)
     private val fileAccess = LinuxFileAccess(store.cacheDir / "zips", fileSystem = fileSystem)
     private val httpClient: HttpClient = httpClientFactory()
+    private val pictograms = OfflinePictograms(store, fileSystem, httpClient, canDecodePng)
     private val accessController = AccessInputController()
     // Per-target repeat suppression shared by every input method (pointer, hold, dwell, keys, switch).
     private val selectionDebouncer = SelectionDebouncer()
@@ -240,10 +242,12 @@ class LinuxCore(
     }
 
     fun cancelNetwork() {
+        runBlocking { pictograms.cancel() }
         runCatching { httpClient.close() }
     }
 
     fun close() {
+        pictograms.close()
         runCatching {
             val s = sessionFacade.state()
             val snap = io.github.jdreioe.wingmate.domain.CommunicationSessionSnapshot(
@@ -699,7 +703,7 @@ class LinuxCore(
         "screens.snapshot" -> stateMutex.withLock {
             val snap = boardsFacade.loadBoardSnapshot(p.str("boardId"))
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
+            json.encodeToJsonElement(snap.toDesktopSnapshot())
         }
         "screens.returnAfterSelection" -> stateMutex.withLock {
             // Where a vocabulary Button selection lands, via the shared return rule. The
@@ -797,7 +801,7 @@ class LinuxCore(
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
             buildJsonObject {
                 put("editor", json.encodeToJsonElement(messageBarActionsEditor(boardSetId)))
-                put("snapshot", json.encodeToJsonElement(snap.toDto()))
+                put("snapshot", json.encodeToJsonElement(snap.toDesktopSnapshot()))
             }
         }
         "screens.addPage" -> stateMutex.withLock {
@@ -828,7 +832,7 @@ class LinuxCore(
             )
             val snap = boardsFacade.loadBoardSnapshot(p.str("boardId"))
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
+            json.encodeToJsonElement(snap.toDesktopSnapshot())
         }
         "screens.setStartPage" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -848,7 +852,7 @@ class LinuxCore(
             require(!set.isLocked) { "editing_locked" }
             require("recording" in p)
             store.setButtonRecording(set, boardId, buttonId, savedRecording(p.str("recording")))
-            json.encodeToJsonElement(boardsFacade.loadBoardSnapshot(boardId)?.toDto())
+            json.encodeToJsonElement(boardsFacade.loadBoardSnapshot(boardId)?.toDesktopSnapshot())
         }
         "screens.upsertButton" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -891,7 +895,7 @@ class LinuxCore(
             }
             val snap = boardsFacade.loadBoardSnapshot(boardId)
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
+            json.encodeToJsonElement(snap.toDesktopSnapshot())
         }
         "screens.clearButton" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -899,7 +903,7 @@ class LinuxCore(
             boardsFacade.clearBoardCellButton(boardId, p.int("row"), p.int("col"))
             val snap = boardsFacade.loadBoardSnapshot(boardId)
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
+            json.encodeToJsonElement(snap.toDesktopSnapshot())
         }
         "screens.moveCell" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -915,7 +919,7 @@ class LinuxCore(
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
             buildJsonObject {
                 put("moved", moved)
-                put("snapshot", json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board))))
+                put("snapshot", json.encodeToJsonElement(snap.toDesktopSnapshot()))
             }
         }
         "screens.resizeCell" -> stateMutex.withLock {
@@ -930,7 +934,7 @@ class LinuxCore(
             )
             val snap = boardsFacade.loadBoardSnapshot(boardId)
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
+            json.encodeToJsonElement(snap.toDesktopSnapshot())
         }
         "screens.toggleButtonHidden" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -938,7 +942,7 @@ class LinuxCore(
             boardsFacade.toggleButtonHidden(p.str("boardSetId"), boardId, p.str("buttonId"))
             val snap = boardsFacade.loadBoardSnapshot(boardId)
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
+            json.encodeToJsonElement(snap.toDesktopSnapshot())
         }
         "screens.wordFinder" -> {
             val matches = boardsFacade.findWords(
@@ -1062,7 +1066,7 @@ class LinuxCore(
                     wordCount = preview.wordCount,
                     rows = preview.board.grid?.rows ?: 0,
                     columns = preview.board.grid?.columns ?: 0,
-                    cells = preview.cells.map { it.toDto() },
+                    cells = preview.cells.map { it.toDto(store) },
                     fieldItems = preview.fields.map {
                         LinuxBoardFieldDto(it.row, it.column, it.rowSpan, it.columnSpan, it.buttonId)
                     },
@@ -1096,7 +1100,7 @@ class LinuxCore(
                 } ?: boardList.getOrNull(pageIdx)?.takeIf { it.id !in usedBoardIds }
                 if (matchedBoard != null) usedBoardIds += matchedBoard.id
                 val snap = matchedBoard?.let { snapsByBoardId[it.id] }
-                val cellImgByPos = snap?.cells?.associate { (it.row to it.col) to it.imageUrl }.orEmpty()
+                val cellImgByPos = snap?.cells?.associate { (it.row to it.col) to store.localImageUrl(it.imageUrl) }.orEmpty()
                 LinuxPrintedPageDto(
                     boardId = matchedBoard?.id ?: page.number.toString(),
                     title = page.title,
@@ -1172,7 +1176,7 @@ class LinuxCore(
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
             buildJsonObject {
                 put("editor", json.encodeToJsonElement(boardSettingsEditor(boardSetId, boardId, forPage)))
-                put("snapshot", json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board))))
+                put("snapshot", json.encodeToJsonElement(snap.toDesktopSnapshot()))
             }
         }
 
@@ -1201,15 +1205,20 @@ class LinuxCore(
                 put(
                     "symbols",
                     json.encodeToJsonElement(
-                        res.symbols.map { LinuxSymbolDto(it.id, it.name, it.imageUrl, it.source) },
+                        res.symbols.map { LinuxSymbolDto(it.id, it.name, store.localImageUrl(it.imageUrl) ?: it.imageUrl, it.source) },
                     ),
                 )
             }
         }
 
+        "symbols.download" -> pictograms.start(p.str("locale"))
+        "symbols.progress" -> pictograms.status()
+        "symbols.cancel" -> pictograms.cancel()
         "symbols.cacheImage" -> {
             val url = p.str("url").trim()
-            if (!url.startsWith("https://")) {
+            if (arasaacId(url) != null) {
+                buildJsonObject { put("localUrl", pictograms.getCachedImagePath(url)) }
+            } else if (!url.startsWith("https://")) {
                 buildJsonObject { put("localUrl", url) }
             } else {
                 val ext = when {
@@ -1729,7 +1738,7 @@ class LinuxCore(
             readHistoryPhrases(likelyNext = true)
         } else emptyList()
         return LinuxTypingStateDto(
-            phrases = gridPhrases,
+            phrases = gridPhrases.map { it.copy(imageUrl = store.localImageUrl(it.imageUrl)) },
             categories = folders.map { folder ->
                 LinuxCategoryDto(
                     id = folder.id,
@@ -1903,6 +1912,9 @@ class LinuxCore(
             maxOuterMarginDp = MAX_KEYGUARD_OUTER_MARGIN_DP,
         )
     }
+
+    private fun io.github.jdreioe.wingmate.application.IosBoardSnapshot.toDesktopSnapshot() =
+        toDto(store, pageBackgroundOf(board))
 
     /** The Page's background with its image resolved to a URL Qt can draw, including media an OBZ import stored. */
     private fun pageBackgroundOf(board: ObfBoard): LinuxPageBackgroundDto {
@@ -2302,7 +2314,7 @@ class LinuxCore(
 
 private data class Quad4<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
 
-private fun io.github.jdreioe.wingmate.application.IosBoardCell.toDto() = LinuxBoardCellDto(
+private fun io.github.jdreioe.wingmate.application.IosBoardCell.toDto(store: LinuxStore) = LinuxBoardCellDto(
     row = row,
     col = col,
     buttonId = buttonId,
@@ -2314,7 +2326,7 @@ private fun io.github.jdreioe.wingmate.application.IosBoardCell.toDto() = LinuxB
     borderColor = borderColor,
     linkedBoardId = linkedBoardId,
     imageId = imageId,
-    imageUrl = imageUrl,
+    imageUrl = store.localImageUrl(imageUrl),
     hidden = hidden,
     actions = actions,
     actionDetails = actions.map(::describeButtonAction),
@@ -2324,7 +2336,7 @@ private fun io.github.jdreioe.wingmate.application.IosBoardCell.toDto() = LinuxB
     mathMode = mathMode,
 )
 
-private fun io.github.jdreioe.wingmate.application.IosBoardSnapshot.toDto(background: LinuxPageBackgroundDto) = LinuxBoardSnapshotDto(
+private fun io.github.jdreioe.wingmate.application.IosBoardSnapshot.toDto(store: LinuxStore, background: LinuxPageBackgroundDto) = LinuxBoardSnapshotDto(
     board = board,
     settings = LinuxResolvedBoardSettingsDto(
         showLabels = settings.showLabels,
@@ -2340,7 +2352,7 @@ private fun io.github.jdreioe.wingmate.application.IosBoardSnapshot.toDto(backgr
         cellGapDp = settings.cellGapDp,
         outerMarginDp = settings.outerMarginDp,
     ),
-    cells = cells.map { it.toDto() },
+    cells = cells.map { it.toDto(store) },
     fieldItems = fieldItems.map { LinuxBoardFieldDto(it.row, it.column, it.rowSpan, it.columnSpan, it.buttonId) },
     rows = board.grid?.rows ?: 0,
     columns = board.grid?.columns ?: 0,
@@ -2355,7 +2367,7 @@ private fun NativeFailureKind.defaultMessage(): String = when (this) {
     NativeFailureKind.Network -> "Could not reach the network service."
 }
 
-private fun stableHexDigest128(input: String): String {
+internal fun stableHexDigest128(input: String): String {
     val bytes = input.encodeToByteArray()
     var h1 = -3750763034362895579L
     var h2 = 7319802636535982909L
