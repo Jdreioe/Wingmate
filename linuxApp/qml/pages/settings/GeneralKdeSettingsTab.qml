@@ -15,8 +15,9 @@ FormCard.FormCardPage {
         parent: generalTab.Controls.Overlay.overlay
     }
 
-    FormCard.FormHeader { title: i18n("KDE Plasma Integration") }
+    FormCard.FormHeader { visible: wingmate.plasmaAvailable; title: i18n("KDE Plasma Integration") }
     FormCard.FormCard {
+        visible: wingmate.plasmaAvailable
         FormCard.FormTextDelegate {
             text: i18n("KRunner Plugin & Desktop Launcher")
             description: wingmate.krunnerInstalled
@@ -43,9 +44,10 @@ FormCard.FormCardPage {
             onClicked: wingmate.uninstallDesktopIntegration()
         }
 
-        FormCard.FormDelegateSeparator {}
+        FormCard.FormDelegateSeparator { visible: hasSystemTray }
 
         FormCard.FormSwitchDelegate {
+            visible: hasSystemTray
             text: i18n("Keep running in system tray when closed")
             description: i18n("Closing the window minimizes Wingmate to the Plasma tray so KRunner and shortcuts stay instant")
             checked: wingmate.hideToTrayOnClose
@@ -89,8 +91,8 @@ FormCard.FormCardPage {
             text: i18n("Keyboard Shortcuts")
             description: i18n("Reference for global Wingmate keyboard shortcuts")
 
-            FormCard.FormTextDelegate { text: i18n("Speak message"); description: "Ctrl + Enter" }
-            FormCard.FormDelegateSeparator {}
+            FormCard.FormTextDelegate { visible: wingmate.speechAvailable; text: i18n("Speak message"); description: "Ctrl + Enter" }
+            FormCard.FormDelegateSeparator { visible: wingmate.speechAvailable }
             FormCard.FormTextDelegate { text: i18n("Hold or swap message"); description: "Ctrl + H" }
             FormCard.FormDelegateSeparator {}
             FormCard.FormTextDelegate { text: i18n("Clear message"); description: "Ctrl + L" }
@@ -106,7 +108,7 @@ FormCard.FormCardPage {
 
         FormCard.FormButtonDelegate {
             text: i18n("Re-open Welcome Guide")
-            description: i18n("Walk through voice test and KDE KRunner setup again")
+            description: wingmate.plasmaAvailable ? i18n("Walk through voice test and KDE KRunner setup again") : ""
             icon.name: "help-about-symbolic"
             onClicked: localWelcomeDialog.open()
         }

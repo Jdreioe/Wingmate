@@ -58,6 +58,7 @@ Kirigami.Page {
         const _p = wingmate.predictions
         const _u = wingmate.canUndoClear
         const _st = wingmate.boardStack
+        const _stay = [wingmate.canStayOnCurrentPage, wingmate.stayOnCurrentPage]
         return wingmate.buildScreenScanGroups(snapFields, snapCells, snapSettings, screenPages.length)
     }
     readonly property var activeScanGroup: {
@@ -81,7 +82,9 @@ Kirigami.Page {
     readonly property string currentScannedBarAction: (activeScanItem && activeScanItem.kind === "bar") ? activeScanItem.action : ""
     readonly property string currentScannedNavAction: (activeScanItem && activeScanItem.kind === "nav") ? activeScanItem.action : ""
     readonly property int currentScannedFieldIndex: (activeScanItem && activeScanItem.kind === "field") ? activeScanItem.fieldIndex : -1
+    // Rest mode stops scanning; resuming restarts it from the top.
     readonly property bool scanningActive: scanningEnabled
+                                           && !wingmate.accessPaused
                                            && activeScreenPage.isCurrentPage
                                            && !activeScreenPage.editMode
                                            && !activeScreenPage.hasOpenDialog
@@ -175,6 +178,8 @@ Kirigami.Page {
                 wingmate.navigateHomeBoard()
             } else if (t.action === "prevPage") {
                 wingmate.navigateBackBoard()
+            } else if (t.action === "stayHere") {
+                wingmate.toggleStayOnCurrentPage()
             }
         } else if (t.kind === "field") {
             const f = snapFields[t.fieldIndex]
@@ -443,6 +448,7 @@ Kirigami.Page {
             displayHint: Kirigami.DisplayHint.KeepVisible
             onTriggered: if (activeScreenPage.appHost) activeScreenPage.appHost.openCallMicMenu(null)
         },
+        RestAction {},
         Kirigami.Action {
             text: i18n("Menu")
             icon.name: "application-menu-symbolic"
@@ -664,6 +670,37 @@ Kirigami.Page {
                     }
                 }
 
+                // Temporary Stay Here for this visit: suppresses only the automatic return after a
+                // selection. Shown only when a selection would otherwise leave this Page.
+                Controls.Button {
+                    id: stayHereBtn
+                    visible: wingmate.canStayOnCurrentPage && !activeScreenPage.editMode
+                    Layout.preferredHeight: activeScreenPage.navButtonHeight
+                    // Not checkable: the controller owns the state, so a click never desyncs it.
+                    checked: wingmate.stayOnCurrentPage
+                    highlighted: checked
+                    icon.name: checked ? "window-pin" : "window-unpin"
+                    text: checked ? i18n("Staying Here") : i18n("Stay Here")
+                    Accessible.role: Accessible.CheckBox
+                    Accessible.name: i18n("Stay Here")
+                    Accessible.checkable: true
+                    Accessible.checked: checked
+                    Accessible.description: checked
+                                            ? i18n("On: selections keep this Page until you leave it")
+                                            : i18n("Off: selections return as usual")
+                    onClicked: wingmate.toggleStayOnCurrentPage()
+                    DwellArea { target: stayHereBtn }
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: -2
+                        radius: Kirigami.Units.cornerRadius + 2
+                        color: "transparent"
+                        border.color: Kirigami.Theme.focusColor
+                        border.width: 4
+                        visible: activeScreenPage.currentScannedNavAction === "stayHere"
+                    }
+                }
+
                 Controls.Label {
                     visible: !activeScreenPage.editMode && activeScreenPage.activePageName.length > 0
                     text: activeScreenPage.activePageName
@@ -715,7 +752,7 @@ Kirigami.Page {
 
                 Controls.ToolButton {
                     id: screenCallMicDwellBtn
-                    visible: !!(wingmate.settings && wingmate.settings.dwellToSelectMillis > 0)
+                    visible: wingmate.callAudioAvailable && !!(wingmate.settings && wingmate.settings.dwellToSelectMillis > 0)
                     Layout.preferredHeight: activeScreenPage.navButtonHeight
                     icon.name: "audio-input-microphone-symbolic"
                     text: wingmate.callAudioEnabled ? i18n("Disable Call Virtual Mic") : i18n("Enable Call Virtual Mic")
@@ -919,6 +956,7 @@ Kirigami.Page {
             visible: activeScreenPage.editMode && activeScreenPage.inspectorVisible
             Layout.preferredWidth: Math.min(Kirigami.Units.gridUnit * 20, Math.round(activeScreenPage.width * 0.42))
             Layout.fillHeight: true
+            recordingCell: activeScreenPage.findCellAt(selectedRow, selectedCol)
             activeScreenSummary: activeScreenPage.activeScreenSummary
             symbolSearchDialog: activeScreenPage.symbolSearchDialog
             gridRows: activeScreenPage.gridRows
