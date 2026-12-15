@@ -870,7 +870,7 @@ Kirigami.Page {
                         isScanned: isScanTarget
                         isHighlightedMatch: !!(cellData && activeScreenPage.highlightedButtonId.length > 0 && cellData.buttonId === activeScreenPage.highlightedButtonId)
                         showFolderBadge: isLinked
-                        pillShape: !!(cellData && cellData.shape === "pill")
+                        buttonShape: cellData && cellData.shape ? cellData.shape : "rounded"
                         allowDwell: !activeScreenPage.editMode
 
                         labelText: cellData ? (cellData.label || "") : ""

@@ -31,9 +31,11 @@ class LinuxCoreTest {
 
     private class FakeSpeechHost : LinuxSpeechHost {
         val spoken = mutableListOf<String>()
+        val voices = mutableListOf<Pair<String, String>>()
         val playedFiles = mutableListOf<String>()
         override fun speakSystem(text: String, voiceName: String, language: String, rate: Double, pitch: Double): Boolean {
             spoken += text
+            voices += voiceName to language
             return true
         }
         override fun playAudioFile(path: String): Boolean {
@@ -56,6 +58,107 @@ class LinuxCoreTest {
     private fun newCore(dir: Path = tempDir(), host: FakeSpeechHost = FakeSpeechHost()): Triple<LinuxCore, FakeSpeechHost, Path> {
         val core = LinuxCore(dataDirectory = dir.toString(), speechHost = host, fileSystem = FileSystem.SYSTEM)
         return Triple(core, host, dir)
+    }
+
+    @Test
+    fun buttonLanguageUsesExactThenBaseThenActiveVoiceForImmediateAndOrderedSpeech() {
+        val (core, host, dir) = newCore()
+        fun call(method: String, params: String = "{}") =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok")
+        try {
+            call("speech.setSystemVoices", """{"voices":[{"name":"Default","language":"en-US"},
+                {"name":"French","language":"fr-FR"},{"name":"Canadian","language":"fr-CA"}]}""")
+            call("session.speakText", """{"text":"One","languageTag":"fr-CA","recordHistory":true}""")
+            call("session.speakText", """{"text":"Two","languageTag":"zz-ZZ"}""")
+            call("session.appendScreenPart", """{"text":"Three","screenId":"s","pageId":"p","buttonId":"b","languageTag":"fr-BE"}""")
+            call("session.buttonEdit", """{"kind":"append","text":" Four","language":"fr-CA"}""")
+            call("session.buttonEdit", """{"kind":"append","text":" Five","language":"zz-ZZ"}""")
+            call("session.buttonEdit", """{"kind":"append","text":" Six"}""")
+            val prepared = call("session.prepareSpeak")
+            call("session.clear")
+            call("session.speakPrepared", prepared.toString())
+            assertEquals(listOf("One", "Two", "Three", "Four", "Five", "Six"), host.spoken)
+            val default = "Default" to "en-US"
+            val canadian = "Canadian" to "fr-CA"
+            assertEquals(listOf(canadian, default, "French" to "fr-BE", canadian, default, default), host.voices)
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun importedSpanKeepsItsContentsAcrossIndependentEditsLocksAndObz() {
+        val (core, _, dir) = newCore()
+        fun call(method: String, params: String) =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok").jsonObject
+        fun importScreen(path: Path) = call("screens.importFile", """{"path":"$path"}""").getValue("boardSet").jsonObject
+        fun snapshot(id: String) = call("screens.snapshot", """{"boardId":"$id"}""")
+        try {
+            val source = dir / "test.obf"
+            FileSystem.SYSTEM.write(source) {
+                writeUtf8("""{"format":"open-board-0.1","id":"start","name":"Test","buttons":[
+                    {"id":"a","label":"A","vocalization":"Alpha","actions":["+go",":speak",":speak"],
+                     "load_board":{"id":"start"},"background_color":"#ffeedd","image_id":"i","sound_id":"s",
+                     "ext_wingmate_math_mode":true,"locale":"en-GB","border_color":"#123456","ext_wingmate_button_style":"pill"},
+                    {"id":"b","label":"B","image_id":"i"}],"images":[{"id":"i","url":"https://example.invalid/i.png"}],
+                    "sounds":[{"id":"s","url":"https://example.invalid/s.wav"}],
+                    "grid":{"rows":1,"columns":3,"order":[["a","a","b"]]}}""")
+            }
+            val screen = importScreen(source)
+            val board = screen.getValue("rootBoardId").jsonPrimitive.content
+            val set = screen.getValue("id").jsonPrimitive.content
+            val original = snapshot(board)
+            fun cell(page: JsonElement) = page.jsonObject.getValue("cells").jsonArray.first().jsonObject
+            val id = cell(original).getValue("buttonId").jsonPrimitive.content
+            fun edit(field: String, value: String) = """{"boardId":"$board","buttonId":"$id","field":"$field","value":"$value"}"""
+            fun change(field: String, value: String) {
+                call("screens.setButtonProperty", edit(field, value))
+                val page = snapshot(board)
+                assertEquals(original["fieldItems"], page["fieldItems"])
+                for (key in listOf("images", "sounds", "grid")) {
+                    assertEquals(original.getValue("board").jsonObject[key], page.getValue("board").jsonObject[key])
+                }
+                assertEquals(original.getValue("cells").jsonArray.last(), page.getValue("cells").jsonArray.last())
+                val style = listOf("shape", "borderColor", "language")
+                assertEquals(cell(original) - style, cell(page) - style)
+                assertEquals(value.ifEmpty { "null" }, cell(page).getValue(field).jsonPrimitive.content)
+            }
+            change("shape", "thought")
+            change("language", "da-DK")
+            change("borderColor", "#abcdef")
+            val obz = dir / "test.obz"
+            call("screens.exportObz", """{"boardSetId":"$set","path":"$obz"}""")
+            val restored = snapshot(importScreen(obz).getValue("rootBoardId").jsonPrimitive.content)
+            val restoredCell = cell(restored)
+            val edited = cell(snapshot(board))
+            assertEquals("thought", edited.getValue("shape").jsonPrimitive.content)
+            assertEquals("da-DK", edited.getValue("language").jsonPrimitive.content)
+            assertEquals("#abcdef", edited.getValue("borderColor").jsonPrimitive.content)
+            for (key in listOf("shape", "language", "borderColor", "label", "vocalization", "actions", "backgroundColor", "mathMode")) {
+                assertEquals(edited[key], restoredCell[key], key)
+            }
+            assertEquals("2", restored.getValue("fieldItems").jsonArray.first().jsonObject.getValue("columnSpan").jsonPrimitive.content)
+            change("borderColor", "")
+            assertEquals("da-DK", cell(snapshot(board)).getValue("language").jsonPrimitive.content)
+            change("language", "")
+            assertEquals("thought", cell(snapshot(board)).getValue("shape").jsonPrimitive.content)
+            change("shape", "rounded")
+            val lock = """{"boardSetId":"$set"}"""
+            fun rejected() = assertTrue("error" in json.parseToJsonElement(
+                core.callJson("screens.setButtonProperty", edit("shape", "square")),
+            ).jsonObject)
+            call("screens.toggleLock", lock)
+            rejected()
+            call("screens.toggleLock", lock)
+            call("editingAccess.setCode", """{"code":"1234"}""")
+            call("editingAccess.lock", "{}")
+            rejected()
+            assertEquals("rounded", cell(snapshot(board)).getValue("shape").jsonPrimitive.content)
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
     }
 
     @Test

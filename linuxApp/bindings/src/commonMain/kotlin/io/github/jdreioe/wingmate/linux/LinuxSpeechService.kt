@@ -178,26 +178,19 @@ internal class LinuxSpeechService(
 
         for (seg in activeSegments) {
             val segLang = seg.languageTag?.trim()?.ifBlank { null }
-            val segVoice = if (segLang != null && !segLang.equals(settings.primaryLanguage, ignoreCase = true)) {
-                matchVoiceForLanguage(segLang, engine, availableVoices)
-                    ?: Voice(
-                        name = "",
-                        primaryLanguage = segLang,
-                        selectedLanguage = segLang,
-                        supportedLanguages = listOf(segLang),
-                    )
-            } else {
-                voice
-            }
+            // Match exact locale, then base language. Keep the active voice AND its
+            // language on a miss so providers never receive an unsupported locale.
+            val matched = segLang?.takeUnless { it.equals(settings.primaryLanguage, ignoreCase = true) }
+                ?.let { matchVoiceForLanguage(it, engine, availableVoices) }
             speakInternal(
                 rawText = seg.text,
-                voice = segVoice,
+                voice = matched ?: voice,
                 pitch = pitch,
                 rate = rate,
                 cacheAudio = cacheAudio,
                 engine = engine,
                 recordHistory = false,
-                languageOverride = segLang,
+                languageOverride = matched?.let { segLang },
             )
             if (seg.pauseDurationMs > 0) {
                 host.enqueuePause(seg.pauseDurationMs.coerceAtMost(5_000L))
