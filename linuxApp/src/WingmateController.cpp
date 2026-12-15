@@ -465,6 +465,9 @@ QString WingmateController::localizeCoreError(const QString& kind, const QString
     if (rawMessage == QLatin1String("no_communication_cue")) {
         return i18n("Every Page needs labels or symbols. Turn one of them on before saving.");
     }
+    if (rawMessage == QLatin1String("invalid_page_background")) {
+        return i18n("This background could not be saved. Choose another color or photo and try again.");
+    }
     if (rawMessage == QLatin1String("invalid_board_setting")) {
         return i18n("One of these settings is not supported. Choose another value and try again.");
     }
@@ -2106,7 +2109,7 @@ void WingmateController::refreshMicrophones() {
 
 // --- Symbols ---
 // Decode off the UI thread and copy only pixels, leaving the source path and photo metadata behind.
-static QString photoPreview(const QUrl& file) {
+static QString photoPreview(const QUrl& file, int maxEdge) {
     if (!file.isLocalFile() || !file.host().isEmpty()) return {};
     const QFileInfo info(file.toLocalFile());
     if (!info.isFile() || info.size() > 32 * 1024 * 1024) return {};
@@ -2117,8 +2120,8 @@ static QString photoPreview(const QUrl& file) {
     if (format != "jpeg" && format != "png" && format != "webp") return {};
     const QSize size = reader.size();
     if (size.isEmpty() || qint64(size.width()) * size.height() > 64000000) return {};
-    if (size.width() > 512 || size.height() > 512)
-        reader.setScaledSize(size.scaled(512, 512, Qt::KeepAspectRatio));
+    if (size.width() > maxEdge || size.height() > maxEdge)
+        reader.setScaledSize(size.scaled(maxEdge, maxEdge, Qt::KeepAspectRatio));
     const QImage decoded = reader.read();
     if (decoded.isNull()) return {};
 
@@ -2130,10 +2133,11 @@ static QString photoPreview(const QUrl& file) {
     return QStringLiteral("data:image/png;base64,") + QString::fromLatin1(png.data().toBase64());
 }
 
-quint64 WingmateController::preparePhoto(const QUrl& file) {
+quint64 WingmateController::preparePhoto(const QUrl& file, int maxEdge) {
     const auto id = ++m_photoRequestId;
-    m_networkPool.start([this, id, file] {
-        const QString preview = photoPreview(file);
+    maxEdge = qBound(64, maxEdge, 2048);
+    m_networkPool.start([this, id, file, maxEdge] {
+        const QString preview = photoPreview(file, maxEdge);
         QMetaObject::invokeMethod(this, [this, id, preview] {
             emit photoPrepared(id, preview);
         }, Qt::QueuedConnection);

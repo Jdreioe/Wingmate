@@ -6,8 +6,8 @@ import org.kde.kirigamiaddons.formcard as FormCard
 
 import "../components"
 
-// Edits one inheritance level: a Screen's defaults or a single Page's overrides.
-// Choices stay in a local draft until Save succeeds, so Cancel and failed saves never lose or apply them.
+// Edits one inheritance level: a Screen's defaults or a single Page's overrides, plus the Page's own
+// background. Choices stay in a local draft until Save succeeds, so Cancel and failed saves never lose or apply them.
 FormCard.FormCardDialog {
     id: dlg
     objectName: "boardSettingsDialog"
@@ -26,6 +26,13 @@ FormCard.FormCardDialog {
     property string errorText: ""
     property var editor: ({})
     property var draft: ({})
+    // The Page's background, not inherited: { color, imageUrl, fit } plus `image`, which is
+    // "keep", "remove" or a prepared photo's data URL. imageUrl is what the preview shows.
+    property var backgroundDraft: ({})
+    // Shape of the Page on screen, so the preview crops and fits like the real Page.
+    property real pageAspect: 4 / 3
+    property int pageRows: 4
+    property int pageColumns: 4
 
     readonly property var inherited: editor.inherited || {}
     readonly property bool screenLocked: !!editor.isLocked
@@ -38,6 +45,9 @@ FormCard.FormCardDialog {
     }
     readonly property bool hasCommunicationCue: effectiveToggle("showLabels") || effectiveToggle("showSymbols")
     readonly property bool canSave: phase === "ready" && !saving && !screenLocked && hasCommunicationCue
+    readonly property var savedBackground: editor.background || {}
+    readonly property bool backgroundColorEdited: (backgroundDraft.color || "") !== (savedBackground.color || "")
+    readonly property bool canEditBackground: forPage && phase === "ready" && !saving && !screenLocked
 
     readonly property var rows: [
         { key: "showLabels", title: i18n("Button labels"),
@@ -66,6 +76,7 @@ FormCard.FormCardDialog {
         forPage = targetForPage
         editor = ({})
         draft = ({})
+        backgroundDraft = ({})
         errorText = ""
         saving = false
         open()
@@ -111,6 +122,23 @@ FormCard.FormCardDialog {
         errorText = ""
     }
 
+    function setBackground(changes) {
+        backgroundDraft = Object.assign({}, backgroundDraft, changes)
+        errorText = ""
+    }
+
+    function setBackgroundColor(hex) { setBackground({ color: hex }) }
+    function chooseBackgroundPhoto(dataUrl) { setBackground({ image: dataUrl, imageUrl: dataUrl }) }
+    function removeBackgroundPhoto() { setBackground({ image: "remove", imageUrl: "" }) }
+    function setBackgroundFit(fit) { setBackground({ fit: fit }) }
+
+    // Sends the color only when it changed, so a color this editor cannot show is never cleared by accident.
+    function backgroundPayload() {
+        const out = { image: backgroundDraft.image || "keep", fit: backgroundDraft.fit || "Fill" }
+        if (backgroundColorEdited) out.color = backgroundDraft.color || ""
+        return out
+    }
+
     function resetLevel() {
         const next = {}
         for (let i = 0; i < rows.length; i++) next[rows[i].key] = "inherit"
@@ -126,7 +154,9 @@ FormCard.FormCardDialog {
         }
         saving = true
         errorText = ""
-        wingmate.saveBoardSettings(screenId, boardId, forPage, draft)
+        const payload = Object.assign({}, draft)
+        if (forPage) payload.background = backgroundPayload()
+        wingmate.saveBoardSettings(screenId, boardId, forPage, payload)
     }
 
     Connections {
@@ -136,6 +166,8 @@ FormCard.FormCardDialog {
             if (loaded.boardId !== dlg.boardId || loaded.forPage !== dlg.forPage) return
             dlg.editor = loaded
             dlg.draft = Object.assign({}, loaded.choices || {})
+            const bg = loaded.background || {}
+            dlg.backgroundDraft = { color: bg.color || "", imageUrl: bg.imageUrl || "", image: "keep", fit: bg.fit || "Fill" }
             dlg.phase = "ready"
         }
         function onBoardSettingsSaved(saved) {
@@ -235,6 +267,143 @@ FormCard.FormCardDialog {
                     dlg.setChoice(rowItem.modelData.key, model[index].value)
                     currentIndex = Qt.binding(() => indexOfValue(rowItem.chosen))
                 }
+            }
+        }
+    }
+
+    ColumnLayout {
+        id: backgroundSection
+        objectName: "pageBackgroundSection"
+        Layout.fillWidth: true
+        visible: dlg.forPage && dlg.phase === "ready"
+        spacing: 0
+
+        FormCard.FormDelegateSeparator {}
+        FormCard.FormHeader {
+            Layout.fillWidth: true
+            title: i18n("Page background")
+        }
+        FormCard.FormTextDelegate {
+            Layout.fillWidth: true
+            text: i18n("Shown behind the Buttons on this Page only. Buttons keep their own colors.")
+            textItem.wrapMode: Text.WordWrap
+        }
+
+        // Follows the Page's current shape and grid so Fill and Fit crop as they will on screen.
+        Item {
+            Layout.fillWidth: true
+            Layout.preferredHeight: previewFrame.height + Kirigami.Units.largeSpacing * 2
+            Rectangle {
+                id: previewFrame
+                anchors.centerIn: parent
+                readonly property real maxW: Math.min(parent.width - Kirigami.Units.largeSpacing * 2, Kirigami.Units.gridUnit * 18)
+                readonly property real maxH: Kirigami.Units.gridUnit * 11
+                readonly property real aspect: Math.max(0.2, Math.min(5, dlg.pageAspect))
+                width: Math.min(maxW, maxH * aspect)
+                height: width / aspect
+                color: "transparent"
+                border.color: Kirigami.ColorUtils.linearInterpolation(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, Kirigami.Theme.frameContrast)
+                border.width: 1
+
+                PageBackgroundView {
+                    id: backgroundPreview
+                    objectName: "pageBackgroundPreview"
+                    anchors.fill: parent
+                    anchors.margins: 1
+                    background: dlg.backgroundDraft
+                }
+                Grid {
+                    anchors.fill: backgroundPreview
+                    anchors.margins: Kirigami.Units.smallSpacing
+                    rows: Math.max(1, dlg.pageRows)
+                    columns: Math.max(1, dlg.pageColumns)
+                    spacing: 2
+                    Repeater {
+                        model: Math.max(1, dlg.pageRows) * Math.max(1, dlg.pageColumns)
+                        Rectangle {
+                            width: (backgroundPreview.width - Kirigami.Units.smallSpacing * 2 - 2 * (dlg.pageColumns - 1)) / Math.max(1, dlg.pageColumns)
+                            height: (backgroundPreview.height - Kirigami.Units.smallSpacing * 2 - 2 * (dlg.pageRows - 1)) / Math.max(1, dlg.pageRows)
+                            radius: 2
+                            color: Kirigami.Theme.backgroundColor
+                            opacity: 0.55
+                        }
+                    }
+                }
+            }
+        }
+
+        Kirigami.InlineMessage {
+            objectName: "pageBackgroundMissing"
+            Layout.fillWidth: true
+            Layout.margins: Kirigami.Units.smallSpacing
+            visible: backgroundPreview.imageMissing
+            type: Kirigami.MessageType.Warning
+            text: i18n("The photo for this Page can't be loaded, so the Page shows only its color. Choose another photo or remove it.")
+        }
+
+        FormCard.FormColorDelegate {
+            id: backgroundColorPicker
+            objectName: "pageBackgroundColor"
+            Layout.fillWidth: true
+            enabled: dlg.canEditBackground
+            text: dlg.backgroundDraft.color ? i18n("Background color") : i18n("Background color: none")
+            color: dlg.backgroundDraft.color ? dlg.backgroundDraft.color : "transparent"
+            onColorChanged: {
+                const hex = color.a > 0 ? color.toString() : ""
+                if (hex.toLowerCase() !== (dlg.backgroundDraft.color || "").toLowerCase()) dlg.setBackgroundColor(hex)
+                // The picker assigns `color` directly; bind it back to the draft.
+                color = Qt.binding(() => dlg.backgroundDraft.color ? dlg.backgroundDraft.color : "transparent")
+            }
+        }
+        FormCard.FormButtonDelegate {
+            id: removeColorBtn
+            objectName: "pageBackgroundRemoveColor"
+            Layout.fillWidth: true
+            visible: !!dlg.backgroundDraft.color
+            enabled: dlg.canEditBackground
+            text: i18n("Remove Background Color")
+            icon.name: "edit-clear-symbolic"
+            onClicked: dlg.setBackgroundColor("")
+            DwellArea { target: removeColorBtn }
+        }
+        FormCard.FormDelegateSeparator {}
+        PhotoPicker {
+            id: backgroundPhotoPicker
+            objectName: "pageBackgroundPhotoPicker"
+            Layout.fillWidth: true
+            maxEdge: 1280
+            enabled: dlg.canEditBackground && !busy
+            text: busy ? i18n("Preparing photo…") : (dlg.backgroundDraft.imageUrl ? i18n("Replace Photo…") : i18n("Choose Photo…"))
+            onPicked: dataUrl => dlg.chooseBackgroundPhoto(dataUrl)
+        }
+        FormCard.FormButtonDelegate {
+            id: removePhotoBtn
+            objectName: "pageBackgroundRemovePhoto"
+            Layout.fillWidth: true
+            visible: !!dlg.backgroundDraft.imageUrl
+            enabled: dlg.canEditBackground
+            text: i18n("Remove Photo")
+            icon.name: "edit-delete-symbolic"
+            onClicked: dlg.removeBackgroundPhoto()
+            DwellArea { target: removePhotoBtn }
+        }
+        FormCard.FormComboBoxDelegate {
+            id: fitCombo
+            objectName: "pageBackgroundFit"
+            Layout.fillWidth: true
+            visible: !!dlg.backgroundDraft.imageUrl
+            enabled: dlg.canEditBackground
+            text: i18n("Photo size")
+            description: currentValue === "Fit"
+                         ? i18n("Fit: the whole photo shows, with the background color around it.")
+                         : i18n("Fill: the photo covers the whole Page and may be cropped.")
+            model: [{ value: "Fill", text: i18n("Fill the Page") }, { value: "Fit", text: i18n("Fit the whole photo") }]
+            textRole: "text"
+            valueRole: "value"
+            currentIndex: indexOfValue(dlg.backgroundDraft.fit || "Fill")
+            onActivated: index => {
+                dlg.setBackgroundFit(model[index].value)
+                currentIndex = Qt.binding(() => indexOfValue(dlg.backgroundDraft.fit || "Fill"))
             }
         }
     }

@@ -235,7 +235,8 @@ public:
     // --- Symbols ---
     Q_INVOKABLE void searchSymbols(const QString& query, const QString& symbolPackage = QStringLiteral("all"));
     Q_INVOKABLE void clearSymbolResults();
-    Q_INVOKABLE quint64 preparePhoto(const QUrl& file);
+    // Copies a local photo's pixels into a PNG data URL no larger than maxEdge on either side.
+    Q_INVOKABLE quint64 preparePhoto(const QUrl& file, int maxEdge = 512);
     Q_INVOKABLE void cacheSymbolImage(const QString& url);
 
     // --- Settings, Editing Access, Backup & KDE Desktop Integration ---

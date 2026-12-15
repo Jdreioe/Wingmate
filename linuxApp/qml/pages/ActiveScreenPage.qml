@@ -288,6 +288,7 @@ Kirigami.Page {
     readonly property var snapFields: snap.fieldItems || []
     readonly property int gridRows: Math.max(1, snap.rows || 4)
     readonly property int gridCols: Math.max(1, snap.columns || 4)
+    readonly property var snapBackground: snap.background || {}
     readonly property bool hasVisibleButtons: {
         for (let i = 0; i < snapCells.length; i++) {
             if (!snapCells[i].hidden) return true
@@ -368,6 +369,9 @@ Kirigami.Page {
     BoardSettingsDialog {
         id: boardSettingsDialog
         editingAccessDialog: activeScreenPage.editingAccessDialog
+        pageAspect: pageArea.height > 0 ? pageArea.width / pageArea.height : 4 / 3
+        pageRows: activeScreenPage.gridRows
+        pageColumns: activeScreenPage.gridCols
     }
 
     Timer {
@@ -778,8 +782,17 @@ Kirigami.Page {
         spacing: 0
 
         Item {
+            id: pageArea
             Layout.fillWidth: true
             Layout.fillHeight: true
+
+            PageBackgroundView {
+                id: pageBackground
+                objectName: "activePageBackground"
+                anchors.fill: parent
+                background: activeScreenPage.snapBackground
+                visible: !isEmpty
+            }
 
             // FocusScope: single Tab stop + real active focus on the current button so Orca announces
             // every Screen button and arrow navigation skips hidden, empty, and span-covered cells.
@@ -886,6 +899,7 @@ Kirigami.Page {
                         isHighlightedMatch: !!(cellData && activeScreenPage.highlightedButtonId.length > 0 && cellData.buttonId === activeScreenPage.highlightedButtonId)
                         showFolderBadge: isLinked
                         pillShape: !!(cellData && cellData.shape === "pill")
+                        overPageBackground: pageBackground.visible
                         allowDwell: !activeScreenPage.editMode
 
                         labelText: cellData ? (cellData.label || "") : ""
@@ -918,7 +932,17 @@ Kirigami.Page {
                 }
             }
 
+            // Keeps the empty-Page message readable over a background photo.
+            Rectangle {
+                anchors.fill: emptyPageMessage
+                anchors.margins: -Kirigami.Units.largeSpacing
+                visible: emptyPageMessage.visible && pageBackground.visible
+                radius: Kirigami.Units.cornerRadius
+                color: Kirigami.Theme.backgroundColor
+            }
+
             Kirigami.PlaceholderMessage {
+                id: emptyPageMessage
                 anchors.centerIn: parent
                 width: parent.width - Kirigami.Units.gridUnit * 4
                 visible: !activeScreenPage.editMode && !activeScreenPage.hasVisibleButtons

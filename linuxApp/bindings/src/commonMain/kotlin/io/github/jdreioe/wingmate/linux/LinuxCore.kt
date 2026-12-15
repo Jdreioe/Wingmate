@@ -53,10 +53,14 @@ import io.github.jdreioe.wingmate.domain.resolvedProvider
 import io.github.jdreioe.wingmate.domain.obf.BoardActivationBehavior
 import io.github.jdreioe.wingmate.domain.obf.BoardReturnBehavior
 import io.github.jdreioe.wingmate.domain.obf.BoardSettingsOverrides
+import io.github.jdreioe.wingmate.domain.obf.ObfBoard
 import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
+import io.github.jdreioe.wingmate.domain.obf.PageBackgroundFit
 import io.github.jdreioe.wingmate.domain.obf.ResolvedBoardSettings
+import io.github.jdreioe.wingmate.domain.obf.backgroundImage
 import io.github.jdreioe.wingmate.domain.obf.pageSettingsOverrides
 import io.github.jdreioe.wingmate.domain.obf.resolveBoardSettings
+import io.github.jdreioe.wingmate.domain.obf.withBackgroundImage
 import io.github.jdreioe.wingmate.infrastructure.AzureTtsClient
 import kotlinx.coroutines.Dispatchers
 import io.github.jdreioe.wingmate.infrastructure.BoardImportResult
@@ -670,7 +674,7 @@ class LinuxCore(
         "screens.snapshot" -> stateMutex.withLock {
             val snap = boardsFacade.loadBoardSnapshot(p.str("boardId"))
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto())
+            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
         }
         "screens.create" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -750,7 +754,7 @@ class LinuxCore(
             )
             val snap = boardsFacade.loadBoardSnapshot(p.str("boardId"))
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto())
+            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
         }
         "screens.setStartPage" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -800,7 +804,7 @@ class LinuxCore(
             }
             val snap = boardsFacade.loadBoardSnapshot(boardId)
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto())
+            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
         }
         "screens.clearButton" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -808,7 +812,7 @@ class LinuxCore(
             boardsFacade.clearBoardCellButton(boardId, p.int("row"), p.int("col"))
             val snap = boardsFacade.loadBoardSnapshot(boardId)
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto())
+            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
         }
         "screens.moveCell" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -824,7 +828,7 @@ class LinuxCore(
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
             buildJsonObject {
                 put("moved", moved)
-                put("snapshot", json.encodeToJsonElement(snap.toDto()))
+                put("snapshot", json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board))))
             }
         }
         "screens.resizeCell" -> stateMutex.withLock {
@@ -839,7 +843,7 @@ class LinuxCore(
             )
             val snap = boardsFacade.loadBoardSnapshot(boardId)
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto())
+            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
         }
         "screens.toggleButtonHidden" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -847,7 +851,7 @@ class LinuxCore(
             boardsFacade.toggleButtonHidden(p.str("boardSetId"), boardId, p.str("buttonId"))
             val snap = boardsFacade.loadBoardSnapshot(boardId)
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto())
+            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
         }
         "screens.wordFinder" -> {
             val matches = boardsFacade.findWords(
@@ -1043,6 +1047,10 @@ class LinuxCore(
             if (set.isLocked) throw IllegalArgumentException("screen_locked")
             val choices = p.boardSettingsChoices()
             requireCommunicationCue(set, boardId, forPage, choices)
+            val background = p["background"]?.let { element ->
+                if (!forPage) throw IllegalArgumentException("invalid_page_background")
+                element.jsonObject.pageBackgroundEdit()
+            }
             // Settings this editor does not own keep their saved override.
             val kept = boardsFacade.boardSettingsDraft(boardSetId, boardId, forPage)
             boardsFacade.updateBoardSettings(
@@ -1061,11 +1069,12 @@ class LinuxCore(
                 cellGapDp = kept.cellGapDp,
                 outerMarginDp = kept.outerMarginDp,
             )
+            background?.let { applyPageBackground(boardSetId, boardId, it) }
             val snap = boardsFacade.loadBoardSnapshot(boardId)
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
             buildJsonObject {
                 put("editor", json.encodeToJsonElement(boardSettingsEditor(boardSetId, boardId, forPage)))
-                put("snapshot", json.encodeToJsonElement(snap.toDto()))
+                put("snapshot", json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board))))
             }
         }
 
@@ -1701,7 +1710,44 @@ class LinuxCore(
                 cellGapDp = inherited.cellGapDp,
                 outerMarginDp = inherited.outerMarginDp,
             ),
+            background = if (forPage) pageBackgroundOf(board) else null,
         )
+    }
+
+    /** The Page's background with its image resolved to a URL Qt can draw, including media an OBZ import stored. */
+    private fun pageBackgroundOf(board: ObfBoard): LinuxPageBackgroundDto {
+        val background = board.backgroundImage
+        val image = background?.let { bg -> board.images.firstOrNull { it.id == bg.imageId } }
+        val url = image?.let { boardsFacade.backgroundImageUrl(board) ?: it.path?.let(store::privateFileUrl) }
+        return LinuxPageBackgroundDto(
+            color = board.backgroundColor?.let(::displayHexColor),
+            imageUrl = url,
+            fit = background?.fit?.name ?: PageBackgroundFit.Fill.name,
+        )
+    }
+
+    /** Writes a validated background edit through the shared `BoardsFacade` operations, skipping what did not change. */
+    private suspend fun applyPageBackground(boardSetId: String, boardId: String, edit: PageBackgroundEdit) {
+        val board = store.getBoard(boardId) ?: throw NativeFailure(NativeFailureKind.NotFound)
+        val saved = board.backgroundImage
+        when (val image = edit.image) {
+            PageBackgroundImageEdit.Keep -> if (saved != null && saved.fit != edit.fit) {
+                // Re-attach the stored image entry so imported media keeps its archive path.
+                val entry = board.images.first { it.id == saved.imageId }
+                store.saveBoard(board.withBackgroundImage(entry, edit.fit))
+                boardsFacade.touchBoardSet(boardSetId)
+            }
+            PageBackgroundImageEdit.Remove -> if (saved != null) {
+                boardsFacade.setBoardBackgroundImage(boardSetId, boardId, null, edit.fit.name)
+            }
+            is PageBackgroundImageEdit.Replace -> boardsFacade.setBoardBackgroundImage(
+                boardSetId, boardId, savedImageUrl(image.pngDataUrl), edit.fit.name,
+            )
+        }
+        val color = edit.color
+        if (color is PageBackgroundColorEdit.Set && color.hex != board.backgroundColor) {
+            boardsFacade.setBoardBackgroundColor(boardSetId, boardId, color.hex)
+        }
     }
 
     private suspend fun resolveWithAppDefaults(
@@ -2046,7 +2092,7 @@ private fun io.github.jdreioe.wingmate.application.IosBoardCell.toDto() = LinuxB
     mathMode = mathMode,
 )
 
-private fun io.github.jdreioe.wingmate.application.IosBoardSnapshot.toDto() = LinuxBoardSnapshotDto(
+private fun io.github.jdreioe.wingmate.application.IosBoardSnapshot.toDto(background: LinuxPageBackgroundDto) = LinuxBoardSnapshotDto(
     board = board,
     settings = LinuxResolvedBoardSettingsDto(
         showLabels = settings.showLabels,
@@ -2066,6 +2112,7 @@ private fun io.github.jdreioe.wingmate.application.IosBoardSnapshot.toDto() = Li
     fieldItems = fieldItems.map { LinuxBoardFieldDto(it.row, it.column, it.rowSpan, it.columnSpan, it.buttonId) },
     rows = board.grid?.rows ?: 0,
     columns = board.grid?.columns ?: 0,
+    background = background,
 )
 
 private fun NativeFailureKind.defaultMessage(): String = when (this) {
@@ -2105,6 +2152,71 @@ private fun JsonObject.boardSettingsChoices(): LinuxBoardSettingsChoicesDto {
         activationBehavior = choice("activationBehavior", BoardActivationBehavior.entries.map { it.name }.toSet()),
         returnBehavior = choice("returnBehavior", BoardReturnBehavior.entries.map { it.name }.toSet()),
     )
+}
+
+/** What a Page Settings save does to the Page's background image. */
+private sealed interface PageBackgroundImageEdit {
+    data object Keep : PageBackgroundImageEdit
+    data object Remove : PageBackgroundImageEdit
+    /** A photo prepared by the Qt picker: re-encoded PNG pixels with no source path or metadata. */
+    data class Replace(val pngDataUrl: String) : PageBackgroundImageEdit
+}
+
+/** A Page background color edit. [Set] with a null hex removes the color. */
+private sealed interface PageBackgroundColorEdit {
+    data object Keep : PageBackgroundColorEdit
+    data class Set(val hex: String?) : PageBackgroundColorEdit
+}
+
+private data class PageBackgroundEdit(
+    val color: PageBackgroundColorEdit,
+    val image: PageBackgroundImageEdit,
+    val fit: PageBackgroundFit,
+)
+
+private val hexColor = Regex("#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})")
+private const val PNG_DATA_URL_PREFIX = "data:image/png;base64,"
+
+/**
+ * Reads `{color?, image, fit}`. A missing `color` keeps the saved one, so an imported OBF color
+ * survives an unrelated edit; an empty one removes it. `image` is `keep`, `remove` or a PNG data URL.
+ */
+private fun JsonObject.pageBackgroundEdit(): PageBackgroundEdit {
+    fun invalid(): Nothing = throw IllegalArgumentException("invalid_page_background")
+    val color = if ("color" in this) {
+        val hex = strOrNull("color")?.trim()?.takeIf(String::isNotEmpty)
+        if (hex != null && !hexColor.matches(hex)) invalid()
+        PageBackgroundColorEdit.Set(hex)
+    } else {
+        PageBackgroundColorEdit.Keep
+    }
+    val image = when (val value = str("image", "keep")) {
+        "keep" -> PageBackgroundImageEdit.Keep
+        "remove" -> PageBackgroundImageEdit.Remove
+        else -> {
+            val decoded = if (value.startsWith(PNG_DATA_URL_PREFIX)) {
+                runCatching { Base64.decode(value.removePrefix(PNG_DATA_URL_PREFIX)) }.getOrNull()
+            } else null
+            if (decoded == null || decoded.isEmpty()) invalid()
+            PageBackgroundImageEdit.Replace(value)
+        }
+    }
+    val fit = PageBackgroundFit.entries.firstOrNull { it.name == str("fit", PageBackgroundFit.Fill.name) } ?: invalid()
+    return PageBackgroundEdit(color, image, fit)
+}
+
+private val rgbColor = Regex("""rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,\s*([0-9.]+)\s*)?\)""")
+
+/** An OBF color (`#hex`, `rgb()` or `rgba()`) as `#RRGGBB` or `#AARRGGBB` for Qt, or null when unreadable. */
+private fun displayHexColor(value: String): String? {
+    val trimmed = value.trim()
+    if (hexColor.matches(trimmed)) return trimmed
+    val match = rgbColor.matchEntire(trimmed) ?: return null
+    val (r, g, b) = match.groupValues.drop(1).take(3).map { it.toInt().coerceIn(0, 255) }
+    val alpha = match.groupValues[4].toDoubleOrNull()?.coerceIn(0.0, 1.0)
+    fun hex(v: Int) = v.toString(16).padStart(2, '0')
+    val rgb = hex(r) + hex(g) + hex(b)
+    return if (alpha == null || alpha >= 1.0) "#$rgb" else "#${hex((alpha * 255).toInt())}$rgb"
 }
 
 private fun String.toOverride(): Boolean? = when (this) {

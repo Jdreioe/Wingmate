@@ -128,6 +128,19 @@ data class LinuxBoardSettingsEditorDto(
     val isLocked: Boolean,
     val choices: LinuxBoardSettingsChoicesDto,
     val inherited: LinuxResolvedBoardSettingsDto,
+    /** The Page's saved background. Only set when [forPage]; a Screen has no background of its own. */
+    val background: LinuxPageBackgroundDto? = null,
+)
+
+/**
+ * A Page's background as Qt draws it. [imageUrl] is a local `file://` or `data:` URL, or null when
+ * the Page has no image. [fit] is a `PageBackgroundFit` name.
+ */
+@Serializable
+data class LinuxPageBackgroundDto(
+    val color: String? = null,
+    val imageUrl: String? = null,
+    val fit: String = "Fill",
 )
 
 @Serializable
@@ -138,6 +151,7 @@ data class LinuxBoardSnapshotDto(
     val fieldItems: List<LinuxBoardFieldDto>,
     val rows: Int,
     val columns: Int,
+    val background: LinuxPageBackgroundDto,
 )
 
 @Serializable

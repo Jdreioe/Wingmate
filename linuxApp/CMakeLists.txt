@@ -106,6 +106,7 @@ qt_add_qml_module(wingmate-kde
         qml/components/DwellArea.qml
         qml/components/MessageBar.qml
         qml/components/PhotoPicker.qml
+        qml/components/PageBackgroundView.qml
         qml/pages/TypingPage.qml
         qml/pages/ScreensLibraryPage.qml
         qml/pages/ActiveScreenPage.qml
