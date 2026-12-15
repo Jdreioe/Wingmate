@@ -61,6 +61,24 @@ class WingmateKdeTest : public QObject {
                           tile->mapToScene(tile->boundingRect().center()).toPoint());
     }
 
+    static QQuickItem* namedItem(QQuickItem* parent, const QString& name) {
+        for (auto* child : parent->childItems()) {
+            if (child->objectName() == name) return child;
+            if (auto* item = namedItem(child, name)) return item;
+        }
+        return nullptr;
+    }
+
+    /** Maps each Screen ID to its Page IDs. */
+    static QMap<QString, QStringList> screenPages(const WingmateController& controller) {
+        QMap<QString, QStringList> pages;
+        for (const auto& screen : controller.screens()) {
+            const auto set = screen.toMap().value("boardSet").toMap();
+            pages.insert(set.value("id").toString(), set.value("boardIds").toStringList());
+        }
+        return pages;
+    }
+
 private slots:
     void initTestCase() {
         KLocalizedString::setApplicationDomain("wingmate-kde");
@@ -423,6 +441,86 @@ private slots:
         QVERIFY(QFileInfo(pdfPath).size() > 400);
     }
 
+    void inspectorStylesFullSpanAndSpeaksWithItsLanguage() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto path = qgetenv("PATH");
+        const auto restorePath = qScopeGuard([path] { qputenv("PATH", path); });
+        QFile synth(tmp.filePath("espeak-ng"));
+        QVERIFY(synth.open(QIODevice::WriteOnly));
+        synth.write(R"(#!/bin/sh
+if [ "$1" = "--voices" ]; then
+    printf 'Pty Language Age/Gender VoiceName\n5 en-US M Default\n5 da-DK F Danish\n'
+else
+    echo "$2" >> "$(dirname "$0")/voices"
+fi
+)");
+        QVERIFY(synth.setPermissions(QFile::ReadOwner | QFile::ExeOwner));
+        synth.close();
+        QFile player(tmp.filePath("pw-play"));
+        QVERIFY(player.open(QIODevice::WriteOnly));
+        player.write("#!/bin/sh\nexit 0\n");
+        QVERIFY(player.setPermissions(QFile::ReadOwner | QFile::ExeOwner));
+        player.close();
+        qputenv("PATH", tmp.path().toUtf8() + ":" + path);
+        QFile fixture(tmp.filePath("span.obf"));
+        QVERIFY(fixture.open(QIODevice::WriteOnly));
+        fixture.write(R"({"format":"open-board-0.1","id":"span","name":"Span",
+            "buttons":[{"id":"a","label":"A","vocalization":"Alpha"},{"id":"b","label":"B","actions":[":speak",":clear"]}],
+            "grid":{"rows":1,"columns":3,"order":[["a","a","b"]]}})");
+        fixture.close();
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{"welcomeFlowCompleted", true}});
+        QTRY_VERIFY(controller.settings().value("welcomeFlowCompleted").toBool());
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        controller.importScreenFile(fixture.fileName());
+        QTRY_VERIFY(!controller.activeBoardId().isEmpty());
+        auto* page = window->property("activePage").value<QQuickItem*>();
+        QVERIFY(page);
+        page->setProperty("editMode", true);
+        auto tile = [&] { return screenTile(page, 0, 0); };
+        QTRY_VERIFY(tile() && tile()->isVisible());
+        clickTile(tile());
+        QTRY_COMPARE(page->property("selectedRow").toInt(), 0);
+        auto* shape = page->findChild<QObject*>("buttonShape");
+        auto* language = page->findChild<QObject*>("buttonLanguage");
+        auto* border = page->findChild<QObject*>("buttonBorder");
+        QVERIFY(shape && language && border);
+        const QStringList shapes{"rounded", "square", "pill", "speech", "thought"};
+        for (int i = 1; i < shapes.size(); ++i) {
+            shape->setProperty("currentIndex", i);
+            QVERIFY(QMetaObject::invokeMethod(shape, "activated", Q_ARG(int, i)));
+            QTRY_VERIFY(tile() && tile()->property("buttonShape").toString() == shapes[i]);
+            QVERIFY(tile()->width() >= 2 * screenTile(page, 0, 2)->width());
+            QVERIFY(tile()->contains(QPointF(tile()->width() - 1, tile()->height() - 1)));
+        }
+        border->setProperty("color", QColor("#123456"));
+        QTRY_VERIFY(tile() && tile()->property("customBorderColor").toString() == "#123456");
+        language->setProperty("text", "da-DK");
+        QVERIFY(QMetaObject::invokeMethod(language, "textEdited"));
+        QVERIFY(QMetaObject::invokeMethod(language, "editingFinished"));
+        QTRY_VERIFY(tile() && cellData(tile()).value("language").toString() == "da-DK");
+        page->setProperty("editMode", false);
+        QTRY_VERIFY(tile() && tile()->width() > 0);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          tile()->mapToScene(QPointF(tile()->width() - 3, tile()->height() - 3)).toPoint());
+        QTRY_COMPARE(controller.session().value("activeText").toString(), "A");
+        auto voices = [&] {
+            QFile log(tmp.filePath("voices"));
+            return log.open(QIODevice::ReadOnly) ? log.readAll() : QByteArray();
+        };
+        QTRY_COMPARE(voices(), "Danish\n");
+        clickTile(screenTile(page, 0, 2));
+        QTRY_VERIFY(controller.session().value("activeText").toString().isEmpty());
+        QTRY_COMPARE(voices(), "Danish\nDanish\n");
+    }
+
     void keyboardUsesLivePredictionsForPointerAndSwitch() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
@@ -479,6 +577,137 @@ private slots:
         QTRY_COMPARE(controller.activeBoardId(), rootId);
         QVERIFY(controller.boardStack().isEmpty());
         QVERIFY(controller.typing().value("history").toList().isEmpty());
+    }
+
+    void templateScreensAreIndependentWorkingCopies() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        // Stub synthesis and playback so Say never reaches a desktop audio sink.
+        const QByteArray path = qgetenv("PATH");
+        const auto restorePath = qScopeGuard([path] { qputenv("PATH", path); });
+        for (const auto* name : {"espeak-ng", "pw-play"}) {
+            QFile stub(tmp.filePath(name));
+            QVERIFY(stub.open(QIODevice::WriteOnly));
+            stub.write("#!/bin/sh\nexit 0\n");
+            QVERIFY(stub.setPermissions(QFile::ReadOwner | QFile::ExeOwner));
+        }
+        qputenv("PATH", tmp.path().toUtf8() + ":" + path);
+        const QString profile = tmp.filePath("profile");
+        QMap<QString, QStringList> created;
+        {
+            WingmateController controller(profile);
+            controller.bootstrap();
+            QTRY_VERIFY(controller.bootstrapped());
+            controller.updateSettings({{"welcomeFlowCompleted", true}});
+            QTRY_VERIFY(controller.settings().value("welcomeFlowCompleted").toBool());
+            QQmlApplicationEngine engine;
+            loadMainWindow(engine, controller);
+            auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+            QVERIFY(window);
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            auto text = [&] { return controller.session().value("activeText").toString(); };
+            auto page = [&] { return window->property("activePage").value<QQuickItem*>(); };
+            auto tile = [&](int row, int col) { return screenTile(page(), row, col); };
+            auto pageOf = [&](const QString& screenId) { return screenPages(controller).value(screenId); };
+            QString screenId;
+            QObject::connect(&controller, &WingmateController::screenCreated, &controller,
+                             [&](const QString& id, const QString&) { screenId = id; });
+            controller.editMessageText("Draft stays");
+            QTRY_COMPARE(text(), QStringLiteral("Draft stays"));
+
+            // Cancelling the dialog creates nothing; accepting creates the chosen template.
+            QVERIFY(QMetaObject::invokeMethod(window, "openScreensWorkspace"));
+            QTRY_VERIFY(page() && page()->findChild<QObject*>("newScreenDialog"));
+            auto* dialog = page()->findChild<QObject*>("newScreenDialog");
+            auto chooseCalculator = [&] {
+                QVERIFY(QMetaObject::invokeMethod(dialog, "open"));
+                QTRY_VERIFY(dialog->property("opened").toBool());
+                auto* option = namedItem(dialog->property("contentItem").value<QQuickItem*>(), "newScreenTemplate-calculator");
+                QVERIFY(option);
+                QVERIFY(!option->property("description").toString().isEmpty());
+                QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, option->mapToScene(option->boundingRect().center()).toPoint());
+                QTRY_COMPARE(page()->property("newScreenTemplate").toString(), QStringLiteral("calculator"));
+            };
+            chooseCalculator();
+            QVERIFY(QMetaObject::invokeMethod(dialog, "reject"));
+            QTRY_VERIFY(!dialog->property("opened").toBool());
+            QTest::qWait(200);
+            QVERIFY(controller.screens().isEmpty());
+            chooseCalculator();
+            QVERIFY(QMetaObject::invokeMethod(dialog, "accept"));
+            QTRY_VERIFY(!screenId.isEmpty());
+            const QString calcA = screenId;
+            QTRY_COMPARE(controller.activeBoardId(), pageOf(calcA).value(0));
+            QCOMPARE(text(), QStringLiteral("Draft stays"));
+
+            // Calculator: clear, enter a calculation in math mode and follow its mode links.
+            QTRY_VERIFY(tile(1, 0) && tile(1, 0)->isVisible());
+            clickTile(tile(1, 0)); // C
+            QTRY_VERIFY(text().isEmpty());
+            for (const auto& [row, col] : {std::pair{2, 0}, {4, 4}, {4, 1}, {1, 5}}) clickTile(tile(row, col)); // 7 + 2 =
+            QTRY_COMPARE(text(), QStringLiteral("7+2="));
+            for (const auto& part : controller.session().value("activeMessage").toMap().value("parts").toList()) {
+                QVERIFY(part.toMap().value("mathMode").toBool());
+            }
+            clickTile(tile(0, 2)); // Scientific
+            QTRY_COMPARE(controller.activeBoardId(), pageOf(calcA).value(1));
+            clickTile(tile(0, 4)); // Engineering
+            QTRY_COMPARE(controller.activeBoardId(), pageOf(calcA).value(2));
+
+            screenId.clear();
+            controller.createCalculatorScreen("Calculator 2");
+            QTRY_VERIFY(!screenId.isEmpty());
+            const QString calcB = screenId;
+            QTRY_COMPARE(controller.activeBoardId(), pageOf(calcB).value(0));
+            QTRY_VERIFY(tile(0, 4) && tile(0, 4)->isVisible());
+            clickTile(tile(0, 4));
+            QTRY_COMPARE(controller.activeBoardId(), pageOf(calcB).value(2));
+            clickTile(tile(0, 0));
+            QTRY_COMPARE(controller.activeBoardId(), pageOf(calcB).value(0));
+            QCOMPARE(text(), QStringLiteral("7+2="));
+
+            // Alphabetical keyboard: spell, shift, switch to symbols and Say.
+            QStringList keyboards;
+            for (const auto* name : {"ABC 1", "ABC 2"}) {
+                screenId.clear();
+                controller.createKeyboardScreen(name, "alphabetical");
+                QTRY_VERIFY(!screenId.isEmpty());
+                keyboards << screenId;
+            }
+            const QString abcA = keyboards.first();
+            controller.openScreen(abcA);
+            QTRY_COMPARE(controller.activeBoardId(), pageOf(abcA).value(0));
+            QTRY_VERIFY(tile(0, 8) && tile(0, 8)->isVisible());
+            clickTile(tile(0, 8)); // Delete
+            QTRY_VERIFY(text().isEmpty());
+            clickTile(tile(1, 0)); // a
+            clickTile(tile(4, 0)); // Shift
+            QTRY_COMPARE(controller.activeBoardId(), pageOf(abcA).value(1));
+            clickTile(tile(1, 1)); // B
+            clickTile(tile(4, 10)); // 123
+            QTRY_COMPARE(controller.activeBoardId(), pageOf(abcA).value(2));
+            clickTile(tile(1, 0)); // 1
+            QTRY_COMPARE(text(), QStringLiteral("aB1"));
+            clickTile(tile(0, 9)); // Say
+            QTRY_VERIFY(!controller.typing().value("history").toList().isEmpty());
+            QCOMPARE(controller.typing().value("history").toList().first().toMap().value("text").toString(), QStringLiteral("aB1"));
+            clickTile(tile(4, 0)); // ABC
+            QTRY_COMPARE(controller.activeBoardId(), pageOf(abcA).value(0));
+
+            created = screenPages(controller);
+            QCOMPARE(created.size(), 4);
+            QSet<QString> allPages;
+            for (const auto& pages : created) {
+                QCOMPARE(pages.size(), 3);
+                for (const auto& id : pages) allPages.insert(id);
+            }
+            QCOMPARE(allPages.size(), 12);
+        }
+
+        WingmateController reopened(profile);
+        reopened.bootstrap();
+        QTRY_VERIFY(reopened.bootstrapped());
+        QCOMPARE(screenPages(reopened), created);
     }
 
     void importedActionsSpeakEachIntermediateMessageOnce() {

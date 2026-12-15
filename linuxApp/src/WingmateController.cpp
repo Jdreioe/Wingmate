@@ -1159,7 +1159,7 @@ void WingmateController::speakNextPrepared(const std::shared_ptr<MessageSpeech>&
     }, false, Pool::Speech, speech->requestId);
 }
 
-void WingmateController::speakDirectText(const QString& text, bool recordHistory, const QString& recordingPath) {
+void WingmateController::speakDirectText(const QString& text, bool recordHistory, const QString& recordingPath, const QString& languageTag) {
     if (text.trimmed().isEmpty() && recordingPath.isEmpty()) return;
     const quint64 rev = m_sessionRev;
     const quint64 gen = ++m_speakGen;
@@ -1180,6 +1180,7 @@ void WingmateController::speakDirectText(const QString& text, bool recordHistory
         {QStringLiteral("text"), text},
         {QStringLiteral("recordHistory"), recordHistory}
     };
+    if (!languageTag.isEmpty()) params[QStringLiteral("languageTag")] = languageTag;
     if (!recordingPath.isEmpty()) params[QStringLiteral("recordingPath")] = recordingPath;
     runAsync(QStringLiteral("session.speakText"), params, [this, gen, rev, recordHistory](const CoreReply& r) {
         if (gen != m_speakGen) return;
@@ -1496,6 +1497,17 @@ void WingmateController::createKeyboardScreen(const QString& name, const QString
     });
 }
 
+void WingmateController::createCalculatorScreen(const QString& name) {
+    runAsync(QStringLiteral("screens.createCalculator"), {{QStringLiteral("name"), name}}, [this](const CoreReply& r) {
+        if (r.ok) {
+            const QJsonObject obj = r.data.toObject();
+            applyScreens(obj.value(QStringLiteral("screens")));
+            const QJsonObject bs = obj.value(QStringLiteral("boardSet")).toObject();
+            emit screenCreated(bs.value(QStringLiteral("id")).toString(), bs.value(QStringLiteral("rootBoardId")).toString());
+        }
+    });
+}
+
 void WingmateController::renameScreen(const QString& screenId, const QString& name) {
     runAsync(QStringLiteral("screens.rename"), {{QStringLiteral("boardSetId"), screenId}, {QStringLiteral("name"), name}}, [this](const CoreReply& r) {
         if (r.ok) applyScreens(r.data);
@@ -1562,6 +1574,18 @@ void WingmateController::resizePage(const QString& screenId, const QString& boar
         if (r.ok) {
             applyBoardSnapshotIfCurrent(r.data.toObject(), boardId);
         }
+    });
+}
+
+void WingmateController::setButtonProperty(const QString& boardId, const QString& buttonId, const QString& field, const QString& value) {
+    if (boardId.isEmpty() || boardId != m_activeBoardId || buttonId.isEmpty()) return;
+    runAsync(QStringLiteral("screens.setButtonProperty"), {
+        {QStringLiteral("boardId"), boardId},
+        {QStringLiteral("buttonId"), buttonId},
+        {QStringLiteral("field"), field},
+        {QStringLiteral("value"), value}
+    }, [this, boardId](const CoreReply& r) {
+        if (r.ok) applyBoardSnapshotIfCurrent(r.data.toObject(), boardId);
     });
 }
 
@@ -1712,7 +1736,7 @@ void WingmateController::activateScreenButton(const QVariantMap& cell, int start
         );
     }
     if (shouldSpeak && !spoken.isEmpty()) {
-        speakDirectText(spoken, behavior == QLatin1String("SpeakOnly"));
+        speakDirectText(spoken, behavior == QLatin1String("SpeakOnly"), {}, cell.value(QStringLiteral("language")).toString());
     }
 
     // Honor per-Screen / per-Page returnBehavior after selection
