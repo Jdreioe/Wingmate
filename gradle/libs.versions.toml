@@ -1,7 +1,7 @@
 [versions]
 androidx-browser = "1.10.0"
 play-services-auth = "21.5.1"
-agp = "9.5.2"
+agp = "9.5.3"
 android-compileSdk = "37"
 android-minSdk = "24"
 android-targetSdk = "36"
