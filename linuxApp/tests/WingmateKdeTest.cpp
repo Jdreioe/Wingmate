@@ -414,6 +414,86 @@ private slots:
         QVERIFY(QFileInfo(pdfPath).size() > 400);
     }
 
+    void inspectorStylesFullSpanAndSpeaksWithItsLanguage() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto path = qgetenv("PATH");
+        const auto restorePath = qScopeGuard([path] { qputenv("PATH", path); });
+        QFile synth(tmp.filePath("espeak-ng"));
+        QVERIFY(synth.open(QIODevice::WriteOnly));
+        synth.write(R"(#!/bin/sh
+if [ "$1" = "--voices" ]; then
+    printf 'Pty Language Age/Gender VoiceName\n5 en-US M Default\n5 da-DK F Danish\n'
+else
+    echo "$2" >> "$(dirname "$0")/voices"
+fi
+)");
+        QVERIFY(synth.setPermissions(QFile::ReadOwner | QFile::ExeOwner));
+        synth.close();
+        QFile player(tmp.filePath("pw-play"));
+        QVERIFY(player.open(QIODevice::WriteOnly));
+        player.write("#!/bin/sh\nexit 0\n");
+        QVERIFY(player.setPermissions(QFile::ReadOwner | QFile::ExeOwner));
+        player.close();
+        qputenv("PATH", tmp.path().toUtf8() + ":" + path);
+        QFile fixture(tmp.filePath("span.obf"));
+        QVERIFY(fixture.open(QIODevice::WriteOnly));
+        fixture.write(R"({"format":"open-board-0.1","id":"span","name":"Span",
+            "buttons":[{"id":"a","label":"A","vocalization":"Alpha"},{"id":"b","label":"B","actions":[":speak",":clear"]}],
+            "grid":{"rows":1,"columns":3,"order":[["a","a","b"]]}})");
+        fixture.close();
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{"welcomeFlowCompleted", true}});
+        QTRY_VERIFY(controller.settings().value("welcomeFlowCompleted").toBool());
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        controller.importScreenFile(fixture.fileName());
+        QTRY_VERIFY(!controller.activeBoardId().isEmpty());
+        auto* page = window->property("activePage").value<QQuickItem*>();
+        QVERIFY(page);
+        page->setProperty("editMode", true);
+        auto tile = [&] { return screenTile(page, 0, 0); };
+        QTRY_VERIFY(tile() && tile()->isVisible());
+        clickTile(tile());
+        QTRY_COMPARE(page->property("selectedRow").toInt(), 0);
+        auto* shape = page->findChild<QObject*>("buttonShape");
+        auto* language = page->findChild<QObject*>("buttonLanguage");
+        auto* border = page->findChild<QObject*>("buttonBorder");
+        QVERIFY(shape && language && border);
+        const QStringList shapes{"rounded", "square", "pill", "speech", "thought"};
+        for (int i = 1; i < shapes.size(); ++i) {
+            shape->setProperty("currentIndex", i);
+            QVERIFY(QMetaObject::invokeMethod(shape, "activated", Q_ARG(int, i)));
+            QTRY_VERIFY(tile() && tile()->property("buttonShape").toString() == shapes[i]);
+            QVERIFY(tile()->width() >= 2 * screenTile(page, 0, 2)->width());
+            QVERIFY(tile()->contains(QPointF(tile()->width() - 1, tile()->height() - 1)));
+        }
+        border->setProperty("color", QColor("#123456"));
+        QTRY_VERIFY(tile() && tile()->property("customBorderColor").toString() == "#123456");
+        language->setProperty("text", "da-DK");
+        QVERIFY(QMetaObject::invokeMethod(language, "textEdited"));
+        QVERIFY(QMetaObject::invokeMethod(language, "editingFinished"));
+        QTRY_VERIFY(tile() && cellData(tile()).value("language").toString() == "da-DK");
+        page->setProperty("editMode", false);
+        QTRY_VERIFY(tile() && tile()->width() > 0);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          tile()->mapToScene(QPointF(tile()->width() - 3, tile()->height() - 3)).toPoint());
+        QTRY_COMPARE(controller.session().value("activeText").toString(), "A");
+        auto voices = [&] {
+            QFile log(tmp.filePath("voices"));
+            return log.open(QIODevice::ReadOnly) ? log.readAll() : QByteArray();
+        };
+        QTRY_COMPARE(voices(), "Danish\n");
+        clickTile(screenTile(page, 0, 2));
+        QTRY_VERIFY(controller.session().value("activeText").toString().isEmpty());
+        QTRY_COMPARE(voices(), "Danish\nDanish\n");
+    }
+
     void keyboardUsesLivePredictionsForPointerAndSwitch() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
