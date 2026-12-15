@@ -21,6 +21,7 @@ Controls.AbstractButton {
     property bool isHighlightedMatch: false
     property bool isScanned: false
     property bool showFolderBadge: false
+    property bool allowPreview: true
     property bool allowDwell: true
     property bool highContrast: !!(wingmate.settings && wingmate.settings.highContrastMode)
     property real fontScale: (wingmate.settings && wingmate.settings.fontSizeScale) ? wingmate.settings.fontSizeScale : 1.0
@@ -107,12 +108,31 @@ Controls.AbstractButton {
         active: tile.allowDwell && !tile.isEmptyCell
     }
 
+    // Passive touch tracking leaves release, scrolling and selection to the control.
+    PointHandler {
+        id: touch
+        acceptedDevices: PointerDevice.TouchScreen
+        enabled: tile.canPreview
+    }
+    readonly property bool canPreview: visible && enabled && wingmate.previews.selected > 0 && allowPreview && !isEmptyCell && !isDimmed
+    readonly property bool exploring: canPreview && (touch.active ? contains(touch.point.position) : hovered)
+    onExploringChanged: {
+        if (exploring)
+            wingmate.previews.explore(tile, spokenText, wingmate.settings.primaryLanguage || "en")
+        else
+            wingmate.previews.leave(tile)
+    }
+    onSpokenTextChanged: wingmate.previews.leave(tile)
+
     hoverEnabled: true
     activeFocusOnTab: true
     focusPolicy: Qt.StrongFocus
     padding: Kirigami.Units.smallSpacing
 
-    onClicked: triggerFeedback()
+    onClicked: {
+        wingmate.previews.cancel()
+        triggerFeedback()
+    }
     Keys.onReturnPressed: clicked()
     Keys.onEnterPressed: clicked()
 

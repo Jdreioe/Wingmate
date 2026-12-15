@@ -36,6 +36,7 @@ WingmateController::WingmateController(const QString& dataDir, QObject* parent, 
     : QObject(parent)
     , m_dataDir(dataDir)
     , m_audio(this, isPrimaryInstance)
+    , m_previews(dataDir, m_audio)
     , m_core(dataDir, &m_audio)
     , m_krunnerInstalled(DesktopIntegration::isKRunnerInstalled()) {
     // Separate pools so network HTTP calls and cloud TTS NEVER block local AAC composition/navigation
@@ -144,6 +145,7 @@ QString WingmateController::normalizedScanSelectKey() const {
 }
 
 void WingmateController::notifyWindowHiddenToTray() {
+    m_previews.cancel();
     emit windowHiddenToTray();
 }
 
@@ -803,6 +805,7 @@ void WingmateController::toggleSecondaryLanguage(int start, int end) {
 }
 
 void WingmateController::activatePhrase(const QString& phraseId, const QString& behaviorOverride) {
+    m_previews.cancel();
     clearPartnerOverrideText();
     const quint64 rev = ++m_sessionRev;
     QJsonObject params{{QStringLiteral("phraseId"), phraseId}, {QStringLiteral("speakInline"), false}};
@@ -1090,6 +1093,7 @@ void WingmateController::resumeSpeech() {
 }
 
 void WingmateController::stopSpeech() {
+    m_previews.cancel();
     ++m_speakGen;
     const quint64 rev = m_sessionRev;
     m_audio.cancelSpeechUpTo(m_lastSpeechRequestId);
@@ -1467,6 +1471,7 @@ bool WingmateController::canShrinkPageWithoutDataLoss(int newRows, int newCols) 
 }
 
 void WingmateController::activateScreenButton(const QVariantMap& cell) {
+    m_previews.cancel();
     if (cell.isEmpty()) return;
     const QStringList actions = cell.value(QStringLiteral("actions")).toStringList();
     for (const QString& a : actions) {

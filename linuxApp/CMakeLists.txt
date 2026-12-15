@@ -49,6 +49,8 @@ endif()
 add_library(wingmate_kde_lib STATIC
     src/AudioSpeechEngine.cpp
     src/AudioSpeechEngine.h
+    src/ButtonPreviews.cpp
+    src/ButtonPreviews.h
     src/CoreBridge.cpp
     src/CoreBridge.h
     src/DesktopIntegration.cpp

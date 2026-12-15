@@ -14,6 +14,7 @@ Native **C++20 / Qt 6 / QML / Kirigami 6** Linux desktop client for Wingmate, st
   - Full Screens workspace with spanning OBF grids, Starter Vocabularies (preview & install), OBF/OBZ/Gridset import & export, Prepared Speech import, Word Finder (`Ctrl+F`), printable PDF export, and a right-hand Kirigami Button & Page Inspector (with non-drag Move & Span controls) revealed only in Edit Mode.
   - Partner Display pop-out window (`Ctrl+Shift+D`) with full-screen and 180° flip.
   - Full Dwell-to-Select (with tremor rearm latch and dwell-accessible dialogs) and 2-level Row/Group → Item switch scanning (`Space`/`Return`/`F8` to select, `F9` to step, optional local-speaker-only auditory scanning).
+  - **Settings → Accessibility → Button Previews** is off by default. Choose a local output or dedicated headphones to hear a Button or Phrase after hovering or touching it for 250 ms. Leave the tile to cancel. Selection and auditory switch scanning keep their own behavior. Previews use local speech, even when Messages use a cloud voice.
 - **Speech & PipeWire Call Audio**:
   - Local offline `espeak-ng` speech synthesis routed through PipeWire (never interrupts Orca / `speech-dispatcher`) plus ElevenLabs (including subscription usage & voice design), Azure Speech, and Google Cloud TTS, with shared Pronunciation Dictionary support.
   - **Speak into Calls & Apps**: Creates a live PipeWire virtual microphone (`Wingmate Virtual Mic`) selectable in Discord, Zoom, Meet, and other apps while monitoring locally.
@@ -29,7 +30,8 @@ Native **C++20 / Qt 6 / QML / Kirigami 6** Linux desktop client for Wingmate, st
 
 - `espeak-ng` — local offline system speech synthesis
 - `pw-play` (PipeWire), `paplay` (PulseAudio/PipeWire-Pulse), or `ffplay` — audio playback
-- `pactl` (PipeWire-Pulse) — optional, for the **Wingmate Virtual Mic** call audio bridge
+- `pactl` (PipeWire-Pulse) — optional, for the **Wingmate Virtual Mic** call audio bridge and Button Previews
+- Button Previews also require `pw-play` and a PipeWire session manager that honors explicit targets and disables fallback and reconnection (tested with WirePlumber). Choose an independent ALSA or Bluetooth output. Shared speaker/headphone ports are excluded because unplugging can redirect audio within the same device. If the selected device disappears, reconnect it or choose another output in Accessibility. Interrupted cues never replay.
 - `ffmpeg` — optional, for playing MP3 cloud audio into PipeWire when `ffplay` is not preferred
 
 ## Build & Verify

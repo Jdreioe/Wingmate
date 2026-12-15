@@ -380,6 +380,13 @@ Kirigami.ApplicationWindow {
     }
 
     Connections {
+        target: wingmate.previews
+        function onWarningChanged() {
+            if (wingmate.previews.warning) root.announceAndNotify(wingmate.previews.warning)
+        }
+    }
+
+    Connections {
         target: wingmate
         function onPartnerDisplayRequested() {
             // Do not call requestActivate() so Partner Display never steals keyboard focus from the composer
