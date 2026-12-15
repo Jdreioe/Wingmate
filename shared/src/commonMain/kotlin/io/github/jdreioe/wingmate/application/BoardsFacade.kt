@@ -888,7 +888,8 @@ class BoardsFacade(
             activationBehavior = activationBehavior.toActivation(),
             returnBehavior = returnBehavior.toReturnBehavior(),
             cacheSpeech = cacheSpeech.toOptionalBoolean(),
-            // Edited on the Screen itself, not in this form.
+            // Not part of this form: Prepared Speech sets the policy and the Screen edits its bar buttons.
+            speechPolicy = current.speechPolicy,
             messageBarActions = current.messageBarActions,
             cellGapDp = cellGapDp?.coerceIn(0, MAX_KEYGUARD_CELL_GAP_DP),
             outerMarginDp = outerMarginDp?.coerceIn(0, MAX_KEYGUARD_OUTER_MARGIN_DP),
