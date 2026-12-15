@@ -12,9 +12,11 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
@@ -32,12 +34,16 @@ class LinuxCoreTest {
     private class FakeSpeechHost : LinuxSpeechHost {
         val spoken = mutableListOf<String>()
         val playedFiles = mutableListOf<String>()
+        /** Runs while playback is still in progress, before the speech request completes. */
+        var duringPlayback: (String) -> Unit = {}
         override fun speakSystem(text: String, voiceName: String, language: String, rate: Double, pitch: Double): Boolean {
             spoken += text
+            duringPlayback(text)
             return true
         }
         override fun playAudioFile(path: String): Boolean {
             playedFiles += path
+            duringPlayback(path)
             return true
         }
         override fun pauseAudio() = Unit
@@ -380,6 +386,99 @@ class LinuxCoreTest {
                 core2.close()
             }
         } finally {
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun historyVisibilityIsCapturedWhenSpeechIsRequestedOnEverySpeechPath() {
+        val dir = tempDir()
+        val (core, host, _) = newCore(dir)
+        fun call(method: String, params: String = "{}"): JsonElement {
+            val reply = json.parseToJsonElement(core.callJson(method, params)).jsonObject
+            return assertNotNull(reply["ok"], "$method failed: $reply")
+        }
+        fun setHistory(visible: Boolean) = call("settings.update", """{"historyVisible":$visible}""")
+        fun speakMessage(text: String) {
+            call("session.editText", """{"text":"$text"}""")
+            val prepared = call("session.prepareSpeak").jsonObject
+            call(
+                "session.speakPrepared",
+                buildJsonObject {
+                    put("activeText", prepared.getValue("activeText"))
+                    put("segments", prepared.getValue("segments"))
+                    put("visibleInHistory", prepared.getValue("visibleInHistory"))
+                }.toString(),
+            )
+        }
+        /** Flips History while [text] is still playing, so completion happens after the settings change. */
+        fun toggleHistoryDuring(text: String, visible: Boolean) {
+            host.duringPlayback = { played ->
+                if (played == text || played.endsWith(text)) {
+                    host.duringPlayback = {}
+                    setHistory(visible)
+                }
+            }
+        }
+        try {
+            call("session.editText", """{"text":"Synthetic held"}""")
+            call("session.holdOrSwap")
+
+            // History on at request time: stays visible though History is turned off before playback finishes.
+            toggleHistoryDuring("Synthetic visible one", visible = false)
+            speakMessage("Synthetic visible one")
+
+            // History off at request time: stays hidden though History is turned back on mid-playback.
+            toggleHistoryDuring("Synthetic hidden message", visible = true)
+            speakMessage("Synthetic hidden message")
+            setHistory(false)
+
+            // Multilingual Message, direct Phrase speech, a recording and cloud fallback, all with History off.
+            call(
+                "session.speakPrepared",
+                """{"activeText":"Synthetic hidden multilingual","visibleInHistory":false,"segments":[
+                    {"text":"Synthetic hidden"},{"text":"multilingual","languageTag":"da-DK"}]}""",
+            )
+            call("session.speakText", """{"text":"Synthetic hidden phrase","recordHistory":true}""")
+            val recording = dir / "synthetic-recording.wav"
+            call("session.speakText", """{"text":"Synthetic hidden recording","recordHistory":true,"recordingPath":"$recording"}""")
+            call("speech.setEngine", """{"engine":"ELEVENLABS"}""")
+            call("session.editText", """{"text":"Synthetic hidden fallback"}""")
+            val fallback = call("session.speak").jsonObject
+            assertEquals("SpeechFallback", fallback.getValue("notice").jsonPrimitive.content)
+            call("speech.setEngine", """{"engine":"SYSTEM"}""")
+
+            setHistory(true)
+            call("session.editText", """{"text":"Synthetic visible two"}""")
+            call("session.speak")
+
+            // Toggling History and caching never touch the composed or Held Message.
+            val session = call("session.state").jsonObject
+            assertEquals("Synthetic visible two", session.getValue("activeText").jsonPrimitive.content)
+            assertEquals("Synthetic held", session.getValue("heldText").jsonPrimitive.content)
+            assertTrue(host.spoken.any { it.contains("fallback") })
+            assertEquals(listOf(recording.toString()), host.playedFiles)
+        } finally {
+            core.close()
+        }
+
+        val (restarted, _, _) = newCore(dir)
+        try {
+            fun call(method: String, params: String = "{}"): JsonElement =
+                json.parseToJsonElement(restarted.callJson(method, params)).jsonObject.getValue("ok")
+            fun texts(list: JsonElement) = list.jsonArray.map { it.jsonObject.getValue("text").jsonPrimitive.content }
+            call("krunner.setIncludeHistory", """{"enabled":true}""")
+            call("settings.update", """{"likelyNextPageEnabled":true}""")
+            val typing = call("typing.state").jsonObject
+            val history = texts(typing.getValue("history"))
+            val likelyNext = texts(typing.getValue("likelyNext"))
+            val krunner = texts(call("krunner.query", """{"query":"wm synthetic"}"""))
+
+            assertEquals(listOf("Synthetic visible two", "Synthetic visible one"), history)
+            assertEquals(listOf("Synthetic visible one"), likelyNext)
+            assertEquals(setOf("Synthetic visible one", "Synthetic visible two"), krunner.toSet())
+        } finally {
+            restarted.close()
             FileSystem.SYSTEM.deleteRecursively(dir)
         }
     }

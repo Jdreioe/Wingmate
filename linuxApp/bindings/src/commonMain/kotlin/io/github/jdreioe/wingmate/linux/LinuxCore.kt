@@ -142,7 +142,7 @@ class LinuxCore(
                 single<FilePicker> { fileAccess }
                 single { SettingsStateManager(get(), Dispatchers.Default) }
                 single(named("logDir")) { store.root.toString() }
-                single<SpeechService> {
+                single {
                     LinuxSpeechService(
                         host = speechHost,
                         httpClient = get(),
@@ -156,6 +156,7 @@ class LinuxCore(
                         systemVoicesProvider = { systemVoices },
                     )
                 }
+                single<SpeechService> { get<LinuxSpeechService>() }
             },
         )
     }
@@ -179,6 +180,7 @@ class LinuxCore(
     private val phraseRepository: PhraseRepository get() = koin.get()
     private val saidTextRepository: SaidTextRepository get() = koin.get()
     private val speechService: SpeechService get() = koin.get()
+    private val linuxSpeech: LinuxSpeechService get() = koin.get()
 
     init {
         runBlocking {
@@ -284,11 +286,13 @@ class LinuxCore(
                 Quad4(found, act, resolveActiveVoice(), sessionDto())
             }
             if (activation.shouldSpeak && speakInline) {
-                if (!phrase.recordingPath.isNullOrBlank()) {
-                    speechService.speakRecordedAudio(phrase.recordingPath!!, phrase.text, voice)
+                val history = requestHistory()
+                val recordingPath = phrase.recordingPath
+                if (!recordingPath.isNullOrBlank()) {
+                    linuxSpeech.playRecording(recordingPath, phrase.text, voice, history)
                 } else {
                     val spoken = phrase.name?.ifBlank { null } ?: phrase.text
-                    speakTextWithFallback(spoken, voice, recordHistory = true)
+                    speakWithSystemFallback(listOf(SpeechSegment(spoken)), voice, cacheAudio = true, history = history)
                 }
             }
             buildJsonObject {
@@ -355,6 +359,8 @@ class LinuxCore(
             val segments = buildSpeechSegments(activeMessage)
             buildJsonObject {
                 put("activeText", activeMessage.displayText)
+                // Captured behind the Core barrier so a later History toggle cannot change this request.
+                put("visibleInHistory", settingsFacade.getSettings().historyVisible)
                 put(
                     "segments",
                     kotlinx.serialization.json.buildJsonArray {
@@ -374,6 +380,8 @@ class LinuxCore(
         "session.speakPrepared" -> {
             val activeText = p.str("activeText")
             val cacheAudio = p.bool("cacheAudio", true)
+            // Missing visibility keeps the entry out of History rather than guessing it was allowed.
+            val history = SpeechHistory.Record(visibleInHistory = p.bool("visibleInHistory", false))
             val segments = p["segments"]?.jsonArray?.mapNotNull { el ->
                 val obj = el.jsonObject
                 val t = obj.str("text")
@@ -384,94 +392,22 @@ class LinuxCore(
                     languageTag = obj.strOrNull("languageTag"),
                 )
             }.orEmpty()
-            val (voice, engine) = stateMutex.withLock {
-                Pair(resolveActiveVoice(), settingsFacade.getSettings().ttsEngine)
-            }
+            val voice = stateMutex.withLock { resolveActiveVoice() }
             if (activeText.isNotBlank()) {
-                try {
-                    if (segments.isNotEmpty()) {
-                        speechService.speakSegmentsWithCachePolicy(segments, voice, cacheAudio = cacheAudio)
-                    } else {
-                        speechService.speakWithCachePolicy(activeText, voice, cacheAudio = cacheAudio)
-                    }
-                    localSpeechNotice = null
-                    predictionService.refresh()
-                } catch (err: Throwable) {
-                    if (engine != TtsEngine.SYSTEM) {
-                        try {
-                            if (segments.isNotEmpty()) {
-                                speechService.speakSegmentsWithoutHistory(segments, voice, cacheAudio = false, engine = TtsEngine.SYSTEM)
-                            } else {
-                                speechService.speakWithoutHistory(activeText, voice, cacheAudio = false, engine = TtsEngine.SYSTEM)
-                            }
-                            localSpeechNotice = "SpeechFallback"
-                            saidTextRepository.add(
-                                io.github.jdreioe.wingmate.domain.SaidText(
-                                    saidText = activeText,
-                                    date = Clock.System.now().toEpochMilliseconds(),
-                                    createdAt = Clock.System.now().toEpochMilliseconds(),
-                                    primaryLanguage = settingsFacade.getSettings().primaryLanguage,
-                                ),
-                            )
-                        } catch (_: Throwable) {
-                            localSpeechNotice = "PlaybackFailed"
-                            throw IllegalStateException("Audio playback failed")
-                        }
-                    } else {
-                        localSpeechNotice = "PlaybackFailed"
-                        throw IllegalStateException(err.message?.ifBlank { null } ?: "System speech synthesis failed")
-                    }
-                }
+                speakWithSystemFallback(segments.ifEmpty { listOf(SpeechSegment(activeText)) }, voice, cacheAudio, history)
             }
             stateMutex.withLock { json.encodeToJsonElement(sessionDto()) }
         }
         "session.speak" -> {
             val cacheAudio = p.bool("cacheAudio", true)
-            val (voice, activeMessage, engine) = stateMutex.withLock {
+            val (voice, activeMessage, history) = stateMutex.withLock {
                 store.flushSessionToDisk()
-                Triple(
-                    resolveActiveVoice(),
-                    sessionFacade.state().activeMessage,
-                    settingsFacade.getSettings().ttsEngine,
-                )
+                Triple(resolveActiveVoice(), sessionFacade.state().activeMessage, requestHistory())
             }
             val activeText = activeMessage.displayText
             if (activeText.isNotBlank()) {
                 val segments = buildSpeechSegments(activeMessage)
-                try {
-                    if (segments.isNotEmpty()) {
-                        speechService.speakSegmentsWithCachePolicy(segments, voice, cacheAudio = cacheAudio)
-                    } else {
-                        speechService.speakWithCachePolicy(activeText, voice, cacheAudio = cacheAudio)
-                    }
-                    localSpeechNotice = null
-                    predictionService.refresh()
-                } catch (err: Throwable) {
-                    if (engine != TtsEngine.SYSTEM) {
-                        try {
-                            if (segments.isNotEmpty()) {
-                                speechService.speakSegmentsWithoutHistory(segments, voice, cacheAudio = false, engine = TtsEngine.SYSTEM)
-                            } else {
-                                speechService.speakWithoutHistory(activeText, voice, cacheAudio = false, engine = TtsEngine.SYSTEM)
-                            }
-                            localSpeechNotice = "SpeechFallback"
-                            saidTextRepository.add(
-                                io.github.jdreioe.wingmate.domain.SaidText(
-                                    saidText = activeText,
-                                    date = Clock.System.now().toEpochMilliseconds(),
-                                    createdAt = Clock.System.now().toEpochMilliseconds(),
-                                    primaryLanguage = settingsFacade.getSettings().primaryLanguage,
-                                ),
-                            )
-                        } catch (_: Throwable) {
-                            localSpeechNotice = "PlaybackFailed"
-                            throw IllegalStateException("Audio playback failed")
-                        }
-                    } else {
-                        localSpeechNotice = "PlaybackFailed"
-                        throw IllegalStateException(err.message?.ifBlank { null } ?: "System speech synthesis failed")
-                    }
-                }
+                speakWithSystemFallback(segments.ifEmpty { listOf(SpeechSegment(activeText)) }, voice, cacheAudio, history)
             }
             stateMutex.withLock { json.encodeToJsonElement(sessionDto()) }
         }
@@ -479,43 +415,25 @@ class LinuxCore(
             val text = p.str("text")
             val recordHistory = p.bool("recordHistory", false)
             val recordingPath = p.strOrNull("recordingPath")?.ifBlank { null }
-            val voice = stateMutex.withLock { resolveActiveVoice() }
+            val (voice, history) = stateMutex.withLock {
+                resolveActiveVoice() to if (recordHistory) requestHistory() else SpeechHistory.Skip
+            }
             if (recordingPath != null) {
-                speechService.speakRecordedAudio(recordingPath, text.ifBlank { null }, voice)
+                linuxSpeech.playRecording(recordingPath, text.ifBlank { null }, voice, history)
             } else if (text.isNotBlank()) {
-                speakTextWithFallback(text, voice, recordHistory = recordHistory)
+                speakWithSystemFallback(listOf(SpeechSegment(text)), voice, cacheAudio = true, history = history)
             }
             stateMutex.withLock { json.encodeToJsonElement(sessionDto()) }
         }
         "session.speakPart" -> {
             val idx = p.int("index")
-            val (part, voice, engine) = stateMutex.withLock {
-                Triple(
-                    sessionFacade.state().activeMessage.parts.getOrNull(idx),
-                    resolveActiveVoice(),
-                    settingsFacade.getSettings().ttsEngine,
-                )
+            val (part, voice) = stateMutex.withLock {
+                sessionFacade.state().activeMessage.parts.getOrNull(idx) to resolveActiveVoice()
             }
             if (part != null) {
                 val spoken = part.spokenText.ifBlank { part.displayText }
                 val segs = listOf(SpeechSegment(text = spoken, languageTag = part.languageTag))
-                try {
-                    speechService.speakSegmentsWithoutHistory(segs, voice, cacheAudio = true, engine = engine)
-                    localSpeechNotice = null
-                } catch (err: Throwable) {
-                    if (engine != TtsEngine.SYSTEM) {
-                        try {
-                            speechService.speakSegmentsWithoutHistory(segs, voice, cacheAudio = false, engine = TtsEngine.SYSTEM)
-                            localSpeechNotice = "SpeechFallback"
-                        } catch (_: Throwable) {
-                            localSpeechNotice = "PlaybackFailed"
-                            throw IllegalStateException("Audio playback failed")
-                        }
-                    } else {
-                        localSpeechNotice = "PlaybackFailed"
-                        throw IllegalStateException(err.message?.ifBlank { null } ?: "System speech synthesis failed")
-                    }
-                }
+                speakWithSystemFallback(segs, voice, cacheAudio = true, history = SpeechHistory.Skip)
             }
             stateMutex.withLock { json.encodeToJsonElement(sessionDto()) }
         }
@@ -530,7 +448,7 @@ class LinuxCore(
             json.encodeToJsonElement(sessionDto())
         }
         "session.stop" -> stateMutex.withLock {
-            (speechService as? LinuxSpeechService)?.resetLocalState()
+            linuxSpeech.resetLocalState()
             sessionFacade.stop()
             json.encodeToJsonElement(sessionDto())
         }
@@ -1663,53 +1581,39 @@ class LinuxCore(
         return result
     }
 
-    private suspend fun speakTextWithFallback(text: String, voice: Voice?, recordHistory: Boolean) {
+    /** Captures whether speech requested now may appear in History once it finishes. */
+    private suspend fun requestHistory(): SpeechHistory.Record =
+        SpeechHistory.Record(visibleInHistory = settingsFacade.getSettings().historyVisible)
+
+    /**
+     * Speaks [segments] on the active engine and retries on system speech when a cloud engine fails.
+     * Both attempts share the request-time [history] decision, so fallback never changes visibility.
+     */
+    private suspend fun speakWithSystemFallback(
+        segments: List<SpeechSegment>,
+        voice: Voice?,
+        cacheAudio: Boolean,
+        history: SpeechHistory,
+    ) {
         val engine = settingsFacade.getSettings().ttsEngine
-        if (recordHistory) {
-            try {
-                speechService.speakWithCachePolicy(text, voice, cacheAudio = true)
-                localSpeechNotice = null
-                predictionService.refresh()
-            } catch (err: Throwable) {
-                if (engine != TtsEngine.SYSTEM) {
-                    try {
-                        speechService.speakWithoutHistory(text, voice, cacheAudio = false, engine = TtsEngine.SYSTEM)
-                        localSpeechNotice = "SpeechFallback"
-                        saidTextRepository.add(
-                            io.github.jdreioe.wingmate.domain.SaidText(
-                                saidText = text,
-                                date = Clock.System.now().toEpochMilliseconds(),
-                                createdAt = Clock.System.now().toEpochMilliseconds(),
-                                primaryLanguage = settingsFacade.getSettings().primaryLanguage,
-                            ),
-                        )
-                    } catch (_: Throwable) {
-                        localSpeechNotice = "PlaybackFailed"
-                        throw IllegalStateException("Audio playback failed")
-                    }
-                } else {
-                    localSpeechNotice = "PlaybackFailed"
-                    throw IllegalStateException(err.message?.ifBlank { null } ?: "System speech synthesis failed")
-                }
+        try {
+            linuxSpeech.speakSegments(segments, voice, cacheAudio, engine, history)
+            localSpeechNotice = null
+        } catch (err: Throwable) {
+            if (engine == TtsEngine.SYSTEM) {
+                localSpeechNotice = "PlaybackFailed"
+                throw IllegalStateException(err.message?.ifBlank { null } ?: "System speech synthesis failed")
             }
-        } else {
             try {
-                speechService.speakWithoutHistory(text, voice, cacheAudio = true, engine = engine)
-                localSpeechNotice = null
-            } catch (err: Throwable) {
-                if (engine != TtsEngine.SYSTEM) {
-                    try {
-                        speechService.speakWithoutHistory(text, voice, cacheAudio = false, engine = TtsEngine.SYSTEM)
-                        localSpeechNotice = "SpeechFallback"
-                    } catch (_: Throwable) {
-                        localSpeechNotice = "PlaybackFailed"
-                        throw IllegalStateException("Audio playback failed")
-                    }
-                } else {
-                    localSpeechNotice = "PlaybackFailed"
-                    throw IllegalStateException(err.message?.ifBlank { null } ?: "System speech synthesis failed")
-                }
+                linuxSpeech.speakSegments(segments, voice, cacheAudio = false, engine = TtsEngine.SYSTEM, history = history)
+                localSpeechNotice = "SpeechFallback"
+            } catch (_: Throwable) {
+                localSpeechNotice = "PlaybackFailed"
+                throw IllegalStateException("Audio playback failed")
             }
+        }
+        if (history is SpeechHistory.Record && history.visibleInHistory) {
+            predictionService.refresh()
         }
     }
 

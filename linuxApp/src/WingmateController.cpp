@@ -975,7 +975,9 @@ void WingmateController::speakActiveMessage() {
         runAsync(QStringLiteral("session.speakPrepared"), {
             {QStringLiteral("activeText"), textToSpeak},
             {QStringLiteral("segments"), prepObj.value(QStringLiteral("segments")).toArray()},
-            {QStringLiteral("cacheAudio"), true}
+            {QStringLiteral("cacheAudio"), true},
+            // History visibility is decided when speech is requested, not when playback finishes.
+            {QStringLiteral("visibleInHistory"), prepObj.value(QStringLiteral("visibleInHistory")).toBool(false)}
         }, [this, gen, rev](const CoreReply& r) {
             if (gen != m_speakGen) return;
             if (r.ok) {
