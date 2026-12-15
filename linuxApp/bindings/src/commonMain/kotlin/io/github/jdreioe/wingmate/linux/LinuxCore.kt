@@ -25,6 +25,7 @@ import io.github.jdreioe.wingmate.application.SymbolSearchFacade
 import io.github.jdreioe.wingmate.application.TYPING_SCREEN_ID
 import io.github.jdreioe.wingmate.application.TypingScreenFacade
 import io.github.jdreioe.wingmate.di.sharedModules
+import io.github.jdreioe.wingmate.domain.AacLogger
 import io.github.jdreioe.wingmate.domain.BoardRepository
 import io.github.jdreioe.wingmate.domain.BoardSetRepository
 import io.github.jdreioe.wingmate.domain.CommunicationAction
@@ -48,6 +49,7 @@ import io.github.jdreioe.wingmate.domain.SpeechServiceConfig
 import io.github.jdreioe.wingmate.domain.TextEditingPolicy
 import io.github.jdreioe.wingmate.domain.TextPredictionService
 import io.github.jdreioe.wingmate.domain.TtsEngine
+import io.github.jdreioe.wingmate.domain.UsageLogWrite
 import io.github.jdreioe.wingmate.domain.Voice
 import io.github.jdreioe.wingmate.domain.VoiceProvider
 import io.github.jdreioe.wingmate.domain.VoiceRepository
@@ -152,6 +154,9 @@ class LinuxCore(
     private var lastDeletionId = 0L
     @Volatile private var editingUnlockedUntilMillis: Long = 0L
     @Volatile private var localSpeechNotice: String? = null
+    // Last usage record write failed. Content-free; cleared by a later write, Clear or opting out.
+    @Volatile private var usageLogWriteFailed = false
+    private val usageLogDir = store.root / "usage-log"
 
     private val koinApp: KoinApplication = koinApplication {
         modules(
@@ -185,7 +190,8 @@ class LinuxCore(
                 single<ShareService> { store }
                 single<FilePicker> { fileAccess }
                 single { SettingsStateManager(get(), Dispatchers.Default) }
-                single(named("logDir")) { store.root.toString() }
+                // Own folder so "Show usage record" reveals only the record.
+                single(named("logDir")) { usageLogDir.toString() }
                 single {
                     LinuxSpeechService(
                         host = speechHost,
@@ -225,6 +231,7 @@ class LinuxCore(
     private val saidTextRepository: SaidTextRepository get() = koin.get()
     private val speechService: SpeechService get() = koin.get()
     private val linuxSpeech: LinuxSpeechService get() = koin.get()
+    private val aacLogger: AacLogger get() = koin.get()
 
     init {
         runBlocking {
@@ -320,6 +327,7 @@ class LinuxCore(
         }
         "session.activatePhrase" -> {
             val speakInline = p.bool("speakInline", true)
+            var usageLog = UsageLogWrite.Disabled
             val (phrase, activation, voice, snapshot) = stateMutex.withLock {
                 val phraseId = p.str("phraseId")
                 val found = phraseRepository.getAll().firstOrNull { it.id == phraseId && it.isGridPhrase() && !it.isHidden }
@@ -335,6 +343,7 @@ class LinuxCore(
                     endExclusive = p.int("end", sessionFacade.state().activeMessage.displayText.length),
                     activationBehavior = behavior,
                 )
+                usageLog = recordUsage { recordButtonClick(label = found.text, phraseId = found.id) }
                 Quad4(found, act, resolveActiveVoice(), sessionDto() to requestHistory())
             }
             val (sessionSnap, history) = snapshot
@@ -351,6 +360,7 @@ class LinuxCore(
                 put("visibleInHistory", history.visibleInHistory)
                 put("spokenText", phrase.name?.ifBlank { null } ?: phrase.text)
                 put("recordingPath", phrase.recordingPath.orEmpty())
+                put("usageLog", usageLog.name)
                 put("session", json.encodeToJsonElement(if (speakInline) sessionDto() else sessionSnap))
             }
         }
@@ -417,8 +427,10 @@ class LinuxCore(
             store.flushSessionToDisk()
             val activeMessage = sessionFacade.state().activeMessage
             val segments = buildSpeechSegments(activeMessage)
+            val usageLog = recordSpokenMessage(activeMessage.displayText)
             buildJsonObject {
                 put("activeText", activeMessage.displayText)
+                put("usageLog", usageLog.name)
                 // Captured behind the Core barrier so a later History toggle cannot change this request.
                 put("visibleInHistory", settingsFacade.getSettings().historyVisible)
                 put(
@@ -464,7 +476,9 @@ class LinuxCore(
             val cacheAudio = p.bool("cacheAudio", true)
             val (voice, activeMessage, history) = stateMutex.withLock {
                 store.flushSessionToDisk()
-                Triple(resolveActiveVoice(), sessionFacade.state().activeMessage, requestHistory())
+                val message = sessionFacade.state().activeMessage
+                recordSpokenMessage(message.displayText)
+                Triple(resolveActiveVoice(), message, requestHistory())
             }
             val activeText = activeMessage.displayText
             if (activeText.isNotBlank()) {
@@ -1298,10 +1312,10 @@ class LinuxCore(
         // --- KRunner Unified Instant Search ---
         "krunner.query" -> json.encodeToJsonElement(buildKRunnerMatches(p.str("query")))
 
-        else -> if (method.startsWith("speech.")) {
-            dispatchSpeech(method, p)
-        } else {
-            dispatchSettings(method, p)
+        else -> when {
+            method.startsWith("speech.") -> dispatchSpeech(method, p)
+            method.startsWith("usageLog.") -> dispatchUsageLog(method, p)
+            else -> dispatchSettings(method, p)
         }
     }
 
@@ -1442,6 +1456,7 @@ class LinuxCore(
             val prevStateCorrupt = store.stateCorruptBackupPath
             val prevSecretsCorrupt = store.secretsCorruptBackupPath
             store.unblockForRestore()
+            val usageConsent = settingsFacade.getSettings().usageLoggingEnabled
             val res = try {
                 backupFacade.restoreBackup(path)
             } catch (t: Throwable) {
@@ -1454,6 +1469,7 @@ class LinuxCore(
             }
             store.setFolder(null)
             store.clearSeparateSessionFile()
+            keepUsageConsent(usageConsent)
             stateMutex.withLock {
                 localSpeechNotice = null
                 sessionFacade.reloadAfterRestore()
@@ -1685,6 +1701,77 @@ class LinuxCore(
     private suspend fun rootBoardIdOwning(boardId: String): String =
         boardsFacade.listBoardSets().firstOrNull { boardId in it.boardIds }?.rootBoardId
             ?: throw NativeFailure(NativeFailureKind.NotFound)
+
+    /** Usage record calls: opt-in, local and independent of History. */
+    private suspend fun dispatchUsageLog(method: String, p: JsonObject): JsonElement = when (method) {
+        "usageLog.status" -> stateMutex.withLock { json.encodeToJsonElement(usageLogStatus()) }
+        "usageLog.setEnabled" -> stateMutex.withLock {
+            val enabled = p.bool("enabled", false)
+            settingsFacade.updateUsageLoggingEnabled(enabled)
+            settingsStateManager.applyLoadedSettings(settingsFacade.getSettings())
+            if (!enabled) usageLogWriteFailed = false
+            json.encodeToJsonElement(usageLogStatus())
+        }
+        "usageLog.clear" -> stateMutex.withLock {
+            try {
+                aacLogger.clear()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                throw NativeFailure(NativeFailureKind.Persistence)
+            }
+            usageLogWriteFailed = false
+            json.encodeToJsonElement(usageLogStatus())
+        }
+        // Called once per Screen Button selection that composes or speaks content.
+        "usageLog.recordButton" -> stateMutex.withLock {
+            val pageId = p.str("pageId")
+            val buttonId = p.str("buttonId")
+            val button = store.getBoard(pageId)?.buttons?.firstOrNull { it.id == buttonId }
+                ?: throw NativeFailure(NativeFailureKind.NotFound)
+            val label = button.label?.ifBlank { null } ?: button.vocalization.orEmpty()
+            val result = recordUsage { recordButtonClick(label = label, boardId = pageId, buttonId = buttonId) }
+            buildJsonObject { put("usageLog", result.name) }
+        }
+        else -> throw IllegalArgumentException("Unknown method '$method'")
+    }
+
+    /** Records one usage event; storage failures never block communication. */
+    private suspend fun recordUsage(write: suspend AacLogger.() -> UsageLogWrite): UsageLogWrite {
+        val result = aacLogger.write()
+        when (result) {
+            UsageLogWrite.Recorded -> usageLogWriteFailed = false
+            UsageLogWrite.Failed -> usageLogWriteFailed = true
+            UsageLogWrite.Disabled -> Unit
+        }
+        return result
+    }
+
+    /** Usage recording is consent on this device, so a restored backup never switches it on or off. */
+    private suspend fun keepUsageConsent(enabled: Boolean) {
+        if (settingsFacade.getSettings().usageLoggingEnabled == enabled) return
+        settingsFacade.updateUsageLoggingEnabled(enabled)
+        settingsStateManager.applyLoadedSettings(settingsFacade.getSettings())
+    }
+
+    private suspend fun recordSpokenMessage(text: String): UsageLogWrite =
+        if (text.isBlank()) UsageLogWrite.Disabled else recordUsage { recordSentenceSpeak(text) }
+
+    private suspend fun usageLogStatus(): LinuxUsageLogDto {
+        val count = try {
+            aacLogger.eventCount()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+        return LinuxUsageLogDto(
+            enabled = settingsFacade.getSettings().usageLoggingEnabled,
+            eventCount = count,
+            folder = usageLogDir.toString(),
+            writeFailed = usageLogWriteFailed,
+        )
+    }
 
     private fun sessionDto(): LinuxSessionDto {
         val s = sessionFacade.state()
