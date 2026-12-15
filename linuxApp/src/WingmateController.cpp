@@ -3,6 +3,9 @@
 #include "PdfExporter.h"
 
 #include <KLocalizedString>
+#include <QHash>
+#include <algorithm>
+#include <limits>
 
 #include <QApplication>
 #include <QBuffer>
@@ -226,7 +229,7 @@ QVariantList WingmateController::buildMessageBarScanItems(bool showSpeakButton) 
     return barItems;
 }
 
-QVariantList WingmateController::buildTypingScanGroups(const QVariantList& pageNavItems, const QVariantList& displayedPhrases, int gridCols) const {
+QVariantList WingmateController::buildTypingScanGroups(const QVariantList& pageNavItems, const QVariantList& displayedPhrases, int gridCols, const QVariantList& stripActions) const {
     QVariantList groups;
     const int cols = qMax(1, gridCols);
 
@@ -237,6 +240,26 @@ QVariantList WingmateController::buildTypingScanGroups(const QVariantList& pageN
             {QStringLiteral("key"), QStringLiteral("bar")},
             {QStringLiteral("label"), i18n("Message Bar")},
             {QStringLiteral("items"), barItems}
+        });
+    }
+
+    // Action strip: usable Buttons only, so a switch never lands on a disabled control
+    QVariantList actionItems;
+    for (const auto& value : stripActions) {
+        const QVariantMap action = value.toMap();
+        if (!action.value(QStringLiteral("enabled")).toBool()) continue;
+        actionItems.append(QVariantMap{
+            {QStringLiteral("key"), QStringLiteral("action:%1").arg(action.value(QStringLiteral("id")).toString())},
+            {QStringLiteral("kind"), QStringLiteral("action")},
+            {QStringLiteral("action"), action},
+            {QStringLiteral("label"), action.value(QStringLiteral("label"))}
+        });
+    }
+    if (!actionItems.isEmpty()) {
+        groups.append(QVariantMap{
+            {QStringLiteral("key"), QStringLiteral("actions")},
+            {QStringLiteral("label"), i18n("Speech controls")},
+            {QStringLiteral("items"), actionItems}
         });
     }
 
@@ -294,6 +317,143 @@ QVariantList WingmateController::buildTypingScanGroups(const QVariantList& pageN
         }
     }
     return groups;
+}
+
+namespace {
+// Localized labels for the default Typing Screen Buttons, keyed by their shared label key.
+QString defaultTypingActionLabel(const QString& key) {
+    static const QHash<QString, KLocalizedString> labels{
+        {QStringLiteral("typing:ssml:pause-05"), ki18nc("@action:button pause length", "0.5 s")},
+        {QStringLiteral("typing:ssml:pause-10"), ki18nc("@action:button pause length", "1.0 s")},
+        {QStringLiteral("typing:ssml:pause-20"), ki18nc("@action:button pause length", "2.0 s")},
+        {QStringLiteral("typing:ssml:emphasis-reduced"), ki18nc("@action:button emphasis level", "Reduced")},
+        {QStringLiteral("typing:ssml:emphasis-moderate"), ki18nc("@action:button emphasis level", "Moderate")},
+        {QStringLiteral("typing:ssml:emphasis-strong"), ki18nc("@action:button emphasis level", "Strong")},
+        {QStringLiteral("typing:ssml:spell"), ki18nc("@action:button read as", "Spell")},
+        {QStringLiteral("typing:ssml:number"), ki18nc("@action:button read as", "Number")},
+        {QStringLiteral("typing:ssml:date"), ki18nc("@action:button read as", "Date")},
+        {QStringLiteral("typing:ssml:time"), ki18nc("@action:button read as", "Time")},
+        {QStringLiteral("typing:ssml:telephone"), ki18nc("@action:button read as", "Telephone")},
+        {QStringLiteral("typing:ssml:currency"), ki18nc("@action:button read as", "Currency")},
+        {QStringLiteral("typing:tag:whispers"), ki18nc("@action:button expression", "Whisper")},
+        {QStringLiteral("typing:tag:laughs"), ki18nc("@action:button expression", "Laugh")},
+        {QStringLiteral("typing:tag:sighs"), ki18nc("@action:button expression", "Sigh")},
+        {QStringLiteral("typing:tag:happy"), ki18nc("@action:button expression", "Happy")},
+        {QStringLiteral("typing:tag:sad"), ki18nc("@action:button expression", "Sad")},
+        {QStringLiteral("typing:tag:excited"), ki18nc("@action:button expression", "Excited")},
+        {QStringLiteral("typing:tag:angry"), ki18nc("@action:button expression", "Angry")},
+        {QStringLiteral("typing:tag:sarcastic"), ki18nc("@action:button expression", "Sarcastic")},
+    };
+    const auto it = labels.constFind(key);
+    return it == labels.constEnd() ? QString() : it->toString();
+}
+
+bool isTextEffect(const QString& kind) {
+    return kind == QLatin1String("InsertText") || kind == QLatin1String("WrapSelection") || kind == QLatin1String("Backspace");
+}
+} // namespace
+
+QVariantList WingmateController::typingStripActions() const {
+    const QString engine = m_settings.value(QStringLiteral("ttsEngine"), QStringLiteral("SYSTEM")).toString();
+    QVariantList visible;
+    for (const auto& value : m_typing.value(QStringLiteral("actions")).toList()) {
+        QVariantMap action = value.toMap();
+        if (!action.value(QStringLiteral("engines")).toStringList().contains(engine)) continue;
+        const QString translated = defaultTypingActionLabel(action.value(QStringLiteral("labelKey")).toString());
+        if (!translated.isEmpty()) action[QStringLiteral("label")] = translated;
+        const QVariantList effects = action.value(QStringLiteral("effects")).toList();
+        const bool textOnly = !effects.isEmpty() && std::all_of(effects.cbegin(), effects.cend(), [](const QVariant& e) {
+            const QString kind = e.toMap().value(QStringLiteral("kind")).toString();
+            return kind == QLatin1String("InsertText") || kind == QLatin1String("WrapSelection");
+        });
+        // Markup Buttons explain where they apply; the selection rule is not visible otherwise.
+        if (textOnly) {
+            const bool wraps = std::any_of(effects.cbegin(), effects.cend(), [](const QVariant& e) {
+                return e.toMap().value(QStringLiteral("kind")).toString() == QLatin1String("WrapSelection");
+            });
+            action[QStringLiteral("description")] = wraps
+                ? i18n("Applies to the selected text, or inserts at the cursor")
+                : i18n("Inserts at the cursor");
+        }
+        action[QStringLiteral("markup")] = textOnly;
+        action[QStringLiteral("enabled")] = typingActionEnabled(action);
+        visible.append(action);
+    }
+    return visible;
+}
+
+bool WingmateController::typingActionEnabled(const QVariantMap& action) const {
+    const QVariantList effects = action.value(QStringLiteral("effects")).toList();
+    if (effects.isEmpty()) return false;
+    const QString playback = m_session.value(QStringLiteral("playback"), QStringLiteral("Idle")).toString();
+    const bool hasText = !m_session.value(QStringLiteral("activeText")).toString().isEmpty();
+    const bool hasSecondary = !m_settings.value(QStringLiteral("secondaryLanguage")).toString().trimmed().isEmpty();
+    return std::all_of(effects.cbegin(), effects.cend(), [&](const QVariant& value) {
+        const QString kind = value.toMap().value(QStringLiteral("kind")).toString();
+        if (kind == QLatin1String("Unsupported")) return false;
+        if (kind == QLatin1String("Pause")) return playback == QLatin1String("Playing") || playback == QLatin1String("Preparing");
+        if (kind == QLatin1String("Resume")) return playback == QLatin1String("Paused");
+        if (kind == QLatin1String("Stop")) return playback != QLatin1String("Idle");
+        if (kind == QLatin1String("SecondaryLanguage")) return hasSecondary && hasText;
+        return true;
+    });
+}
+
+void WingmateController::runTypingAction(const QVariantMap& action, int start, int end) {
+    if (!typingActionEnabled(action)) return;
+    runTypingEffects(action.value(QStringLiteral("effects")).toList(), 0, start, end, nullptr);
+}
+
+// Text edits wait for the core's reply so the next effect starts at the new cursor.
+// Speaks share one audio request, as on Screen Buttons.
+void WingmateController::runTypingEffects(const QVariantList& effects, int index, int start, int end, std::shared_ptr<MessageSpeech> speech) {
+    for (; index < effects.size(); ++index) {
+        const QVariantMap effect = effects.at(index).toMap();
+        const QString kind = effect.value(QStringLiteral("kind")).toString();
+        if (isTextEffect(kind)) {
+            clearPartnerOverrideText();
+            invalidatePredictions();
+            const quint64 rev = ++m_sessionRev;
+            runAsync(QStringLiteral("session.typingEdit"), {
+                {QStringLiteral("kind"), kind},
+                {QStringLiteral("start"), start},
+                {QStringLiteral("end"), end},
+                {QStringLiteral("prefix"), effect.value(QStringLiteral("prefix")).toString()},
+                {QStringLiteral("suffix"), effect.value(QStringLiteral("suffix")).toString()}
+            }, [this, rev, effects, index, speech](const CoreReply& r) {
+                if (rev != m_sessionRev) return; // A newer edit owns the Message now.
+                if (!r.ok) {
+                    showBanner(i18n("Could not change the message."), true);
+                    return;
+                }
+                const QJsonObject reply = r.data.toObject();
+                applySession(reply.value(QStringLiteral("session")));
+                const int cursor = reply.value(QStringLiteral("cursor")).toInt();
+                emit composerFocusRequested(cursor);
+                requestPredictions(m_session.value(QStringLiteral("activeText")).toString());
+                runTypingEffects(effects, index + 1, cursor, cursor, speech);
+            });
+            return;
+        }
+        if (kind == QLatin1String("Speak")) queueMessageSpeech(speech);
+        else if (kind == QLatin1String("Pause")) pauseSpeech();
+        else if (kind == QLatin1String("Resume")) resumeSpeech();
+        else if (kind == QLatin1String("Stop")) {
+            stopSpeech();
+            speech.reset();
+        } else if (kind == QLatin1String("Keyboard")) emit composerFocusRequested(-1);
+        else if (kind == QLatin1String("SecondaryLanguage")) {
+            if (end > start) toggleSecondaryLanguage(start, end);
+            else toggleSecondaryLanguage(0, m_session.value(QStringLiteral("activeText")).toString().size());
+        } else if (kind == QLatin1String("Clear") || kind == QLatin1String("HoldMessage")) {
+            invalidatePredictions();
+            if (kind == QLatin1String("Clear")) clearMessage();
+            else holdOrSwapMessage();
+            // The core clamps this to the end of whichever Message is active next.
+            start = end = std::numeric_limits<int>::max();
+        }
+        // Ignored effects (Home, Predictions) do nothing in the Typing Screen.
+    }
 }
 
 QVariantList WingmateController::buildScreenScanGroups(const QVariantList& fields, const QVariantList& cells, const QVariantMap& snapSettings, int pageCount) const {
