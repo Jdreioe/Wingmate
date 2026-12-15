@@ -27,6 +27,7 @@ import io.github.jdreioe.wingmate.domain.Voice
 import io.github.jdreioe.wingmate.domain.VoiceRepository
 import io.github.jdreioe.wingmate.domain.legacyCategoryFolders
 import io.github.jdreioe.wingmate.domain.obf.ObfBoard
+import io.github.jdreioe.wingmate.domain.obf.ObfSound
 import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
 import io.github.jdreioe.wingmate.platform.ShareService
 import kotlinx.coroutines.sync.Mutex
@@ -410,6 +411,20 @@ internal class LinuxStore(
         },
     )
 
+    // Save only the selected sound and Screen timestamp in one state write. Imported Buttons may share a sound.
+    suspend fun setButtonRecording(set: ObfBoardSet, boardId: String, buttonId: String, path: String?) = writeMutex.withLock {
+        val board = state.boards.first { it.id == boardId }
+        val old = board.buttons.first { it.id == buttonId }
+        val sound = path?.let { ObfSound(id = "sound-${Random.nextLong()}", contentType = "audio/wav", path = it) }
+        val buttons = board.buttons.map { if (it.id == buttonId) it.copy(soundId = sound?.id) else it }
+        val sounds = board.sounds.filterNot { it.id == old.soundId && buttons.none { b -> b.soundId == it.id } }
+        val updated = board.copy(buttons = buttons, sounds = sounds + listOfNotNull(sound))
+        commitStateLocked(state.copy(
+            boards = state.boards.map { if (it.id == boardId) updated else it },
+            boardSets = state.boardSets.map { if (it.id == set.id) it.copy(updatedAt = Clock.System.now().toEpochMilliseconds()) else it },
+        ))
+    }
+
     override suspend fun saveBoard(board: ObfBoard) = writeMutex.withLock {
         commitStateLocked(state.copy(boards = state.boards.filterNot { it.id == board.id } + withLocalImagePaths(board)))
     }
@@ -631,6 +646,7 @@ internal class LinuxStore(
 
     override suspend fun loadBytes(fileName: String): ByteArray? = runCatching {
         if (fileName.startsWith("file://")) return read(fileName)
+        if (fileName.startsWith("$mediaDir/")) return read("file://$fileName")
         val target = resolvePrivateFile(fileName)
         if (fileSystem.exists(target)) fileSystem.read(target) { readByteArray() } else null
     }.getOrNull()

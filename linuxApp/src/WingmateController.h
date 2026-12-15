@@ -150,7 +150,7 @@ public:
     Q_INVOKABLE void clearPartnerOverrideText();
     Q_INVOKABLE void speakActiveMessage();
     Q_INVOKABLE void speakDirectText(const QString& text, bool recordHistory = false, const QString& recordingPath = {});
-    Q_INVOKABLE void speakExternalText(const QString& text);
+    Q_INVOKABLE void speakExternalText(const QString& text, const QString& recordingPath = {});
     Q_INVOKABLE void speakMessagePart(int index);
     Q_INVOKABLE void pauseSpeech();
     Q_INVOKABLE void resumeSpeech();
@@ -160,8 +160,10 @@ public:
     Q_INVOKABLE void playSelectionSound();
 
     // --- Typing Workspace & Typing Screen ---
-    Q_INVOKABLE void addPhrase(const QString& text, const QString& vocalization, const QString& categoryId, const QString& backgroundColor, const QString& imageUrl, bool isHidden = false);
-    Q_INVOKABLE void updatePhrase(const QString& id, const QString& text, const QString& vocalization, const QString& categoryId, const QString& backgroundColor, const QString& imageUrl, bool isHidden = false);
+    Q_INVOKABLE QObject* createRecorder(QObject* editor);
+    Q_INVOKABLE void saveButtonRecording(const QString& boardId, const QString& buttonId, const QString& recording);
+    Q_INVOKABLE void addPhrase(const QString& text, const QString& vocalization, const QString& categoryId, const QString& backgroundColor, const QString& imageUrl, bool isHidden = false, const QVariant& recording = {});
+    Q_INVOKABLE void updatePhrase(const QString& id, const QString& text, const QString& vocalization, const QString& categoryId, const QString& backgroundColor, const QString& imageUrl, bool isHidden = false, const QVariant& recording = {});
     Q_INVOKABLE void deletePhrase(const QString& id);
     Q_INVOKABLE void movePhraseById(const QString& id, const QString& targetId);
     Q_INVOKABLE void addCategory(const QString& name);
@@ -255,6 +257,7 @@ public:
     Q_INVOKABLE QUrl defaultExportFolderUrl() const;
 
 signals:
+    void buttonRecordingSaved(const QString& boardId, const QString& buttonId, bool success);
     void sessionChanged();
     void settingsChanged();
     void typingChanged();
@@ -302,6 +305,7 @@ signals:
     void corruptStoragePathChanged();
 
 private:
+    void requestDirectSpeech(const QString& text, bool recordHistory, const QString& recordingPath, bool visibleInHistory);
     enum class Pool { Core, Speech, Network };
     void runAsync(const QString& method, const QJsonObject& params, std::function<void(const CoreReply&)> onDone, bool showBusy = false, Pool pool = Pool::Core, quint64 speechReqId = 0);
     void applyBootstrap(const QJsonObject& obj);

@@ -9,6 +9,7 @@ Native **C++20 / Qt 6 / QML / Kirigami 6** Linux desktop client for Wingmate, st
   - Clean Message bar, live local Predictions, Held message & swap, and Typing Screen (All Phrases, Categories, History, experimental Likely next).
   - In **Typing → Edit**, select a Category and use the arrows to reorder it. Open a Phrase's context menu to move it earlier or later in All Phrases or within the selected Category. Both views share one saved order.
   - **Hide Phrase** keeps a Phrase editable while excluding it from the communication grid, switch scanning, and KRunner Phrase results. Spoken History remains separate.
+  - **Personal recordings** in the Phrase editor and Button inspector use the default microphone for up to 60 seconds. Stop and preview locally, then Save the Phrase or choose Save recording for a Button. Closing the editor discards unsaved takes. A saved recording travels with its Message part, complete backup and (for Buttons) OBZ export. Removing a recording detaches it from the item. Existing copies stay private on disk so other items, Messages and History can still play them.
   - **Choose Photo** in the Phrase editor or Button inspector accepts local JPEG, PNG, and WebP images up to 32 MB and 64 megapixels. Wingmate saves a private PNG up to 512 pixels on its longest side, strips photo metadata and includes the copy in complete backups.
   - Single-header workspace switcher (Typing / Screens) + Focus Mode (`F11` or `Ctrl+Shift+F`, `Esc` to exit).
   - Full Screens workspace with spanning OBF grids, Starter Vocabularies (preview & install), OBF/OBZ/Gridset import & export, Prepared Speech import, Word Finder (`Ctrl+F`), printable PDF export, and a right-hand Kirigami Button & Page Inspector (with non-drag Move & Span controls) revealed only in Edit Mode.
@@ -29,7 +30,8 @@ Native **C++20 / Qt 6 / QML / Kirigami 6** Linux desktop client for Wingmate, st
 
 - `espeak-ng` — local offline system speech synthesis
 - `pw-play` (PipeWire), `paplay` (PulseAudio/PipeWire-Pulse), or `ffplay` — audio playback
-- `pactl` (PipeWire-Pulse) — optional, for the **Wingmate Virtual Mic** call audio bridge
+- `pactl` (PipeWire-Pulse) — for microphone selection and the optional **Wingmate Virtual Mic** call audio bridge
+- `pw-record` and `pw-play` (PipeWire) — for personal recording and local preview
 - `ffmpeg` — optional, for playing MP3 cloud audio into PipeWire when `ffplay` is not preferred
 
 ## Build & Verify

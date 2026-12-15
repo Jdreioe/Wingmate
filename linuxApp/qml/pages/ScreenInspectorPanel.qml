@@ -10,6 +10,7 @@ import "../components"
 Rectangle {
     id: inspector
 
+    property var recordingCell
     property var activeScreenSummary
     property var symbolSearchDialog
     property int gridRows: 4
@@ -61,6 +62,7 @@ Rectangle {
     ]
 
     function loadCell(boardId, r, c, cell, field) {
+        recording.reset()
         if (selectionBoardId !== boardId) photoPicker.reset()
         loadingCell = true
         selectionBoardId = boardId || ""
@@ -293,6 +295,27 @@ Rectangle {
                     onEditingFinished: inspector.applyCurrentButton()
                 }
                 FormCard.FormDelegateSeparator {}
+
+                RecordingEditor {
+                    id: recording
+                    separateSave: true
+                    readonly property string buttonId: inspector.recordingCell?.buttonId || ""
+                    visible: buttonId.length > 0 && inspector.selectionBoardId === wingmate.activeBoardId
+                             && !!inspector.activeScreenSummary && !inspector.activeScreenSummary.boardSet.isLocked
+                    onButtonIdChanged: reset()
+                    savedPath: inspector.recordingCell?.soundPath || ""
+                    onSaveRequested: data => wingmate.saveButtonRecording(inspector.selectionBoardId, buttonId, data)
+                    Connections {
+                        target: wingmate
+                        function onButtonRecordingSaved(board, button, success) {
+                            if (board !== inspector.selectionBoardId || button !== recording.buttonId || !recording.saving) return
+                            recording.saving = false
+                            if (success) recording.reset()
+                            else recording.errorMessage = i18n("Could not save this recording. Try again.")
+                        }
+                    }
+                }
+                FormCard.FormDelegateSeparator { visible: recording.visible }
 
                 // Clean Symbol thumbnail + Choose / Remove controls (no raw URL field!)
                 FormCard.AbstractFormDelegate {
