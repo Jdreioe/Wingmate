@@ -2,11 +2,15 @@
 #include <KLocalizedString>
 #include <QtTest/QtTest>
 #include <QDir>
+#include <functional>
 #include <QFileInfo>
+#include <QKeyEvent>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QScopeGuard>
+#include <QStandardPaths>
 #include <QTemporaryDir>
 
 #include "AudioSpeechEngine.h"
@@ -85,6 +89,34 @@ private slots:
         audio.speakSystem(QStringLiteral("ignored stale"), QString(), QStringLiteral("en"), 1.0, 1.0);
         audio.setThreadSpeechRequestId(0);
         QVERIFY(!audio.isPlaying());
+    }
+
+    void selectedSystemVoiceReachesThePlayer() {
+        const auto synth = QStandardPaths::findExecutable("espeak-ng");
+        if (synth.isEmpty()) QSKIP("Requires espeak-ng");
+        QTemporaryDir tools;
+        QVERIFY(tools.isValid());
+        QVERIFY(QFile::link(synth, tools.filePath("espeak-ng")));
+        // Observe the private WAV without sending audio to the desktop.
+        QFile player(tools.filePath("pw-play"));
+        QVERIFY(player.open(QIODevice::WriteOnly));
+        player.write(R"(#!/bin/sh
+[ -s "$1" ] && : > "${0%pw-play}played"
+)");
+        player.close();
+        QVERIFY(player.setPermissions(QFile::ReadOwner | QFile::ExeOwner));
+        const auto path = qgetenv("PATH");
+        const auto restorePath = qScopeGuard([&] { qputenv("PATH", path); });
+        qputenv("PATH", tools.path().toUtf8());
+        AudioSpeechEngine audio;
+        for (const auto& voice : audio.discoverSystemVoices()) {
+            const auto entry = voice.toObject();
+            if (entry.value("language").toString() != "en-us") continue;
+            QVERIFY(audio.speakSystem("test", entry.value("name").toString(), "en-us", 1, 1));
+            QTRY_VERIFY(QFile::exists(tools.filePath("played")));
+            return;
+        }
+        QSKIP("Requires the en-us voice");
     }
 
     void shrinkGridCheckHonorsSpannedCells() {
@@ -484,6 +516,208 @@ private slots:
         QVERIFY(foundRow0 && foundRow1);
     }
 
+    // Pages from Kirigami's PagePool are not QObject children of the window, so walk the item tree.
+    static QQuickItem* findItem(QQuickItem* root, const QString& objectName) {
+        if (!root) return nullptr;
+        if (root->objectName() == objectName) return root;
+        for (QQuickItem* child : root->childItems()) {
+            if (QQuickItem* found = findItem(child, objectName)) return found;
+        }
+        return nullptr;
+    }
+
+    // Sends a key through the controller's window filter; returns whether it was consumed.
+    static bool sendAccessKey(WingmateController& controller, QWindow& window, QEvent::Type type, Qt::Key key, bool autoRepeat = false) {
+        QKeyEvent event(type, key, Qt::NoModifier, QString(), autoRepeat);
+        return controller.eventFilter(&window, &event);
+    }
+
+    void selectAndRestKeysFollowSharedAccessRules() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({
+            {QStringLiteral("selectKeyBinding"), QStringLiteral("F8")},
+            {QStringLiteral("restModeKeyBinding"), QStringLiteral("F7")}
+        });
+        QTRY_COMPARE(controller.accessRestKey(), QStringLiteral("F7"));
+        QCOMPARE(controller.accessSelectKey(), QStringLiteral("F8"));
+
+        QWindow window;
+        QSignalSpy activated(&controller, &WingmateController::accessActivated);
+        controller.accessTargetFocused(QStringLiteral("speak"));
+
+        // One activation per press; key repeat and release are swallowed so the focused control never also fires.
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyPress, Qt::Key_F8));
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyPress, Qt::Key_F8, true));
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyRelease, Qt::Key_F8, true));
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyPress, Qt::Key_F8, true));
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyRelease, Qt::Key_F8));
+        QCOMPARE(activated.size(), 1);
+        QCOMPARE(activated.first().first().toString(), QStringLiteral("speak"));
+
+        // Without a target the key keeps its ordinary meaning.
+        controller.accessTargetBlurred(QStringLiteral("speak"));
+        QVERIFY(!sendAccessKey(controller, window, QEvent::KeyPress, Qt::Key_F8));
+        QVERIFY(!sendAccessKey(controller, window, QEvent::KeyRelease, Qt::Key_F8));
+        controller.accessTargetFocused(QStringLiteral("speak"));
+
+        // Rest blocks Select; a short press does not resume.
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyPress, Qt::Key_F7));
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyRelease, Qt::Key_F7));
+        QVERIFY(controller.accessPaused());
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyPress, Qt::Key_F8));
+        QVERIFY(controller.accessResumeHoldActive());
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyRelease, Qt::Key_F8));
+        QVERIFY(controller.accessPaused());
+        QVERIFY(!controller.accessResumeHoldActive());
+
+        // Leaving the window mid-hold drops the press, so a late release cannot resume.
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyPress, Qt::Key_F8));
+        QTest::qWait(2100);
+        controller.resetAccessInput();
+        QVERIFY(!controller.accessResumeHoldActive());
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyRelease, Qt::Key_F8));
+        QVERIFY(controller.accessPaused());
+
+        // A two-second hold resumes without activating the focused target.
+        controller.accessTargetFocused(QStringLiteral("speak"));
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyPress, Qt::Key_F8));
+        QTest::qWait(2100);
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyRelease, Qt::Key_F8));
+        QVERIFY(!controller.accessPaused());
+        QCOMPARE(activated.size(), 1);
+
+        // Switch scanning owns Select while it runs.
+        controller.updateSettings({{QStringLiteral("scanningEnabled"), true}});
+        QTRY_VERIFY(controller.settings().value(QStringLiteral("scanningEnabled")).toBool());
+        QVERIFY(!sendAccessKey(controller, window, QEvent::KeyPress, Qt::Key_F8));
+        QVERIFY(!sendAccessKey(controller, window, QEvent::KeyRelease, Qt::Key_F8));
+        QCOMPARE(activated.size(), 1);
+    }
+
+    void spaceSelectKeepsTypingInTextFields() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{QStringLiteral("selectKeyBinding"), QStringLiteral("Space")}});
+        QTRY_COMPARE(controller.accessSelectKey(), QStringLiteral("Space"));
+
+        QQmlApplicationEngine engine;
+        engine.loadData(R"(
+            import QtQuick
+            import QtQuick.Controls
+            Window {
+                visible: true
+                width: 300; height: 200
+                TextField { objectName: "field"; focus: true; anchors.fill: parent }
+            })");
+        QTRY_VERIFY(!engine.rootObjects().isEmpty());
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->requestActivate();
+        QVERIFY(QTest::qWaitForWindowActive(window));
+        auto* field = window->findChild<QQuickItem*>(QStringLiteral("field"));
+        QVERIFY(field);
+        QTRY_VERIFY(field->hasActiveFocus());
+
+        QSignalSpy activated(&controller, &WingmateController::accessActivated);
+        controller.accessTargetEntered(QStringLiteral("phrase"));
+        QTest::keyClick(window, Qt::Key_Space, Qt::NoModifier);
+        QTRY_COMPARE(field->property("text").toString(), QStringLiteral(" "));
+        QCOMPARE(activated.size(), 0);
+    }
+
+    void restCancelsDwellAndResumesFreshOverSpeak() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({
+            {QStringLiteral("welcomeFlowCompleted"), true},
+            {QStringLiteral("dwellToSelectMillis"), 600},
+            {QStringLiteral("dwellRearmDelayMillis"), 0},
+            {QStringLiteral("selectKeyBinding"), QStringLiteral("F8")},
+            {QStringLiteral("restModeKeyBinding"), QStringLiteral("F7")}
+        });
+        QTRY_COMPARE(controller.accessRestKey(), QStringLiteral("F7"));
+        controller.editMessageText(QStringLiteral("First message"));
+        QTRY_COMPARE(controller.session().value(QStringLiteral("activeText")).toString(), QStringLiteral("First message"));
+        controller.holdOrSwapMessage();
+        QTRY_COMPARE(controller.session().value(QStringLiteral("heldText")).toString(), QStringLiteral("First message"));
+        controller.editMessageText(QStringLiteral("Second message"));
+        QTRY_COMPARE(controller.session().value(QStringLiteral("activeText")).toString(), QStringLiteral("Second message"));
+        const auto messagesPreserved = [&] {
+            return controller.session().value(QStringLiteral("activeText")).toString() == QStringLiteral("Second message")
+                && controller.session().value(QStringLiteral("heldText")).toString() == QStringLiteral("First message");
+        };
+
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto* speak = findItem(window->contentItem(), QStringLiteral("speakButton"));
+        QVERIFY(speak);
+        QTRY_VERIFY(speak->isVisible() && speak->isEnabled());
+        auto* banner = findItem(window->contentItem(), QStringLiteral("restingBanner"));
+        QVERIFY(banner);
+        QVERIFY(!banner->isVisible());
+        QSignalSpy speakClicks(speak, SIGNAL(clicked()));
+        QQuickItem* speakDwell = nullptr;
+        for (QQuickItem* child : speak->childItems()) {
+            if (child->property("worksWhileResting").isValid()) speakDwell = child;
+        }
+        QVERIFY(speakDwell);
+        const auto dwellProgress = [&] { return speakDwell->property("progress").toDouble(); };
+
+        // Pause partway through a dwell on Speak: it must not fire while resting.
+        const QPoint overSpeak = speak->mapToScene(QPointF(speak->width() / 2, speak->height() / 2)).toPoint();
+        QTest::mouseMove(window, overSpeak);
+        QTRY_VERIFY(dwellProgress() > 0.4);
+        QTest::keyPress(window, Qt::Key_F7);
+        QTest::keyRelease(window, Qt::Key_F7);
+        QVERIFY(controller.accessPaused());
+        QCOMPARE(dwellProgress(), 0.0);
+        QTRY_VERIFY(banner->isVisible());
+        QTest::qWait(900);
+        QCOMPARE(speakClicks.size(), 0);
+
+        // Hold Select to resume with the pointer still on Speak: no activation, and dwell restarts from zero.
+        QTest::keyPress(window, Qt::Key_F8);
+        QTest::qWait(2100);
+        QTest::keyRelease(window, Qt::Key_F8);
+        QVERIFY(!controller.accessPaused());
+        QTRY_VERIFY(!banner->isVisible());
+        QTRY_VERIFY(dwellProgress() > 0.0);
+        QVERIFY(dwellProgress() < 0.9);
+        QCOMPARE(speakClicks.size(), 0);
+        QTest::mouseMove(window, QPoint(1, 1));
+        QTRY_COMPARE(dwellProgress(), 0.0);
+        QVERIFY(messagesPreserved());
+
+        // The Rest control stays reachable in Focus Mode.
+        QVERIFY(QMetaObject::invokeMethod(window, "setFocusMode", Q_ARG(QVariant, true)));
+        auto* focusRest = findItem(window->contentItem(), QStringLiteral("focusRestButton"));
+        QVERIFY(focusRest);
+        QTRY_VERIFY(focusRest->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(focusRest, "clicked"));
+        QVERIFY(controller.accessPaused());
+        auto* resume = findItem(window->contentItem(), QStringLiteral("restingResumeButton"));
+        QVERIFY(resume);
+        QTRY_VERIFY(resume->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(resume, "clicked"));
+        QVERIFY(!controller.accessPaused());
+        QCOMPARE(speakClicks.size(), 0);
+        QVERIFY(messagesPreserved());
+    }
+
     void normalizedScanSelectKeyFallsBackCleanly() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
@@ -527,6 +761,385 @@ private slots:
         const QString pdfPath = tmp.path() + QStringLiteral("/clamped.pdf");
         QVERIFY(PdfExporter::exportScreenToPdf(QStringLiteral("Clamp Test"), pages, pdfPath));
         QVERIFY(QFileInfo(pdfPath).size() > 400);
+    }
+
+    void pageReturnAfterButtonSelection_data() {
+        QTest::addColumn<QString>("behavior");
+        QTest::addColumn<bool>("viaSwitch");
+        QTest::addColumn<QString>("expectedPage");
+        QTest::addColumn<QStringList>("expectedStack");
+        for (const bool viaSwitch : {false, true}) {
+            const char* input = viaSwitch ? "switch" : "pointer";
+            QTest::addRow("%s previous", input) << QStringLiteral("Previous") << viaSwitch << QStringLiteral("B") << QStringList{QStringLiteral("A")};
+            QTest::addRow("%s start page", input) << QStringLiteral("StartPage") << viaSwitch << QStringLiteral("A") << QStringList{};
+            QTest::addRow("%s stay", input) << QStringLiteral("Stay") << viaSwitch << QStringLiteral("C") << QStringList{QStringLiteral("A"), QStringLiteral("B")};
+        }
+    }
+
+    // A → B → C, then select an ordinary Button on C by pointer or switch. The Screen
+    // default is Start Page, so B's link proves direct links still open their destination;
+    // C's own choice decides where the selection returns.
+    void pageReturnAfterButtonSelection() {
+        QFETCH(QString, behavior);
+        QFETCH(bool, viaSwitch);
+        QFETCH(QString, expectedPage);
+        QFETCH(QStringList, expectedStack);
+
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+
+        QString screenId;
+        QMap<QString, QString> pageIds;
+        {
+            AudioSpeechEngine audio;
+            CoreBridge core(tmp.path(), &audio);
+            QVERIFY(core.isValid());
+            const auto created = core.call(QStringLiteral("screens.create"), {
+                {QStringLiteral("name"), QStringLiteral("Return")}, {QStringLiteral("rows"), 2},
+                {QStringLiteral("columns"), 2}, {QStringLiteral("rootBoardName"), QStringLiteral("A")}
+            });
+            QVERIFY2(created.ok, qPrintable(created.errorMessage));
+            const QJsonObject boardSet = created.data.toObject().value(QStringLiteral("boardSet")).toObject();
+            screenId = boardSet.value(QStringLiteral("id")).toString();
+            pageIds[QStringLiteral("A")] = boardSet.value(QStringLiteral("rootBoardId")).toString();
+            for (const QString name : {QStringLiteral("B"), QStringLiteral("C")}) {
+                const auto page = core.call(QStringLiteral("screens.addPage"), {
+                    {QStringLiteral("boardSetId"), screenId}, {QStringLiteral("name"), name}
+                });
+                QVERIFY2(page.ok, qPrintable(page.errorMessage));
+                pageIds[name] = page.data.toObject().value(QStringLiteral("board")).toObject().value(QStringLiteral("id")).toString();
+            }
+            const auto putButton = [&](const QString& page, const QString& label, const QString& linkedPage) {
+                const auto r = core.call(QStringLiteral("screens.upsertButton"), {
+                    {QStringLiteral("boardId"), pageIds[page]}, {QStringLiteral("row"), 0}, {QStringLiteral("col"), 0},
+                    {QStringLiteral("label"), label}, {QStringLiteral("linkedBoardId"), pageIds.value(linkedPage)}
+                });
+                QVERIFY2(r.ok, qPrintable(r.errorMessage));
+            };
+            putButton(QStringLiteral("A"), QStringLiteral("to B"), QStringLiteral("B"));
+            putButton(QStringLiteral("B"), QStringLiteral("to C"), QStringLiteral("C"));
+            putButton(QStringLiteral("C"), QStringLiteral("water"), QString());
+            const auto setSettings = [&](bool forPage, const QJsonObject& patch) {
+                QJsonObject params = patch;
+                params[QStringLiteral("boardSetId")] = screenId;
+                params[QStringLiteral("boardId")] = pageIds[QStringLiteral("C")];
+                params[QStringLiteral("forPage")] = forPage;
+                const auto r = core.call(QStringLiteral("screens.updateSettings"), params);
+                QVERIFY2(r.ok, qPrintable(r.errorMessage));
+            };
+            // AddOnly keeps the test silent while still composing the selection.
+            setSettings(false, {{QStringLiteral("returnBehavior"), QStringLiteral("StartPage")},
+                                {QStringLiteral("activationBehavior"), QStringLiteral("AddOnly")}});
+            setSettings(true, {{QStringLiteral("returnBehavior"), behavior}});
+        }
+        const auto pageName = [&](const QString& id) { return pageIds.key(id); };
+        const auto stackNames = [&](const QStringList& ids) {
+            QStringList names;
+            for (const auto& id : ids) names.append(pageName(id));
+            return names;
+        };
+
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{QStringLiteral("welcomeFlowCompleted"), true}});
+        QTRY_VERIFY(controller.settings().value(QStringLiteral("welcomeFlowCompleted")).toBool());
+
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        QTRY_VERIFY(!engine.rootObjects().isEmpty());
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        QVERIFY(QMetaObject::invokeMethod(window, "openScreenPage", Q_ARG(QVariant, screenId), Q_ARG(QVariant, pageIds[QStringLiteral("A")])));
+        QTRY_COMPARE(pageName(controller.activeBoardId()), QStringLiteral("A"));
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+
+        // Select the Button at the top-left of the visible Page exactly as each input does.
+        const auto select = [&](bool useSwitch) {
+            QObject* pageStack = window->property("pageStack").value<QObject*>();
+            QObject* page = pageStack ? pageStack->property("currentItem").value<QObject*>() : nullptr;
+            QVERIFY(page);
+            if (useSwitch) {
+                const QVariant scanItem = QVariantMap{
+                    {QStringLiteral("kind"), QStringLiteral("field")}, {QStringLiteral("fieldIndex"), 0}};
+                QVERIFY(QMetaObject::invokeMethod(page, "triggerScanItem", Q_ARG(QVariant, scanItem)));
+                return;
+            }
+            const QString label = controller.activeBoardSnapshot().value(QStringLiteral("cells")).toList()
+                .value(0).toMap().value(QStringLiteral("label")).toString();
+            QQuickItem* tile = nullptr;
+            QTRY_VERIFY([&] {
+                QList<QQuickItem*> queue{qobject_cast<QQuickItem*>(page)};
+                while (!queue.isEmpty()) {
+                    QQuickItem* item = queue.takeFirst();
+                    if (!item || !item->isVisible()) continue;
+                    if (item->width() > 0
+                        && item->property("cellData").toMap().value(QStringLiteral("label")).toString() == label) {
+                        tile = item;
+                        return true;
+                    }
+                    queue.append(item->childItems());
+                }
+                return false;
+            }());
+            // Wait for the Page to finish sliding in; Kirigami disables it until then.
+            QTRY_VERIFY(tile->isEnabled() && window->contentItem()->contains(tile->mapToScene(QPointF(0, 0))));
+            const QPoint center = tile->mapToScene(QPointF(tile->width() / 2, tile->height() / 2)).toPoint();
+            QTest::mouseClick(window, Qt::LeftButton, {}, center);
+        };
+
+        select(viaSwitch);
+        QTRY_COMPARE(pageName(controller.activeBoardId()), QStringLiteral("B"));
+        select(viaSwitch);
+        QTRY_COMPARE(pageName(controller.activeBoardId()), QStringLiteral("C"));
+        QCOMPARE(stackNames(controller.boardStack()), (QStringList{QStringLiteral("A"), QStringLiteral("B")}));
+
+        select(viaSwitch);
+        QTRY_COMPARE(controller.session().value(QStringLiteral("activeText")).toString(), QStringLiteral("water"));
+        QTRY_COMPARE(pageName(controller.activeBoardId()), expectedPage);
+        QTRY_COMPARE(stackNames(controller.boardStack()), expectedStack);
+        // Nothing moves later on its own, and the word is composed exactly once.
+        QTest::qWait(200);
+        QCOMPARE(pageName(controller.activeBoardId()), expectedPage);
+        QCOMPARE(controller.session().value(QStringLiteral("activeText")).toString(), QStringLiteral("water"));
+
+        // Back walks the remaining history.
+        QStringList remaining = expectedStack;
+        while (!remaining.isEmpty()) {
+            const QString previous = remaining.takeLast();
+            controller.navigateBackBoard();
+            QTRY_COMPARE(pageName(controller.activeBoardId()), previous);
+            QCOMPARE(stackNames(controller.boardStack()), remaining);
+        }
+    }
+
+    void stayHereKeepsPageForSeveralSelections_data() {
+        QTest::addColumn<bool>("viaSwitch");
+        QTest::addRow("pointer") << false;
+        QTest::addRow("switch") << true;
+    }
+
+    // A → B → C where B returns to the Start Page and C to the Previous Page. Stay Here on C
+    // keeps two selections there, an explicit link still leaves, and the revisit returns as usual.
+    void stayHereKeepsPageForSeveralSelections() {
+        QFETCH(bool, viaSwitch);
+
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+
+        QString screenId;
+        QMap<QString, QString> pageIds;
+        {
+            AudioSpeechEngine audio;
+            CoreBridge core(tmp.path(), &audio);
+            QVERIFY(core.isValid());
+            const auto created = core.call(QStringLiteral("screens.create"), {
+                {QStringLiteral("name"), QStringLiteral("Stay")}, {QStringLiteral("rows"), 2},
+                {QStringLiteral("columns"), 2}, {QStringLiteral("rootBoardName"), QStringLiteral("A")}
+            });
+            QVERIFY2(created.ok, qPrintable(created.errorMessage));
+            const QJsonObject boardSet = created.data.toObject().value(QStringLiteral("boardSet")).toObject();
+            screenId = boardSet.value(QStringLiteral("id")).toString();
+            pageIds[QStringLiteral("A")] = boardSet.value(QStringLiteral("rootBoardId")).toString();
+            for (const QString name : {QStringLiteral("B"), QStringLiteral("C")}) {
+                const auto page = core.call(QStringLiteral("screens.addPage"), {
+                    {QStringLiteral("boardSetId"), screenId}, {QStringLiteral("name"), name}
+                });
+                QVERIFY2(page.ok, qPrintable(page.errorMessage));
+                pageIds[name] = page.data.toObject().value(QStringLiteral("board")).toObject().value(QStringLiteral("id")).toString();
+            }
+            const auto putButton = [&](const QString& page, int row, int col, const QString& label, const QString& linkedPage) {
+                const auto r = core.call(QStringLiteral("screens.upsertButton"), {
+                    {QStringLiteral("boardId"), pageIds[page]}, {QStringLiteral("row"), row}, {QStringLiteral("col"), col},
+                    {QStringLiteral("label"), label}, {QStringLiteral("linkedBoardId"), pageIds.value(linkedPage)}
+                });
+                QVERIFY2(r.ok, qPrintable(r.errorMessage));
+            };
+            putButton(QStringLiteral("A"), 0, 0, QStringLiteral("to B"), QStringLiteral("B"));
+            putButton(QStringLiteral("B"), 0, 0, QStringLiteral("to C"), QStringLiteral("C"));
+            putButton(QStringLiteral("B"), 0, 1, QStringLiteral("hi"), QString());
+            putButton(QStringLiteral("C"), 0, 0, QStringLiteral("water"), QString());
+            putButton(QStringLiteral("C"), 0, 1, QStringLiteral("juice"), QString());
+            putButton(QStringLiteral("C"), 1, 0, QStringLiteral("to A"), QStringLiteral("A"));
+            const auto setSettings = [&](bool forPage, const QJsonObject& patch) {
+                QJsonObject params = patch;
+                params[QStringLiteral("boardSetId")] = screenId;
+                params[QStringLiteral("boardId")] = pageIds[QStringLiteral("C")];
+                params[QStringLiteral("forPage")] = forPage;
+                const auto r = core.call(QStringLiteral("screens.updateSettings"), params);
+                QVERIFY2(r.ok, qPrintable(r.errorMessage));
+            };
+            // AddOnly keeps the test silent while still composing the selection.
+            setSettings(false, {{QStringLiteral("returnBehavior"), QStringLiteral("StartPage")},
+                                {QStringLiteral("activationBehavior"), QStringLiteral("AddOnly")}});
+            setSettings(true, {{QStringLiteral("returnBehavior"), QStringLiteral("Previous")}});
+        }
+        const auto pageName = [&](const QString& id) { return pageIds.key(id); };
+        const auto stackNames = [&](const QStringList& ids) {
+            QStringList names;
+            for (const auto& id : ids) names.append(pageName(id));
+            return names;
+        };
+
+        {
+            WingmateController controller(tmp.path());
+            controller.bootstrap();
+            QTRY_VERIFY(controller.bootstrapped());
+            controller.updateSettings({{QStringLiteral("welcomeFlowCompleted"), true}});
+            QTRY_VERIFY(controller.settings().value(QStringLiteral("welcomeFlowCompleted")).toBool());
+
+            QQmlApplicationEngine engine;
+            loadMainWindow(engine, controller);
+            QTRY_VERIFY(!engine.rootObjects().isEmpty());
+            auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+            QVERIFY(window);
+            QVERIFY(QMetaObject::invokeMethod(window, "openScreenPage", Q_ARG(QVariant, screenId), Q_ARG(QVariant, pageIds[QStringLiteral("A")])));
+            QTRY_COMPARE(pageName(controller.activeBoardId()), QStringLiteral("A"));
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+
+            const auto currentPage = [&]() -> QQuickItem* {
+                QObject* pageStack = window->property("pageStack").value<QObject*>();
+                return pageStack ? pageStack->property("currentItem").value<QQuickItem*>() : nullptr;
+            };
+            const auto findVisible = [](QQuickItem* root, const std::function<bool(QQuickItem*)>& matches) -> QQuickItem* {
+                QList<QQuickItem*> queue{root};
+                while (!queue.isEmpty()) {
+                    QQuickItem* item = queue.takeFirst();
+                    if (!item || !item->isVisible()) continue;
+                    if (item->width() > 0 && matches(item)) return item;
+                    queue.append(item->childItems());
+                }
+                return nullptr;
+            };
+            const auto click = [&](QQuickItem* item) {
+                // Wait for the Page to finish sliding in; Kirigami disables it until then.
+                QTRY_VERIFY(item->isEnabled() && window->contentItem()->contains(item->mapToScene(QPointF(0, 0))));
+                QTest::mouseClick(window, Qt::LeftButton, {}, item->mapToScene(QPointF(item->width() / 2, item->height() / 2)).toPoint());
+            };
+            const auto stayButton = [&]() {
+                return findVisible(currentPage(), [](QQuickItem* item) {
+                    const QString text = item->property("text").toString();
+                    return text == QStringLiteral("Stay Here") || text == QStringLiteral("Staying Here");
+                });
+            };
+            // The nav scan item a switch user would reach, if offered.
+            const auto stayScanItem = [&]() {
+                for (const auto& group : currentPage()->property("scanGroups").toList()) {
+                    for (const auto& item : group.toMap().value(QStringLiteral("items")).toList()) {
+                        if (item.toMap().value(QStringLiteral("key")).toString() == QStringLiteral("nav:stayHere")) return item.toMap();
+                    }
+                }
+                return QVariantMap{};
+            };
+            // Select a Button on the visible Page exactly as each input does.
+            const auto select = [&](const QString& label) {
+                QQuickItem* page = currentPage();
+                QVERIFY(page);
+                if (viaSwitch) {
+                    const QVariantList cells = controller.activeBoardSnapshot().value(QStringLiteral("cells")).toList();
+                    const QVariantList fields = controller.activeBoardSnapshot().value(QStringLiteral("fieldItems")).toList();
+                    int fieldIndex = -1;
+                    for (const auto& c : cells) {
+                        const QVariantMap cell = c.toMap();
+                        if (cell.value(QStringLiteral("label")).toString() != label) continue;
+                        for (int i = 0; i < fields.size(); ++i) {
+                            const QVariantMap f = fields.at(i).toMap();
+                            if (f.value(QStringLiteral("row")) == cell.value(QStringLiteral("row"))
+                                && f.value(QStringLiteral("column")) == cell.value(QStringLiteral("col"))) fieldIndex = i;
+                        }
+                    }
+                    QVERIFY2(fieldIndex >= 0, qPrintable(label));
+                    const QVariant scanItem = QVariantMap{
+                        {QStringLiteral("kind"), QStringLiteral("field")}, {QStringLiteral("fieldIndex"), fieldIndex}};
+                    QVERIFY(QMetaObject::invokeMethod(page, "triggerScanItem", Q_ARG(QVariant, scanItem)));
+                    return;
+                }
+                QQuickItem* tile = nullptr;
+                QTRY_VERIFY((tile = findVisible(page, [&](QQuickItem* item) {
+                    return item->property("cellData").toMap().value(QStringLiteral("label")).toString() == label;
+                })));
+                click(tile);
+            };
+            const auto toggleStay = [&]() {
+                if (viaSwitch) {
+                    const QVariantMap item = stayScanItem();
+                    QVERIFY(!item.isEmpty());
+                    QVERIFY(QMetaObject::invokeMethod(currentPage(), "triggerScanItem", Q_ARG(QVariant, QVariant(item))));
+                    return;
+                }
+                QQuickItem* button = nullptr;
+                QTRY_VERIFY((button = stayButton()));
+                click(button);
+            };
+
+            // Start Page while on it never navigates away, so nothing is offered.
+            QTest::qWait(200);
+            QVERIFY(!controller.canStayOnCurrentPage());
+            QVERIFY(!stayButton());
+            QVERIFY(stayScanItem().isEmpty());
+
+            select(QStringLiteral("to B"));
+            QTRY_COMPARE(pageName(controller.activeBoardId()), QStringLiteral("B"));
+            QTRY_VERIFY(controller.canStayOnCurrentPage());
+            select(QStringLiteral("to C"));
+            QTRY_COMPARE(pageName(controller.activeBoardId()), QStringLiteral("C"));
+            QTRY_VERIFY(controller.canStayOnCurrentPage());
+            QVERIFY(!controller.stayOnCurrentPage());
+            QTRY_COMPARE(stayScanItem().value(QStringLiteral("label")).toString(), QStringLiteral("Stay Here: Off"));
+
+            toggleStay();
+            QTRY_VERIFY(controller.stayOnCurrentPage());
+            // Visible and announced state: checked, highlighted, relabelled, and the scan label says On.
+            QQuickItem* button = nullptr;
+            QTRY_VERIFY((button = stayButton()));
+            QTRY_COMPARE(button->property("text").toString(), QStringLiteral("Staying Here"));
+            QVERIFY(button->property("checked").toBool());
+            QVERIFY(button->property("highlighted").toBool());
+            QTRY_COMPARE(stayScanItem().value(QStringLiteral("label")).toString(), QStringLiteral("Stay Here: On"));
+
+            for (const QString& word : {QStringLiteral("water"), QStringLiteral("juice")}) {
+                select(word);
+                QTRY_VERIFY(controller.session().value(QStringLiteral("activeText")).toString().endsWith(word));
+                QTest::qWait(200);
+                QCOMPARE(pageName(controller.activeBoardId()), QStringLiteral("C"));
+                QCOMPARE(stackNames(controller.boardStack()), (QStringList{QStringLiteral("A"), QStringLiteral("B")}));
+                QVERIFY(controller.stayOnCurrentPage());
+            }
+            QCOMPARE(controller.session().value(QStringLiteral("activeText")).toString(), QStringLiteral("water juice"));
+            QCOMPARE(controller.activeBoardSnapshot().value(QStringLiteral("settings")).toMap()
+                         .value(QStringLiteral("returnBehavior")).toString(), QStringLiteral("Previous"));
+
+            // An explicit Page link still leaves, and leaving ends Stay Here.
+            select(QStringLiteral("to A"));
+            QTRY_COMPARE(pageName(controller.activeBoardId()), QStringLiteral("A"));
+            QCOMPARE(stackNames(controller.boardStack()), (QStringList{QStringLiteral("A"), QStringLiteral("B"), QStringLiteral("C")}));
+            QVERIFY(!controller.stayOnCurrentPage());
+
+            // Revisit C: the choice is gone and the next selection returns as usual.
+            controller.navigateBackBoard();
+            QTRY_COMPARE(pageName(controller.activeBoardId()), QStringLiteral("C"));
+            QTRY_VERIFY(controller.canStayOnCurrentPage());
+            QVERIFY(!controller.stayOnCurrentPage());
+            select(QStringLiteral("water"));
+            QTRY_COMPARE(pageName(controller.activeBoardId()), QStringLiteral("B"));
+            QCOMPARE(stackNames(controller.boardStack()), QStringList{QStringLiteral("A")});
+            select(QStringLiteral("hi"));
+            QTRY_COMPARE(pageName(controller.activeBoardId()), QStringLiteral("A"));
+            QCOMPARE(stackNames(controller.boardStack()), QStringList{});
+            QCOMPARE(controller.session().value(QStringLiteral("activeText")).toString(), QStringLiteral("water juice water hi"));
+        }
+
+        // Stay Here was never saved: the stored Screen and Page returns are untouched.
+        AudioSpeechEngine audio;
+        CoreBridge core(tmp.path(), &audio);
+        QVERIFY(core.isValid());
+        for (const auto& [page, expected] : {std::pair{QStringLiteral("B"), QStringLiteral("StartPage")},
+                                              std::pair{QStringLiteral("C"), QStringLiteral("Previous")}}) {
+            const auto snap = core.call(QStringLiteral("screens.snapshot"), {{QStringLiteral("boardId"), pageIds[page]}});
+            QVERIFY2(snap.ok, qPrintable(snap.errorMessage));
+            QCOMPARE(snap.data.toObject().value(QStringLiteral("settings")).toObject()
+                         .value(QStringLiteral("returnBehavior")).toString(), expected);
+        }
     }
 
     void switchScanningIsUnambiguousWhenActiveScreenIsPushedOverLibrary() {
@@ -614,6 +1227,78 @@ private slots:
         QCOMPARE(activeScanPages, 1);
         QVERIFY(inactiveScanPages >= 1);
         QCOMPARE(enabledSpaceShortcuts, 1);
+    }
+
+    void buttonInspectorEditsOrderedActionsWithoutLosingImportedOnes() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{QStringLiteral("welcomeFlowCompleted"), true}});
+
+        QString screenId;
+        QString boardId;
+        QObject::connect(&controller, &WingmateController::screenCreated, &controller, [&](const QString& sid, const QString& bid) {
+            screenId = sid;
+            boardId = bid;
+        });
+        controller.createScreen(QStringLiteral("Actions"), 1, 1, QStringLiteral("Home"));
+        QTRY_VERIFY(!screenId.isEmpty());
+
+        const QStringList imported{QStringLiteral(":vendor-unfamiliar"), QStringLiteral("+ hi "), QStringLiteral(":speak")};
+        controller.upsertButtonMap({
+            {QStringLiteral("boardId"), boardId}, {QStringLiteral("row"), 0}, {QStringLiteral("col"), 0},
+            {QStringLiteral("label"), QStringLiteral("Hi")},
+            {QStringLiteral("backgroundColor"), QStringLiteral("rgb(10, 20, 30)")},
+            {QStringLiteral("actions"), imported}
+        });
+
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        QTRY_VERIFY(!engine.rootObjects().isEmpty());
+        QObject* rootObj = engine.rootObjects().first();
+        QVERIFY(QMetaObject::invokeMethod(rootObj, "openScreenPage", Q_ARG(QVariant, screenId), Q_ARG(QVariant, boardId)));
+        QTRY_VERIFY(controller.activeBoardId() == boardId);
+
+        auto savedCell = [&]() {
+            const QVariantList cells = controller.activeBoardSnapshot().value(QStringLiteral("cells")).toList();
+            return cells.isEmpty() ? QVariantMap{} : cells.first().toMap();
+        };
+        QTRY_COMPARE(savedCell().value(QStringLiteral("actions")).toStringList(), imported);
+
+        QObject* page = rootObj->property("pageStack").value<QObject*>()->property("currentItem").value<QObject*>();
+        QVERIFY(page != nullptr);
+        QObject* inspector = page->findChild<QObject*>(QStringLiteral("screenInspector"));
+        QObject* labelField = page->findChild<QObject*>(QStringLiteral("buttonLabelField"));
+        QVERIFY(inspector != nullptr && labelField != nullptr);
+        auto inspectorActions = [&]() {
+            QStringList raws;
+            for (const QVariant& item : inspector->property("actionItems").toList()) raws << item.toMap().value(QStringLiteral("raw")).toString();
+            return raws;
+        };
+
+        page->setProperty("editMode", true);
+        QVERIFY(QMetaObject::invokeMethod(page, "selectCellForEdit", Q_ARG(QVariant, 0), Q_ARG(QVariant, 0)));
+        QCOMPARE(inspectorActions(), imported);
+        QCOMPARE(inspector->property("actionItems").toList().first().toMap().value(QStringLiteral("kind")).toString(),
+                 QStringLiteral("Unsupported"));
+
+        // Label-only edit: the unfamiliar first action, insertion whitespace and colour string survive.
+        labelField->setProperty("text", QStringLiteral("Hello"));
+        QVERIFY(QMetaObject::invokeMethod(inspector, "applyCurrentButton"));
+        QTRY_COMPARE(savedCell().value(QStringLiteral("label")).toString(), QStringLiteral("Hello"));
+        QCOMPARE(savedCell().value(QStringLiteral("actions")).toStringList(), imported);
+        QCOMPARE(savedCell().value(QStringLiteral("backgroundColor")).toString(), QStringLiteral("rgb(10, 20, 30)"));
+
+        // Reorder two supported actions without dragging, then reopen the Button.
+        const QStringList reordered{QStringLiteral(":vendor-unfamiliar"), QStringLiteral(":speak"), QStringLiteral("+ hi ")};
+        QVERIFY(QMetaObject::invokeMethod(inspector, "moveAction", Q_ARG(QVariant, 2), Q_ARG(QVariant, -1)));
+        QTRY_COMPARE(savedCell().value(QStringLiteral("actions")).toStringList(), reordered);
+        QVERIFY(QMetaObject::invokeMethod(page, "selectCellForEdit", Q_ARG(QVariant, 0), Q_ARG(QVariant, 0)));
+        QCOMPARE(inspectorActions(), reordered);
+        QCOMPARE(labelField->property("text").toString(), QStringLiteral("Hello"));
     }
 
     void cloudTtsDialogOpensInsideSettingsWindowAndLocalizesErrors() {

@@ -11,6 +11,7 @@ import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -26,7 +27,9 @@ import okio.use
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LinuxCoreTest {
@@ -380,6 +383,39 @@ class LinuxCoreTest {
     }
 
     @Test
+    fun savedSelectAndRestKeysDriveSharedAccessRules() {
+        val (core, _, dir) = newCore()
+        fun call(method: String, params: String = "{}") =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok").jsonObject
+        fun activated(state: JsonObject) = state["activatedTargetId"]?.jsonPrimitive?.contentOrNull
+        fun paused(state: JsonObject) = state.getValue("isPaused").jsonPrimitive.boolean
+        try {
+            val saved = call("settings.update", """{"selectKeyBinding":"F8","restModeKeyBinding":"F7"}""")
+            assertEquals("F7", saved.getValue("restModeKeyBinding").jsonPrimitive.content)
+            call("access.focused", """{"targetId":"speak","nowMillis":0}""")
+            assertEquals("speak", activated(call("access.keyDown", """{"key":"F8","nowMillis":10}""")))
+            call("access.keyUp", """{"key":"F8","nowMillis":20}""")
+
+            assertTrue(paused(call("access.keyDown", """{"key":"F7","nowMillis":30}""")))
+            call("access.keyUp", """{"key":"F7","nowMillis":40}""")
+            assertNull(activated(call("access.keyDown", """{"key":"F8","nowMillis":50}""")), "Rest blocks Select")
+            assertTrue(paused(call("access.keyUp", """{"key":"F8","nowMillis":60}""")), "a short press stays resting")
+
+            assertNull(activated(call("access.keyDown", """{"key":"F8","nowMillis":100}""")))
+            assertFalse(paused(call("access.keyUp", """{"key":"F8","nowMillis":2100}""")), "a two-second hold resumes")
+
+            // A press interrupted by leaving the window must not leave the key stuck.
+            call("access.keyDown", """{"key":"F8","nowMillis":3000}""")
+            call("access.clearTransientInput", """{"nowMillis":3010}""")
+            call("access.focused", """{"targetId":"speak","nowMillis":3020}""")
+            assertEquals("speak", activated(call("access.keyDown", """{"key":"F8","nowMillis":3030}""")))
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
     fun screensEditorWordFinderAndBackupRoundTrip() {
         val (core, _, dir) = newCore()
         try {
@@ -438,6 +474,168 @@ class LinuxCoreTest {
                 core.callJson("backup.restoreFromFile", """{"path":"$backupPath"}"""),
             ).jsonObject
             assertNotNull(restoreRes["ok"])
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun returnAfterSelectionResolvesPageOverScreenAndFollowsTheSharedRule() {
+        val (core, _, dir) = newCore()
+        try {
+            fun call(method: String, params: String) = json.parseToJsonElement(core.callJson(method, params)).jsonObject
+            fun ok(method: String, params: String) = call(method, params)["ok"]!!.jsonObject
+
+            val boardSet = ok("screens.create", """{"name":"Return","rows":2,"columns":2,"rootBoardName":"A"}""")["boardSet"]!!.jsonObject
+            val setId = boardSet["id"]!!.jsonPrimitive.content
+            val a = boardSet["rootBoardId"]!!.jsonPrimitive.content
+            val b = ok("screens.addPage", """{"boardSetId":"$setId","name":"B"}""")["board"]!!.jsonObject["id"]!!.jsonPrimitive.content
+            val c = ok("screens.addPage", """{"boardSetId":"$setId","name":"C"}""")["board"]!!.jsonObject["id"]!!.jsonPrimitive.content
+
+            fun returnFrom(boardId: String, stack: List<String>): Pair<String, List<String>> {
+                val stackJson = stack.joinToString(",") { "\"$it\"" }
+                val result = ok("screens.returnAfterSelection", """{"boardId":"$boardId","boardStack":[$stackJson]}""")
+                return result["boardId"]!!.jsonPrimitive.content to
+                    result["boardStack"]!!.jsonArray.map { it.jsonPrimitive.content }
+            }
+            fun setReturn(boardId: String, forPage: Boolean, behavior: String) {
+                ok("screens.updateSettings", """{"boardSetId":"$setId","boardId":"$boardId","forPage":$forPage,"returnBehavior":"$behavior"}""")
+            }
+
+            // App default is Stay.
+            assertEquals(c to listOf(a, b), returnFrom(c, listOf(a, b)))
+
+            // Screen default applies to every Page without its own choice.
+            setReturn(c, forPage = false, behavior = "StartPage")
+            assertEquals(a to emptyList(), returnFrom(c, listOf(a, b)))
+            assertEquals(a to emptyList(), returnFrom(b, listOf(a)))
+
+            // Page choice overrides the Screen default.
+            setReturn(c, forPage = true, behavior = "Previous")
+            assertEquals(b to listOf(a), returnFrom(c, listOf(a, b)))
+            assertEquals(c to emptyList(), returnFrom(c, emptyList()))
+
+            // Start Page while already on it keeps the Page and clears history.
+            assertEquals(a to emptyList(), returnFrom(a, listOf(b)))
+
+            assertNotNull(call("screens.returnAfterSelection", """{"boardId":"missing","boardStack":[]}""")["error"])
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun stayOnCurrentPageIsOfferedOnlyWhenSelectionWouldLeaveAndSuppressesTheReturn() {
+        val (core, _, dir) = newCore()
+        try {
+            fun call(method: String, params: String) = json.parseToJsonElement(core.callJson(method, params)).jsonObject
+            fun ok(method: String, params: String) = call(method, params)["ok"]!!
+
+            val boardSet = ok("screens.create", """{"name":"Stay","rows":2,"columns":2,"rootBoardName":"A"}""").jsonObject["boardSet"]!!.jsonObject
+            val setId = boardSet["id"]!!.jsonPrimitive.content
+            val a = boardSet["rootBoardId"]!!.jsonPrimitive.content
+            val b = ok("screens.addPage", """{"boardSetId":"$setId","name":"B"}""").jsonObject["board"]!!.jsonObject["id"]!!.jsonPrimitive.content
+            fun stackJson(stack: List<String>) = stack.joinToString(",", "[", "]") { "\"$it\"" }
+            fun canStay(boardId: String, stack: List<String>) =
+                ok("screens.canStayOnCurrentPage", """{"boardId":"$boardId","boardStack":${stackJson(stack)}}""").jsonPrimitive.boolean
+            fun returnFrom(boardId: String, stack: List<String>, stay: Boolean): String =
+                ok("screens.returnAfterSelection", """{"boardId":"$boardId","boardStack":${stackJson(stack)},"stayOnCurrentPage":$stay}""")
+                    .jsonObject["boardId"]!!.jsonPrimitive.content
+            fun setReturn(behavior: String) {
+                ok("screens.updateSettings", """{"boardSetId":"$setId","boardId":"$b","forPage":false,"returnBehavior":"$behavior"}""")
+            }
+
+            // Stay never navigates away, so there is nothing to offer.
+            assertFalse(canStay(b, listOf(a)))
+
+            setReturn("Previous")
+            assertTrue(canStay(b, listOf(a)))
+            assertFalse(canStay(b, emptyList()), "Previous without history keeps the Page anyway")
+            assertEquals(b, returnFrom(b, listOf(a), stay = true))
+            assertEquals(a, returnFrom(b, listOf(a), stay = false))
+
+            setReturn("StartPage")
+            assertTrue(canStay(b, emptyList()))
+            assertFalse(canStay(a, emptyList()), "Start Page already shown")
+            assertEquals(b, returnFrom(b, emptyList(), stay = true))
+            assertEquals(a, returnFrom(b, emptyList(), stay = false))
+
+            assertNotNull(call("screens.canStayOnCurrentPage", """{"boardId":"missing","boardStack":[]}""")["error"])
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun buttonActionsKeepImportedOrderWhitespaceAndRoundTripThroughObz() {
+        val (core, _, dir) = newCore()
+        fun reply(method: String, params: String) = json.parseToJsonElement(core.callJson(method, params)).jsonObject
+        fun call(method: String, params: String = "{}") = reply(method, params).getValue("ok")
+        fun cell(boardId: String) =
+            call("screens.snapshot", """{"boardId":"$boardId"}""").jsonObject.getValue("cells").jsonArray.single().jsonObject
+        fun actions(cell: JsonElement) = cell.jsonObject.getValue("actions").jsonArray.map { it.jsonPrimitive.content }
+        fun kinds(cell: JsonElement) =
+            cell.jsonObject.getValue("actionDetails").jsonArray.map { it.jsonObject.getValue("kind").jsonPrimitive.content }
+        fun rootOf(set: JsonElement) = set.jsonObject.getValue("rootBoardId").jsonPrimitive.content
+        // What the Button inspector sends: every unchanged field echoed back alongside the action list.
+        fun inspectorSave(boardId: String, label: String, actions: List<String>) = reply(
+            "screens.upsertButton",
+            buildString {
+                append("""{"boardId":"$boardId","row":0,"col":0,"label":"$label","backgroundColor":"rgb(10, 20, 30)",""")
+                append(""""rowSpan":1,"columnSpan":1,"actions":""")
+                append(actions.joinToString(",", "[", "]") { "\"$it\"" })
+                append("}")
+            },
+        )
+        try {
+            val obf = dir / "imported.obf"
+            FileSystem.SYSTEM.write(obf) {
+                writeUtf8(
+                    """{"format":"open-board-0.1","id":"home","name":"Home",
+                    "buttons":[{"id":"b1","label":"Hi","background_color":"rgb(10, 20, 30)","sound_id":"s1",
+                      "actions":[":vendor-unfamiliar","+ hi there ",":speak"]}],
+                    "sounds":[{"id":"s1","content_type":"audio/wav","data_url":"data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA="}],
+                    "grid":{"rows":1,"columns":1,"order":[["b1"]]}}""",
+                )
+            }
+            val imported = call("screens.importFile", """{"path":"$obf"}""").jsonObject.getValue("boardSet")
+            val board = rootOf(imported)
+            val original = cell(board)
+            assertEquals(listOf(":vendor-unfamiliar", "+ hi there ", ":speak"), actions(original))
+            assertEquals(listOf("Unsupported", "Insert", "Speak"), kinds(original))
+
+            // A label-only edit keeps the unfamiliar first action, insertion whitespace, appearance and recording.
+            assertNotNull(inspectorSave(board, "Hello", actions(original))["ok"])
+            val relabeled = cell(board)
+            assertEquals("Hello", relabeled.getValue("label").jsonPrimitive.content)
+            assertEquals(actions(original), actions(relabeled))
+            assertEquals("rgb(10, 20, 30)", relabeled.getValue("backgroundColor").jsonPrimitive.content)
+
+            val reordered = listOf(":vendor-unfamiliar", ":speak", "+ hi there ")
+            inspectorSave(board, "Hello", reordered)
+            assertEquals(reordered, actions(cell(board)))
+
+            val obz = dir / "roundtrip.obz"
+            call("screens.exportObz", """{"boardSetId":"${imported.jsonObject.getValue("id").jsonPrimitive.content}","path":"$obz"}""")
+            FileSystem.SYSTEM.openZip(obz).use { zip ->
+                // The imported recording is still attached to the Button after both edits.
+                val exported = zip.listRecursively("/".toPath()).single { it.name.endsWith(".obf") }
+                val page = json.parseToJsonElement(zip.read(exported) { readUtf8() }).jsonObject
+                val soundId = page.getValue("buttons").jsonArray.single().jsonObject.getValue("sound_id").jsonPrimitive.content
+                assertEquals(soundId, page.getValue("sounds").jsonArray.single().jsonObject.getValue("id").jsonPrimitive.content)
+            }
+            val reimported = cell(rootOf(call("screens.importFile", """{"path":"$obz"}""").jsonObject.getValue("boardSet")))
+            assertEquals(reordered, actions(reimported))
+            assertEquals(listOf("Unsupported", "Speak", "Insert"), kinds(reimported))
+            assertEquals("Hello", reimported.getValue("label").jsonPrimitive.content)
+
+            // A locked Screen rejects the save and keeps its actions.
+            call("screens.toggleLock", """{"boardSetId":"${imported.jsonObject.getValue("id").jsonPrimitive.content}"}""")
+            assertEquals("screen_locked", inspectorSave(board, "Locked", listOf(":clear"))["error"]!!.jsonObject["message"]!!.jsonPrimitive.content)
+            assertEquals(reordered, actions(cell(board)))
         } finally {
             core.close()
             FileSystem.SYSTEM.deleteRecursively(dir)

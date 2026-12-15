@@ -82,6 +82,7 @@ void KRunnerAdaptor::matchAsync(const QString& query, std::function<void(const K
                 m.properties.insert(QStringLiteral("subtext"), i18n("Wingmate · Speak aloud right away"));
                 m.properties.insert(QStringLiteral("category"), i18n("Wingmate Speech"));
             } else if (kind == QStringLiteral("toggle_call_audio")) {
+                if (!guard->m_controller->callAudioAvailable()) continue;
                 m.text = i18n("Toggle Wingmate Call Audio (PipeWire Virtual Mic)");
                 m.properties.insert(QStringLiteral("subtext"), i18n("Route Wingmate speech into calls and apps"));
                 m.properties.insert(QStringLiteral("category"), i18n("Wingmate Actions"));

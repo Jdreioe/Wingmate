@@ -59,8 +59,9 @@ FormCard.FormCardPage {
             checked: !!s.likelyNextPageEnabled
             onToggled: wingmate.updateSettings({ likelyNextPageEnabled: checked })
         }
-        FormCard.FormDelegateSeparator {}
+        FormCard.FormDelegateSeparator { visible: wingmate.plasmaAvailable }
         FormCard.FormSwitchDelegate {
+            visible: wingmate.plasmaAvailable
             text: i18n("Include Spoken History in KRunner")
             description: i18n("Off by default for privacy. When enabled, 'wm <query>' searches in KRunner may also include spoken history. Note: Plasma KRunner may remember typed 'say …' queries if KRunner history is enabled in System Settings.")
             enabled: s.historyVisible !== false

@@ -190,7 +190,8 @@ FormCard.FormCardDialog {
     FormCard.FormSwitchDelegate {
         id: hiddenSwitch
         text: i18n("Hide Phrase")
-        description: i18n("Show this Phrase only while editing. Exclude it from KRunner.")
+        description: wingmate.plasmaAvailable ? i18n("Show this Phrase only while editing. Exclude it from KRunner.")
+                                               : i18n("Show this Phrase only while editing.")
     }
 
     FormCard.FormDelegateSeparator {}
