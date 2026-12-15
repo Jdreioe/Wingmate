@@ -12,6 +12,8 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.int
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
@@ -268,6 +270,78 @@ class LinuxCoreTest {
             assertNotNull(restoreRes["ok"])
         } finally {
             core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun templateCopiesKeepTheirOwnPagesAndLinksAcrossRestart() {
+        val dir = tempDir()
+        try {
+            val (core, _, _) = newCore(dir)
+            fun call(method: String, params: String = "{}") =
+                json.parseToJsonElement(core.callJson(method, params)).jsonObject
+            fun ok(method: String, params: String = "{}") = assertNotNull(call(method, params)["ok"], method)
+            val created = mutableListOf<Pair<String, Set<String>>>()
+            fun create(method: String, params: String) {
+                val boardSet = ok(method, params).jsonObject.getValue("boardSet").jsonObject
+                created += boardSet.getValue("id").jsonPrimitive.content to
+                    boardSet.getValue("boardIds").jsonArray.map { it.jsonPrimitive.content }.toSet()
+            }
+            try {
+                core.callJson("session.editText", """{"text":"Draft stays"}""")
+                repeat(2) {
+                    create("screens.createCalculator", """{"name":"Calc $it"}""")
+                    create("screens.createKeyboard", """{"name":"ABC $it","preset":"alphabetical"}""")
+                }
+                val allPages = created.flatMap { it.second }
+                assertEquals(12, allPages.size)
+                assertEquals(allPages.size, allPages.toSet().size, "Copies must not share Page IDs")
+
+                for ((index, copy) in created.withIndex()) {
+                    val cells = copy.second.flatMap { boardId ->
+                        val snapshot = ok("screens.snapshot", """{"boardId":"$boardId"}""").jsonObject
+                        snapshot.getValue("cells").jsonArray.map { it.jsonObject }
+                    }
+                    val links = cells.mapNotNull { it["linkedBoardId"]?.jsonPrimitive?.contentOrNull }
+                    assertTrue(links.isNotEmpty())
+                    assertTrue(links.all { it in copy.second }, "Every link stays inside its own copy")
+                    if (index % 2 == 0) {
+                        assertTrue(cells.any { it.getValue("mathMode").jsonPrimitive.boolean })
+                    } else {
+                        assertTrue(cells.any { it.getValue("predictionIndex").jsonPrimitive.int >= 0 })
+                        assertTrue(cells.any { "+a" in it.getValue("actions").jsonArray.map { a -> a.jsonPrimitive.content } })
+                    }
+                }
+
+                // Templates stay editable like any other Screen.
+                ok("screens.upsertButton", """{"boardId":"${created[0].second.first()}","row":1,"col":0,"label":"Edited"}""")
+                assertEquals("Draft stays", call("session.state").getValue("ok").jsonObject.getValue("activeText").jsonPrimitive.content)
+
+                // Editing access blocks creation without creating anything.
+                ok("editingAccess.setCode", """{"code":"1234"}""")
+                ok("editingAccess.lock")
+                assertNotNull(call("screens.createCalculator", """{"name":"Blocked"}""")["error"])
+                assertNotNull(call("screens.createKeyboard", """{"name":"Blocked","preset":"alphabetical"}""")["error"])
+            } finally {
+                core.close()
+            }
+
+            val (reopened, _, _) = newCore(dir)
+            try {
+                val screens = json.parseToJsonElement(reopened.callJson("screens.list", "{}"))
+                    .jsonObject.getValue("ok").jsonArray.map { it.jsonObject.getValue("boardSet").jsonObject }
+                assertEquals(
+                    created.toMap(),
+                    screens.associate { set ->
+                        set.getValue("id").jsonPrimitive.content to
+                            set.getValue("boardIds").jsonArray.map { it.jsonPrimitive.content }.toSet()
+                    },
+                )
+            } finally {
+                reopened.close()
+            }
+        } finally {
             FileSystem.SYSTEM.deleteRecursively(dir)
         }
     }

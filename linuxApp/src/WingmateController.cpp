@@ -1336,6 +1336,17 @@ void WingmateController::createKeyboardScreen(const QString& name, const QString
     });
 }
 
+void WingmateController::createCalculatorScreen(const QString& name) {
+    runAsync(QStringLiteral("screens.createCalculator"), {{QStringLiteral("name"), name}}, [this](const CoreReply& r) {
+        if (r.ok) {
+            const QJsonObject obj = r.data.toObject();
+            applyScreens(obj.value(QStringLiteral("screens")));
+            const QJsonObject bs = obj.value(QStringLiteral("boardSet")).toObject();
+            emit screenCreated(bs.value(QStringLiteral("id")).toString(), bs.value(QStringLiteral("rootBoardId")).toString());
+        }
+    });
+}
+
 void WingmateController::renameScreen(const QString& screenId, const QString& name) {
     runAsync(QStringLiteral("screens.rename"), {{QStringLiteral("boardSetId"), screenId}, {QStringLiteral("name"), name}}, [this](const CoreReply& r) {
         if (r.ok) applyScreens(r.data);
