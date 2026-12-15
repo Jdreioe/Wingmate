@@ -324,6 +324,12 @@ class BoardsFacadeTest {
 
         val unknown = assertFailsWith<NativeFailure> { facade.updateMessageBarActions(set.id, listOf("Dance")) }
         assertEquals(NativeFailureKind.Validation, unknown.kind)
+
+        // An empty list stays empty instead of falling back to Speak; null restores the defaults.
+        facade.updateMessageBarActions(set.id, emptyList())
+        assertEquals(emptyList(), facade.resolveBoardSettings(set.rootBoardId).messageBarActions)
+        facade.updateMessageBarActions(set.id, null)
+        assertEquals(listOf("Speak"), facade.resolveBoardSettings(set.rootBoardId).messageBarActions)
     }
 
     @Test
