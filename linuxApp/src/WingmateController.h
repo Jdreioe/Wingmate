@@ -6,6 +6,7 @@
 
 #include <QElapsedTimer>
 #include <QJsonArray>
+#include <QElapsedTimer>
 #include <QJsonObject>
 #include <QObject>
 #include <QSet>
@@ -173,6 +174,11 @@ public:
     Q_INVOKABLE bool isDwellAllowed(double sceneX, double sceneY, double moveThreshold, const QString& targetId = {});
     Q_INVOKABLE void releaseDwellTarget(const QString& targetId);
     Q_INVOKABLE void clearDwellLatch();
+
+    // Per-target repeat suppression (shared SelectionDebouncer, `selectionDebounceMillis`).
+    // Returns false for a repeat of the same communication target inside the window; callers
+    // must then neither give selection feedback nor change the Message. Runs synchronously.
+    Q_INVOKABLE bool acceptSelection(const QString& targetId);
 
     // --- Rest mode and Select key (shared AccessInputController via the core) ---
     // DwellArea reports hover/focus targets; the Select key activates the current one through
@@ -469,6 +475,7 @@ private:
     double m_dwellLatchX = -1.0;
     double m_dwellLatchY = -1.0;
     QString m_dwellLatchTargetId;
+    QElapsedTimer m_selectionClock;
     QElapsedTimer m_accessClock;
     QSet<QString> m_consumedAccessKeys;
     bool m_accessPaused = false;

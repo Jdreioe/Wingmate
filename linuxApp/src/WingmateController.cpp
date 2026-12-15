@@ -478,6 +478,17 @@ void WingmateController::clearDwellLatch() {
     m_dwellLatchTargetId.clear();
 }
 
+bool WingmateController::acceptSelection(const QString& targetId) {
+    if (targetId.isEmpty()) return true;
+    if (!m_selectionClock.isValid()) m_selectionClock.start();
+    const CoreReply reply = m_core.call(QStringLiteral("selection.tryActivate"), {
+        {QStringLiteral("targetId"), targetId},
+        {QStringLiteral("nowMillis"), m_selectionClock.elapsed()},
+    });
+    // Fail open: an unavailable core must never make a communication target unusable.
+    return !reply.ok || reply.data.toBool(true);
+}
+
 namespace {
 // Same tokens as the shared normalizeKeyBinding(); only keys the Accessibility settings offer.
 QString accessKeyToken(int key) {

@@ -15,6 +15,7 @@ import io.github.jdreioe.wingmate.application.PredictionFacade
 import io.github.jdreioe.wingmate.application.PronunciationFacade
 import io.github.jdreioe.wingmate.application.RemoteScreenSyncUseCase
 import io.github.jdreioe.wingmate.application.SecureEditingCredentialStorage
+import io.github.jdreioe.wingmate.application.SelectionDebouncer
 import io.github.jdreioe.wingmate.application.SettingsFacade
 import io.github.jdreioe.wingmate.application.SettingsStateManager
 import io.github.jdreioe.wingmate.application.SpeechFacade
@@ -117,6 +118,9 @@ class LinuxCore(
     private val fileAccess = LinuxFileAccess(store.cacheDir / "zips", fileSystem = fileSystem)
     private val httpClient: HttpClient = httpClientFactory()
     private val accessController = AccessInputController()
+    // Per-target repeat suppression shared by every input method (pointer, hold, dwell, keys, switch).
+    private val selectionDebouncer = SelectionDebouncer()
+    private val selectionMutex = Mutex()
     private val stateMutex = Mutex()
     private val folderSync = LinuxFolderSync(store, fileSystem)
     private val screenMutex = Mutex()
@@ -1184,6 +1188,8 @@ class LinuxCore(
                 welcomeFlowStarted = p["welcomeFlowStarted"]?.jsonPrimitive?.booleanOrNull ?: current.welcomeFlowStarted,
                 dwellToSelectMillis = p["dwellToSelectMillis"]?.jsonPrimitive?.longOrNull?.coerceIn(0, 5_000) ?: current.dwellToSelectMillis,
                 dwellRearmDelayMillis = p["dwellRearmDelayMillis"]?.jsonPrimitive?.longOrNull?.coerceIn(0, 500) ?: current.dwellRearmDelayMillis,
+                holdToSelectMillis = p["holdToSelectMillis"]?.jsonPrimitive?.longOrNull?.coerceIn(0, 2_000) ?: current.holdToSelectMillis,
+                selectionDebounceMillis = p["selectionDebounceMillis"]?.jsonPrimitive?.longOrNull?.coerceIn(0, 1_000) ?: current.selectionDebounceMillis,
                 scanningEnabled = p["scanningEnabled"]?.jsonPrimitive?.booleanOrNull ?: current.scanningEnabled,
                 scanAutoAdvanceSeconds = p["scanAutoAdvanceSeconds"]?.jsonPrimitive?.floatOrNull?.coerceIn(0.4f, 5.0f) ?: current.scanAutoAdvanceSeconds,
                 selectKeyBinding = p.strOrNull("selectKeyBinding") ?: current.selectKeyBinding,
@@ -1311,6 +1317,17 @@ class LinuxCore(
         }
 
         // --- Access Controller (dwell / switch / rest mode) ---
+        // Returns whether a communication target may activate now. Kept off stateMutex so the UI
+        // thread can ask synchronously before giving selection feedback.
+        "selection.tryActivate" -> selectionMutex.withLock {
+            JsonPrimitive(
+                selectionDebouncer.tryActivate(
+                    targetId = p.str("targetId").also { require(it.isNotBlank()) { "targetId is required" } },
+                    nowMillis = p.long("nowMillis"),
+                    debounceMillis = settingsStateManager.getCurrentSettings().selectionDebounceMillis,
+                ),
+            )
+        }
         "access.entered" -> {
             accessController.targetEntered(p.str("targetId"), p.long("nowMillis"))
             json.encodeToJsonElement(accessDto())
