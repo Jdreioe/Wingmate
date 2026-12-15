@@ -11,10 +11,14 @@ import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
 import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
@@ -25,6 +29,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LinuxCoreTest {
@@ -32,14 +37,19 @@ class LinuxCoreTest {
 
     private class FakeSpeechHost : LinuxSpeechHost {
         val spoken = mutableListOf<String>()
+        var acceptFiles = true
         val playedFiles = mutableListOf<String>()
+        /** Runs while playback is still in progress, before the speech request completes. */
+        var duringPlayback: (String) -> Unit = {}
         override fun speakSystem(text: String, voiceName: String, language: String, rate: Double, pitch: Double): Boolean {
             spoken += text
+            duringPlayback(text)
             return true
         }
         override fun playAudioFile(path: String): Boolean {
             playedFiles += path
-            return true
+            duringPlayback(path)
+            return acceptFiles
         }
         override fun pauseAudio() = Unit
         override fun resumeAudio() = Unit
@@ -48,10 +58,198 @@ class LinuxCoreTest {
         override fun isAudioPaused(): Boolean = false
     }
 
+    // Synthetic mono 16 kHz PCM, two distinct square waves.
+    private val firstTake = "UklGRkQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YSAAAAAJAPf/CQD3/wkA9/8JAPf/CQD3/wkA9/8JAPf/CQD3/w=="
+    private val secondTake = "UklGRkQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YSAAAAAUAOz/FADs/xQA7P8UAOz/FADs/xQA7P8UAOz/FADs/w=="
+
+    @Test
+    fun recordedPartsSurviveReplacementAndReplayWithRequestTimeHistory() {
+        val (core, host, dir) = newCore()
+        fun call(method: String, params: String = "{}") =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok").jsonObject
+        fun history() = call("typing.state").getValue("history").jsonArray
+        try {
+            val phrase = call("phrases.add", """{"text":"Alpha","recording":"$firstTake"}""").getValue("phrase").jsonObject
+            val id = phrase.getValue("id").jsonPrimitive.content
+            val first = phrase.getValue("recordingPath").jsonPrimitive.content
+            call("session.activatePhrase", """{"phraseId":"$id","behavior":"SpeakAndAdd"}""")
+            assertEquals(listOf(first), host.playedFiles)
+            assertEquals(first, history().single().jsonObject.getValue("recordingPath").jsonPrimitive.content)
+            call("phrases.update", """{"id":"$id","recording":"$secondTake"}""")
+            val replaced = call("typing.state").getValue("phrases").jsonArray.single().jsonObject
+            val second = replaced.getValue("recordingPath").jsonPrimitive.content
+            assertTrue(first != second)
+            assertTrue(FileSystem.SYSTEM.exists(first.toPath()))
+            // Force an atomic state write failure even on systems where chmod cannot deny writes.
+            val state = dir / "state.json"
+            val saved = dir / "saved.json"
+            FileSystem.SYSTEM.atomicMove(state, saved)
+            FileSystem.SYSTEM.createDirectory(state)
+            try {
+                val failed = core.callJson("phrases.update", """{"id":"$id","recording":"$firstTake"}""")
+                assertTrue("error" in json.parseToJsonElement(failed).jsonObject)
+            } finally {
+                FileSystem.SYSTEM.delete(state)
+                FileSystem.SYSTEM.atomicMove(saved, state)
+            }
+            call("session.activatePhrase", """{"phraseId":"$id","behavior":"SpeakOnly"}""")
+            assertEquals(second, host.playedFiles.last())
+            call("settings.update", """{"historyVisible":false}""")
+            val prepared = call("session.prepareSpeak")
+            call("settings.update", """{"historyVisible":true}""")
+            call("session.speakPrepared", prepared.toString())
+            assertEquals(first, host.playedFiles.last())
+            assertEquals(2, history().size)
+            host.acceptFiles = false
+            call("session.speak")
+            assertEquals(listOf("Alpha"), host.spoken)
+            assertEquals("Alpha", call("session.state").getValue("activeText").jsonPrimitive.content.trim())
+            call("phrases.update", """{"id":"$id","recording":""}""")
+            host.acceptFiles = true
+            call("session.activatePhrase", """{"phraseId":"$id","behavior":"SpeakOnly"}""")
+            assertEquals(2, host.spoken.size)
+            call("editingAccess.setCode", """{"code":"1234"}""")
+            call("editingAccess.lock")
+            val locked = core.callJson("phrases.update", """{"id":"$id","recording":"$firstTake"}""")
+            assertTrue("error" in json.parseToJsonElement(locked).jsonObject)
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun buttonRecordingIsLockedExportedAndRetainedInMixedMessages() {
+        val (core, host, dir) = newCore()
+        fun call(method: String, params: String = "{}") =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok")
+        try {
+            val set = call("screens.create", """{"name":"Test","rows":1,"columns":1}""").jsonObject.getValue("boardSet").jsonObject
+            val board = set.getValue("rootBoardId").jsonPrimitive.content
+            val screen = set.getValue("id").jsonPrimitive.content
+            fun cell() = call("screens.snapshot", """{"boardId":"$board"}""").jsonObject.getValue("cells").jsonArray.single().jsonObject
+            call("screens.upsertButton", """{"boardId":"$board","label":"Beta","vocalization":"Bravo"}""")
+            val button = cell().getValue("buttonId").jsonPrimitive.content
+            fun edit(take: String) = """{"boardId":"$board","buttonId":"$button","recording":"$take"}"""
+            call("screens.setRecording", edit(firstTake))
+            val original = cell().getValue("soundPath").jsonPrimitive.content
+            call("screens.toggleLock", """{"boardSetId":"$screen"}""")
+            assertTrue("error" in json.parseToJsonElement(core.callJson("screens.setRecording", edit(secondTake))).jsonObject)
+            call("screens.toggleLock", """{"boardSetId":"$screen"}""")
+            call("session.editText", """{"text":"Alpha"}""")
+            call("session.appendScreenPart", """{"text":"Beta","screenId":"$screen","pageId":"$board","buttonId":"$button"}""")
+            call("screens.setRecording", edit(secondTake))
+            val replacement = cell().getValue("soundPath").jsonPrimitive.content
+            assertTrue(original != replacement)
+            call("session.speakPrepared", call("session.prepareSpeak").toString())
+            assertEquals(listOf(original), host.playedFiles)
+            assertEquals(listOf("Alpha"), host.spoken)
+            val history = call("typing.state").jsonObject.getValue("history").jsonArray
+            assertEquals("Alpha Bravo", history.single().jsonObject.getValue("text").jsonPrimitive.content)
+            call("phrases.add", """{"text":"Alpha","recording":"$firstTake"}""")
+            val archive = """{"path":"$dir/test.wingmate-backup"}"""
+            call("backup.exportToFile", archive)
+            call("screens.setRecording", edit(""))
+            FileSystem.SYSTEM.delete(original.toPath())
+            FileSystem.SYSTEM.delete(replacement.toPath())
+            call("backup.restoreFromFile", archive)
+            val restored = call("typing.state").jsonObject.getValue("phrases").jsonArray.single().jsonObject
+            val restoredPath = restored.getValue("recordingPath").jsonPrimitive.content.toPath()
+            assertTrue(FileSystem.SYSTEM.read(restoredPath) { readByteString().base64() } == firstTake)
+            val obz = dir / "test.obz"
+            call("screens.exportObz", """{"boardSetId":"$screen","path":"$obz"}""")
+            FileSystem.SYSTEM.openZip(obz).use { zip ->
+                val sound = zip.list("/sounds".toPath()).single()
+                assertTrue(sound.name.endsWith(".wav"))
+                assertTrue(zip.read(sound) { readByteString().base64() } == secondTake)
+            }
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
     private fun tempDir(): Path {
         val dir = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "wingmate-linux-test-${Random.nextLong().toString().replace('-', '0')}"
         FileSystem.SYSTEM.createDirectories(dir)
         return dir
+    }
+
+    @Test
+    fun undoRestoresEachDeletedPhraseInPlaceWithItsMediaAndSurvivesRestart() {
+        val (core, _, dir) = newCore()
+        fun reply(method: String, params: String = "{}") = json.parseToJsonElement(core.callJson(method, params)).jsonObject
+        fun call(method: String, params: String = "{}") = assertNotNull(reply(method, params)["ok"], "$method failed").jsonObject
+        fun id(item: JsonElement) = item.jsonObject.getValue("id").jsonPrimitive.content
+        fun texts(c: LinuxCore = core) = json.parseToJsonElement(c.callJson("typing.state")).jsonObject
+            .getValue("ok").jsonObject.getValue("phrases").jsonArray.map { it.jsonObject.getValue("text").jsonPrimitive.content }
+        fun undo(deletionId: Long) = reply("phrases.undoDelete", """{"deletionId":$deletionId}""")
+        try {
+            val removed = id(call("categories.add", """{"name":"Removed"}""").getValue("categories").jsonArray.single())
+            call("phrases.add", """{"text":"Before"}""")
+            val a = call("phrases.add", """{"text":"Alpha","vocalization":"Say alpha","categoryId":"$removed","recording":"$firstTake"}""")
+                .getValue("phrase").jsonObject
+            val aId = id(a)
+            val recording = a.getValue("recordingPath").jsonPrimitive.content
+            call("phrases.add", """{"text":"Middle"}""")
+            call("phrases.add", """{"text":"Beta"}""")
+            // Alpha's recorded part is Held while another Message is active.
+            call("session.activatePhrase", """{"phraseId":"$aId","behavior":"AddOnly"}""")
+            call("session.holdOrSwap")
+            call("session.editText", """{"text":"Still typing"}""")
+            call("phrases.update", """{"id":"$aId","isHidden":true}""")
+            val session = call("session.state")
+
+            val first = call("phrases.delete", """{"id":"$aId"}""")
+            val second = call("phrases.delete", """{"id":"${id(call("typing.state").getValue("phrases").jsonArray.last())}"}""")
+            val firstDeletion = first.getValue("deletionId").jsonPrimitive.content.toLong()
+            val secondDeletion = second.getValue("deletionId").jsonPrimitive.content.toLong()
+            assertTrue(firstDeletion != secondDeletion)
+            assertEquals(listOf("Alpha", "Beta"), listOf(first, second).map { it.getValue("text").jsonPrimitive.content })
+            call("categories.delete", """{"id":"$removed"}""")
+            assertEquals(listOf("Before", "Middle"), texts())
+
+            call("editingAccess.setCode", """{"code":"1234"}""")
+            call("editingAccess.lock")
+            assertEquals("editing_locked", undo(firstDeletion)["error"]?.jsonObject?.getValue("message")?.jsonPrimitive?.content)
+            call("editingAccess.unlock", """{"code":"1234"}""")
+            call("phrases.undoDelete", """{"deletionId":$firstDeletion}""")
+            assertEquals(listOf("Before", "Alpha", "Middle"), texts())
+
+            // Force an atomic state write failure even on systems where chmod cannot deny writes.
+            val state = dir / "state.json"
+            val saved = dir / "saved.json"
+            FileSystem.SYSTEM.atomicMove(state, saved)
+            FileSystem.SYSTEM.createDirectory(state)
+            try {
+                assertNotNull(undo(secondDeletion)["error"])
+            } finally {
+                FileSystem.SYSTEM.delete(state)
+                FileSystem.SYSTEM.atomicMove(saved, state)
+            }
+            assertEquals(listOf("Before", "Alpha", "Middle"), texts())
+            call("phrases.undoDelete", """{"deletionId":$secondDeletion}""")
+            assertNotNull(undo(secondDeletion)["error"])
+            assertNotNull(undo(firstDeletion)["error"])
+            assertEquals(session, call("session.state"))
+            assertTrue(FileSystem.SYSTEM.exists(recording.toPath()))
+        } finally {
+            core.close()
+        }
+        val restarted = LinuxCore(dataDirectory = dir.toString(), speechHost = FakeSpeechHost(), fileSystem = FileSystem.SYSTEM)
+        try {
+            assertEquals(listOf("Before", "Alpha", "Middle", "Beta"), texts(restarted))
+            val alpha = json.parseToJsonElement(restarted.callJson("typing.state")).jsonObject.getValue("ok").jsonObject
+                .getValue("phrases").jsonArray[1].jsonObject
+            assertTrue(alpha.getValue("isHidden").jsonPrimitive.boolean)
+            assertEquals("Say alpha", alpha.getValue("name").jsonPrimitive.content)
+            assertEquals(null, alpha["parentId"]?.jsonPrimitive?.contentOrNull)
+            val recording = alpha.getValue("recordingPath").jsonPrimitive.content
+            assertTrue(FileSystem.SYSTEM.exists(recording.toPath()))
+        } finally {
+            restarted.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
     }
 
     private fun newCore(dir: Path = tempDir(), host: FakeSpeechHost = FakeSpeechHost()): Triple<LinuxCore, FakeSpeechHost, Path> {
@@ -229,6 +427,39 @@ class LinuxCoreTest {
     }
 
     @Test
+    fun savedSelectAndRestKeysDriveSharedAccessRules() {
+        val (core, _, dir) = newCore()
+        fun call(method: String, params: String = "{}") =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok").jsonObject
+        fun activated(state: JsonObject) = state["activatedTargetId"]?.jsonPrimitive?.contentOrNull
+        fun paused(state: JsonObject) = state.getValue("isPaused").jsonPrimitive.boolean
+        try {
+            val saved = call("settings.update", """{"selectKeyBinding":"F8","restModeKeyBinding":"F7"}""")
+            assertEquals("F7", saved.getValue("restModeKeyBinding").jsonPrimitive.content)
+            call("access.focused", """{"targetId":"speak","nowMillis":0}""")
+            assertEquals("speak", activated(call("access.keyDown", """{"key":"F8","nowMillis":10}""")))
+            call("access.keyUp", """{"key":"F8","nowMillis":20}""")
+
+            assertTrue(paused(call("access.keyDown", """{"key":"F7","nowMillis":30}""")))
+            call("access.keyUp", """{"key":"F7","nowMillis":40}""")
+            assertNull(activated(call("access.keyDown", """{"key":"F8","nowMillis":50}""")), "Rest blocks Select")
+            assertTrue(paused(call("access.keyUp", """{"key":"F8","nowMillis":60}""")), "a short press stays resting")
+
+            assertNull(activated(call("access.keyDown", """{"key":"F8","nowMillis":100}""")))
+            assertFalse(paused(call("access.keyUp", """{"key":"F8","nowMillis":2100}""")), "a two-second hold resumes")
+
+            // A press interrupted by leaving the window must not leave the key stuck.
+            call("access.keyDown", """{"key":"F8","nowMillis":3000}""")
+            call("access.clearTransientInput", """{"nowMillis":3010}""")
+            call("access.focused", """{"targetId":"speak","nowMillis":3020}""")
+            assertEquals("speak", activated(call("access.keyDown", """{"key":"F8","nowMillis":3030}""")))
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
     fun screensEditorWordFinderAndBackupRoundTrip() {
         val (core, _, dir) = newCore()
         try {
@@ -287,6 +518,168 @@ class LinuxCoreTest {
                 core.callJson("backup.restoreFromFile", """{"path":"$backupPath"}"""),
             ).jsonObject
             assertNotNull(restoreRes["ok"])
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun returnAfterSelectionResolvesPageOverScreenAndFollowsTheSharedRule() {
+        val (core, _, dir) = newCore()
+        try {
+            fun call(method: String, params: String) = json.parseToJsonElement(core.callJson(method, params)).jsonObject
+            fun ok(method: String, params: String) = call(method, params)["ok"]!!.jsonObject
+
+            val boardSet = ok("screens.create", """{"name":"Return","rows":2,"columns":2,"rootBoardName":"A"}""")["boardSet"]!!.jsonObject
+            val setId = boardSet["id"]!!.jsonPrimitive.content
+            val a = boardSet["rootBoardId"]!!.jsonPrimitive.content
+            val b = ok("screens.addPage", """{"boardSetId":"$setId","name":"B"}""")["board"]!!.jsonObject["id"]!!.jsonPrimitive.content
+            val c = ok("screens.addPage", """{"boardSetId":"$setId","name":"C"}""")["board"]!!.jsonObject["id"]!!.jsonPrimitive.content
+
+            fun returnFrom(boardId: String, stack: List<String>): Pair<String, List<String>> {
+                val stackJson = stack.joinToString(",") { "\"$it\"" }
+                val result = ok("screens.returnAfterSelection", """{"boardId":"$boardId","boardStack":[$stackJson]}""")
+                return result["boardId"]!!.jsonPrimitive.content to
+                    result["boardStack"]!!.jsonArray.map { it.jsonPrimitive.content }
+            }
+            fun setReturn(boardId: String, forPage: Boolean, behavior: String) {
+                ok("screens.updateSettings", """{"boardSetId":"$setId","boardId":"$boardId","forPage":$forPage,"returnBehavior":"$behavior"}""")
+            }
+
+            // App default is Stay.
+            assertEquals(c to listOf(a, b), returnFrom(c, listOf(a, b)))
+
+            // Screen default applies to every Page without its own choice.
+            setReturn(c, forPage = false, behavior = "StartPage")
+            assertEquals(a to emptyList(), returnFrom(c, listOf(a, b)))
+            assertEquals(a to emptyList(), returnFrom(b, listOf(a)))
+
+            // Page choice overrides the Screen default.
+            setReturn(c, forPage = true, behavior = "Previous")
+            assertEquals(b to listOf(a), returnFrom(c, listOf(a, b)))
+            assertEquals(c to emptyList(), returnFrom(c, emptyList()))
+
+            // Start Page while already on it keeps the Page and clears history.
+            assertEquals(a to emptyList(), returnFrom(a, listOf(b)))
+
+            assertNotNull(call("screens.returnAfterSelection", """{"boardId":"missing","boardStack":[]}""")["error"])
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun stayOnCurrentPageIsOfferedOnlyWhenSelectionWouldLeaveAndSuppressesTheReturn() {
+        val (core, _, dir) = newCore()
+        try {
+            fun call(method: String, params: String) = json.parseToJsonElement(core.callJson(method, params)).jsonObject
+            fun ok(method: String, params: String) = call(method, params)["ok"]!!
+
+            val boardSet = ok("screens.create", """{"name":"Stay","rows":2,"columns":2,"rootBoardName":"A"}""").jsonObject["boardSet"]!!.jsonObject
+            val setId = boardSet["id"]!!.jsonPrimitive.content
+            val a = boardSet["rootBoardId"]!!.jsonPrimitive.content
+            val b = ok("screens.addPage", """{"boardSetId":"$setId","name":"B"}""").jsonObject["board"]!!.jsonObject["id"]!!.jsonPrimitive.content
+            fun stackJson(stack: List<String>) = stack.joinToString(",", "[", "]") { "\"$it\"" }
+            fun canStay(boardId: String, stack: List<String>) =
+                ok("screens.canStayOnCurrentPage", """{"boardId":"$boardId","boardStack":${stackJson(stack)}}""").jsonPrimitive.boolean
+            fun returnFrom(boardId: String, stack: List<String>, stay: Boolean): String =
+                ok("screens.returnAfterSelection", """{"boardId":"$boardId","boardStack":${stackJson(stack)},"stayOnCurrentPage":$stay}""")
+                    .jsonObject["boardId"]!!.jsonPrimitive.content
+            fun setReturn(behavior: String) {
+                ok("screens.updateSettings", """{"boardSetId":"$setId","boardId":"$b","forPage":false,"returnBehavior":"$behavior"}""")
+            }
+
+            // Stay never navigates away, so there is nothing to offer.
+            assertFalse(canStay(b, listOf(a)))
+
+            setReturn("Previous")
+            assertTrue(canStay(b, listOf(a)))
+            assertFalse(canStay(b, emptyList()), "Previous without history keeps the Page anyway")
+            assertEquals(b, returnFrom(b, listOf(a), stay = true))
+            assertEquals(a, returnFrom(b, listOf(a), stay = false))
+
+            setReturn("StartPage")
+            assertTrue(canStay(b, emptyList()))
+            assertFalse(canStay(a, emptyList()), "Start Page already shown")
+            assertEquals(b, returnFrom(b, emptyList(), stay = true))
+            assertEquals(a, returnFrom(b, emptyList(), stay = false))
+
+            assertNotNull(call("screens.canStayOnCurrentPage", """{"boardId":"missing","boardStack":[]}""")["error"])
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun buttonActionsKeepImportedOrderWhitespaceAndRoundTripThroughObz() {
+        val (core, _, dir) = newCore()
+        fun reply(method: String, params: String) = json.parseToJsonElement(core.callJson(method, params)).jsonObject
+        fun call(method: String, params: String = "{}") = reply(method, params).getValue("ok")
+        fun cell(boardId: String) =
+            call("screens.snapshot", """{"boardId":"$boardId"}""").jsonObject.getValue("cells").jsonArray.single().jsonObject
+        fun actions(cell: JsonElement) = cell.jsonObject.getValue("actions").jsonArray.map { it.jsonPrimitive.content }
+        fun kinds(cell: JsonElement) =
+            cell.jsonObject.getValue("actionDetails").jsonArray.map { it.jsonObject.getValue("kind").jsonPrimitive.content }
+        fun rootOf(set: JsonElement) = set.jsonObject.getValue("rootBoardId").jsonPrimitive.content
+        // What the Button inspector sends: every unchanged field echoed back alongside the action list.
+        fun inspectorSave(boardId: String, label: String, actions: List<String>) = reply(
+            "screens.upsertButton",
+            buildString {
+                append("""{"boardId":"$boardId","row":0,"col":0,"label":"$label","backgroundColor":"rgb(10, 20, 30)",""")
+                append(""""rowSpan":1,"columnSpan":1,"actions":""")
+                append(actions.joinToString(",", "[", "]") { "\"$it\"" })
+                append("}")
+            },
+        )
+        try {
+            val obf = dir / "imported.obf"
+            FileSystem.SYSTEM.write(obf) {
+                writeUtf8(
+                    """{"format":"open-board-0.1","id":"home","name":"Home",
+                    "buttons":[{"id":"b1","label":"Hi","background_color":"rgb(10, 20, 30)","sound_id":"s1",
+                      "actions":[":vendor-unfamiliar","+ hi there ",":speak"]}],
+                    "sounds":[{"id":"s1","content_type":"audio/wav","data_url":"data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA="}],
+                    "grid":{"rows":1,"columns":1,"order":[["b1"]]}}""",
+                )
+            }
+            val imported = call("screens.importFile", """{"path":"$obf"}""").jsonObject.getValue("boardSet")
+            val board = rootOf(imported)
+            val original = cell(board)
+            assertEquals(listOf(":vendor-unfamiliar", "+ hi there ", ":speak"), actions(original))
+            assertEquals(listOf("Unsupported", "Insert", "Speak"), kinds(original))
+
+            // A label-only edit keeps the unfamiliar first action, insertion whitespace, appearance and recording.
+            assertNotNull(inspectorSave(board, "Hello", actions(original))["ok"])
+            val relabeled = cell(board)
+            assertEquals("Hello", relabeled.getValue("label").jsonPrimitive.content)
+            assertEquals(actions(original), actions(relabeled))
+            assertEquals("rgb(10, 20, 30)", relabeled.getValue("backgroundColor").jsonPrimitive.content)
+
+            val reordered = listOf(":vendor-unfamiliar", ":speak", "+ hi there ")
+            inspectorSave(board, "Hello", reordered)
+            assertEquals(reordered, actions(cell(board)))
+
+            val obz = dir / "roundtrip.obz"
+            call("screens.exportObz", """{"boardSetId":"${imported.jsonObject.getValue("id").jsonPrimitive.content}","path":"$obz"}""")
+            FileSystem.SYSTEM.openZip(obz).use { zip ->
+                // The imported recording is still attached to the Button after both edits.
+                val exported = zip.listRecursively("/".toPath()).single { it.name.endsWith(".obf") }
+                val page = json.parseToJsonElement(zip.read(exported) { readUtf8() }).jsonObject
+                val soundId = page.getValue("buttons").jsonArray.single().jsonObject.getValue("sound_id").jsonPrimitive.content
+                assertEquals(soundId, page.getValue("sounds").jsonArray.single().jsonObject.getValue("id").jsonPrimitive.content)
+            }
+            val reimported = cell(rootOf(call("screens.importFile", """{"path":"$obz"}""").jsonObject.getValue("boardSet")))
+            assertEquals(reordered, actions(reimported))
+            assertEquals(listOf("Unsupported", "Speak", "Insert"), kinds(reimported))
+            assertEquals("Hello", reimported.getValue("label").jsonPrimitive.content)
+
+            // A locked Screen rejects the save and keeps its actions.
+            call("screens.toggleLock", """{"boardSetId":"${imported.jsonObject.getValue("id").jsonPrimitive.content}"}""")
+            assertEquals("screen_locked", inspectorSave(board, "Locked", listOf(":clear"))["error"]!!.jsonObject["message"]!!.jsonPrimitive.content)
+            assertEquals(reordered, actions(cell(board)))
         } finally {
             core.close()
             FileSystem.SYSTEM.deleteRecursively(dir)
@@ -425,6 +818,99 @@ class LinuxCoreTest {
                 core2.close()
             }
         } finally {
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun historyVisibilityIsCapturedWhenSpeechIsRequestedOnEverySpeechPath() {
+        val dir = tempDir()
+        val (core, host, _) = newCore(dir)
+        fun call(method: String, params: String = "{}"): JsonElement {
+            val reply = json.parseToJsonElement(core.callJson(method, params)).jsonObject
+            return assertNotNull(reply["ok"], "$method failed: $reply")
+        }
+        fun setHistory(visible: Boolean) = call("settings.update", """{"historyVisible":$visible}""")
+        fun speakMessage(text: String) {
+            call("session.editText", """{"text":"$text"}""")
+            val prepared = call("session.prepareSpeak").jsonObject
+            call(
+                "session.speakPrepared",
+                buildJsonObject {
+                    put("activeText", prepared.getValue("activeText"))
+                    put("segments", prepared.getValue("segments"))
+                    put("visibleInHistory", prepared.getValue("visibleInHistory"))
+                }.toString(),
+            )
+        }
+        /** Flips History while [text] is still playing, so completion happens after the settings change. */
+        fun toggleHistoryDuring(text: String, visible: Boolean) {
+            host.duringPlayback = { played ->
+                if (played == text || played.endsWith(text)) {
+                    host.duringPlayback = {}
+                    setHistory(visible)
+                }
+            }
+        }
+        try {
+            call("session.editText", """{"text":"Synthetic held"}""")
+            call("session.holdOrSwap")
+
+            // History on at request time: stays visible though History is turned off before playback finishes.
+            toggleHistoryDuring("Synthetic visible one", visible = false)
+            speakMessage("Synthetic visible one")
+
+            // History off at request time: stays hidden though History is turned back on mid-playback.
+            toggleHistoryDuring("Synthetic hidden message", visible = true)
+            speakMessage("Synthetic hidden message")
+            setHistory(false)
+
+            // Multilingual Message, direct Phrase speech, a recording and cloud fallback, all with History off.
+            call(
+                "session.speakPrepared",
+                """{"activeText":"Synthetic hidden multilingual","visibleInHistory":false,"segments":[
+                    {"text":"Synthetic hidden"},{"text":"multilingual","languageTag":"da-DK"}]}""",
+            )
+            call("session.speakText", """{"text":"Synthetic hidden phrase","recordHistory":true}""")
+            val recording = dir / "synthetic-recording.wav"
+            call("session.speakText", """{"text":"Synthetic hidden recording","recordHistory":true,"recordingPath":"$recording"}""")
+            call("speech.setEngine", """{"engine":"ELEVENLABS"}""")
+            call("session.editText", """{"text":"Synthetic hidden fallback"}""")
+            val fallback = call("session.speak").jsonObject
+            assertEquals("SpeechFallback", fallback.getValue("notice").jsonPrimitive.content)
+            call("speech.setEngine", """{"engine":"SYSTEM"}""")
+
+            setHistory(true)
+            call("session.editText", """{"text":"Synthetic visible two"}""")
+            call("session.speak")
+
+            // Toggling History and caching never touch the composed or Held Message.
+            val session = call("session.state").jsonObject
+            assertEquals("Synthetic visible two", session.getValue("activeText").jsonPrimitive.content)
+            assertEquals("Synthetic held", session.getValue("heldText").jsonPrimitive.content)
+            assertTrue(host.spoken.any { it.contains("fallback") })
+            assertEquals(listOf(recording.toString()), host.playedFiles)
+        } finally {
+            core.close()
+        }
+
+        val (restarted, _, _) = newCore(dir)
+        try {
+            fun call(method: String, params: String = "{}"): JsonElement =
+                json.parseToJsonElement(restarted.callJson(method, params)).jsonObject.getValue("ok")
+            fun texts(list: JsonElement) = list.jsonArray.map { it.jsonObject.getValue("text").jsonPrimitive.content }
+            call("krunner.setIncludeHistory", """{"enabled":true}""")
+            call("settings.update", """{"likelyNextPageEnabled":true}""")
+            val typing = call("typing.state").jsonObject
+            val history = texts(typing.getValue("history"))
+            val likelyNext = texts(typing.getValue("likelyNext"))
+            val krunner = texts(call("krunner.query", """{"query":"wm synthetic"}"""))
+
+            assertEquals(listOf("Synthetic visible two", "Synthetic visible one"), history)
+            assertEquals(listOf("Synthetic visible one"), likelyNext)
+            assertEquals(setOf("Synthetic visible one", "Synthetic visible two"), krunner.toSet())
+        } finally {
+            restarted.close()
             FileSystem.SYSTEM.deleteRecursively(dir)
         }
     }

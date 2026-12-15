@@ -73,7 +73,9 @@ Kirigami.Page {
     readonly property string currentScannedNavId: (activeScanItem && activeScanItem.kind === "nav") ? activeScanItem.id : ""
     readonly property int currentScannedPhraseIndex: (activeScanItem && activeScanItem.kind === "phrase") ? activeScanItem.phraseIndex : -1
     readonly property bool isScreensButtonScanned: !!(activeScanItem && activeScanItem.kind === "workspace" && activeScanItem.workspace === "screens")
+    // Rest mode stops scanning; resuming restarts it from the top.
     readonly property bool scanningActive: scanningEnabled
+                                           && !wingmate.accessPaused
                                            && typingRoot.isCurrentPage
                                            && !typingRoot.editPhrasesMode
                                            && !typingRoot.hasOpenDialog
@@ -449,6 +451,7 @@ Kirigami.Page {
             displayHint: Kirigami.DisplayHint.KeepVisible
             onTriggered: if (typingRoot.appHost) typingRoot.appHost.openCallMicMenu(null)
         },
+        RestAction {},
         Kirigami.Action {
             text: i18n("Menu")
             icon.name: "application-menu-symbolic"
@@ -650,7 +653,7 @@ Kirigami.Page {
         readonly property bool canMove: !typingRoot.isReadOnlyPage && !typingRoot.searchQuery.length && targetIndex >= 0
 
         Kirigami.Action {
-            text: i18n("Speak or Insert")
+            text: wingmate.speechAvailable ? i18n("Speak or Insert") : i18n("Insert")
             visible: !!phraseContextMenu.targetPhrase && !phraseContextMenu.targetPhrase.isHidden
             icon.name: "audio-speakers-symbolic"
             onTriggered: if (phraseContextMenu.targetPhrase) wingmate.activatePhrase(phraseContextMenu.targetPhrase.id)
@@ -850,7 +853,7 @@ Kirigami.Page {
 
                 Controls.ToolButton {
                     id: typingCallMicDwellBtn
-                    visible: !!(wingmate.settings && wingmate.settings.dwellToSelectMillis > 0)
+                    visible: wingmate.callAudioAvailable && !!(wingmate.settings && wingmate.settings.dwellToSelectMillis > 0)
                     icon.name: "audio-input-microphone-symbolic"
                     text: wingmate.callAudioEnabled ? i18n("Disable Call Virtual Mic") : i18n("Enable Call Virtual Mic")
                     display: Controls.AbstractButton.IconOnly
@@ -858,6 +861,71 @@ Kirigami.Page {
                     checked: wingmate.callAudioEnabled
                     onClicked: wingmate.setCallAudioEnabled(!wingmate.callAudioEnabled)
                     DwellArea { target: typingCallMicDwellBtn }
+                }
+            }
+        }
+
+        // Stays until Undo, Dismiss or the next deletion, so slower access methods never miss it.
+        Rectangle {
+            id: phraseUndoBar
+            readonly property bool failed: wingmate.phraseUndoState === "failed"
+            readonly property string message: failed
+                ? i18n("Could not restore \"%1\". Try again.", wingmate.deletedPhraseText)
+                : i18n("Deleted \"%1\".", wingmate.deletedPhraseText)
+            Layout.fillWidth: true
+            visible: wingmate.phraseUndoState !== "none"
+            implicitHeight: phraseUndoRow.implicitHeight + Kirigami.Units.smallSpacing * 2
+            color: Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor,
+                                                     failed ? Kirigami.Theme.negativeTextColor : Kirigami.Theme.highlightColor, 0.18)
+            Accessible.role: Accessible.AlertMessage
+            Accessible.name: message
+            Connections {
+                target: wingmate
+                function onPhraseUndoChanged() {
+                    const state = wingmate.phraseUndoState
+                    if (state === "ready" || state === "failed") {
+                        typingRoot.Accessible.announce(phraseUndoBar.message, state === "failed" ? Accessible.Assertive : Accessible.Polite)
+                    }
+                }
+            }
+
+            RowLayout {
+                id: phraseUndoRow
+                anchors.fill: parent
+                anchors.margins: Kirigami.Units.smallSpacing
+                anchors.leftMargin: Kirigami.Units.largeSpacing
+                anchors.rightMargin: Kirigami.Units.largeSpacing
+                spacing: Kirigami.Units.smallSpacing
+
+                Kirigami.Icon {
+                    source: phraseUndoBar.failed ? "dialog-error" : "edit-delete-symbolic"
+                    Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                    Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                }
+                Controls.Label {
+                    Layout.fillWidth: true
+                    wrapMode: Text.WordWrap
+                    text: phraseUndoBar.message
+                }
+                Controls.Button {
+                    id: phraseUndoBtn
+                    objectName: "phraseUndoButton"
+                    text: phraseUndoBar.failed ? i18n("Retry") : i18n("Undo")
+                    icon.name: "edit-undo-symbolic"
+                    enabled: wingmate.phraseUndoState !== "restoring"
+                    Accessible.name: phraseUndoBar.failed
+                        ? i18n("Retry restoring \"%1\"", wingmate.deletedPhraseText)
+                        : i18n("Undo deleting \"%1\"", wingmate.deletedPhraseText)
+                    onClicked: typingRoot.canEditNow(function() { wingmate.undoDeletePhrase() })
+                    DwellArea { target: phraseUndoBtn }
+                }
+                Controls.Button {
+                    id: phraseUndoDismissBtn
+                    text: i18n("Dismiss")
+                    icon.name: "dialog-close"
+                    enabled: wingmate.phraseUndoState !== "restoring"
+                    onClicked: wingmate.dismissPhraseUndo()
+                    DwellArea { target: phraseUndoDismissBtn }
                 }
             }
         }

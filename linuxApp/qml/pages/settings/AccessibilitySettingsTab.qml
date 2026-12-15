@@ -169,28 +169,60 @@ FormCard.FormCardPage {
         }
     }
 
+    FormCard.FormHeader { title: i18n("Select & Rest Keys") }
+    FormCard.FormCard {
+        id: accessKeysCard
+        // Saved values; "" means not set. Rest options avoid Space/Enter (text entry), F9 (scan step) and F11 (Focus Mode).
+        readonly property var selectKeys: ["", "Space", "Return", "F8"]
+        readonly property var selectKeyLabels: [i18n("Not set"), i18n("Space"), i18n("Enter / Return"), i18n("F8")]
+        readonly property var restKeys: ["", "F7", "F8", "F10", "F12"]
+        readonly property var restKeyLabels: [i18n("Not set"), i18n("F7"), i18n("F8"), i18n("F10"), i18n("F12")]
+        readonly property bool keysConflict: wingmate.accessRestKey.length > 0 && wingmate.accessRestKey === wingmate.accessSelectKey
+
+        FormCard.FormComboBoxDelegate {
+            objectName: "selectKeyCombo"
+            text: i18n("Select Key")
+            description: i18n("Activates the item under the pointer or with keyboard focus. While typing in a text field, Space and Enter still type. Switch scanning uses this key, or Space when not set.")
+            model: accessKeysCard.selectKeyLabels
+            currentIndex: {
+                const idx = accessKeysCard.selectKeys.indexOf(s.selectKeyBinding || "")
+                return idx >= 0 ? idx : 0
+            }
+            onActivated: function(idx) {
+                wingmate.updateSettings({ selectKeyBinding: accessKeysCard.selectKeys[idx] })
+            }
+        }
+        FormCard.FormDelegateSeparator {}
+        FormCard.FormComboBoxDelegate {
+            objectName: "restKeyCombo"
+            text: i18n("Rest Key")
+            description: i18n("Pauses and resumes dwell and Select so you can look around or rest. To resume, press it again, choose Resume, or hold the Select key for two seconds.")
+            model: accessKeysCard.restKeyLabels
+            currentIndex: {
+                const idx = accessKeysCard.restKeys.indexOf(s.restModeKeyBinding || "")
+                return idx >= 0 ? idx : 0
+            }
+            onActivated: function(idx) {
+                wingmate.updateSettings({ restModeKeyBinding: accessKeysCard.restKeys[idx] })
+            }
+        }
+        FormCard.FormDelegateSeparator { visible: accessKeysCard.keysConflict }
+        FormCard.FormTextDelegate {
+            visible: accessKeysCard.keysConflict
+            icon.name: "dialog-warning-symbolic"
+            text: i18n("Select and Rest use the same key")
+            description: i18n("That key only pauses and resumes. Choose different keys to keep Select working.")
+        }
+    }
+
     FormCard.FormHeader { title: i18n("Switch Scanning") }
     FormCard.FormCard {
-        id: switchScanCard
-        readonly property var switchKeys: ["Space", "Return", "F8"]
-        readonly property var switchKeyLabels: [i18n("Space"), i18n("Enter / Return"), i18n("F8")]
 
         FormCard.FormSwitchDelegate {
             text: i18n("Enable Switch Scanning")
-            description: i18n("Automatically step through message bar actions, predictions, navigation, phrases, and Screen buttons (press F9 to step manually)")
+            description: i18n("Automatically step through message bar actions, predictions, navigation, phrases, and Screen buttons (press F9 to step manually, %1 to select)", wingmate.normalizedScanSelectKey)
             checked: !!s.scanningEnabled
             onToggled: wingmate.updateSettings({ scanningEnabled: checked })
-        }
-        FormCard.FormDelegateSeparator { visible: !!s.scanningEnabled }
-        FormCard.FormComboBoxDelegate {
-            visible: !!s.scanningEnabled
-            text: i18n("Switch Select Key")
-            description: i18n("Key or switch input used to activate the highlighted item")
-            model: switchScanCard.switchKeyLabels
-            currentIndex: Math.max(0, switchScanCard.switchKeys.indexOf(wingmate.normalizedScanSelectKey))
-            onActivated: function(idx) {
-                wingmate.updateSettings({ selectKeyBinding: switchScanCard.switchKeys[idx] })
-            }
         }
         FormCard.FormDelegateSeparator { visible: !!s.scanningEnabled }
         FormCard.FormSliderDelegate {
@@ -206,9 +238,9 @@ FormCard.FormCardPage {
                 scanIntervalTimer.restart()
             }
         }
-        FormCard.FormDelegateSeparator { visible: !!s.scanningEnabled }
+        FormCard.FormDelegateSeparator { visible: wingmate.speechAvailable && !!s.scanningEnabled }
         FormCard.FormSwitchDelegate {
-            visible: !!s.scanningEnabled
+            visible: wingmate.speechAvailable && !!s.scanningEnabled
             text: i18n("Auditory Scanning (Local Speaker Only)")
             description: i18n("Speak each highlighted row or button name privately through your local speakers (never routed to Call Virtual Mic)")
             checked: wingmate.auditoryScanningEnabled

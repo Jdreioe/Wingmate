@@ -39,6 +39,42 @@ Kirigami.ApplicationWindow {
     readonly property bool activePageSearchOpen: !!(activePage && activePage.searchVisible === true)
     readonly property bool activePageInScanGroup: !!(activePage && activePage.scanningActive === true && activePage.scanInGroup === true)
 
+    Binding {
+        target: wingmate
+        property: "folderPaused"
+        value: root.currentWorkspace === "screens" && !!(root.activePage &&
+               (root.activePage.editMode === true || root.activePage.hasOpenDialog === true))
+    }
+
+    Timer {
+        id: pushChanges
+        interval: 1500
+        onTriggered: {
+            if (wingmate.folderSyncing) restart()
+            else wingmate.refreshFolder()
+        }
+    }
+
+    function checkFolder() {
+        if (wingmate.folderConnected && !pushChanges.running) wingmate.refreshFolder()
+    }
+
+    Timer {
+        interval: 45000
+        running: root.currentWorkspace === "screens" && wingmate.folderConnected
+        repeat: true
+        onTriggered: root.checkFolder()
+    }
+
+    onActiveChanged: if (active) checkFolder()
+
+    // The Focus Mode button mirrors this; page toolbars use their own RestAction.
+    RestAction { id: restAction }
+
+    // Any page, workspace or Focus Mode change starts input timing fresh.
+    onActivePageChanged: wingmate.resetAccessInput()
+    onFocusModeChanged: wingmate.resetAccessInput()
+
     function maybeShowWelcome() {
         if (wingmate.bootstrapped && root.visible && !root.welcomeChecked) {
             root.welcomeChecked = true
@@ -165,10 +201,13 @@ Kirigami.ApplicationWindow {
     }
 
     function openSettingsModule(moduleId) {
-        if (switchExistingSettingsModule(settingsView.configViewItem, moduleId || "speech")) {
+        if (!moduleId || moduleId === "speech") {
+            moduleId = wingmate.speechAvailable ? "speech" : "display"
+        }
+        if (switchExistingSettingsModule(settingsView.configViewItem, moduleId)) {
             return
         }
-        settingsView.open(moduleId || "speech")
+        settingsView.open(moduleId)
     }
 
     function openAppMenu(anchorItem) {
@@ -250,6 +289,7 @@ Kirigami.ApplicationWindow {
             onTriggered: root.partnerWindowOpen = checked
         }
         Controls.MenuItem {
+            visible: wingmate.callAudioAvailable
             text: wingmate.callAudioEnabled ? i18n("Disable Call Virtual Mic") : i18n("Enable Call Virtual Mic")
             icon.name: "audio-input-microphone-symbolic"
             enabled: !wingmate.callAudioBusy
@@ -300,6 +340,7 @@ Kirigami.ApplicationWindow {
         modules: [
             KirigamiSettings.ConfigurationModule {
                 moduleId: "speech"
+                visible: wingmate.speechAvailable
                 text: i18n("Speech")
                 icon.name: "audio-speakers-symbolic"
                 category: i18n("Communication")
@@ -319,6 +360,7 @@ Kirigami.ApplicationWindow {
             },
             KirigamiSettings.ConfigurationModule {
                 moduleId: "pronunciation"
+                visible: wingmate.speechAvailable
                 text: i18n("Pronunciation")
                 icon.name: "accessories-dictionary-symbolic"
                 category: i18n("Communication")
@@ -330,15 +372,15 @@ Kirigami.ApplicationWindow {
                 text: i18n("Accessibility")
                 icon.name: "preferences-desktop-accessibility-symbolic"
                 category: i18n("Access & Data")
-                keywords: ["accessibility", "dwell", "hover", "tremor", "highlight", "sound", "pin", "editing", "lock"]
+                keywords: ["accessibility", "dwell", "hover", "tremor", "highlight", "sound", "pin", "editing", "lock", "rest", "pause", "select", "key"]
                 page: () => Qt.createComponent(Qt.resolvedUrl("pages/settings/AccessibilitySettingsTab.qml"))
             },
             KirigamiSettings.ConfigurationModule {
                 moduleId: "sync"
-                text: i18n("Backup & Restore")
+                text: i18n("Sync, Backup & Restore")
                 icon.name: "folder-sync-symbolic"
                 category: i18n("Access & Data")
-                keywords: ["backup", "restore", "export", "import", "wingmate-backup", "obz", "gridset", "local"]
+                keywords: ["sync", "folder", "backup", "restore", "export", "import", "wingmate-backup", "obz", "gridset", "local"]
                 page: () => Qt.createComponent(Qt.resolvedUrl("pages/settings/SyncBackupSettingsTab.qml"))
             },
             KirigamiSettings.ConfigurationModule {
@@ -354,7 +396,7 @@ Kirigami.ApplicationWindow {
                 text: i18n("Desktop Integration")
                 icon.name: "configure-symbolic"
                 category: i18n("Desktop")
-                keywords: ["kde", "plasma", "krunner", "dbus", "launcher", "shortcuts", "welcome"]
+                keywords: wingmate.plasmaAvailable ? ["kde", "plasma", "krunner", "dbus", "launcher", "shortcuts", "welcome"] : ["shortcuts", "welcome"]
                 page: () => Qt.createComponent(Qt.resolvedUrl("pages/settings/GeneralKdeSettingsTab.qml"))
             },
             KirigamiSettings.ConfigurationModule {
@@ -381,6 +423,15 @@ Kirigami.ApplicationWindow {
 
     Connections {
         target: wingmate
+        function onScreenEdited() {
+            if (wingmate.folderConnected || wingmate.folderSyncing) pushChanges.restart()
+        }
+        function onFolderPausedChanged() {
+            if (!wingmate.folderPaused && wingmate.folderConnected) pushChanges.restart()
+        }
+        function onActiveBoardChanged() {
+            if (!wingmate.activeScreenId && wingmate.folderStatus === "Deferred") root.checkFolder()
+        }
         function onPartnerDisplayRequested() {
             // Do not call requestActivate() so Partner Display never steals keyboard focus from the composer
             root.partnerWindowOpen = true
@@ -392,6 +443,13 @@ Kirigami.ApplicationWindow {
         function onScreenInvalidated() {
             while (root.pageStack.depth > 1) {
                 root.pageStack.pop()
+            }
+        }
+        function onAccessPausedChanged() {
+            if (wingmate.accessPaused) {
+                if (root.contentItem) root.contentItem.Accessible.announce(i18n("Resting: dwell and Select are paused"), Accessible.Polite)
+            } else {
+                root.announceAndNotify(i18n("Input resumed"))
             }
         }
         function onBootstrappedChanged() {
@@ -428,8 +486,8 @@ Kirigami.ApplicationWindow {
     }
 
     // Standard KDE desktop shortcuts (disabled while dialogs or settings overlays are open)
-    Shortcut { sequence: "Ctrl+Return"; enabled: !root.anyOverlayOpen; onActivated: wingmate.speakActiveMessage() }
-    Shortcut { sequence: "Ctrl+Enter"; enabled: !root.anyOverlayOpen; onActivated: wingmate.speakActiveMessage() }
+    Shortcut { sequence: "Ctrl+Return"; enabled: wingmate.speechAvailable && !root.anyOverlayOpen; onActivated: wingmate.speakActiveMessage() }
+    Shortcut { sequence: "Ctrl+Enter"; enabled: wingmate.speechAvailable && !root.anyOverlayOpen; onActivated: wingmate.speakActiveMessage() }
     Shortcut { sequence: "Ctrl+H"; enabled: !root.anyOverlayOpen; onActivated: wingmate.holdOrSwapMessage() }
     Shortcut { sequence: "Ctrl+L"; enabled: !root.anyOverlayOpen; onActivated: wingmate.clearMessage() }
     Shortcut { sequence: "Ctrl+1"; enabled: !root.anyOverlayOpen; onActivated: root.openTypingWorkspace() }
@@ -489,6 +547,19 @@ Kirigami.ApplicationWindow {
                 }
 
                 Controls.ToolButton {
+                    id: focusRestBtn
+                    objectName: "focusRestButton"
+                    text: restAction.text
+                    icon.name: restAction.icon.name
+                    display: Controls.AbstractButton.TextBesideIcon
+                    onClicked: restAction.trigger()
+                    Controls.ToolTip.text: restAction.tooltip
+                    Controls.ToolTip.visible: hovered
+                    Controls.ToolTip.delay: Kirigami.Units.toolTipDelay
+                    DwellArea { target: focusRestBtn; worksWhileResting: true }
+                }
+
+                Controls.ToolButton {
                     id: focusCallMicBtn
                     visible: wingmate.callAudioEnabled
                     icon.name: "audio-input-microphone-symbolic"
@@ -507,6 +578,74 @@ Kirigami.ApplicationWindow {
                     DwellArea { target: focusExitBtn }
                 }
             }
+        }
+
+        // Rest mode banner: icon and text, not color alone, and a Resume button that still dwells.
+        Rectangle {
+            objectName: "restingBanner"
+            Layout.fillWidth: true
+            visible: wingmate.accessPaused
+            implicitHeight: restingColumn.implicitHeight + Kirigami.Units.smallSpacing * 2
+            color: Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.neutralTextColor, 0.22)
+            Accessible.role: Accessible.AlertMessage
+            Accessible.name: restingLabel.text
+
+            ColumnLayout {
+                id: restingColumn
+                anchors.fill: parent
+                anchors.margins: Kirigami.Units.smallSpacing
+                anchors.leftMargin: Kirigami.Units.largeSpacing
+                anchors.rightMargin: Kirigami.Units.largeSpacing
+                spacing: Kirigami.Units.smallSpacing
+
+                RowLayout {
+                    Layout.fillWidth: true
+                    spacing: Kirigami.Units.smallSpacing
+
+                    Kirigami.Icon {
+                        source: "media-playback-pause-symbolic"
+                        Layout.preferredWidth: Kirigami.Units.iconSizes.medium
+                        Layout.preferredHeight: Kirigami.Units.iconSizes.medium
+                    }
+
+                    Controls.Label {
+                        id: restingLabel
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        text: wingmate.accessSelectKey.length > 0
+                              ? i18n("Resting: dwell and Select are paused. Choose Resume or hold %1 for two seconds.", wingmate.accessSelectKey)
+                              : i18n("Resting: dwell and Select are paused. Choose Resume to continue.")
+                    }
+
+                    Controls.Button {
+                        id: restingResumeBtn
+                        objectName: "restingResumeButton"
+                        text: i18n("Resume")
+                        icon.name: "media-playback-start-symbolic"
+                        Layout.minimumHeight: Kirigami.Units.gridUnit * 2.5
+                        onClicked: wingmate.setAccessPaused(false)
+                        DwellArea { target: restingResumeBtn; worksWhileResting: true }
+                    }
+                }
+
+                Controls.ProgressBar {
+                    Layout.fillWidth: true
+                    visible: wingmate.accessResumeHoldActive
+                    from: 0
+                    to: 1
+                    Accessible.name: i18n("Keep holding to resume")
+                    NumberAnimation on value {
+                        running: wingmate.accessResumeHoldActive
+                        from: 0
+                        to: 1
+                        duration: wingmate.accessResumeHoldMillis
+                    }
+                }
+            }
+        }
+        Kirigami.Separator {
+            Layout.fillWidth: true
+            visible: wingmate.accessPaused
         }
 
         // Corrupt local storage quarantine banner (prevents silent data loss; dwell-accessible actions)

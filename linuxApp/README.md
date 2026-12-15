@@ -8,13 +8,17 @@ Native **C++20 / Qt 6 / QML / Kirigami 6** Linux desktop client for Wingmate, st
 - **Simple by default, powerful when needed**:
   - Clean Message bar, live local Predictions, Held message & swap, and Typing Screen (All Phrases, Categories, History, experimental Likely next).
   - In **Typing → Edit**, select a Category and use the arrows to reorder it. Open a Phrase's context menu to move it earlier or later in All Phrases or within the selected Category. Both views share one saved order.
+  - **Undo a deleted Phrase** from the bar above the Phrase grid. It stays until Undo, Dismiss or the next deletion and restores the latest deleted Phrase with its id, place, hidden state, vocalization, photo and recording. If its Category was deleted meanwhile, it returns uncategorized. A failed restore offers Retry. Undo lasts until Wingmate quits, needs Editing access like any other edit, and never changes the active or Held message.
+  - In **Screens → Edit**, the Button inspector lists the Button's actions in run order. Add insertion text (spaces kept), space, backspace, clear, speak, starting page or prediction actions, and move or remove them with buttons. Unrecognized imported actions stay in place and are marked instead of run.
   - **Hide Phrase** keeps a Phrase editable while excluding it from the communication grid, switch scanning, and KRunner Phrase results. Spoken History remains separate.
+  - **Personal recordings** in the Phrase editor and Button inspector use the default microphone for up to 60 seconds. Stop and preview locally, then Save the Phrase or choose Save recording for a Button. Closing the editor discards unsaved takes. A saved recording travels with its Message part, complete backup and (for Buttons) OBZ export. Removing a recording detaches it from the item. Existing copies stay private on disk so other items, Messages and History can still play them.
   - **Choose Photo** in the Phrase editor or Button inspector accepts local JPEG, PNG, and WebP images up to 32 MB and 64 megapixels. Wingmate saves a private PNG up to 512 pixels on its longest side, strips photo metadata and includes the copy in complete backups.
   - Single-header workspace switcher (Typing / Screens) + Focus Mode (`F11` or `Ctrl+Shift+F`, `Esc` to exit).
   - Full Screens workspace with spanning OBF grids, Starter Vocabularies (preview & install), OBF/OBZ/Gridset import & export, Prepared Speech import, Word Finder (`Ctrl+F`), printable PDF export, and a right-hand Kirigami Button & Page Inspector (with non-drag Move & Span controls) revealed only in Edit Mode.
   - Partner Display pop-out window (`Ctrl+Shift+D`) with full-screen and 180° flip.
   - **Hold to Select** for direct presses on Phrases and Screen Buttons (with progress; releasing early or sliding off cancels) and **Ignore Repeated Selections** for rapid repeats of the same target, both in Settings → Accessibility and shared with mobile.
   - Full Dwell-to-Select (with tremor rearm latch and dwell-accessible dialogs) and 2-level Row/Group → Item switch scanning (`Space`/`Return`/`F8` to select, `F9` to step, optional local-speaker-only auditory scanning).
+  - **Select key and Rest mode** (Settings → Accessibility → Select & Rest Keys): the Select key activates the item under the pointer or with keyboard focus (Space and Enter still type in text fields; switch scanning keeps the key while it runs). The Rest key, the toolbar **Rest** button or the Focus Mode **Rest** button pause dwell, Select and scanning; a banner shows the paused state. Resume with **Resume**, the Rest key, or by holding Select for two seconds.
 - **Speech & PipeWire Call Audio**:
   - Local offline `espeak-ng` speech synthesis routed through PipeWire (never interrupts Orca / `speech-dispatcher`) plus ElevenLabs (including subscription usage & voice design), Azure Speech, and Google Cloud TTS, with shared Pronunciation Dictionary support.
   - **Speak into Calls & Apps**: Creates a live PipeWire virtual microphone (`Wingmate Virtual Mic`) selectable in Discord, Zoom, Meet, and other apps while monitoring locally.
@@ -26,11 +30,46 @@ Native **C++20 / Qt 6 / QML / Kirigami 6** Linux desktop client for Wingmate, st
   - All communication data lives in `~/.local/share/wingmate/state.json` (active draft in lightweight `session.json`), with atomic crash-safe writes, corrupt-file quarantine, and atomic Complete Backup & Restore (`.wingmate-backup`).
   - **Known security note**: Cloud speech API keys and the PBKDF2 Editing Access PIN hash are stored locally in an owner-only (`0600`) `secrets.json` file (excluded from backups); KWallet / Freedesktop Secret Service integration via QtKeychain is planned for a future release.
 
-## Runtime Dependencies
+## Linked folder sync
+
+In **Settings → Sync, Backup & Restore**, choose **Connect Folder** and select a local folder or one already synced by the OS. Choose the parent of the `Wingmate` subfolder on both devices. Everyone with access can read the vocabulary and media in all user Screens. Only portable OBZ packages (up to 50 MiB each) are exchanged. The Screen name travels inside the package, so renaming it leaves the filename stable.
+
+Wingmate checks on startup, window activation and every 45 seconds in Screens. It waits 1.5 seconds after edits, pauses during editing and defers incoming changes to the open Screen until you close it. Check Settings for errors and use **Sync Now** to retry. Missing or incomplete files are left alone. Publishing requires Linux `renameat2` support for atomic creation and exchange on the chosen filesystem.
+
+Connecting and disconnecting require Editing access. Disconnect keeps local and shared copies and remembers the last folder's sync baselines locally for reconnection. Connecting a different folder starts a new exchange of all user Screens. Restoring a backup clears the link. Concurrent edits stop sync for the affected Screen and preserve both copies. Provider sign-in and conflict resolution are outside this feature.
+
+## Desktop build dependencies
+
+Both targets share the same controller, Kotlin C API, Typing, Screens and Message QML. Use CMake 3.22+, C++20 and matching builds of these libraries.
+
+- Qt 6 Core, Gui, Qml, Quick, QuickControls2, Widgets, Svg and PrintSupport. Deploy Qt Quick Controls, Layouts and Dialogs. Qt Test is only required with `BUILD_TESTING=ON`.
+- KF6 I18n and I18nQml, gettext tools for translations, Kirigami 6 and Kirigami Addons (formcard, settings, components and delegates). Deploy the QML plugins and an icon theme such as Breeze on both systems.
+- Linux additionally uses ECM, Qt DBus and the `org.kde.desktop` controls style for Plasma. The Linux Kotlin/Native archive links curl, zlib, threads, resolv, dl and m.
+- Windows uses Qt's default controls style. CMake excludes the Plasma launcher, tray, D-Bus, KRunner, Wayland activation and Linux audio backend. No Linux system libraries or KDE desktop session are required. The Windows Kotlin bridge is tracked in #491 and Windows speech in #492. Until a playback backend is present, selections compose text and speech and call controls stay hidden.
+
+With the Windows Qt and KF6 development packages on `CMAKE_PREFIX_PATH`, configure from the repository root and compile the Qt library independently of the bridge.
+
+```powershell
+cmake -S linuxApp -B build/windows -G Ninja -DCMAKE_BUILD_TYPE=Debug
+cmake --build build/windows --target wingmate_kde_lib --parallel 2
+```
+
+Linking the executable and running CTest require a Windows library exporting the functions in `src/wingmate_core_capi.h`. The default path is `linuxApp/bindings/build/bin/mingwX64/debugStatic/libwingmate_core.a`. Set `-DWINGMATE_CORE_LIB=<absolute-path>` to use another compatible archive or import library. The Windows package must supply the QML imports at runtime. ECM checks those imports at configure time on Plasma only.
+
+To exercise the shared UI without Plasma or audio on a Linux host, first build the Linux core as below, then use a separate build directory.
+
+```bash
+cmake -S linuxApp -B linuxApp/build/portable -G Ninja -DWINGMATE_LINUX_INTEGRATIONS=OFF
+cmake --build linuxApp/build/portable --parallel 2
+QT_QPA_PLATFORM=offscreen ctest --test-dir linuxApp/build/portable
+```
+
+## Linux runtime dependencies
 
 - `espeak-ng` — local offline system speech synthesis
 - `pw-play` (PipeWire), `paplay` (PulseAudio/PipeWire-Pulse), or `ffplay` — audio playback
-- `pactl` (PipeWire-Pulse) — optional, for the **Wingmate Virtual Mic** call audio bridge
+- `pactl` (PipeWire-Pulse) — for microphone selection and the optional **Wingmate Virtual Mic** call audio bridge
+- `pw-record` and `pw-play` (PipeWire) — for personal recording and local preview
 - `ffmpeg` — optional, for playing MP3 cloud audio into PipeWire when `ffplay` is not preferred
 
 ## Build & Verify
