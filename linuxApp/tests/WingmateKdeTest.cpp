@@ -88,21 +88,21 @@ private slots:
         clip.close();
         QFile stub(tmp.filePath("espeak-ng"));
         QVERIFY(stub.open(QIODevice::WriteOnly));
-        stub.write(R"STUB(#!/bin/sh
-dir=${0%/*}
-while [ "$#" -gt 0 ]; do
-    if [ "$1" = "-w" ]; then
-        [ "$(cat)" = "Snapshot" ] || exit 1
-        touch "$dir/started"
-        for i in $(seq 1 200); do
-            if [ -f "$dir/finish" ]; then exec cat "$dir/fixture.wav" > "$2"; fi
-            sleep 0.05
-        done
-        exit 1
-    fi
-    shift
-done
-)STUB");
+        stub.write(
+            "#!/bin/sh\n"
+            "dir=$(dirname \"$0\")\n"
+            "while [ \"$#\" -gt 0 ]; do\n"
+            "    if [ \"$1\" = \"-w\" ]; then\n"
+            "        [ \"$(cat)\" = \"Snapshot\" ] || exit 1\n"
+            "        touch \"$dir/started\"\n"
+            "        for i in $(seq 1 200); do\n"
+            "            if [ -f \"$dir/finish\" ]; then exec cat \"$dir/fixture.wav\" > \"$2\"; fi\n"
+            "            sleep 0.05\n"
+            "        done\n"
+            "        exit 1\n"
+            "    fi\n"
+            "    shift\n"
+            "done\n");
         QVERIFY(stub.setPermissions(QFile::ReadOwner | QFile::ExeOwner));
         stub.close();
         qputenv("PATH", tmp.path().toUtf8() + ":" + path);

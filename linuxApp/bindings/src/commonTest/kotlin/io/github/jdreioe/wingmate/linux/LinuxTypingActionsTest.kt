@@ -51,6 +51,7 @@ class LinuxTypingActionsTest {
             httpClientFactory = { HttpClient(MockEngine { respond("", HttpStatusCode.ServiceUnavailable) }) },
         )
         try {
+            core.callJson("speech.setSystemVoices", """{"voices":[{"name":"English","language":"en-US"},{"name":"Danish","language":"da-DK"}]}""")
             block({ method, params ->
                 json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok").jsonObject
             }, host)
@@ -106,7 +107,6 @@ class LinuxTypingActionsTest {
 
     @Test
     fun offlineFallbackSpeaksTimedPlainSegmentsAfterAnEngineSwitch() = withCore { call, host ->
-        call("speech.setSystemVoices", """{"voices":[{"name":"English","language":"en-US"},{"name":"Danish","language":"da-DK"}]}""")
         call("settings.update", """{"secondaryLanguage":"da-DK"}""")
         call("speech.setEngine", """{"engine":"AZURE_USER_RESOURCE"}""")
         call("session.editText", """{"text":"Say hej [0.5s] now"}""")

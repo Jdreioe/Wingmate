@@ -46,7 +46,16 @@ class LinuxCoreTest {
             json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok")
         try {
             call("speech.setSystemVoices", """{"voices":[{"name":"English","language":"en-US"},{"name":"French","language":"fr-CA"}]}""")
-            val before = call("session.state")
+            val before = kotlinx.coroutines.runBlocking {
+                kotlinx.coroutines.withTimeout(5000) {
+                    var state = call("session.state")
+                    while (!state.jsonObject.getValue("isLoaded").jsonPrimitive.boolean) {
+                        kotlinx.coroutines.delay(10)
+                        state = call("session.state")
+                    }
+                    state
+                }
+            }
             val plan = call("session.prepareAudioExport").jsonArray.map { it.jsonObject }
             assertEquals(before, call("session.state"))
             assertEquals("Held", before.jsonObject.getValue("heldText").jsonPrimitive.content)
