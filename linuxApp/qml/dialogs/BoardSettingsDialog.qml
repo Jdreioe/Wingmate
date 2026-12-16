@@ -14,6 +14,9 @@ FormCard.FormCardDialog {
     title: forPage ? i18n("Page Settings") : i18n("Screen Settings")
     standardButtons: Controls.Dialog.NoButton
     closePolicy: saving ? Controls.Popup.NoAutoClose : (Controls.Popup.CloseOnEscape | Controls.Popup.CloseOnPressOutside)
+    // A running close transition leaves the modal dim on top of the Screen and the next
+    // press never reaches a Button. Close as soon as Save finishes.
+    exit: Transition {}
 
     property var editingAccessDialog: null
 
@@ -25,6 +28,7 @@ FormCard.FormCardDialog {
     property bool saving: false
     property string errorText: ""
     property var editor: ({})
+    property var pendingEditor: null
     property var draft: ({})
     // The Page's background, not inherited: { color, imageUrl, fit } plus `image`, which is
     // "keep", "remove" or a prepared photo's data URL. imageUrl is what the preview shows.
@@ -96,8 +100,25 @@ FormCard.FormCardDialog {
 
     function reload() {
         phase = "loading"
+        pendingEditor = null
         errorText = ""
         wingmate.loadBoardSettings(screenId, boardId, forPage)
+    }
+
+    function applyEditor(loaded) {
+        editor = loaded
+        draft = Object.assign({}, loaded.choices || {})
+        const bg = loaded.background || {}
+        backgroundDraft = { color: bg.color || "", imageUrl: bg.imageUrl || "", image: "keep", fit: bg.fit || "Fill" }
+        phase = "ready"
+    }
+
+    onOpenedChanged: {
+        if (opened && pendingEditor && phase === "loading") {
+            const loaded = pendingEditor
+            pendingEditor = null
+            applyEditor(loaded)
+        }
     }
 
     // What `inherit` means here, as one of the row's option values.
@@ -184,13 +205,15 @@ FormCard.FormCardDialog {
     Connections {
         target: wingmate
         function onBoardSettingsLoaded(loaded) {
-            if (!dlg.opened || dlg.phase !== "loading") return
+            // open() is asynchronous. Keep a result that arrives first and apply it
+            // once the dialog is actually open, instead of dropping it.
+            if (dlg.phase !== "loading") return
             if (loaded.boardId !== dlg.boardId || loaded.forPage !== dlg.forPage) return
-            dlg.editor = loaded
-            dlg.draft = Object.assign({}, loaded.choices || {})
-            const bg = loaded.background || {}
-            dlg.backgroundDraft = { color: bg.color || "", imageUrl: bg.imageUrl || "", image: "keep", fit: bg.fit || "Fill" }
-            dlg.phase = "ready"
+            if (!dlg.opened) {
+                dlg.pendingEditor = loaded
+                return
+            }
+            dlg.applyEditor(loaded)
         }
         function onBoardSettingsSaved(saved) {
             if (!dlg.saving) return

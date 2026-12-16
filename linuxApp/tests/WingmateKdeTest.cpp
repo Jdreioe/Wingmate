@@ -1036,6 +1036,23 @@ private slots:
         QVERIFY(QTest::qWaitForWindowExposed(window));
         QVERIFY(QMetaObject::invokeMethod(window, "openScreenPage", Q_ARG(QVariant, screenId), Q_ARG(QVariant, homeId)));
         QTRY_COMPARE(controller.activeBoardId(), homeId);
+        // The page row lays this Screen beside the library. Keep it in the viewport
+        // so presses are window coordinates on the Buttons, not on the page off to the side.
+        const auto showScreenPage = [&] {
+            auto* pageItem = window->property("activePage").value<QQuickItem*>();
+            if (!pageItem)
+                return;
+            for (QQuickItem* column = pageItem; column; column = column->parentItem()) {
+                if (column->metaObject()->indexOfProperty("contentX") < 0 || column->metaObject()->indexOfProperty("currentIndex") < 0)
+                    continue;
+                const int last = column->property("count").toInt() - 1;
+                if (last >= 0)
+                    column->setProperty("currentIndex", last);
+                column->setProperty("contentX", pageItem->x());
+                return;
+            }
+        };
+        showScreenPage();
 
         // A 2x2 spanned Button with a visible neighbour and a hidden one.
         const auto addButton = [&](int row, int col, const QString& label, int span, bool hidden = false) {
@@ -1073,14 +1090,18 @@ private slots:
         QTRY_VERIFY(tile(wide) && tile(right));
         auto* marker = grid->findChild<QQuickItem*>(QStringLiteral("pointerEmphasis"));
         QVERIFY(marker);
+        // QTest positions are window coordinates. mapToScene drifts outside the
+        // window after a touch sequence, so the press never lands on the Button.
         const auto point = [&](const QString& name, double x, double y) {
             auto* item = tile(name);
-            return item->mapToScene({item->width() * x, item->height() * y}).toPoint();
+            const QPointF local(item->width() * x, item->height() * y);
+            return window->mapFromGlobal(item->mapToGlobal(local)).toPoint();
         };
         const QPoint a = point(wide, .25, .25);
         const QPoint b = point(right, .5, .5);
         const QPoint hidden(a.x(), grid->mapToScene({0, grid->height() * .83}).toPoint().y());
         const QPoint empty(b.x(), hidden.y());
+        showScreenPage();
         QTest::mouseMove(window, a);
         QTRY_VERIFY(marker->isVisible());
         QTRY_VERIFY(tile(wide)->property("hovered").toBool());
@@ -1108,6 +1129,7 @@ private slots:
         controller.previews()->refresh();
         QTRY_COMPARE(controller.previews()->outputs().size(), 3);
         controller.previews()->selectOutput(2);
+        showScreenPage();
         auto* device = QTest::createTouchDevice();
         QTest::touchEvent(window, device).press(0, a, window);
         QTRY_VERIFY(tile(wide)->property("slideTarget").toBool());
@@ -1127,6 +1149,7 @@ private slots:
         controller.previews()->selectOutput(0);
         controller.updateSettings({{QStringLiteral("selectOnTouchDown"), true}});
         QTRY_VERIFY(controller.settings().value(QStringLiteral("selectOnTouchDown")).toBool());
+        showScreenPage();
         QTRY_VERIFY(tile(wide));
         QSignalSpy down(tile(wide), SIGNAL(selectionAccepted()));
         const QPoint start = point(wide, .25, .25);

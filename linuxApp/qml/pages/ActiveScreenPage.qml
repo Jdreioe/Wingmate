@@ -13,6 +13,8 @@ Kirigami.Page {
            ? activeScreenSummary.boardSet.name : i18n("Screen")
     padding: 0
     Kirigami.Theme.colorSet: Kirigami.Theme.View
+    // Sliding across Buttons must not swipe this page out of the window.
+    Kirigami.ColumnView.preventStealing: true
 
     property string ownedScreenId: ""
     property var symbolSearchDialog

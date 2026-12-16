@@ -2687,15 +2687,25 @@ void WingmateController::searchSymbols(const QString& query, const QString& symb
 
 // --- Settings, Editing Access, Backup & Desktop Integration ---
 void WingmateController::updateSettings(const QVariantMap& patch) {
-    runAsync(QStringLiteral("settings.update"), QJsonObject::fromVariantMap(patch), [this](const CoreReply& r) {
+    runAsync(QStringLiteral("settings.update"), QJsonObject::fromVariantMap(patch), [this, patch](const CoreReply& r) {
         if (r.ok) {
             m_settings = r.data.toObject().toVariantMap();
             emit settingsChanged();
             runAsync(QStringLiteral("typing.state"), {}, [this](const CoreReply& tr) {
                 if (tr.ok) applyTyping(tr.data);
             });
-            // Reload active Screen page immediately so boardShowMessageBar / boardShowSpeakButton / labels update live
-            if (!m_activeBoardId.isEmpty()) {
+            // Only patches that are copied into the open Screen snapshot need a reload.
+            // Reloading for pointer or touch settings destroys the Buttons under an
+            // in-progress gesture and drops the selection.
+            const bool reloadScreen = patch.contains(QStringLiteral("boardShowMessageBar"))
+                || patch.contains(QStringLiteral("boardShowSpeakButton"))
+                || patch.contains(QStringLiteral("showLabels"))
+                || patch.contains(QStringLiteral("showSymbols"))
+                || patch.contains(QStringLiteral("labelAtTop"))
+                || patch.contains(QStringLiteral("fontSizeScale"))
+                || patch.contains(QStringLiteral("highContrastMode"))
+                || patch.contains(QStringLiteral("wordTypeColorScheme"));
+            if (reloadScreen && !m_activeBoardId.isEmpty()) {
                 navigateToBoard(m_activeBoardId, false);
             }
         }

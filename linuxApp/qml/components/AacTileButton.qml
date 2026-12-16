@@ -191,10 +191,15 @@ Controls.AbstractButton {
     }
 
     // Passive touch tracking leaves release, scrolling and selection to the control.
+    // While slide-to-correct or touch-down owns the grid, this handler must not take
+    // the touchpoint: losing it turns the lift into a cancel and nothing is selected.
+    readonly property bool pointerOverlayOwnsTouch: !!(wingmate.settings
+            && !(wingmate.settings.holdToSelectMillis > 0)
+            && (wingmate.settings.selectOnTouchDown || wingmate.settings.selectOnTouchExit))
     PointHandler {
         id: touch
         acceptedDevices: PointerDevice.TouchScreen
-        enabled: tile.canPreview
+        enabled: tile.canPreview && !tile.pointerOverlayOwnsTouch
     }
     readonly property bool canPreview: visible && enabled && wingmate.previews.selected > 0 && allowPreview && !isEmptyCell && !isDimmed
     readonly property bool exploring: canPreview && (sliding ? slideTarget : touch.active ? contains(touch.point.position) : hovered)
