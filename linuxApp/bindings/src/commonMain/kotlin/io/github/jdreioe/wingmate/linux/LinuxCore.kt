@@ -851,7 +851,7 @@ class LinuxCore(
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
             buildJsonObject {
                 put("editor", json.encodeToJsonElement(messageBarActionsEditor(boardSetId)))
-                put("snapshot", json.encodeToJsonElement(snap.toDto()))
+                put("snapshot", json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board))))
             }
         }
         "screens.addPage" -> stateMutex.withLock {
@@ -902,7 +902,7 @@ class LinuxCore(
             require(!set.isLocked) { "editing_locked" }
             require("recording" in p)
             store.setButtonRecording(set, boardId, buttonId, savedRecording(p.str("recording")))
-            json.encodeToJsonElement(boardsFacade.loadBoardSnapshot(boardId)?.toDto())
+            json.encodeToJsonElement(boardsFacade.loadBoardSnapshot(boardId)?.let { it.toDto(pageBackgroundOf(it.board)) })
         }
         "screens.upsertButton" -> stateMutex.withLock {
             requireEditingUnlocked()
