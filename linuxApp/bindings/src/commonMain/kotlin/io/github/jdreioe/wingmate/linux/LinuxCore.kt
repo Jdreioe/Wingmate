@@ -2518,6 +2518,7 @@ private fun String.toOverride(): Boolean? = when (this) {
     "on" -> true
     "off" -> false
     else -> null
+}
 
 /**
  * Reads `actions` for `screens.updateMessageBarActions`: an array of [MessageBarAction] names,
