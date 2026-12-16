@@ -21,6 +21,8 @@ Controls.AbstractButton {
     property bool isHighlightedMatch: false
     property bool isScanned: false
     property bool showFolderBadge: false
+    property bool sliding: false
+    property bool slideTarget: false
     property bool allowPreview: true
     property bool allowDwell: true
     // Over a Page background a see-through Button color would let the photo show behind the label.
@@ -67,7 +69,7 @@ Controls.AbstractButton {
                : "#eff0f1"
     }
     readonly property color effectiveBg: {
-        if (selectionFlashing) {
+        if (slideTarget || selectionFlashing) {
             return Kirigami.ColorUtils.tintWithAlpha(baseBg, Kirigami.Theme.highlightColor, 0.36)
         }
         if (isEmptyCell) {
@@ -84,7 +86,7 @@ Controls.AbstractButton {
         return baseBg
     }
     readonly property color effectiveBorder: {
-        if (selectionFlashing) return Kirigami.Theme.highlightColor
+        if (slideTarget || selectionFlashing) return Kirigami.Theme.highlightColor
         if (isScanned) return Kirigami.Theme.highlightColor
         if (isHighlightedMatch) return Kirigami.Theme.neutralTextColor
         if (isSelected || tile.visualFocus) return Kirigami.Theme.focusColor
@@ -195,7 +197,7 @@ Controls.AbstractButton {
         enabled: tile.canPreview
     }
     readonly property bool canPreview: visible && enabled && wingmate.previews.selected > 0 && allowPreview && !isEmptyCell && !isDimmed
-    readonly property bool exploring: canPreview && (touch.active ? contains(touch.point.position) : hovered)
+    readonly property bool exploring: canPreview && (sliding ? slideTarget : touch.active ? contains(touch.point.position) : hovered)
     onExploringChanged: {
         if (exploring)
             wingmate.previews.explore(tile, spokenText, wingmate.settings.primaryLanguage || "en")
@@ -224,7 +226,7 @@ Controls.AbstractButton {
         radius: tile.pillShape ? Math.round(height / 2) : Kirigami.Units.cornerRadius
         color: tile.effectiveBg
         border.color: tile.effectiveBorder
-        border.width: (tile.isSelected || tile.isHighlightedMatch || tile.isScanned || tile.visualFocus || tile.selectionFlashing)
+        border.width: tile.slideTarget ? 5 : (tile.isSelected || tile.isHighlightedMatch || tile.isScanned || tile.visualFocus || tile.selectionFlashing)
                       ? (tile.isScanned ? 4 : 3)
                       : (tile.highContrast ? 2 : 1)
 

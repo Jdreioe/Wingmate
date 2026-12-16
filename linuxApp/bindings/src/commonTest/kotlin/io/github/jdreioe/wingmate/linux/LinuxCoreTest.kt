@@ -324,6 +324,53 @@ class LinuxCoreTest {
     }
 
     @Test
+    fun holdAndTouchDownPreventSlideActivation() {
+        val (core, _, dir) = newCore()
+        try {
+            fun gesture(phase: String) = json.parseToJsonElement(
+                core.callJson("selection.touchExit", """{"phase":"$phase","targetId":"A"}"""),
+            ).jsonObject["ok"]!!.jsonPrimitive.content
+
+            core.callJson("settings.update", """{"selectOnTouchExit":true}""")
+            assertEquals("A", gesture("begin"))
+            core.callJson("settings.update", """{"holdToSelectMillis":500}""")
+            assertEquals("", gesture("release"))
+            assertEquals("", gesture("begin"))
+            core.callJson("settings.update", """{"holdToSelectMillis":0,"selectOnTouchDown":true}""")
+            assertEquals("", gesture("begin"))
+            assertEquals("", gesture("release"))
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun screenSelectionChoicesAndPointerPersist() {
+        val (core, _, dir) = newCore()
+        try {
+            fun update(patch: String) = json.parseToJsonElement(core.callJson("settings.update", patch)).jsonObject["ok"]!!.jsonObject
+            update("""{"selectOnTouchExit":true}""")
+            val down = update("""{"selectOnTouchDown":true}""")
+            assertFalse(down["selectOnTouchExit"]!!.jsonPrimitive.boolean)
+            update("""{"selectOnTouchExit":true,"pointerEmphasisStyle":"Outline","pointerEmphasisScale":5}""")
+        } finally {
+            core.close()
+        }
+        val (reopened, _, _) = newCore(dir)
+        try {
+            val saved = json.parseToJsonElement(reopened.callJson("settings.get")).jsonObject["ok"]!!.jsonObject
+            assertTrue(saved["selectOnTouchExit"]!!.jsonPrimitive.boolean)
+            assertFalse(saved["selectOnTouchDown"]!!.jsonPrimitive.boolean)
+            assertEquals("Outline", saved["pointerEmphasisStyle"]!!.jsonPrimitive.content)
+            assertEquals(3f, saved["pointerEmphasisScale"]!!.jsonPrimitive.content.toFloat())
+        } finally {
+            reopened.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
     fun selectionTimingPersistsAndRepeatSuppressionIsPerTarget() {
         val (core, _, dir) = newCore()
         try {

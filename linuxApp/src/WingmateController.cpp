@@ -480,6 +480,13 @@ void WingmateController::clearDwellLatch() {
     m_dwellLatchTargetId.clear();
 }
 
+QString WingmateController::touchExit(const QString& phase, const QString& targetId) {
+    const auto reply = m_core.call(QStringLiteral("selection.touchExit"), {
+        {QStringLiteral("phase"), phase}, {QStringLiteral("targetId"), targetId},
+    });
+    return reply.ok ? reply.data.toString() : QString();
+}
+
 bool WingmateController::acceptSelection(const QString& targetId) {
     if (targetId.isEmpty()) return true;
     if (!m_selectionClock.isValid()) m_selectionClock.start();

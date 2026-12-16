@@ -896,6 +896,132 @@ private slots:
 
 
 
+    void screenPointerCommitsOnlyTheReleaseTarget() {
+        PreviewDevices fake;
+        WingmateController controller(fake.tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{QStringLiteral("welcomeFlowCompleted"), true},
+                                   {QStringLiteral("selectOnTouchExit"), true},
+                                   {QStringLiteral("pointerEmphasisStyle"), QStringLiteral("Ring")},
+                                   {QStringLiteral("pointerEmphasisScale"), 2}});
+        QTRY_VERIFY(controller.settings().value(QStringLiteral("selectOnTouchExit")).toBool());
+        QSignalSpy created(&controller, &WingmateController::screenCreated);
+        controller.createScreen(QStringLiteral("Slide"), 3, 3, QStringLiteral("Home"));
+        QTRY_COMPARE(created.size(), 1);
+        const QString screenId = created.first().at(0).toString();
+        const QString homeId = created.first().at(1).toString();
+
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(1100, 900);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(QMetaObject::invokeMethod(window, "openScreenPage", Q_ARG(QVariant, screenId), Q_ARG(QVariant, homeId)));
+        QTRY_COMPARE(controller.activeBoardId(), homeId);
+
+        // A 2x2 spanned Button with a visible neighbour and a hidden one.
+        const auto addButton = [&](int row, int col, const QString& label, int span, bool hidden = false) {
+            const auto saved = [&] {
+                for (const QVariant& c : controller.activeBoardSnapshot().value(QStringLiteral("cells")).toList()) {
+                    if (c.toMap().value(QStringLiteral("label")).toString() == label) return true;
+                }
+                return false;
+            };
+            controller.upsertButtonMap({{QStringLiteral("boardId"), homeId}, {QStringLiteral("row"), row}, {QStringLiteral("col"), col},
+                                        {QStringLiteral("hidden"), hidden}, {QStringLiteral("actions"), QStringList{QStringLiteral(":space")}},
+                                        {QStringLiteral("label"), label}, {QStringLiteral("rowSpan"), span}, {QStringLiteral("columnSpan"), span}});
+            QTRY_VERIFY(saved());
+        };
+        addButton(0, 0, QStringLiteral("Wide"), 2);
+        addButton(0, 2, QStringLiteral("Right"), 1);
+        addButton(2, 0, QStringLiteral("Hidden"), 1, true);
+
+        QSignalSpy spacing(&controller, &WingmateController::boardSettingsSaved);
+        controller.saveBoardSettings(screenId, homeId, false, {{QStringLiteral("cellGapDp"), 24}});
+        QTRY_COMPARE(spacing.size(), 1);
+
+        auto* page = window->property("activePage").value<QObject*>();
+        QVERIFY(page);
+        auto* grid = page->findChild<QQuickItem*>(QStringLiteral("screenGrid"));
+        QVERIFY(grid);
+        const auto tile = [&](const QString& label) -> QQuickItem* {
+            for (QQuickItem* child : grid->childItems()) {
+                if (child->property("labelText").toString() == label && child->isVisible()) return child;
+            }
+            return nullptr;
+        };
+        const auto wide = QStringLiteral("Wide");
+        const auto right = QStringLiteral("Right");
+        QTRY_VERIFY(tile(wide) && tile(right));
+        auto* marker = grid->findChild<QQuickItem*>(QStringLiteral("pointerEmphasis"));
+        QVERIFY(marker);
+        const auto point = [&](const QString& name, double x, double y) {
+            auto* item = tile(name);
+            return item->mapToScene({item->width() * x, item->height() * y}).toPoint();
+        };
+        const QPoint a = point(wide, .25, .25);
+        const QPoint b = point(right, .5, .5);
+        const QPoint hidden(a.x(), grid->mapToScene({0, grid->height() * .83}).toPoint().y());
+        const QPoint empty(b.x(), hidden.y());
+        QTest::mouseMove(window, a);
+        QTRY_VERIFY(marker->isVisible());
+        QTRY_VERIFY(tile(wide)->property("hovered").toBool());
+        QCOMPARE(marker->width(), 48.);
+        QVERIFY(QLineF(marker->mapToScene({24, 24}), a).length() < 1);
+
+        QSignalSpy first(tile(wide), SIGNAL(selectionAccepted()));
+        QSignalSpy second(tile(right), SIGNAL(selectionAccepted()));
+        const QPoint gap(point(right, 0, .5).x() - 12, b.y());
+        for (const QPoint& miss : {gap, hidden, empty, QPoint(10, 10)}) {
+            QTest::mousePress(window, Qt::LeftButton, {}, a);
+            QVERIFY(tile(wide)->property("slideTarget").toBool());
+            QTest::mouseMove(window, miss);
+            QTRY_VERIFY(!tile(wide)->property("slideTarget").toBool());
+            QTest::mouseRelease(window, Qt::LeftButton, {}, miss);
+        }
+        QTest::mousePress(window, Qt::LeftButton, {}, a);
+        QVERIFY(window->mouseGrabberItem());
+        window->mouseGrabberItem()->ungrabMouse();
+        QVERIFY(!tile(wide)->property("slideTarget").toBool());
+        QTest::mouseRelease(window, Qt::LeftButton, {}, b);
+        QCOMPARE(first.size(), 0);
+        QCOMPARE(second.size(), 0);
+
+        controller.previews()->refresh();
+        QTRY_COMPARE(controller.previews()->outputs().size(), 3);
+        controller.previews()->selectOutput(2);
+        auto* device = QTest::createTouchDevice();
+        QTest::touchEvent(window, device).press(0, a, window);
+        QTRY_VERIFY(tile(wide)->property("slideTarget").toBool());
+        QSignalSpy changes(tile(wide), SIGNAL(slideTargetChanged()));
+        QTest::touchEvent(window, device).move(0, point(wide, .75, .75), window);
+        QCOMPARE(changes.size(), 0);
+        QTest::touchEvent(window, device).move(0, b, window);
+        QTRY_VERIFY(tile(right)->property("slideTarget").toBool());
+        QCOMPARE(changes.size(), 1);
+        QTRY_VERIFY(fake.played().contains("Right"));
+        QVERIFY(!fake.played().contains("Wide"));
+        QCOMPARE(second.size(), 0);
+        QTest::touchEvent(window, device).release(0, b, window);
+        QTRY_COMPARE(second.size(), 1);
+        QCOMPARE(first.size(), 0);
+
+        controller.previews()->selectOutput(0);
+        controller.updateSettings({{QStringLiteral("selectOnTouchDown"), true}});
+        QTRY_VERIFY(controller.settings().value(QStringLiteral("selectOnTouchDown")).toBool());
+        QTRY_VERIFY(tile(wide));
+        QSignalSpy down(tile(wide), SIGNAL(selectionAccepted()));
+        const QPoint start = point(wide, .25, .25);
+        QTest::mousePress(window, Qt::LeftButton, {}, start);
+        QCOMPARE(down.size(), 1);
+        QTest::mouseRelease(window, Qt::LeftButton, {}, start);
+        QCOMPARE(down.size(), 1);
+    }
+
     void holdToSelectActivatesOnceAfterThresholdAndCancelsSafely() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());

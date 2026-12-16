@@ -16,6 +16,10 @@ import io.github.jdreioe.wingmate.application.PronunciationFacade
 import io.github.jdreioe.wingmate.application.RemoteScreenSyncUseCase
 import io.github.jdreioe.wingmate.application.SecureEditingCredentialStorage
 import io.github.jdreioe.wingmate.application.SelectionDebouncer
+import io.github.jdreioe.wingmate.application.TouchExitController
+import io.github.jdreioe.wingmate.application.TouchExitEffect
+import io.github.jdreioe.wingmate.application.touchExitIsActive
+import io.github.jdreioe.wingmate.domain.PointerEmphasisStyle
 import io.github.jdreioe.wingmate.application.SettingsFacade
 import io.github.jdreioe.wingmate.application.SettingsStateManager
 import io.github.jdreioe.wingmate.application.SpeechFacade
@@ -138,6 +142,7 @@ class LinuxCore(
     private val fileAccess = LinuxFileAccess(store.cacheDir / "zips", fileSystem = fileSystem)
     private val httpClient: HttpClient = httpClientFactory()
     private val accessController = AccessInputController()
+    private val touchExit = TouchExitController()
     // Per-target repeat suppression shared by every input method (pointer, hold, dwell, keys, switch).
     private val selectionDebouncer = SelectionDebouncer()
     private val selectionMutex = Mutex()
@@ -1272,6 +1277,14 @@ class LinuxCore(
                 startupBoardSetId = resolveStartupBoardSetId(p, current.startupBoardSetId),
                 dwellToSelectMillis = p["dwellToSelectMillis"]?.jsonPrimitive?.longOrNull?.coerceIn(0, 5_000) ?: current.dwellToSelectMillis,
                 dwellRearmDelayMillis = p["dwellRearmDelayMillis"]?.jsonPrimitive?.longOrNull?.coerceIn(0, 500) ?: current.dwellRearmDelayMillis,
+                pointerEmphasisStyle = p.strOrNull("pointerEmphasisStyle")?.let { name ->
+                    PointerEmphasisStyle.entries.firstOrNull { it.name == name }
+                } ?: current.pointerEmphasisStyle,
+                pointerEmphasisScale = p["pointerEmphasisScale"]?.jsonPrimitive?.floatOrNull?.coerceIn(1f, 3f) ?: current.pointerEmphasisScale,
+                selectOnTouchDown = p["selectOnTouchDown"]?.jsonPrimitive?.booleanOrNull
+                    ?: if (p["selectOnTouchExit"]?.jsonPrimitive?.booleanOrNull == true) false else current.selectOnTouchDown,
+                selectOnTouchExit = if (p["selectOnTouchDown"]?.jsonPrimitive?.booleanOrNull == true) false
+                    else p["selectOnTouchExit"]?.jsonPrimitive?.booleanOrNull ?: current.selectOnTouchExit,
                 holdToSelectMillis = p["holdToSelectMillis"]?.jsonPrimitive?.longOrNull?.coerceIn(0, 2_000) ?: current.holdToSelectMillis,
                 selectionDebounceMillis = p["selectionDebounceMillis"]?.jsonPrimitive?.longOrNull?.coerceIn(0, 1_000) ?: current.selectionDebounceMillis,
                 scanningEnabled = p["scanningEnabled"]?.jsonPrimitive?.booleanOrNull ?: current.scanningEnabled,
@@ -1401,6 +1414,20 @@ class LinuxCore(
         }
 
         // --- Access Controller (dwell / switch / rest mode) ---
+        "selection.touchExit" -> selectionMutex.withLock {
+            val settings = settingsStateManager.getCurrentSettings()
+            val target = p.strOrNull("targetId")?.takeIf { it.isNotEmpty() }
+            // Only the run-mode grid sends gestures. Recheck timing at release as settings update asynchronously.
+            val effect = when {
+                !touchExitIsActive(false, settings.holdToSelectMillis, settings.selectOnTouchDown, settings.selectOnTouchExit) ->
+                    touchExit.cancel()
+                p.str("phase") == "begin" -> touchExit.begin(target)
+                p.str("phase") == "move" -> touchExit.move(target)
+                p.str("phase") == "release" -> touchExit.release(target)
+                else -> touchExit.cancel()
+            }
+            JsonPrimitive((effect as? TouchExitEffect.Activate)?.targetId ?: touchExit.state.activeTargetId.orEmpty())
+        }
         // Returns whether a communication target may activate now. Kept off stateMutex so the UI
         // thread can ask synchronously before giving selection feedback.
         "selection.tryActivate" -> selectionMutex.withLock {
