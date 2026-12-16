@@ -1184,6 +1184,11 @@ class LinuxCoreTest {
     }
 
     @Test
+    fun windowsMediaUrlPreservesDriveAndUnicode() {
+        val url = "file:///C:/Prøve 東京/media/🦋.png"
+        assertEquals(url, """C:\Prøve 東京\media\🦋.png""".toPath().localFileUrl())
+        assertEquals("C:/Prøve 東京/media/🦋.png".toPath(), url.localFilePath())
+    }
 
     @Test
     fun corruptStateFileIsQuarantinedAndNeverSilentlyOverwritten() {

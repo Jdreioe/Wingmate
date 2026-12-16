@@ -695,6 +695,11 @@ class LinuxCore @JvmOverloads constructor(
             }
         }
 
+        // Keep each suspend state machine below the JVM method size limit.
+        else -> if (method.startsWith("screens.")) dispatchScreens(method, p) else dispatchServices(method, p)
+    }
+
+    private suspend fun dispatchScreens(method: String, p: JsonObject): JsonElement = when (method) {
         // --- Screens workspace & Editor ---
         "screens.list" -> stateMutex.withLock { json.encodeToJsonElement(listScreenSummaries()) }
         "screens.snapshot" -> stateMutex.withLock {
@@ -1177,6 +1182,10 @@ class LinuxCore @JvmOverloads constructor(
             }
         }
 
+        else -> throw IllegalArgumentException("Unknown method '$method'")
+    }
+
+    private suspend fun dispatchServices(method: String, p: JsonObject): JsonElement = when (method) {
         // --- Pronunciation Dictionary ---
         "pronunciation.list" -> json.encodeToJsonElement(pronunciationFacade.list().entries)
         "pronunciation.add" -> {
