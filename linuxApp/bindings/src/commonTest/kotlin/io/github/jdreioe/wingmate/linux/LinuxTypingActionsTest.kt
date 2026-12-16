@@ -51,6 +51,7 @@ class LinuxTypingActionsTest {
             httpClientFactory = { HttpClient(MockEngine { respond("", HttpStatusCode.ServiceUnavailable) }) },
         )
         try {
+            core.callJson("speech.setSystemVoices", """{"voices":[{"name":"English","language":"en-US"},{"name":"Danish","language":"da-DK"}]}""")
             block({ method, params ->
                 json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok").jsonObject
             }, host)

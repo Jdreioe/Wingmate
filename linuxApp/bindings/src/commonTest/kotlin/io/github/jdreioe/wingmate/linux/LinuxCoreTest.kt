@@ -29,6 +29,87 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 class LinuxCoreTest {
+    @Test
+    fun exportSnapshotsOverridesRecordingsPausesAndLanguagesWithoutSpeaking() {
+        val dir = tempDir()
+        val path = dir / "clip.wav"
+        FileSystem.SYSTEM.write(path) { writeUtf8("fixture") }
+        FileSystem.SYSTEM.write(dir / "session.json") {
+            writeUtf8("""{"activeMessage":{"parts":[
+                {"displayText":"A","spokenText":"Alpha [0.2s]"},
+                {"displayText":"B","recordingPath":"$path"},
+                {"displayText":"C","spokenText":"Charlie","languageTag":"fr-CA","recordingPath":"$dir/missing.wav"}
+            ]},"heldMessage":{"parts":[{"displayText":"Held"}]}}""")
+        }
+        val (core, host) = newCore(dir)
+        fun call(method: String, params: String = "{}") =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok")
+        try {
+            call("speech.setSystemVoices", """{"voices":[{"name":"English","language":"en-US"},{"name":"French","language":"fr-CA"}]}""")
+            val before = kotlinx.coroutines.runBlocking {
+                kotlinx.coroutines.withTimeout(5000) {
+                    var state = call("session.state")
+                    while (!state.jsonObject.getValue("isLoaded").jsonPrimitive.boolean) {
+                        kotlinx.coroutines.delay(10)
+                        state = call("session.state")
+                    }
+                    state
+                }
+            }
+            val plan = call("session.prepareAudioExport").jsonArray.map { it.jsonObject }
+            assertEquals(before, call("session.state"))
+            assertEquals("Held", before.jsonObject.getValue("heldText").jsonPrimitive.content)
+            call("session.editText", """{"text":"Next"}""")
+            assertEquals("Next", call("session.state").jsonObject.getValue("activeText").jsonPrimitive.content)
+            assertEquals(listOf("speech", "pause", "recording", "speech"), plan.map { it.getValue("type").jsonPrimitive.content })
+            assertEquals("Alpha", plan[0].getValue("text").jsonPrimitive.content)
+            assertEquals(200, plan[1].getValue("millis").jsonPrimitive.int)
+            assertEquals(path.toString(), plan[2].getValue("path").jsonPrimitive.content)
+            assertEquals("Charlie", plan[3].getValue("text").jsonPrimitive.content)
+            assertEquals("French", plan[3].getValue("voice").jsonObject.getValue("name").jsonPrimitive.content)
+            assertTrue(host.spoken.isEmpty() && host.playedFiles.isEmpty())
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun cloudExportWaitsForExplicitRenderAndKeepsTheChosenProvider() {
+        val dir = tempDir()
+        var posts = 0
+        val client = HttpClient(MockEngine { request ->
+            if (request.method.value == "POST") {
+                posts++
+                respond(byteArrayOf(1, 2, 3))
+            } else {
+                respond("""[{"Name":"Microsoft Server Speech Text to Speech Voice (en-US, JennyNeural)","ShortName":"en-US-JennyNeural","Gender":"Female","Locale":"en-US","DisplayName":"Jenny"}]""",
+                    headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
+            }
+        }) {
+            followRedirects = false
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+        }
+        val host = FakeSpeechHost()
+        val core = LinuxCore(dir.toString(), host, httpClientFactory = { client })
+        fun call(method: String, params: String = "{}") =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok")
+        try {
+            call("speech.saveAzureConfig", """{"endpoint":"https://westeurope.api.cognitive.microsoft.com/","subscriptionKey":"fixture"}""")
+            call("session.editText", """{"text":"Sample"}""")
+            val part = call("session.prepareAudioExport").jsonArray.single()
+            assertEquals(0, posts)
+            call("speech.setEngine", """{"engine":"SYSTEM"}""")
+            assertEquals("AQID", call("session.synthesizeExport", part.toString()).jsonPrimitive.content)
+            assertEquals(1, posts)
+            assertTrue(host.spoken.isEmpty() && host.playedFiles.isEmpty())
+            assertTrue(call("typing.state").jsonObject.getValue("history").jsonArray.isEmpty())
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
     private val json = Json { ignoreUnknownKeys = true }
 
     private class FakeSpeechHost : LinuxSpeechHost {

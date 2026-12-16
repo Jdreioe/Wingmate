@@ -1,4 +1,5 @@
 #include "WingmateController.h"
+#include "AudioExport.h"
 #include "DesktopIntegration.h"
 #include "PdfExporter.h"
 
@@ -22,6 +23,7 @@
 #include <QScreen>
 #include <QStandardPaths>
 #include <QThreadPool>
+#include <QTemporaryFile>
 #include <QUrl>
 #include <QWindow>
 
@@ -555,6 +557,7 @@ void WingmateController::acknowledgeCorruptStorage() {
 }
 
 WingmateController::~WingmateController() {
+    cancelAudioExport();
     m_audio.stop();
     m_core.cancelNetwork();
     m_speechPool.clear();
@@ -1096,6 +1099,103 @@ void WingmateController::clearPartnerOverrideText() {
     if (m_partnerOverrideText.isEmpty()) return;
     m_partnerOverrideText.clear();
     emit partnerOverrideTextChanged();
+}
+
+void WingmateController::prepareAudioExport() {
+    if (exportingAudio()) return;
+    m_exportParts = {};
+    // FIFO with edits, before the file chooser or any cloud access.
+    runAsync("session.prepareAudioExport", {}, [this](const CoreReply& reply) {
+        if (!reply.ok) return;
+        const auto parts = reply.data.toArray();
+        if (parts.isEmpty()) {
+            showBanner(i18n("There is no audio to save."), true);
+            return;
+        }
+        QString provider;
+        for (const auto& value : parts) {
+            const auto part = value.toObject();
+            if (part.value("type") != "speech") continue;
+            const auto engine = part.value("engine").toString();
+            if (engine == "SYSTEM") break;
+            if (engine == "AZURE_USER_RESOURCE") provider = QStringLiteral("Azure Speech");
+            else if (engine == "GOOGLE_CLOUD") provider = QStringLiteral("Google Cloud");
+            else if (engine == "ELEVENLABS") provider = QStringLiteral("ElevenLabs");
+            else {
+                showBanner(i18n("This speech engine does not support audio export."), true);
+                return;
+            }
+            if (part.value("voice").toObject().value("name").toString().isEmpty()) {
+                showBanner(i18n("Select a voice before exporting audio."), true);
+                return;
+            }
+            break;
+        }
+        m_exportParts = parts;
+        emit audioExportReady(provider);
+    });
+}
+
+void WingmateController::cancelAudioExport() {
+    m_exportParts = {};
+    if (m_exportCancelled) *m_exportCancelled = true;
+}
+
+void WingmateController::saveAudio(const QUrl& destination) {
+    if (exportingAudio() || m_exportParts.isEmpty()) return;
+    const auto parts = std::exchange(m_exportParts, QJsonArray{});
+    if (!destination.isLocalFile() || !destination.toLocalFile().endsWith(".wav", Qt::CaseInsensitive)) {
+        showBanner(i18n("Choose a local file ending in .wav."), true);
+        return;
+    }
+    auto espeak = QStandardPaths::findExecutable("espeak-ng");
+    if (espeak.isEmpty()) espeak = QStandardPaths::findExecutable("espeak");
+    if (espeak.isEmpty()) {
+        for (const auto& part : parts) {
+            if (part.toObject().value("engine") == "SYSTEM") {
+                showBanner(i18n("Install eSpeak NG to export system speech."), true);
+                return;
+            }
+        }
+    }
+    m_exportCancelled = std::make_shared<std::atomic_bool>(false);
+    emit exportingAudioChanged();
+    m_networkPool.start([this, destination, parts, espeak, cancelled = m_exportCancelled] {
+        auto synthesize = [&](const QJsonObject& part) -> QByteArray {
+            if (part.value("engine") != "SYSTEM") {
+                const auto reply = m_core.call("session.synthesizeExport", part);
+                return reply.ok ? QByteArray::fromBase64(reply.data.toString().toLatin1()) : QByteArray{};
+            }
+            const auto voice = part.value("voice").toObject();
+            const auto name = m_audio.resolveEspeakVoiceArg(voice.value("name").toString(), voice.value("selectedLanguage").toString());
+            const int speed = qBound(80, int(170 * voice.value("rate").toDouble(1)), 360);
+            const int pitch = qBound(0, int(50 * voice.value("pitch").toDouble(1)), 99);
+            QProcess process;
+            process.setStandardErrorFile(QProcess::nullDevice());
+            QTemporaryFile wav;
+            if (!wav.open()) return {};
+            process.start(espeak, {"-v", name, "-s", QString::number(speed), "-p", QString::number(pitch), "-w", wav.fileName(), "--stdin"});
+            if (!process.waitForStarted()) return {};
+            process.write(part.value("text").toString().toUtf8());
+            process.closeWriteChannel();
+            if (!process.waitForFinished(60000) || process.exitStatus() != QProcess::NormalExit || process.exitCode()) return {};
+            return wav.readAll();
+        };
+        const auto result = AudioExport::save(destination.toLocalFile(), parts, synthesize, *cancelled);
+        QMetaObject::invokeMethod(this, [this, destination, result] {
+            m_exportCancelled.reset();
+            emit exportingAudioChanged();
+            using enum AudioExport::Result;
+            switch (result) {
+            case Saved: emit audioSaved(destination); break;
+            case Cancelled: showBanner(i18n("Audio export cancelled.")); break;
+            case Unsupported: showBanner(i18n("Install FFmpeg to export audio."), true); break;
+            case SynthesisFailed: showBanner(i18n("Speech synthesis failed. Check your voice and speech settings."), true); break;
+            case DecodeFailed: showBanner(i18n("Could not decode a recording or synthesized audio."), true); break;
+            case WriteFailed: showBanner(i18n("Could not write the WAV file. Check permissions and available space."), true); break;
+            }
+        }, Qt::QueuedConnection);
+    });
 }
 
 void WingmateController::speakActiveMessage() {

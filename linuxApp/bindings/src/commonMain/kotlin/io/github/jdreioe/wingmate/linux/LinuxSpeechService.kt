@@ -2,6 +2,7 @@ package io.github.jdreioe.wingmate.linux
 
 import io.github.jdreioe.wingmate.domain.AudioRouteDecision
 import io.github.jdreioe.wingmate.domain.ConfigRepository
+import io.github.jdreioe.wingmate.domain.Message
 import io.github.jdreioe.wingmate.domain.PronunciationDictionaryRepository
 import io.github.jdreioe.wingmate.domain.SaidText
 import io.github.jdreioe.wingmate.domain.SaidTextRepository
@@ -24,6 +25,7 @@ import io.ktor.client.HttpClient
 import okio.ByteString.Companion.encodeUtf8
 import okio.FileSystem
 import okio.Path
+import okio.Path.Companion.toPath
 import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 
@@ -67,6 +69,57 @@ internal class LinuxSpeechService(
     @Volatile private var requestId: Long = 0L
     @Volatile private var playing: Boolean = false
     @Volatile private var paused: Boolean = false
+    suspend fun prepareExport(message: Message, selected: Voice?): List<ExportPart> {
+        val settings = settingsRepository.get()
+        val engine = settings.ttsEngine
+        val voices = if (engine == TtsEngine.SYSTEM) systemVoicesProvider() else voiceRepository.getVoices()
+        val dictionary = pronunciationRepository.getAll()
+        val parts = mutableListOf<ExportPart>()
+        message.visitSpeech(
+            available = { fileSystem.metadataOrNull(it.toPath())?.isRegularFile == true },
+            recording = { parts += ExportPart.Recording(it) },
+            speech = { chunks ->
+                for (segment in speechSegmentsFor(engine, chunks)) {
+                    if (segment.text.isNotBlank()) {
+                        val tag = segment.languageTag?.takeUnless { it.equals(settings.primaryLanguage, true) }
+                        val match = tag?.let { matchVoiceForLanguage(it, engine, voices) }
+                        val voice = match ?: selected ?: Voice(selectedLanguage = settings.primaryLanguage)
+                        val language = match?.let { tag } ?: voice.selectedLanguage.ifBlank { settings.primaryLanguage }
+                        val text = when (engine) {
+                            TtsEngine.AZURE_MANAGED, TtsEngine.AZURE_USER_RESOURCE -> segment.text
+                            else -> applyPlainPronunciations(segment.text, dictionary)
+                        }
+                        parts += ExportPart.Speech(engine, text, voice.copy(
+                            selectedLanguage = language,
+                            rate = voice.rate ?: settings.speechRate.toDouble(),
+                            pitch = voice.pitch ?: 1.0,
+                        ))
+                    }
+                    if (segment.pauseDurationMs > 0) parts += ExportPart.Pause(segment.pauseDurationMs.coerceAtMost(5000))
+                }
+            },
+        )
+        return parts
+    }
+
+    /** Render bytes directly. Export never enters the playback queue, cache or History. */
+    suspend fun synthesizeExport(part: ExportPart.Speech): ByteArray {
+        val (engine, text, voice) = part
+        return when (engine) {
+            TtsEngine.AZURE_USER_RESOURCE -> {
+                val ssml = AzureTtsClient.generateSsml(text, voice, pronunciationRepository.getAll())
+                AzureTtsClient.synthesize(httpClient, ssml, requireNotNull(configRepository.getSpeechConfig()))
+            }
+            TtsEngine.GOOGLE_CLOUD -> GoogleTtsClient.synthesize(
+                httpClient, text, voice, requireNotNull(configRepository.getGoogleSpeechConfig()), voice.pitch, voice.rate,
+            )
+            TtsEngine.ELEVENLABS -> ElevenLabsTtsClient.synthesize(
+                httpClient, text, voice, requireNotNull(configRepository.getElevenLabsSpeechConfig()), voice.rate,
+            )
+            else -> error("Unsupported cloud speech engine")
+        }
+    }
+
 
     override suspend fun speak(text: String, voice: Voice?, pitch: Double?, rate: Double?) {
         speakWithCachePolicy(text, voice, pitch, rate, cacheAudio = true)

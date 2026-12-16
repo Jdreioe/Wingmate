@@ -18,6 +18,7 @@
 class WingmateController : public QObject {
     Q_OBJECT
 
+    Q_PROPERTY(bool exportingAudio READ exportingAudio NOTIFY exportingAudioChanged)
     Q_PROPERTY(QVariantMap session READ session NOTIFY sessionChanged)
     Q_PROPERTY(QVariantMap settings READ settings NOTIFY settingsChanged)
     Q_PROPERTY(QVariantMap typing READ typing NOTIFY typingChanged)
@@ -153,6 +154,10 @@ public:
     Q_INVOKABLE void holdExternalText(const QString& text);
     Q_INVOKABLE void showOnPartnerDisplay(const QString& text);
     Q_INVOKABLE void clearPartnerOverrideText();
+    bool exportingAudio() const { return bool(m_exportCancelled); }
+    Q_INVOKABLE void prepareAudioExport();
+    Q_INVOKABLE void saveAudio(const QUrl& destination);
+    Q_INVOKABLE void cancelAudioExport();
     Q_INVOKABLE void speakActiveMessage();
     Q_INVOKABLE void speakDirectText(const QString& text, bool recordHistory = false, const QString& recordingPath = {}, const QString& languageTag = {});
     Q_INVOKABLE void speakExternalText(const QString& text);
@@ -262,6 +267,9 @@ public:
     Q_INVOKABLE QUrl defaultExportFolderUrl() const;
 
 signals:
+    void audioExportReady(const QString& provider);
+    void exportingAudioChanged();
+    void audioSaved(const QUrl& destination);
     void typingWorkspaceRequested();
     // Asks the composer to take focus; a cursor >= 0 also moves the caret there.
     void composerFocusRequested(int cursor);
@@ -338,6 +346,8 @@ private:
     void setBusy(bool b);
 
     QString m_dataDir;
+    QJsonArray m_exportParts;
+    std::shared_ptr<std::atomic_bool> m_exportCancelled;
     AudioSpeechEngine m_audio;
     CoreBridge m_core;
     QThreadPool m_corePool;
