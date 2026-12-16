@@ -1965,6 +1965,10 @@ void WingmateController::saveBoardSettings(const QString& screenId, const QStrin
             if (gen == m_boardSettingsGen) emit boardSettingsSaved(obj.value(QStringLiteral("editor")).toObject().toVariantMap());
         } else if (gen == m_boardSettingsGen) {
             emit boardSettingsFailed(localizeCoreError(r.errorKind, r.errorMessage));
+        }
+    });
+}
+
 void WingmateController::loadMessageBarActions(const QString& screenId) {
     const quint64 gen = ++m_messageBarActionsGen;
     runAsync(QStringLiteral("screens.messageBarActions"), {{QStringLiteral("boardSetId"), screenId}}, [this, gen](const CoreReply& r) {
