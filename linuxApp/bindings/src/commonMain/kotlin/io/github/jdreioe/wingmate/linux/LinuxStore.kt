@@ -34,6 +34,10 @@ import io.github.jdreioe.wingmate.platform.ShareService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.withContext
+import kotlin.coroutines.AbstractCoroutineContextElement
+import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -414,8 +418,38 @@ internal class LinuxStore(
         commitStateLocked(state.copy(recentFiles = (listOf(path) + state.recentFiles.filterNot { it == path }).take(10)))
     }
 
+    // Only the resolving coroutine sees intermediate Pages, copies and links. Other reads
+    // continue using the published snapshot. LinuxCore serializes Screen writers.
+    private class ScreenEdit(var snapshot: LinuxStateSnapshot) : AbstractCoroutineContextElement(Key) {
+        companion object Key : CoroutineContext.Key<ScreenEdit>
+    }
+
+    private suspend fun screenState() = coroutineContext[ScreenEdit]?.snapshot ?: state
+
+    private suspend fun editScreens(change: suspend (LinuxStateSnapshot) -> LinuxStateSnapshot) {
+        val edit = coroutineContext[ScreenEdit]
+        if (edit != null) {
+            edit.snapshot = change(edit.snapshot)
+        } else writeMutex.withLock {
+            val updated = change(state)
+            if (updated !== state) commitStateLocked(updated)
+        }
+    }
+
+    suspend fun commitResolution(resolve: suspend () -> FolderStatus): FolderStatus {
+        val original = state
+        val edit = ScreenEdit(original)
+        val status = withContext(edit) { resolve() }
+        if (status != FolderStatus.Resolved) return status
+        writeMutex.withLock {
+            check(state.boards === original.boards && state.boardSets === original.boardSets)
+            commitStateLocked(state.copy(boards = edit.snapshot.boards, boardSets = edit.snapshot.boardSets))
+        }
+        return status
+    }
+
     // --- BoardRepository ---
-    override suspend fun getBoard(id: String): ObfBoard? = state.boards.firstOrNull { it.id == id }
+    override suspend fun getBoard(id: String): ObfBoard? = listBoards().firstOrNull { it.id == id }
 
     // Qt renders the URL. The OBZ and Gridset exporters use the path to embed the same bytes.
     private fun withLocalImagePaths(board: ObfBoard): ObfBoard = board.copy(
@@ -439,42 +473,42 @@ internal class LinuxStore(
         ))
     }
 
-    override suspend fun saveBoard(board: ObfBoard) = writeMutex.withLock {
-        commitStateLocked(state.copy(boards = state.boards.filterNot { it.id == board.id } + withLocalImagePaths(board)))
+    override suspend fun saveBoard(board: ObfBoard) = editScreens { state ->
+        state.copy(boards = state.boards.filterNot { it.id == board.id } + withLocalImagePaths(board))
     }
 
-    override suspend fun saveBoards(boards: List<ObfBoard>) = writeMutex.withLock {
-        if (boards.isEmpty()) return@withLock
+    override suspend fun saveBoards(boards: List<ObfBoard>) = editScreens { state ->
+        if (boards.isEmpty()) return@editScreens state
         val incoming = boards.mapTo(mutableSetOf()) { it.id }
-        commitStateLocked(state.copy(boards = state.boards.filterNot { it.id in incoming } + boards.map(::withLocalImagePaths)))
+        state.copy(boards = state.boards.filterNot { it.id in incoming } + boards.map(::withLocalImagePaths))
     }
 
-    override suspend fun listBoards(): List<ObfBoard> = state.boards
+    override suspend fun listBoards(): List<ObfBoard> = screenState().boards
 
-    override suspend fun deleteBoard(id: String) = writeMutex.withLock {
-        commitStateLocked(state.copy(boards = state.boards.filterNot { it.id == id }))
+    override suspend fun deleteBoard(id: String) = editScreens { state ->
+        state.copy(boards = state.boards.filterNot { it.id == id })
     }
 
     // --- BoardSetRepository ---
-    override suspend fun getBoardSet(id: String): ObfBoardSet? = state.boardSets.firstOrNull { it.id == id }
+    override suspend fun getBoardSet(id: String): ObfBoardSet? = listBoardSets().firstOrNull { it.id == id }
 
-    override suspend fun saveBoardSet(boardSet: ObfBoardSet) = writeMutex.withLock {
+    override suspend fun saveBoardSet(boardSet: ObfBoardSet) = editScreens { state ->
         val previous = getBoardSet(boardSet.id)
         // Periodic checks refresh only the timestamp. Avoid rewriting the whole profile for those.
         val previousLink = previous?.remoteLink
         if (previousLink != null) {
             val refreshed = previousLink.copy(lastSyncedAt = boardSet.remoteLink?.lastSyncedAt)
-            if (boardSet == previous.copy(remoteLink = refreshed)) return@withLock
+            if (boardSet == previous.copy(remoteLink = refreshed)) return@editScreens state
         }
         val sets = if (previous == null) state.boardSets + boardSet
         else state.boardSets.map { if (it.id == boardSet.id) boardSet else it }
-        commitStateLocked(state.copy(boardSets = sets))
+        state.copy(boardSets = sets)
     }
 
-    override suspend fun listBoardSets(): List<ObfBoardSet> = state.boardSets
+    override suspend fun listBoardSets(): List<ObfBoardSet> = screenState().boardSets
 
-    override suspend fun deleteBoardSet(id: String) = writeMutex.withLock {
-        commitStateLocked(state.copy(boardSets = state.boardSets.filterNot { it.id == id }))
+    override suspend fun deleteBoardSet(id: String) = editScreens { state ->
+        state.copy(boardSets = state.boardSets.filterNot { it.id == id })
     }
 
     // Keep folder access separate from ordinary settings patches and portable backups.
@@ -483,7 +517,7 @@ internal class LinuxStore(
     suspend fun setFolder(connection: SyncConnection?) = writeMutex.withLock {
         // Disconnect suspends all I/O but retains baselines for a safe same-folder reconnect.
         val sets = if (connection?.folderLocation == state.folder?.folderLocation) state.boardSets
-        else state.boardSets.map { it.copy(remoteLink = null) }
+        else state.boardSets.map { if (it.remoteLink?.kind?.isCloudDrive == true) it else it.copy(remoteLink = null) }
         commitStateLocked(state.copy(folder = connection, boardSets = sets))
     }
 

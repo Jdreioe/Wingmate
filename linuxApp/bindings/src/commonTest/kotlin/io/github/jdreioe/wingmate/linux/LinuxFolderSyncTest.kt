@@ -1,6 +1,14 @@
 package io.github.jdreioe.wingmate.linux
 
+import io.github.jdreioe.wingmate.domain.obf.RemoteFileContent
+import io.github.jdreioe.wingmate.domain.obf.RemoteFileMetadata
+import io.github.jdreioe.wingmate.domain.obf.RemoteScreenLink
+import io.github.jdreioe.wingmate.domain.obf.RemoteScreenStorage
+import io.github.jdreioe.wingmate.domain.obf.RemoteStorageKind
+import io.github.jdreioe.wingmate.domain.obf.RemoteWriteResult
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -28,10 +36,11 @@ class LinuxFolderSyncTest {
     private var core: LinuxCore? = null
 
     private inner class Profile(val dir: Path) {
+        var provider: RemoteScreenStorage? = null
         fun callJson(method: String, params: String = "{}"): String {
             if (current != this) {
                 core?.close()
-                core = LinuxCore(dir.toString())
+                core = LinuxCore(dir.toString(), remoteStorage = provider)
                 current = this
             }
             return checkNotNull(core).callJson(method, params)
@@ -171,5 +180,142 @@ class LinuxFolderSyncTest {
         assertEquals("Synced", b.sync())
         assertTrue(b.call("screens.list").jsonArray.isEmpty())
         assertTrue(fs.exists(file))
+    }
+
+    private fun Profile.review() = call("sync.refresh").jsonObject.getValue("conflicts").jsonArray.single().jsonObject
+
+    private fun JsonObject.choose(choice: String) = JsonObject(this + ("choice" to JsonPrimitive(choice))).toString()
+
+    private fun Profile.resolve(review: JsonObject, choice: String) =
+        call("sync.resolve", review.choose(choice)).jsonObject.getValue("status").jsonPrimitive.content
+
+    @Test
+    fun cancelledReviewSurvivesRestartAndReplacementRequiresEditingAndPreservesLock() = profiles { a, b ->
+        b.rename("Local")
+        b.call("screens.toggleLock", """{"boardSetId":"${b.id()}"}""")
+        a.rename("Shared")
+        a.sync()
+        val remote = fs.read(file) { readByteString() }
+        val review = b.review()
+        // Dismiss without submitting, then reopen the profile.
+        a.screen()
+        assertEquals(review, b.review())
+        assertEquals("Local", b.screen()["name"]?.jsonPrimitive?.content)
+        b.call("editingAccess.setCode", """{"code":"1234"}""")
+        b.call("editingAccess.lock")
+        assertTrue("error" in Json.parseToJsonElement(b.callJson("sync.resolve", review.choose("use_remote"))).jsonObject)
+        assertEquals(review, b.review())
+        b.call("editingAccess.unlock", """{"code":"1234"}""")
+        assertEquals("Resolved", b.resolve(review, "use_remote"))
+        assertEquals("Shared", b.screen()["name"]?.jsonPrimitive?.content)
+        assertEquals("true", b.screen()["isLocked"]?.jsonPrimitive?.content)
+        assertEquals(remote, fs.read(file) { readByteString() })
+    }
+
+    @Test
+    fun staleOverwriteNeedsNewDecisionAndRetryPublishesLocalScreen() = profiles { a, b ->
+        b.rename("Local")
+        a.rename("Shared")
+        a.sync()
+        val review = b.review()
+        a.rename("Latest")
+        a.sync()
+        val latest = fs.read(file) { readByteString() }
+        assertEquals("Changed", b.resolve(review, "keep_local"))
+        assertEquals(latest, fs.read(file) { readByteString() })
+        assertEquals("Resolved", b.resolve(b.review(), "keep_local"))
+        assertEquals("Synced", a.sync())
+        assertEquals("Local", a.screen()["name"]?.jsonPrimitive?.content)
+    }
+
+    private class FakeDrive(var bytes: ByteArray) : RemoteScreenStorage {
+        var revision = "r1"
+        var afterDownload: () -> Unit = {}
+        var interruptWrite = false
+        override suspend fun head(link: RemoteScreenLink, secret: String?) = RemoteFileMetadata(revision)
+        override suspend fun download(link: RemoteScreenLink, secret: String?) =
+            RemoteFileContent(bytes, revision, revision).also { afterDownload() }
+
+        override suspend fun upload(
+            link: RemoteScreenLink, secret: String?, bytes: ByteArray, expectedRevision: String?, commitMessage: String,
+        ): RemoteWriteResult {
+            check(!link.readOnly && revision == expectedRevision && !interruptWrite)
+            this.bytes = bytes
+            revision += "-saved"
+            return RemoteWriteResult(revision, revision)
+        }
+    }
+
+    // Start from the existing portable baseline, then simulate an already linked cloud file.
+    private fun Profile.useDrive(kind: RemoteStorageKind, readOnly: Boolean): FakeDrive {
+        check(current != this)
+        runBlocking {
+            val store = LinuxStore(dir.toString())
+            val screen = store.listBoardSets().single()
+            store.setFolder(null)
+            store.saveBoardSet(screen.copy(remoteLink = checkNotNull(screen.remoteLink).copy(
+                kind = kind, location = "synthetic-id", readOnly = readOnly,
+            )))
+            store.close()
+        }
+        return FakeDrive(fs.read(file) { readByteArray() }).also { provider = it }
+    }
+
+    @Test
+    fun readOnlyDriveRaceDiscardsStagedCopyAndRetryPreservesBothVersions() = profiles { a, b ->
+        b.rename("Local")
+        a.rename("Shared")
+        a.call("screens.addPage", """{"boardSetId":"${a.id()}","name":"Squares"}""")
+        a.sync()
+        val drive = b.useDrive(RemoteStorageKind.GOOGLE_DRIVE, readOnly = true)
+        val review = b.review()
+        assertEquals("false", review["writable"]?.jsonPrimitive?.content)
+        assertEquals("Failed", b.resolve(review, "keep_local"))
+        drive.afterDownload = { drive.revision = "r2" }
+        assertEquals("Changed", b.resolve(review, "save_remote_as_copy"))
+        assertEquals("Local", b.screen()["name"]?.jsonPrimitive?.content)
+        val retry = b.review()
+        val state = b.dir / "state.json"
+        val saved = b.dir / "saved.json"
+        fs.atomicMove(state, saved)
+        fs.createDirectory(state)
+        try {
+            assertEquals("Failed", b.resolve(retry, "save_remote_as_copy"))
+            assertEquals("Local", b.screen()["name"]?.jsonPrimitive?.content)
+        } finally {
+            fs.delete(state)
+            fs.atomicMove(saved, state)
+        }
+        a.screen()
+        assertEquals(retry, b.review())
+        assertEquals("Resolved", b.resolve(retry, "save_remote_as_copy"))
+        a.screen()
+        assertEquals("Failed", b.resolve(retry, "save_remote_as_copy"))
+        val sets = b.call("screens.list").jsonArray.map { it.jsonObject.getValue("boardSet").jsonObject }
+        assertEquals(mapOf("Local" to 1, "Shared (remote copy)" to 2),
+            sets.associate { it.getValue("name").jsonPrimitive.content to it.getValue("boardIds").jsonArray.size })
+        assertEquals(2, sets.size)
+        assertTrue(fs.read(file) { readByteArray() }.contentEquals(drive.bytes))
+        // A subsequent change must conflict with the still-unsent original instead of replacing it.
+        drive.revision = "r3"
+        assertEquals("Local", b.review()["name"]?.jsonPrimitive?.content)
+    }
+
+    @Test
+    fun interruptedOneDriveOverwriteCanBeRetried() = profiles { a, b ->
+        b.rename("Local")
+        a.rename("Shared")
+        a.sync()
+        val drive = b.useDrive(RemoteStorageKind.ONEDRIVE, readOnly = false)
+        val review = b.review()
+        drive.interruptWrite = true
+        assertEquals("Failed", b.resolve(review, "keep_local"))
+        assertEquals(review, b.review())
+        assertTrue(fs.read(file) { readByteArray() }.contentEquals(drive.bytes))
+        drive.interruptWrite = false
+        assertEquals("Resolved", b.resolve(review, "keep_local"))
+        fs.write(file) { write(drive.bytes) }
+        a.sync()
+        assertEquals("Local", a.screen()["name"]?.jsonPrimitive?.content)
     }
 }

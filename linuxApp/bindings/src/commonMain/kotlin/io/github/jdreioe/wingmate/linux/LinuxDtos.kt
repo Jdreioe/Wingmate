@@ -30,6 +30,15 @@ data class LinuxSessionDto(
     val isLoaded: Boolean,
 )
 
+/** Usage record state for Settings. [eventCount] is null when the record exists but cannot be read. */
+@Serializable
+data class LinuxUsageLogDto(
+    val enabled: Boolean,
+    val eventCount: Int?,
+    val folder: String,
+    val writeFailed: Boolean,
+)
+
 @Serializable
 data class LinuxCategoryDto(
     val id: String,
