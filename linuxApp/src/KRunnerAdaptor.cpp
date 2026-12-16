@@ -82,6 +82,7 @@ void KRunnerAdaptor::matchAsync(const QString& query, std::function<void(const K
                 m.properties.insert(QStringLiteral("subtext"), i18n("Wingmate · Speak aloud right away"));
                 m.properties.insert(QStringLiteral("category"), i18n("Wingmate Speech"));
             } else if (kind == QStringLiteral("toggle_call_audio")) {
+                if (!guard->m_controller->callAudioAvailable()) continue;
                 m.text = i18n("Toggle Wingmate Call Audio (PipeWire Virtual Mic)");
                 m.properties.insert(QStringLiteral("subtext"), i18n("Route Wingmate speech into calls and apps"));
                 m.properties.insert(QStringLiteral("category"), i18n("Wingmate Actions"));
@@ -152,6 +153,7 @@ void KRunnerAdaptor::Run(const QString& matchId, const QString& actionId) {
     if (it == m_lastMatches.constEnd()) return;
     const QString kind = it.value().first;
     QString payload = it.value().second;
+    QString recordingPath;
     if (kind == QStringLiteral("phrase")) {
         // A result can outlive an edit. Resolve it again before speaking, holding or displaying it.
         const auto phrases = m_controller->typing().value(QStringLiteral("phrases")).toList();
@@ -160,6 +162,7 @@ void KRunnerAdaptor::Run(const QString& matchId, const QString& actionId) {
             const auto phrase = entry.toMap();
             if (QStringLiteral("phrase:") + phrase.value(QStringLiteral("id")).toString() != matchId) continue;
             if (phrase.value(QStringLiteral("isHidden")).toBool()) return;
+            recordingPath = phrase.value(QStringLiteral("recordingPath")).toString();
             payload = phrase.value(QStringLiteral("name")).toString();
             if (payload.isEmpty()) payload = phrase.value(QStringLiteral("text")).toString();
             break;
@@ -185,6 +188,6 @@ void KRunnerAdaptor::Run(const QString& matchId, const QString& actionId) {
     }
     if (!payload.isEmpty()) {
         // Never pollute private spoken history from external KRunner D-Bus activations
-        m_controller->speakExternalText(payload);
+        m_controller->speakExternalText(payload, recordingPath);
     }
 }

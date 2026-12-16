@@ -13,7 +13,9 @@ import io.github.jdreioe.wingmate.application.NativeFailure
 import io.github.jdreioe.wingmate.application.NativeFailureKind
 import io.github.jdreioe.wingmate.application.PredictionFacade
 import io.github.jdreioe.wingmate.application.PronunciationFacade
+import io.github.jdreioe.wingmate.application.RemoteScreenSyncUseCase
 import io.github.jdreioe.wingmate.application.SecureEditingCredentialStorage
+import io.github.jdreioe.wingmate.application.SelectionDebouncer
 import io.github.jdreioe.wingmate.application.SettingsFacade
 import io.github.jdreioe.wingmate.application.SettingsStateManager
 import io.github.jdreioe.wingmate.application.SpeechFacade
@@ -21,8 +23,10 @@ import io.github.jdreioe.wingmate.application.StarterScreenLanguage
 import io.github.jdreioe.wingmate.application.StarterScreenSize
 import io.github.jdreioe.wingmate.application.SymbolSearchFacade
 import io.github.jdreioe.wingmate.application.TypingEffectKind
+import io.github.jdreioe.wingmate.application.TYPING_SCREEN_ID
 import io.github.jdreioe.wingmate.application.TypingScreenFacade
 import io.github.jdreioe.wingmate.di.sharedModules
+import io.github.jdreioe.wingmate.domain.AacLogger
 import io.github.jdreioe.wingmate.domain.BoardRepository
 import io.github.jdreioe.wingmate.domain.BoardSetRepository
 import io.github.jdreioe.wingmate.domain.CommunicationAction
@@ -32,18 +36,21 @@ import io.github.jdreioe.wingmate.domain.ConfigRepository
 import io.github.jdreioe.wingmate.domain.FileStorage
 import io.github.jdreioe.wingmate.domain.Message
 import io.github.jdreioe.wingmate.domain.MessagePart
+import io.github.jdreioe.wingmate.domain.fromScreenButton
 import io.github.jdreioe.wingmate.domain.Phrase
 import io.github.jdreioe.wingmate.domain.PhraseRepository
 import io.github.jdreioe.wingmate.domain.PronunciationDictionaryRepository
 import io.github.jdreioe.wingmate.domain.SaidTextRepository
 import io.github.jdreioe.wingmate.domain.Settings
 import io.github.jdreioe.wingmate.domain.SettingsRepository
+import io.github.jdreioe.wingmate.domain.StartupMode
 import io.github.jdreioe.wingmate.domain.SpeechSegment
 import io.github.jdreioe.wingmate.domain.SpeechService
 import io.github.jdreioe.wingmate.domain.SpeechServiceConfig
 import io.github.jdreioe.wingmate.domain.TextEditingPolicy
 import io.github.jdreioe.wingmate.domain.TextPredictionService
 import io.github.jdreioe.wingmate.domain.TtsEngine
+import io.github.jdreioe.wingmate.domain.UsageLogWrite
 import io.github.jdreioe.wingmate.domain.Voice
 import io.github.jdreioe.wingmate.domain.VoiceProvider
 import io.github.jdreioe.wingmate.domain.VoiceRepository
@@ -52,13 +59,32 @@ import io.github.jdreioe.wingmate.domain.isGridPhrase
 import io.github.jdreioe.wingmate.domain.likelyNextMessages
 import io.github.jdreioe.wingmate.domain.resolvedProvider
 import io.github.jdreioe.wingmate.domain.obf.BoardActivationBehavior
-import io.github.jdreioe.wingmate.domain.obf.ObfButtonActionEffect
+import io.github.jdreioe.wingmate.domain.obf.BoardReturnBehavior
+import io.github.jdreioe.wingmate.domain.obf.BoardSettingsOverrides
+import io.github.jdreioe.wingmate.domain.obf.MAX_KEYGUARD_CELL_GAP_DP
+import io.github.jdreioe.wingmate.domain.obf.MAX_KEYGUARD_OUTER_MARGIN_DP
+import io.github.jdreioe.wingmate.domain.obf.MessageBarAction
+import io.github.jdreioe.wingmate.domain.obf.ObfBoard
 import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
+import io.github.jdreioe.wingmate.domain.obf.ObfButtonActionEffect
 import io.github.jdreioe.wingmate.domain.obf.ObfButtonShape
+import io.github.jdreioe.wingmate.domain.obf.PageBackgroundFit
+import io.github.jdreioe.wingmate.domain.obf.ResolvedBoardSettings
+import io.github.jdreioe.wingmate.domain.obf.ScreenKind
+import io.github.jdreioe.wingmate.domain.obf.backgroundImage
+import io.github.jdreioe.wingmate.domain.obf.effectiveKeyguardSpacing
 import io.github.jdreioe.wingmate.domain.obf.orderedPredictionButtonIds
+import io.github.jdreioe.wingmate.domain.obf.pageSettingsOverrides
 import io.github.jdreioe.wingmate.domain.obf.parseObfButtonAction
+import io.github.jdreioe.wingmate.domain.obf.resolveBoardSettings
+import io.github.jdreioe.wingmate.domain.obf.withBackgroundImage
 import io.github.jdreioe.wingmate.infrastructure.AzureTtsClient
 import kotlinx.coroutines.Dispatchers
+import io.github.jdreioe.wingmate.domain.obf.RemoteConflictResolution
+import io.github.jdreioe.wingmate.domain.obf.RemoteScreenStorage
+import io.github.jdreioe.wingmate.domain.obf.RemoteStorageKind
+import io.github.jdreioe.wingmate.domain.obf.RemoteSyncOutcome
+import io.github.jdreioe.wingmate.domain.obf.UnsupportedRemoteScreenCredentialStorage
 import io.github.jdreioe.wingmate.infrastructure.BoardImportResult
 import io.github.jdreioe.wingmate.infrastructure.BoardImportService
 import io.github.jdreioe.wingmate.infrastructure.OpenSymbolsClient
@@ -68,13 +94,17 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.get
 import io.ktor.client.statement.readRawBytes
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.concurrent.Volatile
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -109,6 +139,7 @@ class LinuxCore(
     dataDirectory: String,
     private val speechHost: LinuxSpeechHost = NoopLinuxSpeechHost,
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
+    remoteStorage: RemoteScreenStorage? = null,
     httpClientFactory: () -> HttpClient = ::createPlatformHttpClient,
 ) {
     private val json = Json {
@@ -120,18 +151,41 @@ class LinuxCore(
     private val fileAccess = LinuxFileAccess(store.cacheDir / "zips", fileSystem = fileSystem)
     private val httpClient: HttpClient = httpClientFactory()
     private val accessController = AccessInputController()
+    // Per-target repeat suppression shared by every input method (pointer, hold, dwell, keys, switch).
+    private val selectionDebouncer = SelectionDebouncer()
+    private val selectionMutex = Mutex()
     private val stateMutex = Mutex()
+    private val folderSync = LinuxFolderSync(store, fileSystem)
+    private val screenMutex = Mutex()
     private val exportMutex = Mutex()
     @Volatile private var systemVoices: List<Voice> = emptyList()
     @Volatile private var lastClearedMessage: Message? = null
+    // Guarded by stateMutex. Session-only; a restart ends every Undo.
+    private val deletedPhrases = LinkedHashMap<Long, DeletedPhrase>()
+    private var lastDeletionId = 0L
     @Volatile private var editingUnlockedUntilMillis: Long = 0L
     @Volatile private var localSpeechNotice: String? = null
+    // Last usage record write failed. Content-free; cleared by a later write, Clear or opting out.
+    @Volatile private var usageLogWriteFailed = false
+    private val usageLogDir = store.root / "usage-log"
 
     private val koinApp: KoinApplication = koinApplication {
         modules(
             sharedModules() + module {
                 single<HttpClient> { httpClient }
                 single<FileSystem> { fileSystem }
+                // Qt owns lifecycle and debounce, so shared sync has no independent background jobs.
+                single {
+                    RemoteScreenSyncUseCase(
+                        boardSetUseCase = get(),
+                        boardSetRepository = store,
+                        importService = get(),
+                        storage = remoteStorage ?: folderSync,
+                        linkedFileStorage = folderSync,
+                        credentials = UnsupportedRemoteScreenCredentialStorage,
+                        settingsRepository = store.folderSettings,
+                    )
+                }
                 single<BoardRepository> { store }
                 single<BoardSetRepository> { store }
                 single<SettingsRepository> { store }
@@ -147,8 +201,9 @@ class LinuxCore(
                 single<ShareService> { store }
                 single<FilePicker> { fileAccess }
                 single { SettingsStateManager(get(), Dispatchers.Default) }
-                single(named("logDir")) { store.root.toString() }
-                single<SpeechService> {
+                // Own folder so "Show usage record" reveals only the record.
+                single(named("logDir")) { usageLogDir.toString() }
+                single {
                     LinuxSpeechService(
                         host = speechHost,
                         httpClient = get(),
@@ -162,6 +217,7 @@ class LinuxCore(
                         systemVoicesProvider = { systemVoices },
                     )
                 }
+                single<SpeechService> { get<LinuxSpeechService>() }
             },
         )
     }
@@ -185,6 +241,8 @@ class LinuxCore(
     private val phraseRepository: PhraseRepository get() = koin.get()
     private val saidTextRepository: SaidTextRepository get() = koin.get()
     private val speechService: SpeechService get() = koin.get()
+    private val linuxSpeech: LinuxSpeechService get() = koin.get()
+    private val aacLogger: AacLogger get() = koin.get()
 
     init {
         runBlocking {
@@ -192,6 +250,7 @@ class LinuxCore(
                 "https://wingmate-opensymbols-proxy.jdreioe.workers.dev",
             )
             settingsStateManager.applyLoadedSettings(store.get())
+            koin.get<RemoteScreenSyncUseCase>() // Register local-only deletion tracking.
             editingAccess.refresh()
             val current = settingsStateManager.getCurrentSettings()
             accessController.rearmDelayMillis = current.dwellRearmDelayMillis
@@ -223,7 +282,14 @@ class LinuxCore(
     fun callJson(method: String, paramsJson: String = "{}"): String = try {
         val params = if (paramsJson.isBlank()) JsonObject(emptyMap())
         else json.parseToJsonElement(paramsJson).jsonObject
-        val payload: JsonElement = runBlocking { dispatch(method.trim(), params) }
+        val payload: JsonElement = runBlocking {
+            val action = method.trim()
+            // Keep navigation and communication responsive while the sync worker checks storage.
+            val screenWrite = action.startsWith("screens.") && action != "screens.snapshot" && action != "screens.wordFinder"
+            if (screenWrite || action.startsWith("sync.") || action.startsWith("backup.")) {
+                screenMutex.withLock { dispatch(action, params) }
+            } else dispatch(action, params)
+        }
         json.encodeToString(
             buildJsonObject {
                 put("ok", payload)
@@ -243,6 +309,28 @@ class LinuxCore(
         errorEnvelope("unexpected", failure.message ?: "Unexpected desktop error", retryable = false)
     }
 
+    private suspend fun resolveConflict(
+        sync: RemoteScreenSyncUseCase,
+        params: JsonObject,
+        active: String,
+    ): FolderStatus {
+        val id = params.str("id")
+        if (id == active) return FolderStatus.Deferred
+        val link = checkNotNull(store.getBoardSet(id)?.remoteLink)
+        if (link.kind == RemoteStorageKind.LINKED_FILE) folderSync.prepare(active)
+        val choice = requireNotNull(RemoteConflictResolution.fromWireValue(params.str("choice")))
+        val review = RemoteScreenSyncUseCase.ConflictReview(params.str("revision"), params.str("localHash"))
+        require(review.revision.isNotBlank() && review.localHash.isNotBlank())
+        return store.commitResolution {
+            when (sync.resolveReviewedConflict(id, choice, review)) {
+                is RemoteSyncOutcome.CopiedRemote, is RemoteSyncOutcome.Pulled, is RemoteSyncOutcome.Pushed ->
+                    FolderStatus.Resolved
+                is RemoteSyncOutcome.Conflict -> FolderStatus.Changed
+                else -> FolderStatus.Failed
+            }
+        }
+    }
+
     private suspend fun dispatch(method: String, p: JsonObject): JsonElement = when (method) {
         // --- Bootstrap ---
         "app.bootstrap" -> stateMutex.withLock { json.encodeToJsonElement(buildBootstrap()) }
@@ -259,6 +347,11 @@ class LinuxCore(
         }
         "session.replaceRange" -> stateMutex.withLock {
             sessionFacade.replaceRange(p.int("start"), p.int("end"), p.str("replacement"))
+            json.encodeToJsonElement(sessionDto())
+        }
+        "session.appendSpace" -> stateMutex.withLock {
+            val len = sessionFacade.state().activeMessage.displayText.length
+            sessionFacade.replaceRange(len, len, " ")
             json.encodeToJsonElement(sessionDto())
         }
         // Read the current Message on the FIFO session queue, including earlier keys
@@ -317,7 +410,8 @@ class LinuxCore(
         }
         "session.activatePhrase" -> {
             val speakInline = p.bool("speakInline", true)
-            val (phrase, activation, voice, sessionSnap) = stateMutex.withLock {
+            var usageLog = UsageLogWrite.Disabled
+            val (phrase, activation, voice, snapshot) = stateMutex.withLock {
                 val phraseId = p.str("phraseId")
                 val found = phraseRepository.getAll().firstOrNull { it.id == phraseId && it.isGridPhrase() && !it.isHidden }
                     ?: readHistoryPhrases(likelyNext = false).firstOrNull { it.id == phraseId }
@@ -332,34 +426,46 @@ class LinuxCore(
                     endExclusive = p.int("end", sessionFacade.state().activeMessage.displayText.length),
                     activationBehavior = behavior,
                 )
-                Quad4(found, act, resolveActiveVoice(), sessionDto())
+                usageLog = recordUsage { recordButtonClick(label = found.text, phraseId = found.id) }
+                Quad4(found, act, resolveActiveVoice(), sessionDto() to requestHistory())
             }
+            val (sessionSnap, history) = snapshot
             if (activation.shouldSpeak && speakInline) {
-                if (!phrase.recordingPath.isNullOrBlank()) {
-                    speechService.speakRecordedAudio(phrase.recordingPath!!, phrase.text, voice)
-                } else {
+                val recordingPath = phrase.recordingPath
+                if (recordingPath.isNullOrBlank() || !linuxSpeech.playRecording(recordingPath, phrase.text, voice, history)) {
                     val spoken = phrase.name?.ifBlank { null } ?: phrase.text
-                    speakTextWithFallback(spoken, voice, recordHistory = true)
+                    speakWithSystemFallback(listOf(SpeechSegment(spoken)), voice, cacheAudio = true, history = history)
                 }
             }
             buildJsonObject {
                 put("cursor", activation.cursor)
                 put("shouldSpeak", activation.shouldSpeak)
+                put("visibleInHistory", history.visibleInHistory)
                 put("spokenText", phrase.name?.ifBlank { null } ?: phrase.text)
                 put("recordingPath", phrase.recordingPath.orEmpty())
+                put("usageLog", usageLog.name)
                 put("session", json.encodeToJsonElement(if (speakInline) sessionDto() else sessionSnap))
             }
         }
         "session.appendScreenPart" -> stateMutex.withLock {
-            sessionFacade.appendScreenPart(
-                text = p.str("text"),
-                screenId = p.str("screenId"),
-                pageId = p.str("pageId"),
-                buttonId = p.str("buttonId"),
-                spellingMode = p.bool("spellingMode", false),
-                languageTag = p.strOrNull("languageTag"),
-                mathMode = p.bool("mathMode", false),
-            )
+            val screenId = p.str("screenId")
+            val pageId = p.str("pageId")
+            val buttonId = p.str("buttonId")
+            val text = p.str("text")
+            val spelling = p.bool("spellingMode", false)
+            val board = store.getBoard(pageId)
+            val button = board?.buttons?.firstOrNull { it.id == buttonId && it.soundId != null }
+            val part = if (board != null && button != null) {
+                MessagePart.fromScreenButton(screenId, board, button, settingsFacade.getSettings().primaryLanguage)
+            } else null
+            if (part?.recordingPath != null) {
+                // Keep the displayed label even when the recorded Button has a spoken override.
+                communicationSession.accept(CommunicationAction.AppendPart(part.copy(displayText = text), spelling))
+            } else {
+                sessionFacade.appendScreenPart(
+                    text, screenId, pageId, buttonId, spelling, p.strOrNull("languageTag"), p.bool("mathMode", false),
+                )
+            }
             json.encodeToJsonElement(sessionDto())
         }
         "session.removeLastPart" -> stateMutex.withLock {
@@ -411,9 +517,13 @@ class LinuxCore(
         "session.prepareSpeak" -> stateMutex.withLock {
             store.flushSessionToDisk()
             val activeMessage = sessionFacade.state().activeMessage
-            val segments = activeMessage.speechSegments()
+            val segments = buildSpeechSegments(activeMessage)
+            val usageLog = recordSpokenMessage(activeMessage.displayText)
             buildJsonObject {
                 put("activeText", activeMessage.displayText)
+                put("usageLog", usageLog.name)
+                // Captured behind the Core barrier so a later History toggle cannot change this request.
+                put("visibleInHistory", settingsFacade.getSettings().historyVisible)
                 put(
                     "segments",
                     kotlinx.serialization.json.buildJsonArray {
@@ -421,6 +531,7 @@ class LinuxCore(
                             add(
                                 buildJsonObject {
                                     put("text", seg.text)
+                                    seg.recordingPath?.let { put("recordingPath", it) }
                                     if (seg.languageTag != null) put("languageTag", seg.languageTag)
                                     if (seg.pauseDurationMs > 0) put("pauseDurationMs", seg.pauseDurationMs)
                                 },
@@ -433,104 +544,37 @@ class LinuxCore(
         "session.speakPrepared" -> {
             val activeText = p.str("activeText")
             val cacheAudio = p.bool("cacheAudio", true)
+            // Missing visibility keeps the entry out of History rather than guessing it was allowed.
+            val history = SpeechHistory.Record(visibleInHistory = p.bool("visibleInHistory", false))
             val segments = p["segments"]?.jsonArray?.mapNotNull { el ->
                 val obj = el.jsonObject
                 val t = obj.str("text")
                 if (t.isBlank()) null
-                else SpeechSegment(
+                else PlaybackPart(
                     text = t,
+                    recordingPath = obj.strOrNull("recordingPath"),
                     pauseDurationMs = obj.long("pauseDurationMs", 0L),
                     languageTag = obj.strOrNull("languageTag"),
                 )
             }.orEmpty()
-            val (voice, engine) = stateMutex.withLock {
-                Pair(resolveActiveVoice(), settingsFacade.getSettings().ttsEngine)
-            }
+            val voice = stateMutex.withLock { resolveActiveVoice() }
             if (activeText.isNotBlank()) {
-                try {
-                    if (segments.isNotEmpty()) {
-                        speechService.speakSegmentsWithCachePolicy(segments, voice, cacheAudio = cacheAudio)
-                    } else {
-                        speechService.speakWithCachePolicy(activeText, voice, cacheAudio = cacheAudio)
-                    }
-                    localSpeechNotice = null
-                    predictionService.refresh()
-                } catch (err: Throwable) {
-                    if (engine != TtsEngine.SYSTEM) {
-                        try {
-                            if (segments.isNotEmpty()) {
-                                speechService.speakSegmentsWithoutHistory(segments, voice, cacheAudio = false, engine = TtsEngine.SYSTEM)
-                            } else {
-                                speechService.speakWithoutHistory(activeText, voice, cacheAudio = false, engine = TtsEngine.SYSTEM)
-                            }
-                            localSpeechNotice = "SpeechFallback"
-                            saidTextRepository.add(
-                                io.github.jdreioe.wingmate.domain.SaidText(
-                                    saidText = activeText,
-                                    date = Clock.System.now().toEpochMilliseconds(),
-                                    createdAt = Clock.System.now().toEpochMilliseconds(),
-                                    primaryLanguage = settingsFacade.getSettings().primaryLanguage,
-                                ),
-                            )
-                        } catch (_: Throwable) {
-                            localSpeechNotice = "PlaybackFailed"
-                            throw IllegalStateException("Audio playback failed")
-                        }
-                    } else {
-                        localSpeechNotice = "PlaybackFailed"
-                        throw IllegalStateException(err.message?.ifBlank { null } ?: "System speech synthesis failed")
-                    }
-                }
+                playMessage(segments.ifEmpty { listOf(PlaybackPart(activeText)) }, voice, cacheAudio, history)
             }
             stateMutex.withLock { json.encodeToJsonElement(sessionDto()) }
         }
         "session.speak" -> {
             val cacheAudio = p.bool("cacheAudio", true)
-            val (voice, activeMessage, engine) = stateMutex.withLock {
+            val (voice, activeMessage, history) = stateMutex.withLock {
                 store.flushSessionToDisk()
-                Triple(
-                    resolveActiveVoice(),
-                    sessionFacade.state().activeMessage,
-                    settingsFacade.getSettings().ttsEngine,
-                )
+                val message = sessionFacade.state().activeMessage
+                recordSpokenMessage(message.displayText)
+                Triple(resolveActiveVoice(), message, requestHistory())
             }
             val activeText = activeMessage.displayText
             if (activeText.isNotBlank()) {
-                val segments = activeMessage.speechSegments()
-                try {
-                    if (segments.isNotEmpty()) {
-                        speechService.speakSegmentsWithCachePolicy(segments, voice, cacheAudio = cacheAudio)
-                    } else {
-                        speechService.speakWithCachePolicy(activeText, voice, cacheAudio = cacheAudio)
-                    }
-                    localSpeechNotice = null
-                    predictionService.refresh()
-                } catch (err: Throwable) {
-                    if (engine != TtsEngine.SYSTEM) {
-                        try {
-                            if (segments.isNotEmpty()) {
-                                speechService.speakSegmentsWithoutHistory(segments, voice, cacheAudio = false, engine = TtsEngine.SYSTEM)
-                            } else {
-                                speechService.speakWithoutHistory(activeText, voice, cacheAudio = false, engine = TtsEngine.SYSTEM)
-                            }
-                            localSpeechNotice = "SpeechFallback"
-                            saidTextRepository.add(
-                                io.github.jdreioe.wingmate.domain.SaidText(
-                                    saidText = activeText,
-                                    date = Clock.System.now().toEpochMilliseconds(),
-                                    createdAt = Clock.System.now().toEpochMilliseconds(),
-                                    primaryLanguage = settingsFacade.getSettings().primaryLanguage,
-                                ),
-                            )
-                        } catch (_: Throwable) {
-                            localSpeechNotice = "PlaybackFailed"
-                            throw IllegalStateException("Audio playback failed")
-                        }
-                    } else {
-                        localSpeechNotice = "PlaybackFailed"
-                        throw IllegalStateException(err.message?.ifBlank { null } ?: "System speech synthesis failed")
-                    }
-                }
+                val segments = buildSpeechSegments(activeMessage)
+                playMessage(segments.ifEmpty { listOf(PlaybackPart(activeText)) }, voice, cacheAudio, history)
             }
             stateMutex.withLock { json.encodeToJsonElement(sessionDto()) }
         }
@@ -538,43 +582,34 @@ class LinuxCore(
             val text = p.str("text")
             val recordHistory = p.bool("recordHistory", false)
             val recordingPath = p.strOrNull("recordingPath")?.ifBlank { null }
-            val voice = stateMutex.withLock { resolveActiveVoice() }
-            if (recordingPath != null) {
-                speechService.speakRecordedAudio(recordingPath, text.ifBlank { null }, voice)
-            } else if (text.isNotBlank()) {
-                speakTextWithFallback(text, voice, recordHistory, p.strOrNull("languageTag"))
+            val (voice, history) = stateMutex.withLock {
+                val decision = when {
+                    !recordHistory -> SpeechHistory.Skip
+                    "visibleInHistory" in p -> SpeechHistory.Record(p.bool("visibleInHistory", false))
+                    else -> requestHistory()
+                }
+                resolveActiveVoice() to decision
+            }
+            val played = recordingPath != null && linuxSpeech.playRecording(recordingPath, text.ifBlank { null }, voice, history)
+            if (!played && text.isNotBlank()) {
+                speakWithSystemFallback(
+                    listOf(SpeechSegment(text, languageTag = p.strOrNull("languageTag"))),
+                    voice,
+                    cacheAudio = true,
+                    history = history,
+                )
             }
             stateMutex.withLock { json.encodeToJsonElement(sessionDto()) }
         }
         "session.speakPart" -> {
             val idx = p.int("index")
-            val (part, voice, engine) = stateMutex.withLock {
-                Triple(
-                    sessionFacade.state().activeMessage.parts.getOrNull(idx),
-                    resolveActiveVoice(),
-                    settingsFacade.getSettings().ttsEngine,
-                )
+            val (part, voice) = stateMutex.withLock {
+                sessionFacade.state().activeMessage.parts.getOrNull(idx) to resolveActiveVoice()
             }
             if (part != null) {
                 val spoken = part.spokenText.ifBlank { part.displayText }
-                val segs = listOf(SpeechSegment(text = spoken, languageTag = part.languageTag))
-                try {
-                    speechService.speakSegmentsWithoutHistory(segs, voice, cacheAudio = true, engine = engine)
-                    localSpeechNotice = null
-                } catch (err: Throwable) {
-                    if (engine != TtsEngine.SYSTEM) {
-                        try {
-                            speechService.speakSegmentsWithoutHistory(segs, voice, cacheAudio = false, engine = TtsEngine.SYSTEM)
-                            localSpeechNotice = "SpeechFallback"
-                        } catch (_: Throwable) {
-                            localSpeechNotice = "PlaybackFailed"
-                            throw IllegalStateException("Audio playback failed")
-                        }
-                    } else {
-                        localSpeechNotice = "PlaybackFailed"
-                        throw IllegalStateException(err.message?.ifBlank { null } ?: "System speech synthesis failed")
-                    }
-                }
+                val segs = listOf(PlaybackPart(spoken, languageTag = part.languageTag, recordingPath = part.recordingPath))
+                playMessage(segs, voice, cacheAudio = true, history = SpeechHistory.Skip)
             }
             stateMutex.withLock { json.encodeToJsonElement(sessionDto()) }
         }
@@ -589,7 +624,7 @@ class LinuxCore(
             json.encodeToJsonElement(sessionDto())
         }
         "session.stop" -> stateMutex.withLock {
-            (speechService as? LinuxSpeechService)?.resetLocalState()
+            linuxSpeech.resetLocalState()
             sessionFacade.stop()
             json.encodeToJsonElement(sessionDto())
         }
@@ -611,6 +646,7 @@ class LinuxCore(
                     text = text,
                     name = p.strOrNull("vocalization")?.trim()?.ifEmpty { null },
                     backgroundColor = p.strOrNull("backgroundColor")?.ifBlank { null },
+                    recordingPath = savedRecording(p.str("recording")),
                     imageUrl = savedImageUrl(p.strOrNull("imageUrl")),
                     parentId = p.strOrNull("categoryId")?.ifBlank { null },
                     createdAt = Clock.System.now().toEpochMilliseconds(),
@@ -632,6 +668,7 @@ class LinuxCore(
                 text = p.strOrNull("text")?.trim()?.takeIf { it.isNotEmpty() } ?: existing.text,
                 name = if ("vocalization" in p) p.strOrNull("vocalization")?.trim()?.ifEmpty { null } else existing.name,
                 backgroundColor = if ("backgroundColor" in p) p.strOrNull("backgroundColor")?.ifBlank { null } else existing.backgroundColor,
+                recordingPath = if ("recording" in p) savedRecording(p.str("recording")) else existing.recordingPath,
                 imageUrl = if ("imageUrl" in p) savedImageUrl(p.strOrNull("imageUrl")) else existing.imageUrl,
                 isHidden = p.bool("isHidden", existing.isHidden),
                 parentId = if ("categoryId" in p) p.strOrNull("categoryId")?.ifBlank { null } else existing.parentId,
@@ -641,7 +678,35 @@ class LinuxCore(
         }
         "phrases.delete" -> stateMutex.withLock {
             requireEditingUnlocked()
-            phraseRepository.delete(p.str("id"))
+            val id = p.str("id")
+            val all = phraseRepository.getAll()
+            val index = all.indexOfFirst { it.id == id && it.isGridPhrase() }
+            if (index < 0) throw NativeFailure(NativeFailureKind.NotFound)
+            // Recording and photo files stay on disk, so the restored Phrase plays the same media.
+            phraseRepository.delete(id)
+            val deletionId = ++lastDeletionId
+            deletedPhrases[deletionId] = DeletedPhrase(all[index], all.subList(0, index).map { it.id })
+            while (deletedPhrases.size > MAX_DELETED_PHRASES) deletedPhrases.remove(deletedPhrases.keys.first())
+            buildJsonObject {
+                put("deletionId", deletionId)
+                put("text", all[index].text)
+                put("typing", json.encodeToJsonElement(buildTypingState()))
+            }
+        }
+        "phrases.undoDelete" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            val deletionId = p.long("deletionId", 0L)
+            val deleted = deletedPhrases[deletionId] ?: throw NativeFailure(NativeFailureKind.NotFound)
+            val all = phraseRepository.getAll()
+            // Insert after the nearest Phrase or Category that preceded it and still exists.
+            val position = deleted.precedingIds.asReversed().firstNotNullOfOrNull { id ->
+                all.indexOfFirst { it.id == id }.takeIf { it >= 0 }
+            }?.plus(1) ?: 0
+            val categoryExists = all.any { it.id == deleted.phrase.parentId && it.isFolderPhrase() }
+            val phrase = if (categoryExists) deleted.phrase else deleted.phrase.copy(parentId = null)
+            // Skips an id that is already back, so a retry never duplicates the Phrase.
+            phraseRepository.restoreAtIndices(listOf(phrase to position))
+            deletedPhrases.remove(deletionId)
             json.encodeToJsonElement(buildTypingState())
         }
         "phrases.moveById" -> stateMutex.withLock {
@@ -708,12 +773,106 @@ class LinuxCore(
                 ),
             )
         }
+        "predictions.apply" -> stateMutex.withLock {
+            val text = p.str("text")
+            val word = p.str("word")
+            val next = boardsFacade.nGramPredictionInsertion(text, word)
+            sessionFacade.editText(next)
+            buildJsonObject {
+                put("text", next)
+                put("session", json.encodeToJsonElement(sessionDto()))
+            }
+        }
+
+        "sync.connect", "sync.disconnect", "sync.refresh", "sync.resolve" -> {
+            if (method != "sync.refresh") stateMutex.withLock { requireEditingUnlocked() }
+            val before = store.listBoardSets()
+            val sync = koin.get<RemoteScreenSyncUseCase>()
+            val active = p.str("activeId")
+            val status = try {
+                when (method) {
+                    "sync.connect" -> folderSync.connect(p.str("path"))
+                    "sync.disconnect" -> store.setFolder(store.folder?.copy(enabled = false))
+                }
+                if (method == "sync.resolve") resolveConflict(sync, p, active)
+                else folderSync.refresh(sync, active)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                FolderStatus.Failed
+            }
+            val connected = store.folder?.enabled == true
+            val conflicts = kotlinx.serialization.json.buildJsonArray {
+                for (set in store.listBoardSets()) {
+                    val link = set.remoteLink?.takeIf { it.hasConflict } ?: continue
+                    val folder = link.kind == RemoteStorageKind.LINKED_FILE
+                    if (folder && !connected) continue
+                    val review = try {
+                        if (folder) folderSync.prepare(active)
+                        sync.reviewConflict(set.id)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null // The persisted conflict remains visible while offline.
+                    }
+                    add(buildJsonObject {
+                        put("id", set.id)
+                        put("name", set.name)
+                        put("writable", review != null && link.isWritable && (!folder || folderSync.writable(link.location)))
+                        put("revision", review?.revision.orEmpty())
+                        put("localHash", review?.localHash.orEmpty())
+                    })
+                }
+            }
+            buildJsonObject {
+                put("connected", connected)
+                put("conflicts", conflicts)
+                put("status", if (conflicts.isNotEmpty() && status == FolderStatus.Disconnected) "Conflict" else status.name)
+                if (before != store.listBoardSets()) put("screens", json.encodeToJsonElement(listScreenSummaries()))
+            }
+        }
+
+        else -> dispatchScreens(method, p)
+    }
+
+    private suspend fun dispatchScreens(method: String, p: JsonObject): JsonElement = when (method) {
         // --- Screens workspace & Editor ---
         "screens.list" -> stateMutex.withLock { json.encodeToJsonElement(listScreenSummaries()) }
         "screens.snapshot" -> stateMutex.withLock {
             val snap = boardsFacade.loadBoardSnapshot(p.str("boardId"))
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto())
+            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
+        }
+        "screens.returnAfterSelection" -> stateMutex.withLock {
+            // Where a vocabulary Button selection lands, via the shared return rule. The
+            // behavior resolves Page over Screen over app default; Start Page is the root of
+            // the Screen that owns the current Page. stayOnCurrentPage is the Communicator's
+            // temporary Stay Here choice, which suppresses only this automatic return.
+            val boardId = p.str("boardId")
+            val boardStack = p.boardStack()
+            val result = boardsFacade.boardReturnBehavior(
+                behavior = boardsFacade.resolveBoardSettings(boardId).returnBehavior,
+                currentBoardId = boardId,
+                boardStack = boardStack,
+                rootBoardId = rootBoardIdOwning(boardId),
+                stayOnCurrentPage = p.bool("stayOnCurrentPage", false),
+            )
+            buildJsonObject {
+                put("boardId", result.boardId ?: boardId)
+                put("boardStack", json.encodeToJsonElement(result.boardStack))
+            }
+        }
+        "screens.canStayOnCurrentPage" -> stateMutex.withLock {
+            // Whether a selection here would navigate away, so Stay Here is worth offering.
+            val boardId = p.str("boardId")
+            JsonPrimitive(
+                boardsFacade.canStayOnCurrentPage(
+                    behavior = boardsFacade.resolveBoardSettings(boardId).returnBehavior,
+                    currentBoardId = boardId,
+                    boardStack = p.boardStack(),
+                    rootBoardId = rootBoardIdOwning(boardId),
+                )
+            )
         }
         "screens.create" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -773,6 +932,24 @@ class LinuxCore(
                 put("screens", json.encodeToJsonElement(listScreenSummaries()))
             }
         }
+        "screens.messageBarActions" -> stateMutex.withLock {
+            json.encodeToJsonElement(messageBarActionsEditor(p.str("boardSetId")))
+        }
+        "screens.updateMessageBarActions" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            val boardSetId = p.str("boardSetId")
+            val boardId = p.str("boardId")
+            val set = store.getBoardSet(boardSetId)?.takeIf { boardId in it.boardIds }
+                ?: throw NativeFailure(NativeFailureKind.NotFound)
+            if (set.isLocked) throw IllegalArgumentException("screen_locked")
+            boardsFacade.updateMessageBarActions(boardSetId, p.messageBarActionChoice())
+            val snap = boardsFacade.loadBoardSnapshot(boardId)
+                ?: throw NativeFailure(NativeFailureKind.NotFound)
+            buildJsonObject {
+                put("editor", json.encodeToJsonElement(messageBarActionsEditor(boardSetId)))
+                put("snapshot", json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board))))
+            }
+        }
         "screens.addPage" -> stateMutex.withLock {
             requireEditingUnlocked()
             val page = boardsFacade.createBoard(
@@ -801,7 +978,7 @@ class LinuxCore(
             )
             val snap = boardsFacade.loadBoardSnapshot(p.str("boardId"))
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto())
+            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
         }
         "screens.setStartPage" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -831,11 +1008,24 @@ class LinuxCore(
             store.saveBoard(board.copy(buttons = board.buttons.map { if (it.id == button.id) updated else it }))
             boardsFacade.touchBoardSet(screen.id)
             val snap = boardsFacade.loadBoardSnapshot(boardId) ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto())
+            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
+        }
+        "screens.setRecording" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            val boardId = p.str("boardId")
+            val buttonId = p.str("buttonId")
+            val set = store.listBoardSets().first { boardId in it.boardIds || it.rootBoardId == boardId }
+            require(!set.isLocked) { "editing_locked" }
+            require("recording" in p)
+            store.setButtonRecording(set, boardId, buttonId, savedRecording(p.str("recording")))
+            json.encodeToJsonElement(boardsFacade.loadBoardSnapshot(boardId)?.let { it.toDto(pageBackgroundOf(it.board)) })
         }
         "screens.upsertButton" -> stateMutex.withLock {
+            requireEditingUnlocked()
             val boardId = p.str("boardId")
-            requireEditableScreen(boardId)
+            if (boardsFacade.listBoardSets().any { it.isLocked && boardId in it.boardIds }) {
+                throw IllegalArgumentException("screen_locked")
+            }
             val row = p.int("row")
             val col = p.int("col")
             val actions = p["actions"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: emptyList()
@@ -871,7 +1061,7 @@ class LinuxCore(
             }
             val snap = boardsFacade.loadBoardSnapshot(boardId)
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto())
+            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
         }
         "screens.clearButton" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -879,7 +1069,7 @@ class LinuxCore(
             boardsFacade.clearBoardCellButton(boardId, p.int("row"), p.int("col"))
             val snap = boardsFacade.loadBoardSnapshot(boardId)
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto())
+            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
         }
         "screens.moveCell" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -895,7 +1085,7 @@ class LinuxCore(
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
             buildJsonObject {
                 put("moved", moved)
-                put("snapshot", json.encodeToJsonElement(snap.toDto()))
+                put("snapshot", json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board))))
             }
         }
         "screens.resizeCell" -> stateMutex.withLock {
@@ -910,7 +1100,7 @@ class LinuxCore(
             )
             val snap = boardsFacade.loadBoardSnapshot(boardId)
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto())
+            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
         }
         "screens.toggleButtonHidden" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -918,7 +1108,7 @@ class LinuxCore(
             boardsFacade.toggleButtonHidden(p.str("boardSetId"), boardId, p.str("buttonId"))
             val snap = boardsFacade.loadBoardSnapshot(boardId)
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto())
+            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
         }
         "screens.wordFinder" -> {
             val matches = boardsFacade.findWords(
@@ -1099,29 +1289,67 @@ class LinuxCore(
             }
             json.encodeToJsonElement(pages)
         }
-        "screens.updateSettings" -> stateMutex.withLock {
-            requireEditingUnlocked()
-            boardsFacade.updateBoardSettings(
-                boardSetId = p.str("boardSetId"),
-                boardId = p.str("boardId"),
-                forPage = p.bool("forPage", false),
-                showLabels = p.str("showLabels", "inherit"),
-                showSymbols = p.str("showSymbols", "inherit"),
-                labelAtTop = p.str("labelAtTop", "inherit"),
-                showMessageBar = p.str("showMessageBar", "inherit"),
-                showSpeakButton = p.str("showSpeakButton", "inherit"),
-                messageBarEditable = p.str("messageBarEditable", "inherit"),
-                activationBehavior = p.str("activationBehavior", "inherit"),
-                returnBehavior = p.str("returnBehavior", "inherit"),
-                cacheSpeech = p.str("cacheSpeech", "inherit"),
+        // Pure layout maths, called on every resize, so it takes no lock.
+        "screens.gridLayout" -> json.encodeToJsonElement(
+            linuxGridLayout(
+                viewportWidth = p.double("width"),
+                viewportHeight = p.double("height"),
+                columns = p.int("columns", 1),
+                rows = p.int("rows", 1),
                 cellGapDp = p["cellGapDp"]?.jsonPrimitive?.intOrNull,
                 outerMarginDp = p["outerMarginDp"]?.jsonPrimitive?.intOrNull,
+            ),
+        )
+        "screens.settingsEditor" -> stateMutex.withLock {
+            json.encodeToJsonElement(
+                boardSettingsEditor(p.str("boardSetId"), p.str("boardId"), p.bool("forPage", false)),
             )
-            val snap = boardsFacade.loadBoardSnapshot(p.str("boardId"))
+        }
+        "screens.updateSettings" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            val boardSetId = p.str("boardSetId")
+            val boardId = p.str("boardId")
+            val forPage = p.bool("forPage", false)
+            val set = store.getBoardSet(boardSetId)?.takeIf { boardId in it.boardIds }
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto())
+            if (set.isLocked) throw IllegalArgumentException("screen_locked")
+            val choices = p.boardSettingsChoices()
+            requireCommunicationCue(set, boardId, forPage, choices)
+            val background = p["background"]?.let { element ->
+                if (!forPage) throw IllegalArgumentException("invalid_page_background")
+                element.jsonObject.pageBackgroundEdit()
+            }
+            // Settings this editor does not own keep their saved override.
+            val kept = boardsFacade.boardSettingsDraft(boardSetId, boardId, forPage)
+            boardsFacade.updateBoardSettings(
+                boardSetId = boardSetId,
+                boardId = boardId,
+                forPage = forPage,
+                showLabels = choices.showLabels,
+                showSymbols = choices.showSymbols,
+                labelAtTop = choices.labelAtTop,
+                showMessageBar = choices.showMessageBar,
+                showSpeakButton = kept.showSpeakButton,
+                messageBarEditable = choices.messageBarEditable,
+                activationBehavior = choices.activationBehavior,
+                returnBehavior = choices.returnBehavior,
+                cacheSpeech = kept.cacheSpeech,
+                cellGapDp = choices.cellGapDp,
+                outerMarginDp = choices.outerMarginDp,
+            )
+            background?.let { applyPageBackground(boardSetId, boardId, it) }
+            val snap = boardsFacade.loadBoardSnapshot(boardId)
+                ?: throw NativeFailure(NativeFailureKind.NotFound)
+            buildJsonObject {
+                put("editor", json.encodeToJsonElement(boardSettingsEditor(boardSetId, boardId, forPage)))
+                put("snapshot", json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board))))
+            }
         }
 
+        else -> dispatchServices(method, p)
+    }
+
+    private suspend fun dispatchServices(method: String, p: JsonObject): JsonElement = when (method) {
         // --- Pronunciation Dictionary ---
         "pronunciation.list" -> json.encodeToJsonElement(pronunciationFacade.list().entries)
         "pronunciation.add" -> {
@@ -1184,6 +1412,75 @@ class LinuxCore(
             }
         }
 
+        // --- Access Controller (dwell / switch / rest mode) ---
+        // Returns whether a communication target may activate now. Kept off stateMutex so the UI
+        // thread can ask synchronously before giving selection feedback.
+        "selection.tryActivate" -> selectionMutex.withLock {
+            JsonPrimitive(
+                selectionDebouncer.tryActivate(
+                    targetId = p.str("targetId").also { require(it.isNotBlank()) { "targetId is required" } },
+                    nowMillis = p.long("nowMillis"),
+                    debounceMillis = settingsStateManager.getCurrentSettings().selectionDebounceMillis,
+                ),
+            )
+        }
+        "access.entered" -> {
+            accessController.targetEntered(p.str("targetId"), p.long("nowMillis"))
+            json.encodeToJsonElement(accessDto())
+        }
+        "access.exited" -> {
+            accessController.targetExited(p.str("targetId"), p.long("nowMillis"))
+            json.encodeToJsonElement(accessDto())
+        }
+        "access.tick" -> {
+            val dwell = settingsFacade.getSettings().dwellToSelectMillis
+            val eff = accessController.tick(p.long("nowMillis"), dwell)
+            json.encodeToJsonElement(accessDto(eff?.targetId))
+        }
+        "access.focused" -> {
+            accessController.targetFocused(p.str("targetId"), p.long("nowMillis"))
+            json.encodeToJsonElement(accessDto())
+        }
+        "access.blurred" -> {
+            accessController.targetBlurred(p.str("targetId"), p.long("nowMillis"))
+            json.encodeToJsonElement(accessDto())
+        }
+        "access.setPaused" -> {
+            accessController.setPaused(p.bool("paused", false), p.long("nowMillis"))
+            json.encodeToJsonElement(accessDto())
+        }
+        // Select and Rest keys use the saved bindings so every client applies one rule set.
+        "access.keyDown" -> {
+            val settings = settingsStateManager.getCurrentSettings()
+            val effect = accessController.keyDown(
+                key = p.str("key"),
+                selectBinding = settings.selectKeyBinding,
+                restModeBinding = settings.restModeKeyBinding,
+                nowMillis = p.long("nowMillis"),
+            )
+            json.encodeToJsonElement(accessDto((effect as? AccessInputEffect.Activate)?.targetId))
+        }
+        "access.keyUp" -> {
+            accessController.keyUp(p.str("key"), p.long("nowMillis"))
+            json.encodeToJsonElement(accessDto())
+        }
+        "access.clearTransientInput" -> {
+            accessController.clearTransientInput(p.long("nowMillis"))
+            json.encodeToJsonElement(accessDto())
+        }
+
+        // --- KRunner Unified Instant Search ---
+        "krunner.query" -> json.encodeToJsonElement(buildKRunnerMatches(p.str("query")))
+
+        else -> when {
+            method.startsWith("speech.") -> dispatchSpeech(method, p)
+            method.startsWith("usageLog.") -> dispatchUsageLog(method, p)
+            else -> dispatchSettings(method, p)
+        }
+    }
+
+    /** Settings, Editing Access and backup calls, split from [dispatch] to stay within the JVM method size limit. */
+    private suspend fun dispatchSettings(method: String, p: JsonObject): JsonElement = when (method) {
         // --- Settings & Editing Access ---
         "settings.get" -> stateMutex.withLock { json.encodeToJsonElement(settingsFacade.getSettings()) }
         "settings.update" -> stateMutex.withLock {
@@ -1204,11 +1501,18 @@ class LinuxCore(
                 likelyNextPageEnabled = p["likelyNextPageEnabled"]?.jsonPrimitive?.booleanOrNull ?: current.likelyNextPageEnabled,
                 welcomeFlowCompleted = p["welcomeFlowCompleted"]?.jsonPrimitive?.booleanOrNull ?: current.welcomeFlowCompleted,
                 welcomeFlowStarted = p["welcomeFlowStarted"]?.jsonPrimitive?.booleanOrNull ?: current.welcomeFlowStarted,
+                startupMode = p["startupMode"]?.jsonPrimitive?.contentOrNull?.let { name ->
+                    StartupMode.entries.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                } ?: current.startupMode,
+                startupBoardSetId = resolveStartupBoardSetId(p, current.startupBoardSetId),
                 dwellToSelectMillis = p["dwellToSelectMillis"]?.jsonPrimitive?.longOrNull?.coerceIn(0, 5_000) ?: current.dwellToSelectMillis,
                 dwellRearmDelayMillis = p["dwellRearmDelayMillis"]?.jsonPrimitive?.longOrNull?.coerceIn(0, 500) ?: current.dwellRearmDelayMillis,
+                holdToSelectMillis = p["holdToSelectMillis"]?.jsonPrimitive?.longOrNull?.coerceIn(0, 2_000) ?: current.holdToSelectMillis,
+                selectionDebounceMillis = p["selectionDebounceMillis"]?.jsonPrimitive?.longOrNull?.coerceIn(0, 1_000) ?: current.selectionDebounceMillis,
                 scanningEnabled = p["scanningEnabled"]?.jsonPrimitive?.booleanOrNull ?: current.scanningEnabled,
                 scanAutoAdvanceSeconds = p["scanAutoAdvanceSeconds"]?.jsonPrimitive?.floatOrNull?.coerceIn(0.4f, 5.0f) ?: current.scanAutoAdvanceSeconds,
                 selectKeyBinding = p.strOrNull("selectKeyBinding") ?: current.selectKeyBinding,
+                restModeKeyBinding = p.strOrNull("restModeKeyBinding") ?: current.restModeKeyBinding,
                 selectionHighlightMillis = p["selectionHighlightMillis"]?.jsonPrimitive?.longOrNull?.coerceIn(0, 2_000) ?: current.selectionHighlightMillis,
                 selectionSoundEnabled = p["selectionSoundEnabled"]?.jsonPrimitive?.booleanOrNull ?: current.selectionSoundEnabled,
                 boardShowMessageBar = p["boardShowMessageBar"]?.jsonPrimitive?.booleanOrNull ?: current.boardShowMessageBar,
@@ -1312,6 +1616,7 @@ class LinuxCore(
             val prevStateCorrupt = store.stateCorruptBackupPath
             val prevSecretsCorrupt = store.secretsCorruptBackupPath
             store.unblockForRestore()
+            val usageConsent = settingsFacade.getSettings().usageLoggingEnabled
             val res = try {
                 backupFacade.restoreBackup(path)
             } catch (t: Throwable) {
@@ -1322,41 +1627,16 @@ class LinuxCore(
                 store.restoreCorruptBlockIfFailed(prevStateCorrupt, prevSecretsCorrupt)
                 throw IllegalArgumentException(res.message ?: "Restore failed")
             }
+            store.setFolder(null)
             store.clearSeparateSessionFile()
+            keepUsageConsent(usageConsent)
             stateMutex.withLock {
                 localSpeechNotice = null
                 sessionFacade.reloadAfterRestore()
                 json.encodeToJsonElement(buildBootstrap())
             }
         }
-
-        // --- Access Controller (dwell / switch / rest mode) ---
-        "access.entered" -> {
-            accessController.targetEntered(p.str("targetId"), p.long("nowMillis"))
-            json.encodeToJsonElement(accessDto())
-        }
-        "access.exited" -> {
-            accessController.targetExited(p.str("targetId"), p.long("nowMillis"))
-            json.encodeToJsonElement(accessDto())
-        }
-        "access.tick" -> {
-            val dwell = settingsFacade.getSettings().dwellToSelectMillis
-            val eff = accessController.tick(p.long("nowMillis"), dwell)
-            json.encodeToJsonElement(accessDto(eff?.targetId))
-        }
-        "access.setPaused" -> {
-            accessController.setPaused(p.bool("paused", false), p.long("nowMillis"))
-            json.encodeToJsonElement(accessDto())
-        }
-
-        // --- KRunner Unified Instant Search ---
-        "krunner.query" -> json.encodeToJsonElement(buildKRunnerMatches(p.str("query")))
-
-        else -> if (method.startsWith("speech.")) {
-            dispatchSpeech(method, p)
-        } else {
-            throw IllegalArgumentException("Unknown method '$method'")
-        }
+        else -> throw IllegalArgumentException("Unknown method '$method'")
     }
 
     private suspend fun speechStatePayload(voices: List<Voice>, selected: Voice?): JsonObject = buildJsonObject {
@@ -1546,24 +1826,112 @@ class LinuxCore(
         else -> throw IllegalArgumentException("Unknown method '$method'")
     }
 
-    private suspend fun buildBootstrap(): LinuxBootstrapDto = LinuxBootstrapDto(
-        session = sessionDto(),
-        settings = settingsFacade.getSettings(),
-        typing = buildTypingState(),
-        screens = listScreenSummaries(),
-        voices = listVoicesForActiveEngine(),
-        selectedVoice = resolveActiveVoice(),
-        speechConfigs = buildSpeechConfigs(),
-        pronunciations = pronunciationFacade.list().entries,
-        editingAccess = editingAccessDto(),
-        recentFiles = store.recentFiles(),
-        krunnerIncludeHistory = store.krunnerIncludeHistory(),
-        hideToTrayOnClose = store.hideToTrayOnClose(),
-        auditoryScanningEnabled = store.auditoryScanningEnabled(),
-        dbusExternalControlEnabled = store.dbusExternalControlEnabled(),
-        stateCorruptBackupPath = store.stateCorruptBackupPath,
-        secretsCorruptBackupPath = store.secretsCorruptBackupPath,
-    )
+    // The session snapshot is loaded on a background coroutine. Startup has to see it,
+    // or a restart drops the active and held drafts.
+    private suspend fun awaitSessionReady() {
+        repeat(200) {
+            if (sessionFacade.state().isLoaded) return
+            delay(10)
+        }
+    }
+
+    private suspend fun buildBootstrap(): LinuxBootstrapDto {
+        awaitSessionReady()
+        return LinuxBootstrapDto(
+            session = sessionDto(),
+            settings = settingsFacade.getSettings(),
+            typing = buildTypingState(),
+            screens = listScreenSummaries(),
+            voices = listVoicesForActiveEngine(),
+            selectedVoice = resolveActiveVoice(),
+            speechConfigs = buildSpeechConfigs(),
+            pronunciations = pronunciationFacade.list().entries,
+            editingAccess = editingAccessDto(),
+            recentFiles = store.recentFiles(),
+            krunnerIncludeHistory = store.krunnerIncludeHistory(),
+            hideToTrayOnClose = store.hideToTrayOnClose(),
+            auditoryScanningEnabled = store.auditoryScanningEnabled(),
+            dbusExternalControlEnabled = store.dbusExternalControlEnabled(),
+            stateCorruptBackupPath = store.stateCorruptBackupPath,
+            secretsCorruptBackupPath = store.secretsCorruptBackupPath,
+        )
+    }
+
+    /** Start Page of the Screen that owns [boardId]; NotFound when no Screen holds it. */
+    private suspend fun rootBoardIdOwning(boardId: String): String =
+        boardsFacade.listBoardSets().firstOrNull { boardId in it.boardIds }?.rootBoardId
+            ?: throw NativeFailure(NativeFailureKind.NotFound)
+
+    /** Usage record calls: opt-in, local and independent of History. */
+    private suspend fun dispatchUsageLog(method: String, p: JsonObject): JsonElement = when (method) {
+        "usageLog.status" -> stateMutex.withLock { json.encodeToJsonElement(usageLogStatus()) }
+        "usageLog.setEnabled" -> stateMutex.withLock {
+            val enabled = p.bool("enabled", false)
+            settingsFacade.updateUsageLoggingEnabled(enabled)
+            settingsStateManager.applyLoadedSettings(settingsFacade.getSettings())
+            if (!enabled) usageLogWriteFailed = false
+            json.encodeToJsonElement(usageLogStatus())
+        }
+        "usageLog.clear" -> stateMutex.withLock {
+            try {
+                aacLogger.clear()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                throw NativeFailure(NativeFailureKind.Persistence)
+            }
+            usageLogWriteFailed = false
+            json.encodeToJsonElement(usageLogStatus())
+        }
+        // Called once per Screen Button selection that composes or speaks content.
+        "usageLog.recordButton" -> stateMutex.withLock {
+            val pageId = p.str("pageId")
+            val buttonId = p.str("buttonId")
+            val button = store.getBoard(pageId)?.buttons?.firstOrNull { it.id == buttonId }
+                ?: throw NativeFailure(NativeFailureKind.NotFound)
+            val label = button.label?.ifBlank { null } ?: button.vocalization.orEmpty()
+            val result = recordUsage { recordButtonClick(label = label, boardId = pageId, buttonId = buttonId) }
+            buildJsonObject { put("usageLog", result.name) }
+        }
+        else -> throw IllegalArgumentException("Unknown method '$method'")
+    }
+
+    /** Records one usage event; storage failures never block communication. */
+    private suspend fun recordUsage(write: suspend AacLogger.() -> UsageLogWrite): UsageLogWrite {
+        val result = aacLogger.write()
+        when (result) {
+            UsageLogWrite.Recorded -> usageLogWriteFailed = false
+            UsageLogWrite.Failed -> usageLogWriteFailed = true
+            UsageLogWrite.Disabled -> Unit
+        }
+        return result
+    }
+
+    /** Usage recording is consent on this device, so a restored backup never switches it on or off. */
+    private suspend fun keepUsageConsent(enabled: Boolean) {
+        if (settingsFacade.getSettings().usageLoggingEnabled == enabled) return
+        settingsFacade.updateUsageLoggingEnabled(enabled)
+        settingsStateManager.applyLoadedSettings(settingsFacade.getSettings())
+    }
+
+    private suspend fun recordSpokenMessage(text: String): UsageLogWrite =
+        if (text.isBlank()) UsageLogWrite.Disabled else recordUsage { recordSentenceSpeak(text) }
+
+    private suspend fun usageLogStatus(): LinuxUsageLogDto {
+        val count = try {
+            aacLogger.eventCount()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+        return LinuxUsageLogDto(
+            enabled = settingsFacade.getSettings().usageLoggingEnabled,
+            eventCount = count,
+            folder = usageLogDir.toString(),
+            writeFailed = usageLogWriteFailed,
+        )
+    }
 
     private fun sessionDto(): LinuxSessionDto {
         val s = sessionFacade.state()
@@ -1577,6 +1945,17 @@ class LinuxCore(
             isSaving = s.isSaving,
             isLoaded = s.isLoaded,
         )
+    }
+
+    // Immutable copies keep previous takes usable by other items, held Messages and History.
+    private fun savedRecording(value: String): String? {
+        if (value.isEmpty()) return null
+        val bytes = Base64.decode(value)
+        require(bytes.size in 46..(44 + 60 * 32000) && bytes.decodeToString(0, 4) == "RIFF" &&
+            bytes.decodeToString(8, 12) == "WAVE" && bytes.decodeToString(36, 40) == "data")
+        val path = store.mediaDir / "voice-${bytes.toByteString().sha256().hex()}.wav"
+        if (!fileSystem.exists(path)) store.atomicWriteBytes(path.toString(), bytes, ownerOnly = true)
+        return path.toString()
     }
 
     // A picked photo stays in the editor until Save. Reuse an identical private copy across tiles.
@@ -1618,6 +1997,19 @@ class LinuxCore(
         )
     }
 
+    /**
+     * A missing key keeps the saved Screen. Null or blank clears it.
+     * The built-in Typing Screen is never a startup Screen.
+     */
+    private suspend fun resolveStartupBoardSetId(patch: JsonObject, current: String?): String? {
+        if (!patch.containsKey("startupBoardSetId")) return current
+        val id = patch["startupBoardSetId"]?.jsonPrimitive?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }
+            ?: return null
+        if (id == TYPING_SCREEN_ID) return current
+        if (store.getBoardSet(id)?.kind == ScreenKind.Typing) return current
+        return id
+    }
+
     private suspend fun listScreenSummaries(): List<LinuxScreenSummaryDto> {
         val sets = boardsFacade.listBoardSets()
         return sets.map { set ->
@@ -1632,7 +2024,8 @@ class LinuxCore(
                 )
             }
             LinuxScreenSummaryDto(
-                boardSet = set,
+                boardSet = set.copy(remoteLink = null),
+                syncConflict = set.remoteLink?.hasConflict == true,
                 pageCount = pages.size,
                 pages = pages,
             )
@@ -1726,6 +2119,135 @@ class LinuxCore(
         return screen
     }
 
+    /** Reads one inheritance level and what `inherit` currently resolves to there. */
+    private suspend fun boardSettingsEditor(boardSetId: String, boardId: String, forPage: Boolean): LinuxBoardSettingsEditorDto {
+        val set = store.getBoardSet(boardSetId)?.takeIf { boardId in it.boardIds }
+            ?: throw NativeFailure(NativeFailureKind.NotFound)
+        val board = store.getBoard(boardId) ?: throw NativeFailure(NativeFailureKind.NotFound)
+        val draft = boardsFacade.boardSettingsDraft(boardSetId, boardId, forPage)
+        val inherited = resolveWithAppDefaults(screen = if (forPage) set.screenSettings else BoardSettingsOverrides())
+        return LinuxBoardSettingsEditorDto(
+            forPage = forPage,
+            boardSetId = boardSetId,
+            boardId = boardId,
+            screenName = set.name,
+            pageName = board.name.orEmpty(),
+            isLocked = set.isLocked,
+            choices = LinuxBoardSettingsChoicesDto(
+                showLabels = draft.showLabels,
+                showSymbols = draft.showSymbols,
+                labelAtTop = draft.labelAtTop,
+                showMessageBar = draft.showMessageBar,
+                messageBarEditable = draft.messageBarEditable,
+                activationBehavior = draft.activationBehavior,
+                returnBehavior = draft.returnBehavior,
+                cellGapDp = draft.cellGapDp,
+                outerMarginDp = draft.outerMarginDp,
+            ),
+            inherited = LinuxResolvedBoardSettingsDto(
+                showLabels = inherited.showLabels,
+                showSymbols = inherited.showSymbols,
+                labelAtTop = inherited.labelAtTop,
+                showMessageBar = inherited.showMessageBar,
+                showSpeakButton = inherited.showSpeakButton,
+                messageBarEditable = inherited.messageBarEditable,
+                activationBehavior = inherited.activationBehavior.name,
+                returnBehavior = inherited.returnBehavior.name,
+                speechPolicy = inherited.speechPolicy?.name,
+                messageBarActions = inherited.messageBarActions.map { it.name },
+                cellGapDp = inherited.cellGapDp ?: LINUX_DEFAULT_CELL_GAP_DP,
+                outerMarginDp = inherited.outerMarginDp ?: LINUX_DEFAULT_OUTER_MARGIN_DP,
+            ),
+            background = if (forPage) pageBackgroundOf(board) else null,
+            maxCellGapDp = MAX_KEYGUARD_CELL_GAP_DP,
+            maxOuterMarginDp = MAX_KEYGUARD_OUTER_MARGIN_DP,
+        )
+    }
+
+    /** The Page's background with its image resolved to a URL Qt can draw, including media an OBZ import stored. */
+    private fun pageBackgroundOf(board: ObfBoard): LinuxPageBackgroundDto {
+        val background = board.backgroundImage
+        val image = background?.let { bg -> board.images.firstOrNull { it.id == bg.imageId } }
+        val url = image?.let { boardsFacade.backgroundImageUrl(board) ?: it.path?.let(store::privateFileUrl) }
+        return LinuxPageBackgroundDto(
+            color = board.backgroundColor?.let(::displayHexColor),
+            imageUrl = url,
+            fit = background?.fit?.name ?: PageBackgroundFit.Fill.name,
+        )
+    }
+
+    /** Writes a validated background edit through the shared `BoardsFacade` operations, skipping what did not change. */
+    private suspend fun applyPageBackground(boardSetId: String, boardId: String, edit: PageBackgroundEdit) {
+        val board = store.getBoard(boardId) ?: throw NativeFailure(NativeFailureKind.NotFound)
+        val saved = board.backgroundImage
+        when (val image = edit.image) {
+            PageBackgroundImageEdit.Keep -> if (saved != null && saved.fit != edit.fit) {
+                // Re-attach the stored image entry so imported media keeps its archive path.
+                val entry = board.images.first { it.id == saved.imageId }
+                store.saveBoard(board.withBackgroundImage(entry, edit.fit))
+                boardsFacade.touchBoardSet(boardSetId)
+            }
+            PageBackgroundImageEdit.Remove -> if (saved != null) {
+                boardsFacade.setBoardBackgroundImage(boardSetId, boardId, null, edit.fit.name)
+            }
+            is PageBackgroundImageEdit.Replace -> boardsFacade.setBoardBackgroundImage(
+                boardSetId, boardId, savedImageUrl(image.pngDataUrl), edit.fit.name,
+            )
+        }
+        val color = edit.color
+        if (color is PageBackgroundColorEdit.Set && color.hex != board.backgroundColor) {
+            boardsFacade.setBoardBackgroundColor(boardSetId, boardId, color.hex)
+        }
+    }
+
+    private suspend fun resolveWithAppDefaults(
+        screen: BoardSettingsOverrides,
+        page: BoardSettingsOverrides = BoardSettingsOverrides(),
+    ): ResolvedBoardSettings {
+        val app = settingsFacade.getSettings()
+        return resolveBoardSettings(
+            appShowLabels = app.showLabels,
+            appShowSymbols = app.showSymbols,
+            appLabelAtTop = app.labelAtTop,
+            appShowMessageBar = app.boardShowMessageBar,
+            appShowSpeakButton = app.boardShowSpeakButton,
+            appMessageBarEditable = app.boardMessageBarEditable,
+            appActivationBehavior = app.boardActivationBehavior,
+            appReturnBehavior = app.boardReturnBehavior,
+            screen = screen,
+            page = page,
+        )
+    }
+
+    /**
+     * Rejects a save that would leave a Page with neither labels nor symbols. A Screen edit is
+     * checked against every Page, because Pages that inherit a choice pick up the new value.
+     */
+    private suspend fun requireCommunicationCue(
+        set: ObfBoardSet,
+        boardId: String,
+        forPage: Boolean,
+        choices: LinuxBoardSettingsChoicesDto,
+    ) {
+        val app = settingsFacade.getSettings()
+        val edited = BoardSettingsOverrides(
+            showLabels = choices.showLabels.toOverride(),
+            showSymbols = choices.showSymbols.toOverride(),
+        )
+        val affected = if (forPage) listOf(boardId) else set.boardIds
+        val unusable = affected.any { id ->
+            val (screen, page) = if (forPage) {
+                set.screenSettings to edited
+            } else {
+                edited to (store.getBoard(id)?.pageSettingsOverrides() ?: BoardSettingsOverrides())
+            }
+            val showLabels = page.showLabels ?: screen.showLabels ?: app.showLabels
+            val showSymbols = page.showSymbols ?: screen.showSymbols ?: app.showSymbols
+            !showLabels && !showSymbols
+        }
+        if (unusable) throw IllegalArgumentException("no_communication_cue")
+    }
+
     private suspend fun requireEditingUnlocked() {
         if (editingAccess.requiresUnlock()) {
             editingUnlockedUntilMillis = 0L
@@ -1733,32 +2255,101 @@ class LinuxCore(
         }
     }
 
-    private fun buildSpeechSegments(message: Message): List<SpeechSegment> {
-        val result = mutableListOf<SpeechSegment>()
-        for (part in message.parts) {
-            val spoken = part.spokenText.ifBlank { part.displayText }.trim()
-            if (spoken.isEmpty()) continue
-            val tag = part.languageTag?.trim()?.ifBlank { null }
-            val last = result.lastOrNull()
-            if (last != null && last.languageTag == tag && last.pauseDurationMs == 0L) {
-                result[result.lastIndex] = last.copy(text = "${last.text} $spoken")
-            } else {
-                result += SpeechSegment(text = spoken, languageTag = tag)
-            }
-        }
+    /** Reads a Screen's saved Message bar actions and what its defaults resolve to. */
+    private suspend fun messageBarActionsEditor(boardSetId: String): LinuxMessageBarActionsEditorDto {
+        val set = store.getBoardSet(boardSetId) ?: throw NativeFailure(NativeFailureKind.NotFound)
+        val app = settingsFacade.getSettings()
+        // Defaults come from the speak setting, including a Screen's own legacy override.
+        val defaults = resolveBoardSettings(
+            appShowLabels = app.showLabels,
+            appShowSymbols = app.showSymbols,
+            appLabelAtTop = app.labelAtTop,
+            appShowSpeakButton = app.boardShowSpeakButton,
+            screen = set.screenSettings.copy(messageBarActions = null),
+        ).messageBarActions
+        return LinuxMessageBarActionsEditorDto(
+            boardSetId = set.id,
+            screenName = set.name,
+            isLocked = set.isLocked,
+            actions = set.screenSettings.messageBarActions?.map { it.name },
+            defaultActions = defaults.map { it.name },
+            pagesWithOwnActions = set.boardIds
+                .mapNotNull { store.getBoard(it) }
+                .filter { it.pageSettingsOverrides().messageBarActions != null }
+                .map { it.name.orEmpty() },
+        )
+    }
+
+    /** A deleted Phrase with the ids that preceded it, so Undo restores its order after later edits. */
+    private class DeletedPhrase(val phrase: Phrase, val precedingIds: List<String>)
+
+    private data class PlaybackPart(
+        val text: String,
+        val pauseDurationMs: Long = 0,
+        val languageTag: String? = null,
+        val recordingPath: String? = null,
+    ) {
+        fun speech() = SpeechSegment(text, pauseDurationMs, languageTag)
+    }
+
+    private fun buildSpeechSegments(message: Message): List<PlaybackPart> {
+        // Language spans and per-part languages stay separate. A recording stands in for its part
+        // and is spoken only if playback fails. Pause shorthand stays in the text for the engine.
+        val result = mutableListOf<PlaybackPart>()
+        message.visitSpeech(
+            available = { _ -> true },
+            speech = { segments ->
+                segments.forEach { segment ->
+                    result += PlaybackPart(segment.text, segment.pauseDurationMs, segment.languageTag)
+                }
+            },
+            recording = { path ->
+                val part = message.parts.firstOrNull { it.recordingPath == path }
+                val spoken = part?.let { it.spokenText.ifBlank { it.displayText }.trim() }.orEmpty()
+                result += PlaybackPart(
+                    text = spoken,
+                    languageTag = part?.languageTag?.trim()?.ifBlank { null },
+                    recordingPath = path,
+                )
+            },
+        )
         return result
     }
 
-    private suspend fun speakTextWithFallback(text: String, voice: Voice?, recordHistory: Boolean, languageTag: String? = null) {
-        val engine = settingsFacade.getSettings().ttsEngine
-        val segments = listOf(SpeechSegment(text = text, languageTag = languageTag))
-        try {
-            if (recordHistory) {
-                speechService.speakSegmentsWithCachePolicy(segments, voice, cacheAudio = true)
-                predictionService.refresh()
-            } else {
-                speechService.speakSegmentsWithoutHistory(segments, voice, cacheAudio = true, engine = engine)
+    // Retry only the failed text, never an already queued recording. Mixed Messages get one History entry.
+    private suspend fun playMessage(parts: List<PlaybackPart>, voice: Voice?, cacheAudio: Boolean, history: SpeechHistory) {
+        if (parts.none { it.recordingPath != null }) {
+            return speakWithSystemFallback(parts.map { it.speech() }, voice, cacheAudio, history)
+        }
+        val single = parts.size == 1
+        val decision = if (single) history else SpeechHistory.Skip
+        for (part in parts) {
+            val path = part.recordingPath
+            if (path == null || !linuxSpeech.playRecording(path, part.text, voice, decision)) {
+                speakWithSystemFallback(listOf(part.speech()), voice, cacheAudio, decision)
             }
+        }
+        if (!single) linuxSpeech.recordMessage(parts.joinToString(" ") { it.text }, voice, history)
+        if (history is SpeechHistory.Record && history.visibleInHistory) predictionService.refresh()
+    }
+
+    /** Captures whether speech requested now may appear in History once it finishes. */
+    private suspend fun requestHistory(): SpeechHistory.Record =
+        SpeechHistory.Record(visibleInHistory = settingsFacade.getSettings().historyVisible)
+
+    /**
+     * Speaks [segments] on the active engine and retries on system speech when a cloud engine fails.
+     * Both attempts share the request-time [history] decision, so fallback never changes visibility.
+     */
+    private suspend fun speakWithSystemFallback(
+        segments: List<SpeechSegment>,
+        voice: Voice?,
+        cacheAudio: Boolean,
+        history: SpeechHistory,
+    ) {
+        val engine = settingsFacade.getSettings().ttsEngine
+        try {
+            linuxSpeech.speakSegments(segments, voice, cacheAudio, engine, history)
             localSpeechNotice = null
         } catch (err: Throwable) {
             if (engine == TtsEngine.SYSTEM) {
@@ -1766,22 +2357,15 @@ class LinuxCore(
                 throw IllegalStateException(err.message?.ifBlank { null } ?: "System speech synthesis failed")
             }
             try {
-                speechService.speakSegmentsWithoutHistory(segments, voice, cacheAudio = false, engine = TtsEngine.SYSTEM)
+                linuxSpeech.speakSegments(segments, voice, cacheAudio = false, engine = TtsEngine.SYSTEM, history = history)
                 localSpeechNotice = "SpeechFallback"
-                if (recordHistory) {
-                    saidTextRepository.add(
-                        io.github.jdreioe.wingmate.domain.SaidText(
-                            saidText = text,
-                            date = Clock.System.now().toEpochMilliseconds(),
-                            createdAt = Clock.System.now().toEpochMilliseconds(),
-                            primaryLanguage = settingsFacade.getSettings().primaryLanguage,
-                        ),
-                    )
-                }
             } catch (_: Throwable) {
                 localSpeechNotice = "PlaybackFailed"
                 throw IllegalStateException("Audio playback failed")
             }
+        }
+        if (history is SpeechHistory.Record && history.visibleInHistory) {
+            predictionService.refresh()
         }
     }
 
@@ -1980,6 +2564,7 @@ class LinuxCore(
 
     companion object {
         private const val EDITING_UNLOCK_TIMEOUT_MS = 10 * 60 * 1000L
+        private const val MAX_DELETED_PHRASES = 20
     }
 }
 
@@ -2032,13 +2617,14 @@ private fun io.github.jdreioe.wingmate.application.IosBoardCell.toDto(prediction
         if (predictionIndex >= 0) listOf(ObfButtonActionEffect.Predictions.toDto()) else emptyList()
     },
     predictionIndex = predictionIndex,
+    actionDetails = actions.map(::describeButtonAction),
     soundPath = soundPath,
     shape = shape,
     language = language,
     mathMode = mathMode,
 )
 
-private fun io.github.jdreioe.wingmate.application.IosBoardSnapshot.toDto() = LinuxBoardSnapshotDto(
+private fun io.github.jdreioe.wingmate.application.IosBoardSnapshot.toDto(background: LinuxPageBackgroundDto) = LinuxBoardSnapshotDto(
     board = board,
     settings = LinuxResolvedBoardSettingsDto(
         showLabels = settings.showLabels,
@@ -2060,6 +2646,7 @@ private fun io.github.jdreioe.wingmate.application.IosBoardSnapshot.toDto() = Li
     fieldItems = fieldItems.map { LinuxBoardFieldDto(it.row, it.column, it.rowSpan, it.columnSpan, it.buttonId) },
     rows = board.grid?.rows ?: 0,
     columns = board.grid?.columns ?: 0,
+    background = background,
 )
 
 private fun NativeFailureKind.defaultMessage(): String = when (this) {
@@ -2082,6 +2669,161 @@ private fun stableHexDigest128(input: String): String {
     return h1.toULong().toString(16).padStart(16, '0') + h2.toULong().toString(16).padStart(16, '0')
 }
 
+/** Reads the editor's choices and rejects values the shared facade would silently treat as `inherit`. */
+private fun JsonObject.boardSettingsChoices(): LinuxBoardSettingsChoicesDto {
+    fun choice(key: String, allowed: Set<String>): String {
+        val value = str(key, "inherit")
+        if (value != "inherit" && value !in allowed) throw IllegalArgumentException("invalid_board_setting")
+        return value
+    }
+    // Absent or null inherits; anything else must be a whole size the shared rules accept.
+    fun spacing(key: String, max: Int): Int? {
+        val value = this[key] as? JsonPrimitive ?: return null
+        if (value is JsonNull) return null
+        val size = value.takeUnless { it.isString }?.intOrNull
+        if (size == null || size !in 0..max) throw IllegalArgumentException("invalid_board_setting")
+        return size
+    }
+    val toggle = setOf("on", "off")
+    return LinuxBoardSettingsChoicesDto(
+        showLabels = choice("showLabels", toggle),
+        showSymbols = choice("showSymbols", toggle),
+        labelAtTop = choice("labelAtTop", toggle),
+        showMessageBar = choice("showMessageBar", toggle),
+        messageBarEditable = choice("messageBarEditable", toggle),
+        activationBehavior = choice("activationBehavior", BoardActivationBehavior.entries.map { it.name }.toSet()),
+        returnBehavior = choice("returnBehavior", BoardReturnBehavior.entries.map { it.name }.toSet()),
+        cellGapDp = spacing("cellGapDp", MAX_KEYGUARD_CELL_GAP_DP),
+        outerMarginDp = spacing("outerMarginDp", MAX_KEYGUARD_OUTER_MARGIN_DP),
+    )
+}
+
+/** Qt's spacing where no Screen or Page sets one; the same look as before keyguard settings. */
+internal const val LINUX_DEFAULT_CELL_GAP_DP = 6
+internal const val LINUX_DEFAULT_OUTER_MARGIN_DP = 8
+
+/**
+ * Lays out a Page grid with the shared keyguard rules. Small windows shrink only this layout:
+ * the saved [cellGapDp] and [outerMarginDp] stay as chosen, so enlarging the window restores them.
+ * Null spacing uses the Qt defaults. One Cell gap applies between both columns and rows.
+ */
+internal fun linuxGridLayout(
+    viewportWidth: Double,
+    viewportHeight: Double,
+    columns: Int,
+    rows: Int,
+    cellGapDp: Int?,
+    outerMarginDp: Int?,
+): LinuxGridLayoutDto {
+    val cols = columns.coerceAtLeast(1)
+    val safeRows = rows.coerceAtLeast(1)
+    val width = viewportWidth.coerceAtLeast(0.0)
+    val height = viewportHeight.coerceAtLeast(0.0)
+    val gap = (cellGapDp ?: LINUX_DEFAULT_CELL_GAP_DP).coerceIn(0, MAX_KEYGUARD_CELL_GAP_DP).toDouble()
+    val margin = (outerMarginDp ?: LINUX_DEFAULT_OUTER_MARGIN_DP).coerceIn(0, MAX_KEYGUARD_OUTER_MARGIN_DP).toDouble()
+    val spacing = effectiveKeyguardSpacing(
+        viewportWidthDp = width,
+        viewportHeightDp = height,
+        columns = cols,
+        rows = safeRows,
+        desiredHorizontalGapDp = gap,
+        desiredVerticalGapDp = gap,
+        desiredOuterMarginDp = margin,
+    )
+    return LinuxGridLayoutDto(
+        outerMargin = spacing.outerMarginDp,
+        columnGap = spacing.horizontalGapDp,
+        rowGap = spacing.verticalGapDp,
+        cellWidth = ((width - spacing.outerMarginDp * 2 - spacing.horizontalGapDp * (cols - 1)) / cols).coerceAtLeast(0.0),
+        cellHeight = ((height - spacing.outerMarginDp * 2 - spacing.verticalGapDp * (safeRows - 1)) / safeRows).coerceAtLeast(0.0),
+    )
+}
+
+/** What a Page Settings save does to the Page's background image. */
+private sealed interface PageBackgroundImageEdit {
+    data object Keep : PageBackgroundImageEdit
+    data object Remove : PageBackgroundImageEdit
+    /** A photo prepared by the Qt picker: re-encoded PNG pixels with no source path or metadata. */
+    data class Replace(val pngDataUrl: String) : PageBackgroundImageEdit
+}
+
+/** A Page background color edit. [Set] with a null hex removes the color. */
+private sealed interface PageBackgroundColorEdit {
+    data object Keep : PageBackgroundColorEdit
+    data class Set(val hex: String?) : PageBackgroundColorEdit
+}
+
+private data class PageBackgroundEdit(
+    val color: PageBackgroundColorEdit,
+    val image: PageBackgroundImageEdit,
+    val fit: PageBackgroundFit,
+)
+
+private val hexColor = Regex("#([0-9a-fA-F]{6}|[0-9a-fA-F]{8})")
+private const val PNG_DATA_URL_PREFIX = "data:image/png;base64,"
+
+/**
+ * Reads `{color?, image, fit}`. A missing `color` keeps the saved one, so an imported OBF color
+ * survives an unrelated edit; an empty one removes it. `image` is `keep`, `remove` or a PNG data URL.
+ */
+private fun JsonObject.pageBackgroundEdit(): PageBackgroundEdit {
+    fun invalid(): Nothing = throw IllegalArgumentException("invalid_page_background")
+    val color = if ("color" in this) {
+        val hex = strOrNull("color")?.trim()?.takeIf(String::isNotEmpty)
+        if (hex != null && !hexColor.matches(hex)) invalid()
+        PageBackgroundColorEdit.Set(hex)
+    } else {
+        PageBackgroundColorEdit.Keep
+    }
+    val image = when (val value = str("image", "keep")) {
+        "keep" -> PageBackgroundImageEdit.Keep
+        "remove" -> PageBackgroundImageEdit.Remove
+        else -> {
+            val decoded = if (value.startsWith(PNG_DATA_URL_PREFIX)) {
+                runCatching { Base64.decode(value.removePrefix(PNG_DATA_URL_PREFIX)) }.getOrNull()
+            } else null
+            if (decoded == null || decoded.isEmpty()) invalid()
+            PageBackgroundImageEdit.Replace(value)
+        }
+    }
+    val fit = PageBackgroundFit.entries.firstOrNull { it.name == str("fit", PageBackgroundFit.Fill.name) } ?: invalid()
+    return PageBackgroundEdit(color, image, fit)
+}
+
+private val rgbColor = Regex("""rgba?\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,\s*([0-9.]+)\s*)?\)""")
+
+/** An OBF color (`#hex`, `rgb()` or `rgba()`) as `#RRGGBB` or `#AARRGGBB` for Qt, or null when unreadable. */
+private fun displayHexColor(value: String): String? {
+    val trimmed = value.trim()
+    if (hexColor.matches(trimmed)) return trimmed
+    val match = rgbColor.matchEntire(trimmed) ?: return null
+    val (r, g, b) = match.groupValues.drop(1).take(3).map { it.toInt().coerceIn(0, 255) }
+    val alpha = match.groupValues[4].toDoubleOrNull()?.coerceIn(0.0, 1.0)
+    fun hex(v: Int) = v.toString(16).padStart(2, '0')
+    val rgb = hex(r) + hex(g) + hex(b)
+    return if (alpha == null || alpha >= 1.0) "#$rgb" else "#${hex((alpha * 255).toInt())}$rgb"
+}
+
+private fun String.toOverride(): Boolean? = when (this) {
+    "on" -> true
+    "off" -> false
+    else -> null
+}
+
+/**
+ * Reads `actions` for `screens.updateMessageBarActions`: an array of [MessageBarAction] names,
+ * or `null` to restore the defaults. A missing key or an unknown name is rejected so a
+ * malformed request never silently resets or drops a Supporter's choice.
+ */
+private fun JsonObject.messageBarActionChoice(): List<String>? {
+    val value = this["actions"] ?: throw IllegalArgumentException("invalid_message_bar_actions")
+    if (value is JsonNull) return null
+    val names = (value as? JsonArray)?.map { (it as? JsonPrimitive)?.contentOrNull }
+        ?: throw IllegalArgumentException("invalid_message_bar_actions")
+    val known = MessageBarAction.entries.map { it.name }
+    return names.map { name -> name?.takeIf { it in known } ?: throw IllegalArgumentException("invalid_message_bar_actions") }
+}
+
 private fun JsonObject.str(key: String, default: String = ""): String =
     this[key]?.jsonPrimitive?.contentOrNull ?: default
 
@@ -2093,6 +2835,13 @@ private fun JsonObject.int(key: String, default: Int = 0): Int =
 
 private fun JsonObject.long(key: String, default: Long = 0L): Long =
     this[key]?.jsonPrimitive?.longOrNull ?: default
+
+private fun JsonObject.double(key: String, default: Double = 0.0): Double =
+    this[key]?.jsonPrimitive?.doubleOrNull ?: default
+
+/** The Page history sent as `boardStack`, oldest first. */
+private fun JsonObject.boardStack(): List<String> =
+    this["boardStack"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: emptyList()
 
 private fun JsonObject.bool(key: String, default: Boolean = false): Boolean =
     this[key]?.jsonPrimitive?.booleanOrNull ?: default

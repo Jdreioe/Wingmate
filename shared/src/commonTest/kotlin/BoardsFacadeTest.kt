@@ -68,6 +68,17 @@ class BoardsFacadeTest {
         assertEquals("Immediate", settings.speechPolicy)
         assertEquals("SpeakOnly", settings.activationBehavior)
         assertEquals(false, settings.showMessageBar)
+
+        // The settings form does not show the speech policy, so saving it must keep the import's choice.
+        facade.updateBoardSettings(
+            boardSetId = created.id, boardId = created.rootBoardId, forPage = false,
+            showLabels = "on", showSymbols = "off", labelAtTop = "inherit",
+            showMessageBar = "on", showSpeakButton = "inherit", messageBarEditable = "inherit",
+            activationBehavior = "SpeakOnly", returnBehavior = "Stay", cacheSpeech = "inherit",
+        )
+        val edited = facade.resolveBoardSettings(created.rootBoardId)
+        assertEquals(true, edited.showMessageBar)
+        assertEquals("Immediate", edited.speechPolicy)
     }
 
     @Test
@@ -313,6 +324,12 @@ class BoardsFacadeTest {
 
         val unknown = assertFailsWith<NativeFailure> { facade.updateMessageBarActions(set.id, listOf("Dance")) }
         assertEquals(NativeFailureKind.Validation, unknown.kind)
+
+        // An empty list stays empty instead of falling back to Speak; null restores the defaults.
+        facade.updateMessageBarActions(set.id, emptyList())
+        assertEquals(emptyList(), facade.resolveBoardSettings(set.rootBoardId).messageBarActions)
+        facade.updateMessageBarActions(set.id, null)
+        assertEquals(listOf("Speak"), facade.resolveBoardSettings(set.rootBoardId).messageBarActions)
     }
 
     @Test

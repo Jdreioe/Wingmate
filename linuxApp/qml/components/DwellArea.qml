@@ -4,6 +4,8 @@ import org.kde.kirigami as Kirigami
 // Reusable non-interfering Dwell-to-Select helper for any clickable AAC control.
 // Uses a shared app-wide spatial latch on WingmateController so recreated delegates
 // (predictions, folder navigation, refreshed phrase tiles) NEVER auto-fire under a still pointer!
+// It also reports hover and keyboard focus to the shared access controller, so the Select key
+// activates this target, and it stops dwelling while Rest mode is on.
 Item {
     id: dwellRoot
     anchors.fill: parent
@@ -12,14 +14,20 @@ Item {
     property var target: parent
     property bool active: true
     property string targetKey: ""
+    // Only the Resume control keeps dwelling during Rest, so a dwell-only Communicator can return.
+    property bool worksWhileResting: false
 
     property string _autoKey: ""
     readonly property string resolvedTargetKey: targetKey.length > 0 ? targetKey : _autoKey
     Component.onCompleted: _autoKey = "dwell-" + Math.random().toString(36).slice(2) + "-" + Date.now()
+    Component.onDestruction: forgetTarget()
 
     readonly property int dwellMillis: (wingmate.settings && wingmate.settings.dwellToSelectMillis !== undefined) ? wingmate.settings.dwellToSelectMillis : 0
     readonly property int graceMillis: (wingmate.settings && wingmate.settings.dwellRearmDelayMillis !== undefined) ? wingmate.settings.dwellRearmDelayMillis : 120
     readonly property bool targetEnabled: target ? (target.enabled !== false) : false
+    readonly property bool tracking: active && targetEnabled
+    readonly property bool resting: wingmate.accessPaused && !worksWhileResting
+    readonly property bool targetFocused: tracking && !!(target && target.activeFocus)
 
     property real progress: 0.0
     property double hoverStartMs: 0
@@ -29,44 +37,86 @@ Item {
         return hoverHandler.point.scenePosition
     }
 
+    // Starts a fresh dwell for the current hover unless resting or still latched from the last activation.
+    function armIfAllowed() {
+        progress = 0.0
+        armedForCurrentHover = false
+        if (!hoverHandler.hovered || resting || resolvedTargetKey.length === 0) return
+        const pt = currentScenePos()
+        if (wingmate.isDwellAllowed(pt.x, pt.y, Kirigami.Units.gridUnit, resolvedTargetKey)) {
+            armedForCurrentHover = true
+            hoverStartMs = Date.now()
+        }
+    }
+
+    function reportTarget() {
+        if (resolvedTargetKey.length === 0) return
+        if (hoverHandler.hovered) wingmate.accessTargetEntered(resolvedTargetKey)
+        if (targetFocused) wingmate.accessTargetFocused(resolvedTargetKey)
+    }
+
+    function forgetTarget() {
+        if (resolvedTargetKey.length === 0) return
+        wingmate.accessTargetExited(resolvedTargetKey)
+        wingmate.accessTargetBlurred(resolvedTargetKey)
+    }
+
+    function activate() {
+        if (hoverHandler.hovered) {
+            const pt = currentScenePos()
+            wingmate.latchDwell(pt.x, pt.y, resolvedTargetKey)
+        }
+        armedForCurrentHover = false
+        progress = 0.0
+        if (target && typeof target.clicked === "function") {
+            target.clicked()
+        }
+    }
+
+    onTrackingChanged: if (!tracking) forgetTarget()
+    onTargetFocusedChanged: {
+        if (resolvedTargetKey.length === 0) return
+        if (targetFocused) wingmate.accessTargetFocused(resolvedTargetKey)
+        else wingmate.accessTargetBlurred(resolvedTargetKey)
+    }
+    onRestingChanged: armIfAllowed()
+
+    Connections {
+        target: wingmate
+        function onAccessActivated(targetId) {
+            if (targetId === dwellRoot.resolvedTargetKey && dwellRoot.tracking) dwellRoot.activate()
+        }
+        function onAccessInputReset() {
+            dwellRoot.reportTarget()
+            dwellRoot.armIfAllowed()
+        }
+    }
+
     HoverHandler {
         id: hoverHandler
-        enabled: dwellRoot.active && dwellRoot.dwellMillis > 0 && dwellRoot.targetEnabled
+        enabled: dwellRoot.tracking
         onHoveredChanged: {
             if (!hovered) {
                 wingmate.releaseDwellTarget(dwellRoot.resolvedTargetKey)
+                wingmate.accessTargetExited(dwellRoot.resolvedTargetKey)
                 dwellRoot.armedForCurrentHover = false
                 dwellRoot.progress = 0.0
             } else {
-                const pt = dwellRoot.currentScenePos()
-                if (wingmate.isDwellAllowed(pt.x, pt.y, Kirigami.Units.gridUnit, dwellRoot.resolvedTargetKey)) {
-                    dwellRoot.armedForCurrentHover = true
-                    dwellRoot.hoverStartMs = Date.now()
-                    dwellRoot.progress = 0.0
-                } else {
-                    dwellRoot.armedForCurrentHover = false
-                    dwellRoot.progress = 0.0
-                }
+                wingmate.accessTargetEntered(dwellRoot.resolvedTargetKey)
+                dwellRoot.armIfAllowed()
             }
         }
         onPointChanged: {
-            if (hovered && !dwellRoot.armedForCurrentHover) {
-                const pt = dwellRoot.currentScenePos()
-                if (wingmate.isDwellAllowed(pt.x, pt.y, Kirigami.Units.gridUnit, dwellRoot.resolvedTargetKey)) {
-                    dwellRoot.armedForCurrentHover = true
-                    dwellRoot.hoverStartMs = Date.now()
-                    dwellRoot.progress = 0.0
-                }
-            }
+            if (hovered && !dwellRoot.armedForCurrentHover) dwellRoot.armIfAllowed()
         }
     }
 
     Timer {
         interval: 30
         repeat: true
-        running: dwellRoot.active
+        running: dwellRoot.tracking
+                 && !dwellRoot.resting
                  && dwellRoot.dwellMillis > 0
-                 && dwellRoot.targetEnabled
                  && hoverHandler.hovered
                  && dwellRoot.armedForCurrentHover
         onTriggered: {
@@ -77,15 +127,7 @@ Item {
                 return
             }
             dwellRoot.progress = Math.min(1.0, effective / Math.max(100, dwellRoot.dwellMillis))
-            if (effective >= dwellRoot.dwellMillis) {
-                const pt = dwellRoot.currentScenePos()
-                wingmate.latchDwell(pt.x, pt.y, dwellRoot.resolvedTargetKey)
-                dwellRoot.armedForCurrentHover = false
-                dwellRoot.progress = 0.0
-                if (dwellRoot.target && typeof dwellRoot.target.clicked === "function") {
-                    dwellRoot.target.clicked()
-                }
-            }
+            if (effective >= dwellRoot.dwellMillis) dwellRoot.activate()
         }
     }
 

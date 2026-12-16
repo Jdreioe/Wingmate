@@ -5,6 +5,7 @@ import org.kde.kirigami as Kirigami
 import org.kde.kirigamiaddons.formcard as FormCard
 
 import "../components"
+import "../dialogs"
 
 Kirigami.Page {
     id: activeScreenPage
@@ -35,9 +36,10 @@ Kirigami.Page {
     property var pendingSelectCell: null
     property string highlightedButtonId: ""
 
-    readonly property bool hasOpenDialog: addPageDialog.opened
+    readonly property bool hasOpenDialog: messageBarActionsDialog.opened || addPageDialog.opened
                                           || renamePageDialog.opened
                                           || deletePageConfirm.opened
+                                          || boardSettingsDialog.opened
     readonly property bool scanningEnabled: !!(wingmate.settings && wingmate.settings.scanningEnabled)
     readonly property string scanSelectKey: wingmate.normalizedScanSelectKey
     readonly property int scanIntervalMs: Math.max(400, Math.round(((wingmate.settings && wingmate.settings.scanAutoAdvanceSeconds) ? wingmate.settings.scanAutoAdvanceSeconds : 1.2) * 1000))
@@ -58,6 +60,7 @@ Kirigami.Page {
         const _p = wingmate.predictions
         const _u = wingmate.canUndoClear
         const _st = wingmate.boardStack
+        const _stay = [wingmate.canStayOnCurrentPage, wingmate.stayOnCurrentPage]
         return wingmate.buildScreenScanGroups(snapFields, snapCells, snapSettings, screenPages.length)
     }
     readonly property var activeScanGroup: {
@@ -78,10 +81,13 @@ Kirigami.Page {
     readonly property bool isBarGroupScanned: !!(scanningActive && !scanInGroup && activeScanGroup && activeScanGroup.key === "bar")
     readonly property bool isNavGroupScanned: !!(scanningActive && !scanInGroup && activeScanGroup && activeScanGroup.key === "nav")
     readonly property int scannedRowGroupIndex: (scanningActive && !scanInGroup && activeScanGroup && activeScanGroup.rowIndex !== undefined) ? activeScanGroup.rowIndex : -1
+    readonly property var messageBarActions: screenMessageBar.actions
     readonly property string currentScannedBarAction: (activeScanItem && activeScanItem.kind === "bar") ? activeScanItem.action : ""
     readonly property string currentScannedNavAction: (activeScanItem && activeScanItem.kind === "nav") ? activeScanItem.action : ""
     readonly property int currentScannedFieldIndex: (activeScanItem && activeScanItem.kind === "field") ? activeScanItem.fieldIndex : -1
+    // Rest mode stops scanning; resuming restarts it from the top.
     readonly property bool scanningActive: scanningEnabled
+                                           && !wingmate.accessPaused
                                            && activeScreenPage.isCurrentPage
                                            && !activeScreenPage.editMode
                                            && !activeScreenPage.hasOpenDialog
@@ -175,15 +181,22 @@ Kirigami.Page {
                 wingmate.navigateHomeBoard()
             } else if (t.action === "prevPage") {
                 wingmate.navigateBackBoard()
+            } else if (t.action === "stayHere") {
+                wingmate.toggleStayOnCurrentPage()
             }
         } else if (t.kind === "field") {
             const f = snapFields[t.fieldIndex]
             const c = f ? findCellAt(f.row, f.column) : null
-            if (c && !c.hidden) {
+            if (c && !c.hidden && wingmate.acceptSelection(buttonSelectionKey(c))) {
                 highlightedButtonId = ""
                 activateCell(c)
             }
         }
+    }
+
+    // Shared repeat-suppression key, so switch, pointer and dwell selections of one Button match.
+    function buttonSelectionKey(cell) {
+        return "button:" + wingmate.activeBoardId + ":" + (cell.buttonId || (cell.row + "," + cell.col))
     }
 
     Timer {
@@ -301,6 +314,7 @@ Kirigami.Page {
     readonly property var snapFields: snap.fieldItems || []
     readonly property int gridRows: Math.max(1, snap.rows || 4)
     readonly property int gridCols: Math.max(1, snap.columns || 4)
+    readonly property var snapBackground: snap.background || {}
     readonly property bool hasVisibleButtons: {
         for (let i = 0; i < snapCells.length; i++) {
             if (!snapCells[i].hidden) return true
@@ -369,6 +383,21 @@ Kirigami.Page {
         }
         if (onUnlocked) onUnlocked()
         return true
+    }
+
+    function openBoardSettings(forPage) {
+        inspectorPanel.flushPendingEdits()
+        canEditNow(function() {
+            boardSettingsDialog.openFor(wingmate.activeScreenId, wingmate.activeBoardId, forPage)
+        })
+    }
+
+    BoardSettingsDialog {
+        id: boardSettingsDialog
+        editingAccessDialog: activeScreenPage.editingAccessDialog
+        pageAspect: pageArea.height > 0 ? pageArea.width / pageArea.height : 4 / 3
+        pageRows: activeScreenPage.gridRows
+        pageColumns: activeScreenPage.gridCols
     }
 
     Timer {
@@ -458,6 +487,7 @@ Kirigami.Page {
             displayHint: Kirigami.DisplayHint.KeepVisible
             onTriggered: if (activeScreenPage.appHost) activeScreenPage.appHost.openCallMicMenu(null)
         },
+        RestAction {},
         Kirigami.Action {
             text: i18n("Menu")
             icon.name: "application-menu-symbolic"
@@ -485,6 +515,22 @@ Kirigami.Page {
             }
         },
         Kirigami.Action {
+            text: i18n("Page Settings…")
+            icon.name: "document-properties-symbolic"
+            tooltip: i18n("Change settings for this Page only")
+            visible: activeScreenPage.editMode
+            displayHint: Kirigami.DisplayHint.AlwaysHide
+            onTriggered: activeScreenPage.openBoardSettings(true)
+        },
+        Kirigami.Action {
+            text: i18n("Screen Settings…")
+            icon.name: "configure-symbolic"
+            tooltip: i18n("Change the defaults for every Page in this Screen")
+            visible: activeScreenPage.editMode
+            displayHint: Kirigami.DisplayHint.AlwaysHide
+            onTriggered: activeScreenPage.openBoardSettings(false)
+        },
+        Kirigami.Action {
             text: i18n("Set as Starting Page")
             icon.name: "go-home-symbolic"
             visible: activeScreenPage.editMode
@@ -497,6 +543,19 @@ Kirigami.Page {
             visible: activeScreenPage.editMode && activeScreenPage.screenPages.length > 1
             displayHint: Kirigami.DisplayHint.AlwaysHide
             onTriggered: deletePageConfirm.open()
+        },
+        Kirigami.Action {
+            text: i18n("Message Bar Controls…")
+            icon.name: "configure-toolbars-symbolic"
+            tooltip: i18n("Choose and order the controls beside the Message on this Screen")
+            visible: activeScreenPage.editMode
+            displayHint: Kirigami.DisplayHint.AlwaysHide
+            onTriggered: {
+                inspectorPanel.flushPendingEdits()
+                activeScreenPage.canEditNow(function() {
+                    messageBarActionsDialog.openFor(wingmate.activeScreenId, wingmate.activeBoardId)
+                })
+            }
         },
         Kirigami.Action {
             text: activeScreenPage.inspectorVisible ? i18n("Hide Inspector") : i18n("Show Inspector")
@@ -586,17 +645,22 @@ Kirigami.Page {
         }
     }
 
+    MessageBarActionsDialog {
+        id: messageBarActionsDialog
+        editingAccessDialog: activeScreenPage.editingAccessDialog
+    }
+
     // Message Bar + Large, Dwell-enabled in-Screen Page Navigation strip
     header: ColumnLayout {
         spacing: 0
 
         MessageBar {
             id: screenMessageBar
+            objectName: "screenMessageBar"
             Layout.fillWidth: true
             visible: activeScreenPage.snapSettings.showMessageBar !== false
             editable: activeScreenPage.snapSettings.messageBarEditable !== false
-            showSpeakButton: activeScreenPage.snapSettings.showSpeakButton !== false
-            screenActions: activeScreenPage.snapSettings.messageBarActions || []
+            actions: wingmate.screenMessageBarActions(activeScreenPage.snapSettings)
             scannedAction: activeScreenPage.currentScannedBarAction
             groupScanned: activeScreenPage.isBarGroupScanned
             showPredictions: true
@@ -679,6 +743,37 @@ Kirigami.Page {
                     }
                 }
 
+                // Temporary Stay Here for this visit: suppresses only the automatic return after a
+                // selection. Shown only when a selection would otherwise leave this Page.
+                Controls.Button {
+                    id: stayHereBtn
+                    visible: wingmate.canStayOnCurrentPage && !activeScreenPage.editMode
+                    Layout.preferredHeight: activeScreenPage.navButtonHeight
+                    // Not checkable: the controller owns the state, so a click never desyncs it.
+                    checked: wingmate.stayOnCurrentPage
+                    highlighted: checked
+                    icon.name: checked ? "window-pin" : "window-unpin"
+                    text: checked ? i18n("Staying Here") : i18n("Stay Here")
+                    Accessible.role: Accessible.CheckBox
+                    Accessible.name: i18n("Stay Here")
+                    Accessible.checkable: true
+                    Accessible.checked: checked
+                    Accessible.description: checked
+                                            ? i18n("On: selections keep this Page until you leave it")
+                                            : i18n("Off: selections return as usual")
+                    onClicked: wingmate.toggleStayOnCurrentPage()
+                    DwellArea { target: stayHereBtn }
+                    Rectangle {
+                        anchors.fill: parent
+                        anchors.margins: -2
+                        radius: Kirigami.Units.cornerRadius + 2
+                        color: "transparent"
+                        border.color: Kirigami.Theme.focusColor
+                        border.width: 4
+                        visible: activeScreenPage.currentScannedNavAction === "stayHere"
+                    }
+                }
+
                 Controls.Label {
                     visible: !activeScreenPage.editMode && activeScreenPage.activePageName.length > 0
                     text: activeScreenPage.activePageName
@@ -730,7 +825,7 @@ Kirigami.Page {
 
                 Controls.ToolButton {
                     id: screenCallMicDwellBtn
-                    visible: !!(wingmate.settings && wingmate.settings.dwellToSelectMillis > 0)
+                    visible: wingmate.callAudioAvailable && !!(wingmate.settings && wingmate.settings.dwellToSelectMillis > 0)
                     Layout.preferredHeight: activeScreenPage.navButtonHeight
                     icon.name: "audio-input-microphone-symbolic"
                     text: wingmate.callAudioEnabled ? i18n("Disable Call Virtual Mic") : i18n("Enable Call Virtual Mic")
@@ -763,22 +858,40 @@ Kirigami.Page {
         spacing: 0
 
         Item {
+            id: pageArea
             Layout.fillWidth: true
             Layout.fillHeight: true
+
+            PageBackgroundView {
+                id: pageBackground
+                objectName: "activePageBackground"
+                anchors.fill: parent
+                background: activeScreenPage.snapBackground
+                visible: !isEmpty
+            }
 
             // FocusScope: single Tab stop + real active focus on the current button so Orca announces
             // every Screen button and arrow navigation skips hidden, empty, and span-covered cells.
             FocusScope {
                 id: gridHost
+                objectName: "screenGrid"
                 anchors.fill: parent
-                anchors.margins: Kirigami.Units.largeSpacing
                 visible: activeScreenPage.editMode || activeScreenPage.hasVisibleButtons
                 activeFocusOnTab: true
                 focus: true
 
-                readonly property real gap: Math.max(6, activeScreenPage.snapSettings.cellGapDp || 6)
-                readonly property real cellW: (width - gap * (activeScreenPage.gridCols - 1)) / activeScreenPage.gridCols
-                readonly property real cellH: (height - gap * (activeScreenPage.gridRows - 1)) / activeScreenPage.gridRows
+                // Keyguard geometry from the shared rules. Tiles cover exactly their cells and the gaps
+                // between spanned cells, so drawing, focus outlines and hit testing line up with the
+                // keyguard's openings and a press in a gap selects nothing.
+                readonly property var layout: wingmate.screenGridLayout(width, height,
+                                                                         activeScreenPage.gridCols, activeScreenPage.gridRows,
+                                                                         activeScreenPage.snapSettings.cellGapDp,
+                                                                         activeScreenPage.snapSettings.outerMarginDp)
+                readonly property real outerMargin: layout.outerMargin || 0
+                readonly property real columnGap: layout.columnGap || 0
+                readonly property real rowGap: layout.rowGap || 0
+                readonly property real cellW: layout.cellWidth !== undefined ? layout.cellWidth : width / activeScreenPage.gridCols
+                readonly property real cellH: layout.cellHeight !== undefined ? layout.cellHeight : height / activeScreenPage.gridRows
 
                 function focusCurrentTile() {
                     const nav = activeScreenPage.navigableFieldIndices
@@ -859,10 +972,12 @@ Kirigami.Page {
                         activeFocusOnTab: false
                         focusPolicy: Qt.ClickFocus
                         visible: activeScreenPage.editMode || (!isEmpty && !isHidden)
-                        x: modelData.column * (gridHost.cellW + gridHost.gap)
-                        y: modelData.row * (gridHost.cellH + gridHost.gap)
-                        width: Math.max(1, modelData.columnSpan || 1) * gridHost.cellW + (Math.max(1, modelData.columnSpan || 1) - 1) * gridHost.gap
-                        height: Math.max(1, modelData.rowSpan || 1) * gridHost.cellH + (Math.max(1, modelData.rowSpan || 1) - 1) * gridHost.gap
+                        readonly property int columnSpan: Math.max(1, modelData.columnSpan || 1)
+                        readonly property int rowSpan: Math.max(1, modelData.rowSpan || 1)
+                        x: gridHost.outerMargin + modelData.column * (gridHost.cellW + gridHost.columnGap)
+                        y: gridHost.outerMargin + modelData.row * (gridHost.cellH + gridHost.rowGap)
+                        width: columnSpan * gridHost.cellW + (columnSpan - 1) * gridHost.columnGap
+                        height: rowSpan * gridHost.cellH + (rowSpan - 1) * gridHost.rowGap
 
                         isEmptyCell: isEmpty
                         isDimmed: isHidden
@@ -871,7 +986,10 @@ Kirigami.Page {
                         isHighlightedMatch: !!(cellData && activeScreenPage.highlightedButtonId.length > 0 && cellData.buttonId === activeScreenPage.highlightedButtonId)
                         showFolderBadge: isLinked
                         buttonShape: cellData && cellData.shape ? cellData.shape : "rounded"
+                        overPageBackground: pageBackground.visible
+                        allowPreview: !activeScreenPage.editMode
                         allowDwell: !activeScreenPage.editMode
+                        selectionKey: (!activeScreenPage.editMode && cellData) ? activeScreenPage.buttonSelectionKey(cellData) : ""
 
                         labelText: cellData ? (cellData.label || "") : ""
                         spokenText: cellData ? (cellData.vocalization || cellData.label || "") : ""
@@ -890,7 +1008,7 @@ Kirigami.Page {
                             return ""
                         }
 
-                        onClicked: {
+                        onSelectionAccepted: {
                             activeScreenPage.focusedFieldIndex = index
                             if (activeScreenPage.editMode) {
                                 activeScreenPage.selectCellForEdit(modelData.row, modelData.column)
@@ -903,7 +1021,17 @@ Kirigami.Page {
                 }
             }
 
+            // Keeps the empty-Page message readable over a background photo.
+            Rectangle {
+                anchors.fill: emptyPageMessage
+                anchors.margins: -Kirigami.Units.largeSpacing
+                visible: emptyPageMessage.visible && pageBackground.visible
+                radius: Kirigami.Units.cornerRadius
+                color: Kirigami.Theme.backgroundColor
+            }
+
             Kirigami.PlaceholderMessage {
+                id: emptyPageMessage
                 anchors.centerIn: parent
                 width: parent.width - Kirigami.Units.gridUnit * 4
                 visible: !activeScreenPage.editMode && !activeScreenPage.hasVisibleButtons
@@ -934,6 +1062,7 @@ Kirigami.Page {
             visible: activeScreenPage.editMode && activeScreenPage.inspectorVisible
             Layout.preferredWidth: Math.min(Kirigami.Units.gridUnit * 20, Math.round(activeScreenPage.width * 0.42))
             Layout.fillHeight: true
+            recordingCell: activeScreenPage.findCellAt(selectedRow, selectedCol)
             activeScreenSummary: activeScreenPage.activeScreenSummary
             symbolSearchDialog: activeScreenPage.symbolSearchDialog
             gridRows: activeScreenPage.gridRows

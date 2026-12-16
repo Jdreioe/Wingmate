@@ -8,6 +8,8 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.RandomAccessFile
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 import java.security.SecureRandom
 
 private val secureRandom = SecureRandom()
@@ -40,12 +42,8 @@ internal actual fun restrictFileToOwner(path: String) {
 internal actual fun restrictDirectoryToOwner(path: String) {
     val dir = File(path)
     if (!dir.exists()) return
-    dir.setReadable(false, false)
-    dir.setWritable(false, false)
-    dir.setExecutable(false, false)
-    dir.setReadable(true, true)
-    dir.setWritable(true, true)
-    dir.setExecutable(true, true)
+    // One chmod like Linux; toggling bits briefly locks the owner out of the profile folder.
+    Files.setPosixFilePermissions(dir.toPath(), PosixFilePermissions.fromString("rwx------"))
 }
 
 internal actual fun fsyncFile(path: String) {
@@ -56,4 +54,21 @@ internal actual fun fsyncFile(path: String) {
 
 internal actual fun fsyncDirectory(path: String) {
     // Directory fsync is POSIX-specific; no-op on JVM test target
+}
+
+internal actual fun canWrite(path: String) = File(path).canWrite()
+
+// JVM test host has no renameat2. Keep the previous inode for the same verification as Linux.
+internal actual fun publishPackage(staged: String, target: String, replace: Boolean) {
+    val source = File(staged).toPath()
+    val destination = File(target).toPath()
+    if (!replace) {
+        java.nio.file.Files.createLink(destination, source)
+        java.nio.file.Files.delete(source)
+        return
+    }
+    val previous = source.resolveSibling("${source.fileName}.previous")
+    java.nio.file.Files.createLink(previous, destination)
+    java.nio.file.Files.move(source, destination, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+    java.nio.file.Files.move(previous, source)
 }

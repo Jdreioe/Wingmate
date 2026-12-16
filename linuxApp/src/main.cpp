@@ -1,6 +1,4 @@
-#include "AppDBusAdaptor.h"
-#include "KRunnerAdaptor.h"
-#include "TrayManager.h"
+#include "DesktopStartup.h"
 #include "WingmateController.h"
 
 #include <KLocalizedQmlContext>
@@ -8,9 +6,6 @@
 
 #include <QApplication>
 #include <QCommandLineParser>
-#include <QDBusConnection>
-#include <QDBusConnectionInterface>
-#include <QDBusInterface>
 #include <QDir>
 #include <QIcon>
 #include <QQmlApplicationEngine>
@@ -18,7 +13,6 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QStandardPaths>
-#include <QSystemTrayIcon>
 #include <QVariantList>
 #include <QVariantMap>
 
@@ -75,7 +69,7 @@ QVariantMap buildAboutData() {
         {QStringLiteral("displayName"), i18n("Wingmate")},
         {QStringLiteral("productName"), QStringLiteral("wingmate-kde")},
         {QStringLiteral("componentName"), QStringLiteral("wingmate-kde")},
-        {QStringLiteral("shortDescription"), i18n("Local-first Augmentative and Alternative Communication app for KDE Plasma")},
+        {QStringLiteral("shortDescription"), i18n("Local-first Augmentative and Alternative Communication app")},
         {QStringLiteral("homepage"), QStringLiteral("https://github.com/jdreioe/Wingmate")},
         {QStringLiteral("bugAddress"), QStringLiteral("https://github.com/jdreioe/Wingmate/issues")},
         {QStringLiteral("version"), QStringLiteral(WINGMATE_VERSION)},
@@ -99,26 +93,32 @@ int main(int argc, char* argv[]) {
     QCoreApplication::setApplicationName(QStringLiteral("wingmate-kde"));
     QCoreApplication::setApplicationVersion(QStringLiteral(WINGMATE_VERSION));
     QGuiApplication::setApplicationDisplayName(i18n("Wingmate"));
+#ifdef WINGMATE_LINUX_INTEGRATIONS
     QGuiApplication::setDesktopFileName(QStringLiteral("io.github.jdreioe.wingmate"));
+#endif
     QApplication::setWindowIcon(QIcon::fromTheme(
         QStringLiteral("io.github.jdreioe.wingmate"),
         QIcon(QStringLiteral(":/icons/io.github.jdreioe.wingmate.svg"))
     ));
 
+#ifdef WINGMATE_LINUX_INTEGRATIONS
     if (qEnvironmentVariableIsEmpty("QT_QUICK_CONTROLS_STYLE")) {
         QQuickStyle::setStyle(QStringLiteral("org.kde.desktop"));
     }
     if (QIcon::themeName().isEmpty()) {
         QIcon::setThemeName(QStringLiteral("breeze"));
     }
+#endif
 
     QCommandLineParser parser;
-    parser.setApplicationDescription(i18n("Local-first AAC communication app for KDE Plasma"));
+    parser.setApplicationDescription(i18n("Local-first AAC communication app"));
     parser.addHelpOption();
     parser.addVersionOption();
+#ifdef WINGMATE_LINUX_INTEGRATIONS
     QCommandLineOption bgOption(QStringLiteral("background"), i18n("Start hidden in background for KRunner / D-Bus activation."));
-    QCommandLineOption dataDirOption(QStringLiteral("data-dir"), i18n("Override local data directory."), QStringLiteral("path"));
     parser.addOption(bgOption);
+#endif
+    QCommandLineOption dataDirOption(QStringLiteral("data-dir"), i18n("Override local data directory."), QStringLiteral("path"));
     parser.addOption(dataDirOption);
     parser.process(app);
 
@@ -128,63 +128,21 @@ int main(int argc, char* argv[]) {
         : QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation) + QStringLiteral("/wingmate");
     QDir().mkpath(dataDir);
 
-    QDBusConnection bus = QDBusConnection::sessionBus();
-    const QString serviceName = QStringLiteral("io.github.jdreioe.wingmate");
+#ifdef WINGMATE_LINUX_INTEGRATIONS
+    return runPlasmaSession(app, dataDir, customDataDir, parser.isSet(bgOption));
+#else
+    WingmateController controller(dataDir);
+    return runUi(app, controller, false, false);
+#endif
+}
 
-    // Check if an instance is already registered BEFORE constructing the controller, and forward
-    // XDG_ACTIVATION_TOKEN so Wayland raises the existing window without focus-stealing blocks.
-    if (!customDataDir && bus.isConnected() && bus.interface() && bus.interface()->isServiceRegistered(serviceName)) {
-        if (!parser.isSet(bgOption)) {
-            QDBusInterface remote(serviceName, QStringLiteral("/Wingmate"), QStringLiteral("io.github.jdreioe.wingmate.App"), bus);
-            if (remote.isValid()) {
-                const QString token = qEnvironmentVariable("XDG_ACTIVATION_TOKEN");
-                const QDBusMessage reply = !token.isEmpty()
-                    ? remote.call(QStringLiteral("ShowWindowWithToken"), token)
-                    : remote.call(QStringLiteral("ShowWindow"));
-                if (reply.type() != QDBusMessage::ErrorMessage) {
-                    return 0;
-                }
-            }
-        } else {
-            return 0;
-        }
-    }
-
-    KRunnerAdaptor::registerDBusMetaTypes();
-
-    WingmateController controller(dataDir, nullptr, !customDataDir);
-    QObject krunnerBusObj(&controller);
-    QObject appBusObj(&controller);
-    new KRunnerAdaptor(&controller, &krunnerBusObj);
-    new AppDBusAdaptor(&controller, &appBusObj);
-
-    // Register /KRunner and /Wingmate objects BEFORE claiming the service name so cold-start
-    // KRunner Match calls never race with object registration. Never claim the shared service name
-    // when running an isolated --data-dir instance.
-    if (!customDataDir && bus.isConnected()) {
-        bus.registerObject(QStringLiteral("/KRunner"), &krunnerBusObj);
-        bus.registerObject(QStringLiteral("/Wingmate"), &appBusObj);
-        if (!bus.registerService(serviceName)) {
-            if (!parser.isSet(bgOption)) {
-                QDBusInterface remote(serviceName, QStringLiteral("/Wingmate"), QStringLiteral("io.github.jdreioe.wingmate.App"), bus);
-                if (remote.isValid()) {
-                    const QString token = qEnvironmentVariable("XDG_ACTIVATION_TOKEN");
-                    if (!token.isEmpty()) remote.call(QStringLiteral("ShowWindowWithToken"), token);
-                    else remote.call(QStringLiteral("ShowWindow"));
-                }
-            }
-            return 0;
-        }
-    }
-
-    TrayManager tray(&controller);
-
+int runUi(QApplication& app, WingmateController& controller, bool startHidden, bool hasSystemTray) {
     QQmlApplicationEngine engine;
     KLocalization::setupLocalizedContext(&engine);
     engine.rootContext()->setContextProperty(QStringLiteral("wingmate"), &controller);
     engine.rootContext()->setContextProperty(QStringLiteral("wingmateAboutData"), buildAboutData());
-    engine.rootContext()->setContextProperty(QStringLiteral("startHidden"), parser.isSet(bgOption));
-    engine.rootContext()->setContextProperty(QStringLiteral("hasSystemTray"), QSystemTrayIcon::isSystemTrayAvailable());
+    engine.rootContext()->setContextProperty(QStringLiteral("startHidden"), startHidden);
+    engine.rootContext()->setContextProperty(QStringLiteral("hasSystemTray"), hasSystemTray);
 
     const QUrl url(QStringLiteral("qrc:/qt/qml/Wingmate/qml/Main.qml"));
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, []() {
@@ -195,9 +153,11 @@ int main(int argc, char* argv[]) {
     QObject::connect(&controller, &WingmateController::windowActivationRequested, &engine, [&engine](const QString& activationToken) {
         if (engine.rootObjects().isEmpty()) return;
         if (auto* win = qobject_cast<QQuickWindow*>(engine.rootObjects().first())) {
+#ifdef WINGMATE_LINUX_INTEGRATIONS
             if (!activationToken.isEmpty()) {
                 qputenv("XDG_ACTIVATION_TOKEN", activationToken.toUtf8());
             }
+#endif
             if (win->visibility() == QWindow::Minimized) {
                 win->showNormal();
             } else {

@@ -9,7 +9,9 @@ import "../components"
 // In-page trailing Inspector panel (selection owned by ActiveScreenPage; never overlaps toolbar!)
 Rectangle {
     id: inspector
+    objectName: "screenInspector"
 
+    property var recordingCell
     property var activeScreenSummary
     property var symbolSearchDialog
     property int gridRows: 4
@@ -32,7 +34,19 @@ Rectangle {
         { value: "thought", text: i18n("Thought bubble") }
     ]
     property bool preservedMathMode: false
-    property var buttonActions: []
+    // Background colour string as loaded; re-sent verbatim until the Supporter picks a new colour.
+    property string loadedBackgroundColor: ""
+    property bool backgroundColorTouched: false
+    // A link the Page picker cannot show (e.g. to a Page outside this Screen) is kept until replaced.
+    property string unresolvedLinkedBoardId: ""
+    // Ordered Button actions as { raw, kind }. `raw` is saved verbatim (whitespace intact); `kind` comes from
+    // the shared OBF action parser via the snapshot, or from the add menu for new actions.
+    property var actionItems: []
+    readonly property bool editingAllowed: {
+        const set = activeScreenSummary ? activeScreenSummary.boardSet : null
+        const access = wingmate.editingAccess
+        return !(set && set.isLocked) && !(access && access.enabled && !access.unlocked)
+    }
 
     onSelectedRowChanged: photoPicker.reset()
     onSelectedColChanged: photoPicker.reset()
@@ -57,23 +71,96 @@ Rectangle {
         { value: "important", text: i18n("Important") }
     ]
 
-    readonly property var actionEntries: [
-        { value: "", text: i18n("(None)") },
-        { value: ":speak", text: i18n("Speak message") },
-        { value: ":clear", text: i18n("Clear message") },
-        { value: ":backspace", text: i18n("Remove last part") },
-        { value: ":space", text: i18n("Insert space") },
-        { value: ":home", text: i18n("Go to starting page") }
+    // Actions the mobile editor offers; insertion text is entered in insertTextDialog.
+    readonly property var addableActions: [
+        { raw: ":space", kind: "Space" },
+        { raw: ":backspace", kind: "Backspace" },
+        { raw: ":clear", kind: "Clear" },
+        { raw: ":speak", kind: "Speak" },
+        { raw: ":home", kind: "Home" },
+        { raw: ":prediction", kind: "Prediction" }
     ]
 
+    function actionTitle(item) {
+        switch (item.kind) {
+        case "Insert": return i18n("Insert “%1”", item.raw.substring(1))
+        case "Space": return i18n("Insert space")
+        case "Backspace": return i18n("Backspace")
+        case "Clear": return i18n("Clear message")
+        case "Speak": return i18n("Speak message")
+        case "Home": return i18n("Go to starting page")
+        case "Prediction": return i18n("Insert prediction")
+        case "Wrap": return i18n("Wrap selection")
+        case "NativeKeyboard": return i18n("Open keyboard")
+        case "Pause": return i18n("Pause speech")
+        case "Resume": return i18n("Resume speech")
+        case "Stop": return i18n("Stop speech")
+        case "SecondaryLanguage": return i18n("Switch language")
+        case "HoldMessage": return i18n("Swap held message")
+        default: return i18n("Unrecognized action")
+        }
+    }
+
+    function actionDescription(item) {
+        if (item.kind === "Unsupported") return i18n("Kept unchanged and not run: %1", item.raw)
+        if (item.kind === "Insert") {
+            const text = item.raw.substring(1)
+            return text.trim() !== text ? i18n("Includes leading or trailing spaces") : ""
+        }
+        if (addableActions.some(a => a.kind === item.kind)) return ""
+        return i18n("Imported action, kept unchanged")
+    }
+
+    // Every action-list edit replaces the array (so bindings update) and saves immediately.
+    function setActions(items) {
+        actionItems = items
+        applyCurrentButton()
+    }
+    function addAction(raw, kind) {
+        setActions(actionItems.concat([{ raw: raw, kind: kind }]))
+    }
+    function replaceAction(index, raw, kind) {
+        const next = actionItems.slice()
+        next[index] = { raw: raw, kind: kind }
+        setActions(next)
+    }
+    function removeAction(index) {
+        const next = actionItems.slice()
+        next.splice(index, 1)
+        setActions(next)
+    }
+    function moveAction(index, delta) {
+        const target = index + delta
+        if (target < 0 || target >= actionItems.length) return
+        const next = actionItems.slice()
+        const moved = next[index]
+        next[index] = next[target]
+        next[target] = moved
+        setActions(next)
+    }
+
+    // Qt.color() throws on CSS rgb()/rgba() strings common in imported OBF files; never let that abort loadCell.
+    function swatchColor(value) {
+        if (value.length === 0) return "transparent"
+        const m = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*(?:,\s*([\d.]+)\s*)?\)$/i.exec(value)
+        if (m) return Qt.rgba(m[1] / 255, m[2] / 255, m[3] / 255, m[4] === undefined ? 1 : Number(m[4]))
+        try {
+            return Qt.color(value)
+        } catch (e) {
+            return "transparent"
+        }
+    }
+
     function loadCell(boardId, r, c, cell, field) {
+        recording.reset()
         if (selectionBoardId !== boardId) photoPicker.reset()
         loadingCell = true
         selectionBoardId = boardId || ""
         btnLabelField.text = cell && cell.label ? cell.label : ""
         btnVocField.text = cell && cell.vocalization ? cell.vocalization : ""
-        btnColorDelegate.color = (cell && cell.backgroundColor && cell.backgroundColor.length > 0)
-                                 ? Qt.color(cell.backgroundColor) : "transparent"
+        loadedBackgroundColor = cell && cell.backgroundColor ? cell.backgroundColor : ""
+        btnColorDelegate.color = swatchColor(loadedBackgroundColor)
+        backgroundColorTouched = false
         currentImageUrl = cell && cell.imageUrl ? cell.imageUrl : ""
         selectedButtonId = cell ? cell.buttonId : ""
         btnBorder.color = cell && cell.borderColor ? Qt.color(cell.borderColor) : "transparent"
@@ -81,7 +168,12 @@ Rectangle {
         btnLanguage.text = cell && cell.language ? cell.language : ""
         languageDirty = false
         preservedMathMode = !!(cell && cell.mathMode)
-        buttonActions = cell && cell.actions ? cell.actions.slice() : []
+        if (cell && cell.actionDetails) {
+            actionItems = cell.actionDetails.map(a => ({ raw: a.raw, kind: a.kind }))
+        } else {
+            // Unclassified actions stay read-only and verbatim.
+            actionItems = (cell && cell.actions ? cell.actions : []).map(raw => ({ raw: raw, kind: "Unsupported" }))
+        }
         btnHiddenSwitch.checked = !!(cell && cell.hidden)
         btnRowSpanSpin.value = field ? Math.max(1, field.rowSpan || 1) : 1
         btnColSpanSpin.value = field ? Math.max(1, field.columnSpan || 1) : 1
@@ -93,13 +185,6 @@ Rectangle {
         }
         btnWordTypeCombo.currentIndex = wtIdx
 
-        const act = (cell && cell.actions && cell.actions.length > 0) ? cell.actions[0] : ""
-        let actIdx = 0
-        for (let i = 0; i < actionEntries.length; i++) {
-            if (actionEntries[i].value === act) { actIdx = i; break }
-        }
-        btnActionCombo.currentIndex = actIdx
-
         const linked = (cell && cell.linkedBoardId) ? cell.linkedBoardId : ""
         let lIdx = 0
         if (activeScreenSummary && activeScreenSummary.pages) {
@@ -108,6 +193,7 @@ Rectangle {
             }
         }
         btnLinkCombo.currentIndex = lIdx
+        unresolvedLinkedBoardId = (lIdx === 0) ? linked : ""
         loadingCell = false
         textDirty = false
     }
@@ -132,23 +218,23 @@ Rectangle {
 
         const pages = (activeScreenSummary && activeScreenSummary.pages) ? activeScreenSummary.pages : []
         const linkedId = (btnLinkCombo.currentIndex > 0 && pages[btnLinkCombo.currentIndex - 1])
-                         ? pages[btnLinkCombo.currentIndex - 1].id : ""
+                         ? pages[btnLinkCombo.currentIndex - 1].id : unresolvedLinkedBoardId
         const wt = wordTypeEntries[btnWordTypeCombo.currentIndex] ? wordTypeEntries[btnWordTypeCombo.currentIndex].value : ""
-        languageDirty = false
-        const bgHex = btnColorDelegate.color.a > 0 ? btnColorDelegate.color.toString() : ""
+        const bgColor = !backgroundColorTouched ? loadedBackgroundColor
+                      : (btnColorDelegate.color.a > 0 ? btnColorDelegate.color.toString() : "")
         wingmate.upsertButtonMap({
             boardId: selectionBoardId,
             row: selectedRow,
             col: selectedCol,
             label: btnLabelField.text.trim(),
             vocalization: btnVocField.text.trim(),
-            backgroundColor: bgHex,
+            backgroundColor: bgColor,
             borderColor: btnBorder.borderHex,
             imageUrl: currentImageUrl.trim(),
             clearImage: currentImageUrl.trim().length === 0,
             wordType: wt,
             linkedBoardId: linkedId,
-            actions: buttonActions,
+            actions: actionItems.map(a => a.raw),
             hidden: btnHiddenSwitch.checked,
             shape: shapeEntries[btnShape.currentIndex].value,
             language: btnLanguage.text.trim(),
@@ -288,6 +374,7 @@ Rectangle {
 
                 FormCard.FormTextFieldDelegate {
                     id: btnLabelField
+                    objectName: "buttonLabelField"
                     label: i18n("Label")
                     placeholderText: i18n("Text shown on the button")
                     onTextEdited: if (!inspector.loadingCell) inspector.textDirty = true
@@ -344,6 +431,27 @@ Rectangle {
                     onClicked: btnBorder.color = "transparent"
                 }
                 FormCard.FormDelegateSeparator {}
+
+                RecordingEditor {
+                    id: recording
+                    separateSave: true
+                    readonly property string buttonId: inspector.recordingCell?.buttonId || ""
+                    visible: buttonId.length > 0 && inspector.selectionBoardId === wingmate.activeBoardId
+                             && !!inspector.activeScreenSummary && !inspector.activeScreenSummary.boardSet.isLocked
+                    onButtonIdChanged: reset()
+                    savedPath: inspector.recordingCell?.soundPath || ""
+                    onSaveRequested: data => wingmate.saveButtonRecording(inspector.selectionBoardId, buttonId, data)
+                    Connections {
+                        target: wingmate
+                        function onButtonRecordingSaved(board, button, success) {
+                            if (board !== inspector.selectionBoardId || button !== recording.buttonId || !recording.saving) return
+                            recording.saving = false
+                            if (success) recording.reset()
+                            else recording.errorMessage = i18n("Could not save this recording. Try again.")
+                        }
+                    }
+                }
+                FormCard.FormDelegateSeparator { visible: recording.visible }
 
                 // Clean Symbol thumbnail + Choose / Remove controls (no raw URL field!)
                 FormCard.AbstractFormDelegate {
@@ -419,7 +527,11 @@ Rectangle {
                     id: btnColorDelegate
                     text: i18n("Background Color")
                     color: "transparent"
-                    onColorChanged: if (!inspector.loadingCell) inspector.applyCurrentButton()
+                    onColorChanged: {
+                        if (inspector.loadingCell) return
+                        inspector.backgroundColorTouched = true
+                        inspector.applyCurrentButton()
+                    }
                 }
                 FormCard.FormDelegateSeparator { visible: btnColorDelegate.color.a > 0 }
                 FormCard.FormButtonDelegate {
@@ -428,6 +540,7 @@ Rectangle {
                     icon.name: "edit-clear-symbolic"
                     onClicked: {
                         btnColorDelegate.color = "transparent"
+                        inspector.backgroundColorTouched = true
                         inspector.applyCurrentButton()
                     }
                 }
@@ -441,18 +554,7 @@ Rectangle {
                 }
                 FormCard.FormDelegateSeparator {}
                 FormCard.FormComboBoxDelegate {
-                    id: btnActionCombo
-                    text: i18n("Special Action")
-                    model: inspector.actionEntries
-                    textRole: "text"
-                    onActivated: {
-                        const action = inspector.actionEntries[currentIndex].value
-                        inspector.buttonActions = (action ? [action] : []).concat(inspector.buttonActions.slice(1))
-                        inspector.applyCurrentButton()
-                    }
-                }
-                FormCard.FormDelegateSeparator {}
-                FormCard.FormComboBoxDelegate {
+
                     id: btnLinkCombo
                     text: i18n("Link to Page")
                     model: {
@@ -464,7 +566,10 @@ Rectangle {
                         }
                         return list
                     }
-                    onActivated: inspector.applyCurrentButton()
+                    onActivated: {
+                        inspector.unresolvedLinkedBoardId = ""
+                        inspector.applyCurrentButton()
+                    }
                 }
                 FormCard.FormDelegateSeparator {}
                 FormCard.FormSpinBoxDelegate {
@@ -555,7 +660,196 @@ Rectangle {
                 }
             }
 
+            FormCard.FormHeader {
+                visible: inspector.selectedRow >= 0
+                title: i18n("Actions (run in order)")
+            }
+            FormCard.FormCard {
+                visible: inspector.selectedRow >= 0
+                enabled: inspector.editingAllowed
+
+                FormCard.FormTextDelegate {
+                    visible: !inspector.editingAllowed
+                    icon.name: "object-locked-symbolic"
+                    text: i18n("Actions are locked")
+                    description: i18n("Unlock Editing Access and the Screen to change actions.")
+                }
+                FormCard.FormTextDelegate {
+                    visible: inspector.actionItems.length === 0
+                    text: i18n("No actions")
+                    description: i18n("The button uses its label and page link.")
+                }
+                Repeater {
+                    model: inspector.actionItems
+                    delegate: FormCard.AbstractFormDelegate {
+                        id: actionRow
+                        required property var modelData
+                        required property int index
+                        readonly property bool unrecognized: modelData.kind === "Unsupported"
+                        Layout.fillWidth: true
+                        background: null
+                        Accessible.name: i18n("Action %1: %2", index + 1, inspector.actionTitle(modelData))
+                        contentItem: RowLayout {
+                            spacing: Kirigami.Units.smallSpacing
+                            Kirigami.Icon {
+                                visible: actionRow.unrecognized
+                                source: "data-warning-symbolic"
+                                Layout.preferredWidth: Kirigami.Units.iconSizes.smallMedium
+                                Layout.preferredHeight: Kirigami.Units.iconSizes.smallMedium
+                            }
+                            ColumnLayout {
+                                Layout.fillWidth: true
+                                spacing: 0
+                                Controls.Label {
+                                    Layout.fillWidth: true
+                                    text: i18n("%1. %2", actionRow.index + 1, inspector.actionTitle(actionRow.modelData))
+                                    font.weight: actionRow.unrecognized ? Font.DemiBold : Font.Normal
+                                    wrapMode: Text.Wrap
+                                }
+                                Controls.Label {
+                                    readonly property string details: inspector.actionDescription(actionRow.modelData)
+                                    visible: details.length > 0
+                                    Layout.fillWidth: true
+                                    text: details
+                                    font: Kirigami.Theme.smallFont
+                                    color: Kirigami.Theme.disabledTextColor
+                                    wrapMode: Text.Wrap
+                                }
+                            }
+                            Controls.ToolButton {
+                                visible: actionRow.modelData.kind === "Insert"
+                                icon.name: "document-edit-symbolic"
+                                text: i18n("Edit inserted text")
+                                display: Controls.AbstractButton.IconOnly
+                                Controls.ToolTip.visible: hovered
+                                Controls.ToolTip.text: text
+                                onClicked: insertTextDialog.openFor(actionRow.index, actionRow.modelData.raw.substring(1))
+                            }
+                            Controls.ToolButton {
+                                icon.name: "arrow-up"
+                                text: i18n("Move action earlier")
+                                display: Controls.AbstractButton.IconOnly
+                                enabled: actionRow.index > 0
+                                Controls.ToolTip.visible: hovered
+                                Controls.ToolTip.text: text
+                                onClicked: inspector.moveAction(actionRow.index, -1)
+                            }
+                            Controls.ToolButton {
+                                icon.name: "arrow-down"
+                                text: i18n("Move action later")
+                                display: Controls.AbstractButton.IconOnly
+                                enabled: actionRow.index + 1 < inspector.actionItems.length
+                                Controls.ToolTip.visible: hovered
+                                Controls.ToolTip.text: text
+                                onClicked: inspector.moveAction(actionRow.index, 1)
+                            }
+                            Controls.ToolButton {
+                                icon.name: "list-remove-symbolic"
+                                text: i18n("Remove action")
+                                display: Controls.AbstractButton.IconOnly
+                                Controls.ToolTip.visible: hovered
+                                Controls.ToolTip.text: text
+                                onClicked: inspector.removeAction(actionRow.index)
+                            }
+                        }
+                    }
+                }
+                FormCard.FormDelegateSeparator {}
+                FormCard.FormButtonDelegate {
+                    id: addActionButton
+                    text: i18n("Add Action…")
+                    icon.name: "list-add-symbolic"
+                    onClicked: addActionMenu.popup(addActionButton)
+
+                    Controls.Menu {
+                        id: addActionMenu
+                        Controls.MenuItem {
+                            text: i18n("Insert text…")
+                            onTriggered: insertTextDialog.openFor(-1, "")
+                        }
+                        Controls.MenuItem {
+                            readonly property var entry: inspector.addableActions[0]
+                            text: inspector.actionTitle(entry)
+                            onTriggered: inspector.addAction(entry.raw, entry.kind)
+                        }
+                        Controls.MenuItem {
+                            readonly property var entry: inspector.addableActions[1]
+                            text: inspector.actionTitle(entry)
+                            onTriggered: inspector.addAction(entry.raw, entry.kind)
+                        }
+                        Controls.MenuItem {
+                            readonly property var entry: inspector.addableActions[2]
+                            text: inspector.actionTitle(entry)
+                            onTriggered: inspector.addAction(entry.raw, entry.kind)
+                        }
+                        Controls.MenuItem {
+                            readonly property var entry: inspector.addableActions[3]
+                            text: inspector.actionTitle(entry)
+                            onTriggered: inspector.addAction(entry.raw, entry.kind)
+                        }
+                        Controls.MenuItem {
+                            readonly property var entry: inspector.addableActions[4]
+                            text: inspector.actionTitle(entry)
+                            onTriggered: inspector.addAction(entry.raw, entry.kind)
+                        }
+                        Controls.MenuItem {
+                            readonly property var entry: inspector.addableActions[5]
+                            text: inspector.actionTitle(entry)
+                            onTriggered: inspector.addAction(entry.raw, entry.kind)
+                        }
+                    }
+                }
+            }
+
             Item { Layout.preferredHeight: Kirigami.Units.largeSpacing }
+        }
+    }
+
+    // Adds (editIndex < 0) or edits an insertion action. The text is saved exactly as typed, spaces included.
+    Kirigami.Dialog {
+        id: insertTextDialog
+        property int editIndex: -1
+        title: editIndex < 0 ? i18n("Insert Text") : i18n("Edit Inserted Text")
+        standardButtons: Kirigami.Dialog.Cancel
+        padding: Kirigami.Units.largeSpacing
+        preferredWidth: Kirigami.Units.gridUnit * 20
+
+        function openFor(index, text) {
+            editIndex = index
+            insertTextField.text = text
+            open()
+            insertTextField.forceActiveFocus()
+        }
+        function accept() {
+            if (insertTextField.text.length === 0) return
+            const raw = "+" + insertTextField.text
+            if (editIndex < 0) inspector.addAction(raw, "Insert")
+            else inspector.replaceAction(editIndex, raw, "Insert")
+            close()
+        }
+
+        customFooterActions: [
+            Kirigami.Action {
+                text: insertTextDialog.editIndex < 0 ? i18n("Add Action") : i18n("Save")
+                icon.name: "dialog-ok-apply"
+                enabled: insertTextField.text.length > 0
+                onTriggered: insertTextDialog.accept()
+            }
+        ]
+
+        ColumnLayout {
+            spacing: Kirigami.Units.smallSpacing
+            Controls.Label {
+                Layout.fillWidth: true
+                text: i18n("Text to add to the message. Leading and trailing spaces are kept.")
+                wrapMode: Text.Wrap
+            }
+            Controls.TextField {
+                id: insertTextField
+                Layout.fillWidth: true
+                Accessible.name: i18n("Text to insert")
+                onAccepted: insertTextDialog.accept()
+            }
         }
     }
 }

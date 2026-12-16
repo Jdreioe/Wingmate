@@ -27,6 +27,7 @@ TrayManager::TrayManager(WingmateController* controller, QObject* parent)
         QIcon::fromTheme(QStringLiteral("audio-input-microphone-symbolic")),
         i18n("Call Virtual Microphone")
     );
+    m_callAct->setVisible(controller->callAudioAvailable());
     m_callAct->setCheckable(true);
     connect(m_callAct, &QAction::triggered, this, [this](bool checked) {
         m_controller->setCallAudioEnabled(checked);

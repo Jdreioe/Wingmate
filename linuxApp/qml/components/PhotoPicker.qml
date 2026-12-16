@@ -9,6 +9,8 @@ FormCard.FormButtonDelegate {
     property double requestId: 0
     readonly property bool busy: requestId !== 0
     property bool failed: false
+    // Longest side of the prepared copy. Button and Phrase symbols stay small; Page backgrounds ask for more.
+    property int maxEdge: 512
 
     text: busy ? i18n("Preparing photo…") : i18n("Choose Photo…")
     description: failed ? i18n("Could not open this photo. Try a PNG, JPEG or WebP under 32 MB and 64 megapixels.") : ""
@@ -19,7 +21,7 @@ FormCard.FormButtonDelegate {
 
     function prepare(file) {
         failed = false
-        requestId = wingmate.preparePhoto(file)
+        requestId = wingmate.preparePhoto(file, maxEdge)
     }
 
     function reset() {

@@ -25,9 +25,25 @@ Controls.AbstractButton {
     property bool isHighlightedMatch: false
     property bool isScanned: false
     property bool showFolderBadge: false
+    property bool allowPreview: true
     property bool allowDwell: true
+    // Over a Page background a see-through Button color would let the photo show behind the label.
+    property bool overPageBackground: false
     property bool highContrast: !!(wingmate.settings && wingmate.settings.highContrastMode)
     property real fontScale: (wingmate.settings && wingmate.settings.fontSizeScale) ? wingmate.settings.fontSizeScale : 1.0
+
+    // Non-empty marks a run-mode communication target (a Phrase or Screen Button). Direct pointer
+    // presses then honor hold-to-select, and every activation (pointer, hold, dwell, keys) passes
+    // per-target repeat suppression before feedback and `selectionAccepted`. Empty in edit mode.
+    property string selectionKey: ""
+    // Emitted for every accepted activation; act on this rather than `clicked`.
+    signal selectionAccepted()
+
+    readonly property int holdMillis: (wingmate.settings && wingmate.settings.holdToSelectMillis > 0) ? wingmate.settings.holdToSelectMillis : 0
+    readonly property bool holdActive: selectionKey.length > 0 && holdMillis > 0 && enabled && !isEmptyCell
+    // 0…1 while a direct press is held toward the hold threshold.
+    property real holdProgress: 0.0
+    readonly property bool pointerDown: down || holdArea.pressed
 
     readonly property bool hasVisualSymbol: showSymbol && imageSource.length > 0 && symImg.status !== Image.Error
     // Never let a tile render completely blank: show label when no symbol is displayed
@@ -41,7 +57,10 @@ Controls.AbstractButton {
     readonly property bool hasCustomBg: customBackgroundColor.length > 0 && customBackgroundColor !== "#00000000"
     readonly property color baseBg: {
         if (isEmptyCell) return "transparent"
-        if (hasCustomBg) return Qt.color(customBackgroundColor)
+        if (hasCustomBg) {
+            const custom = Qt.color(customBackgroundColor)
+            return overPageBackground ? Qt.rgba(custom.r, custom.g, custom.b, 1) : custom
+        }
         return tilePalette.Kirigami.Theme.backgroundColor
     }
     readonly property color fgColor: {
@@ -56,11 +75,11 @@ Controls.AbstractButton {
             return Kirigami.ColorUtils.tintWithAlpha(baseBg, Kirigami.Theme.highlightColor, 0.36)
         }
         if (isEmptyCell) {
-            if (tile.down) return Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.hoverColor, 0.22)
+            if (tile.pointerDown) return Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.hoverColor, 0.22)
             if (tile.hovered) return Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.06)
             return Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.backgroundColor, Kirigami.Theme.textColor, 0.03)
         }
-        if (tile.down) {
+        if (tile.pointerDown) {
             return Kirigami.ColorUtils.tintWithAlpha(baseBg, Kirigami.Theme.hoverColor, 0.25)
         }
         if (tile.hovered) {
@@ -73,8 +92,7 @@ Controls.AbstractButton {
         if (isScanned) return Kirigami.Theme.highlightColor
         if (isHighlightedMatch) return Kirigami.Theme.neutralTextColor
         if (customBorderColor.length > 0) return Qt.color(customBorderColor)
-        if (isSelected || tile.visualFocus) return Kirigami.Theme.focusColor
-        if (tile.down) return Kirigami.Theme.focusColor
+        if (isSelected || tile.visualFocus || tile.pointerDown) return Kirigami.Theme.focusColor
         if (tile.hovered) return Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.hoverColor, baseBg, 0.35)
         return Kirigami.ColorUtils.linearInterpolation(
             baseBg,
@@ -94,6 +112,68 @@ Controls.AbstractButton {
         }
     }
 
+    // Runs repeat suppression, then confirms and reports an accepted activation. A rejected
+    // repeat gives no selection feedback and never reaches the page, so it cannot speak or
+    // change the Message.
+    function activateSelection() {
+        if (selectionKey.length > 0 && !wingmate.acceptSelection(selectionKey)) return
+        triggerFeedback()
+        selectionAccepted()
+    }
+
+    function beginHold() {
+        if (focusPolicy & Qt.ClickFocus) forceActiveFocus(Qt.MouseFocusReason)
+        holdProgressAnimation.restart()
+        holdTimer.restart()
+    }
+
+    function cancelHold() {
+        holdTimer.stop()
+        holdProgressAnimation.stop()
+        holdProgress = 0.0
+    }
+
+    // Changing the timing, the target, or leaving communication mode (edit mode, another Page)
+    // cancels a pending press.
+    onHoldMillisChanged: cancelHold()
+    onHoldActiveChanged: cancelHold()
+    onSelectionKeyChanged: cancelHold()
+
+    Timer {
+        id: holdTimer
+        interval: Math.max(1, tile.holdMillis)
+        repeat: false
+        onTriggered: {
+            holdProgressAnimation.stop()
+            tile.holdProgress = 0.0
+            tile.activateSelection()
+        }
+    }
+
+    NumberAnimation {
+        id: holdProgressAnimation
+        target: tile
+        property: "holdProgress"
+        from: 0.0
+        to: 1.0
+        duration: Math.max(1, tile.holdMillis)
+    }
+
+    // Takes over direct left-button and touch presses only while hold-to-select is on, so the
+    // button's own click and press-and-hold (which opens the Phrase menu) never fire from a
+    // communication hold. Keyboard, dwell, switch and screen-reader activation stay immediate.
+    MouseArea {
+        id: holdArea
+        anchors.fill: parent
+        z: 100
+        enabled: tile.holdActive
+        acceptedButtons: Qt.LeftButton
+        onPressed: tile.beginHold()
+        onReleased: tile.cancelHold()
+        onCanceled: tile.cancelHold()
+        onContainsMouseChanged: if (pressed && !containsMouse) tile.cancelHold()
+    }
+
     Item {
         id: tilePalette
         Kirigami.Theme.colorSet: Kirigami.Theme.Button
@@ -111,12 +191,31 @@ Controls.AbstractButton {
         active: tile.allowDwell && !tile.isEmptyCell
     }
 
+    // Passive touch tracking leaves release, scrolling and selection to the control.
+    PointHandler {
+        id: touch
+        acceptedDevices: PointerDevice.TouchScreen
+        enabled: tile.canPreview
+    }
+    readonly property bool canPreview: visible && enabled && wingmate.previews.selected > 0 && allowPreview && !isEmptyCell && !isDimmed
+    readonly property bool exploring: canPreview && (touch.active ? contains(touch.point.position) : hovered)
+    onExploringChanged: {
+        if (exploring)
+            wingmate.previews.explore(tile, spokenText, wingmate.settings.primaryLanguage || "en")
+        else
+            wingmate.previews.leave(tile)
+    }
+    onSpokenTextChanged: wingmate.previews.leave(tile)
+
     hoverEnabled: true
     activeFocusOnTab: true
     focusPolicy: Qt.StrongFocus
     padding: Kirigami.Units.smallSpacing
 
-    onClicked: triggerFeedback()
+    onClicked: {
+        wingmate.previews.cancel()
+        activateSelection()
+    }
     Keys.onReturnPressed: clicked()
     Keys.onEnterPressed: clicked()
 
@@ -194,8 +293,8 @@ Controls.AbstractButton {
             }
         }
 
-        shadow.size: tile.isEmptyCell || tile.bubble ? 0 : (tile.down ? 1 : 4)
-        shadow.yOffset: tile.isEmptyCell ? 0 : (tile.down ? 0 : 1)
+        shadow.size: tile.isEmptyCell || tile.bubble ? 0 : (tile.pointerDown ? 1 : 4)
+        shadow.yOffset: tile.isEmptyCell ? 0 : (tile.pointerDown ? 0 : 1)
         shadow.color: tile.isEmptyCell ? "transparent" : Qt.rgba(0, 0, 0, 0.14)
 
         Behavior on color {
@@ -203,6 +302,28 @@ Controls.AbstractButton {
         }
         Behavior on border.color {
             ColorAnimation { duration: Kirigami.Units.veryShortDuration }
+        }
+
+        // Hold-to-select progress: a fill sweep plus a solid bar, so progress reads by shape and
+        // not by color alone.
+        Rectangle {
+            visible: tile.holdProgress > 0.0
+            anchors.left: parent.left
+            anchors.top: parent.top
+            anchors.bottom: parent.bottom
+            width: parent.width * tile.holdProgress
+            radius: parent.radius
+            color: Kirigami.ColorUtils.tintWithAlpha("transparent", Kirigami.Theme.highlightColor, 0.22)
+        }
+        Rectangle {
+            visible: tile.holdProgress > 0.0
+            anchors.left: parent.left
+            anchors.bottom: parent.bottom
+            anchors.margins: 2
+            height: 6
+            radius: 3
+            width: (parent.width - 4) * tile.holdProgress
+            color: Kirigami.Theme.highlightColor
         }
     }
 
