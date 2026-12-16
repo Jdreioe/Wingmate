@@ -8,6 +8,8 @@ import io.ktor.serialization.kotlinx.json.json
 import kotlinx.serialization.json.Json
 import java.io.File
 import java.io.RandomAccessFile
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 import java.security.SecureRandom
 
 private val secureRandom = SecureRandom()
@@ -40,12 +42,8 @@ internal actual fun restrictFileToOwner(path: String) {
 internal actual fun restrictDirectoryToOwner(path: String) {
     val dir = File(path)
     if (!dir.exists()) return
-    dir.setReadable(false, false)
-    dir.setWritable(false, false)
-    dir.setExecutable(false, false)
-    dir.setReadable(true, true)
-    dir.setWritable(true, true)
-    dir.setExecutable(true, true)
+    // One chmod like Linux; toggling bits briefly locks the owner out of the profile folder.
+    Files.setPosixFilePermissions(dir.toPath(), PosixFilePermissions.fromString("rwx------"))
 }
 
 internal actual fun fsyncFile(path: String) {

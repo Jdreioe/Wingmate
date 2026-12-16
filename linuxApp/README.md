@@ -29,6 +29,7 @@ Native **C++20 / Qt 6 / QML / Kirigami 6** Linux desktop client for Wingmate, st
   - **System Tray (`StatusNotifierItem`)**: Privacy-safe quick controls (Open Wingmate, Partner Display, Call Virtual Microphone toggle, Quit — no phrases or history exposed in the tray; opt-in hide-to-tray on close).
 - **Local-First & Protected**:
   - All communication data lives in `~/.local/share/wingmate/state.json` (active draft in lightweight `session.json`), with atomic crash-safe writes, corrupt-file quarantine, and atomic Complete Backup & Restore (`.wingmate-backup`).
+  - **Usage record** (Settings → Privacy) is off by default and independent of Spoken History. Before it turns on, Wingmate explains what it stores. Once on, it appends one OBL-style JSON line per selected Phrase, Screen Button that composes or speaks, and spoken Message (time and exact words) to `~/.local/share/wingmate/usage-log/usage_log.obl`. Previews, Message part replays, voice tests, speech started from KRunner or D-Bus, and navigation or action Buttons are not recorded. Turning it off stops recording at once. The record is never sent and stays out of backups, OBZ exports and synced folders, and restoring a backup keeps this computer's choice. Settings shows the event count, opens the folder and deletes the record after confirmation. If a write fails, communication continues and a content-free error appears.
   - **Known security note**: Cloud speech API keys and the PBKDF2 Editing Access PIN hash are stored locally in an owner-only (`0600`) `secrets.json` file (excluded from backups); KWallet / Freedesktop Secret Service integration via QtKeychain is planned for a future release.
 
 ## Linked folder sync
@@ -37,7 +38,11 @@ In **Settings → Sync, Backup & Restore**, choose **Connect Folder** and select
 
 Wingmate checks on startup, window activation and every 45 seconds in Screens. It waits 1.5 seconds after edits, pauses during editing and defers incoming changes to the open Screen until you close it. Check Settings for errors and use **Sync Now** to retry. Missing or incomplete files are left alone. Publishing requires Linux `renameat2` support for atomic creation and exchange on the chosen filesystem.
 
-Connecting and disconnecting require Editing access. Disconnect keeps local and shared copies and remembers the last folder's sync baselines locally for reconnection. Connecting a different folder starts a new exchange of all user Screens. Restoring a backup clears the link. Concurrent edits stop sync for the affected Screen and preserve both copies. Provider sign-in and conflict resolution are outside this feature.
+Connecting and disconnecting require Editing access. Disconnect keeps local and shared copies and remembers the last folder's sync baselines locally for reconnection. Connecting a different folder starts a new exchange of all user Screens. Restoring a backup clears the link. Concurrent edits stop sync for the affected Screen and preserve both copies.
+
+In **Settings → Sync, Backup & Restore**, close the affected Screen and choose **Resolve conflict** with Editing access. Cancel leaves sync paused, even across restarts. Replace Local discards unsent edits but preserves the local lock. Overwrite Shared replaces the other edits for everyone and requires write access. Save Shared Copy keeps the local edits pending and creates a separate Screen. The next sync can publish both Screens.
+
+If either version changes during review, choose again. If storage is unavailable, restore access and use **Sync Now** to retry. Cloud sign-in is tracked separately in #483.
 
 ## Desktop build dependencies
 

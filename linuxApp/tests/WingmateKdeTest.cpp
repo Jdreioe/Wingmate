@@ -175,18 +175,46 @@ class WingmateKdeTest : public QObject {
         engine.load(QUrl::fromLocalFile(QFileInfo(QString::fromUtf8(__FILE__)).absolutePath() + QStringLiteral("/../qml/Main.qml")));
     }
 
-    static QObject* findNamed(QObject* root, const QString& name) {
-        if (!root) return nullptr;
-        if (root->objectName() == name) return root;
-        return root->findChild<QObject*>(name, Qt::FindChildrenRecursively);
-    }
-
     static QObject* findNamedAnywhere(const QString& name) {
         const QList<QWindow*> windows = QGuiApplication::topLevelWindows();
         for (QWindow* window : windows) {
             if (QObject* found = findNamed(window, name)) return found;
         }
         return nullptr;
+    }
+
+    static bool applyTiming(WingmateController& controller, int holdMs, int debounceMs) {
+        controller.updateSettings({
+            {QStringLiteral("holdToSelectMillis"), holdMs},
+            {QStringLiteral("selectionDebounceMillis"), debounceMs},
+        });
+        QElapsedTimer t;
+        t.start();
+        while (t.elapsed() < 5000) {
+            const QVariantMap s = controller.settings();
+            if (s.value(QStringLiteral("holdToSelectMillis")).toInt() == holdMs
+                && s.value(QStringLiteral("selectionDebounceMillis")).toInt() == debounceMs) {
+                return true;
+            }
+            QTest::qWait(10);
+        }
+        return false;
+    }
+
+    // Pages from Kirigami's PagePool are not QObject children of the window, so walk the item tree.
+    static QQuickItem* findItem(QQuickItem* root, const QString& objectName) {
+        if (!root) return nullptr;
+        if (root->objectName() == objectName) return root;
+        for (QQuickItem* child : root->childItems()) {
+            if (QQuickItem* found = findItem(child, objectName)) return found;
+        }
+        return nullptr;
+    }
+
+    // Sends a key through the controller's window filter; returns whether it was consumed.
+    static bool sendAccessKey(WingmateController& controller, QWindow& window, QEvent::Type type, Qt::Key key, bool autoRepeat = false) {
+        QKeyEvent event(type, key, Qt::NoModifier, QString(), autoRepeat);
+        return controller.eventFilter(&window, &event);
     }
 
     static QString screenName(const WingmateController& controller, const QString& screenId) {
@@ -551,6 +579,92 @@ private slots:
         QCOMPARE(count(), 0);
         controller.updatePhrase(id, QStringLiteral("Example"), {}, {}, {}, {}, false);
         QTRY_COMPARE(count(), 1);
+    }
+
+    void usageRecordIsOptInCountsEachSelectionOnceAndReportsFailureWithoutContent() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        // No playback tools: selections compose without speaking on the test host.
+        const QByteArray oldPath = qgetenv("PATH");
+        const auto restorePath = qScopeGuard([&] { qputenv("PATH", oldPath); });
+        QVERIFY(qputenv("PATH", tmp.filePath(QStringLiteral("no-tools")).toUtf8()));
+        WingmateController controller(tmp.filePath(QStringLiteral("profile")));
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{QStringLiteral("welcomeFlowCompleted"), true}});
+
+        const auto usage = [&] { return controller.usageLog(); };
+        const auto count = [&] { return usage().value(QStringLiteral("eventCount")); };
+        const auto refreshedCount = [&] {
+            controller.refreshUsageLog();
+            QTest::qWait(50);
+            return count();
+        };
+        const auto activeText = [&] { return controller.session().value(QStringLiteral("activeText")).toString(); };
+
+        controller.addPhrase(QStringLiteral("Synthetic alpha"), {}, {}, {}, {});
+        QTRY_COMPARE(controller.typing().value(QStringLiteral("phrases")).toList().size(), 1);
+        const QString phraseId = controller.typing().value(QStringLiteral("phrases")).toList().first().toMap().value(QStringLiteral("id")).toString();
+
+        QString boardId;
+        QObject::connect(&controller, &WingmateController::screenCreated, &controller, [&](const QString& sid, const QString& bid) {
+            controller.openScreen(sid, bid);
+            boardId = bid;
+        });
+        controller.createScreen(QStringLiteral("Usage"), 1, 1, QStringLiteral("Home"));
+        QTRY_VERIFY(!boardId.isEmpty() && controller.activeBoardId() == boardId);
+        controller.upsertButtonMap({{QStringLiteral("boardId"), boardId}, {QStringLiteral("row"), 0}, {QStringLiteral("col"), 0},
+                                    {QStringLiteral("label"), QStringLiteral("Synthetic beta")}});
+        QTRY_VERIFY(!controller.activeBoardSnapshot().value(QStringLiteral("cells")).toList().isEmpty());
+        const QVariantMap cell = controller.activeBoardSnapshot().value(QStringLiteral("cells")).toList().first().toMap();
+
+        // Off by default: selections compose but nothing is recorded.
+        controller.activatePhrase(phraseId);
+        QTRY_VERIFY(activeText().contains(QStringLiteral("Synthetic alpha")));
+        QTRY_COMPARE(refreshedCount(), QVariant(0));
+        QVERIFY(!usage().value(QStringLiteral("enabled")).toBool());
+
+        controller.setUsageLoggingEnabled(true);
+        QTRY_VERIFY(usage().value(QStringLiteral("enabled")).toBool());
+        controller.activatePhrase(phraseId);
+        controller.activateScreenButton(cell);
+        QTRY_VERIFY(activeText().contains(QStringLiteral("Synthetic beta")));
+        QTRY_COMPARE(refreshedCount(), QVariant(2));
+
+        // A blocked record keeps communication going and reports without the words.
+        const QString folder = usage().value(QStringLiteral("folder")).toString();
+        const QString record = folder + QStringLiteral("/usage_log.obl");
+        QVERIFY(QFile::rename(record, record + QStringLiteral(".aside")));
+        QVERIFY(QDir().mkpath(record + QStringLiteral("/blocked")));
+        controller.activatePhrase(phraseId);
+        QTRY_VERIFY(usage().value(QStringLiteral("writeFailed")).toBool());
+        QVERIFY(controller.statusIsError());
+        QVERIFY(!controller.statusBanner().isEmpty());
+        QVERIFY(!controller.statusBanner().contains(QStringLiteral("Synthetic")));
+        QTRY_COMPARE(activeText().count(QStringLiteral("Synthetic alpha")), 3);
+        QSignalSpy banners(&controller, &WingmateController::statusBannerChanged);
+        controller.clearUsageLog();
+        QTRY_VERIFY(!banners.isEmpty());
+        QVERIFY(controller.statusIsError());
+        QVERIFY(!controller.statusBanner().contains(QStringLiteral("Synthetic")));
+        QVERIFY(QFileInfo(record).isDir());
+
+        QVERIFY(QDir(record).removeRecursively());
+        QVERIFY(QFile::rename(record + QStringLiteral(".aside"), record));
+        controller.activateScreenButton(cell);
+        QTRY_VERIFY(!usage().value(QStringLiteral("writeFailed")).toBool());
+        QTRY_COMPARE(refreshedCount(), QVariant(3));
+
+        controller.clearUsageLog();
+        QTRY_COMPARE(count(), QVariant(0));
+        QVERIFY(!QFileInfo::exists(record));
+
+        controller.setUsageLoggingEnabled(false);
+        QTRY_VERIFY(!usage().value(QStringLiteral("enabled")).toBool());
+        controller.activatePhrase(phraseId);
+        controller.activateScreenButton(cell);
+        QTRY_VERIFY(activeText().count(QStringLiteral("Synthetic beta")) == 3);
+        QTRY_COMPARE(refreshedCount(), QVariant(0));
     }
 
     void boardSettingsCancelKeepsSavedValuesAndFailedSaveKeepsDraft() {
