@@ -64,6 +64,8 @@ class WingmateController : public QObject {
     Q_PROPERTY(QVariantList availableMicrophones READ availableMicrophones NOTIFY availableMicrophonesChanged)
     Q_PROPERTY(bool krunnerInstalled READ krunnerInstalled NOTIFY desktopIntegrationChanged)
     Q_PROPERTY(bool krunnerIncludeHistory READ krunnerIncludeHistory NOTIFY krunnerIncludeHistoryChanged)
+    // Opt-in local usage record: enabled, eventCount (null when unreadable), folder, writeFailed.
+    Q_PROPERTY(QVariantMap usageLog READ usageLog NOTIFY usageLogChanged)
     Q_PROPERTY(bool hideToTrayOnClose READ hideToTrayOnClose NOTIFY hideToTrayOnCloseChanged)
     Q_PROPERTY(bool auditoryScanningEnabled READ auditoryScanningEnabled NOTIFY auditoryScanningEnabledChanged)
     Q_PROPERTY(bool dbusExternalControlEnabled READ dbusExternalControlEnabled NOTIFY dbusExternalControlEnabledChanged)
@@ -134,6 +136,7 @@ public:
     QVariantList availableMicrophones() const { return m_availableMicrophones; }
     bool krunnerInstalled() const { return m_krunnerInstalled; }
     bool krunnerIncludeHistory() const { return m_krunnerIncludeHistory; }
+    QVariantMap usageLog() const { return m_usageLog; }
     bool hideToTrayOnClose() const { return m_hideToTrayOnClose; }
     bool auditoryScanningEnabled() const { return m_auditoryScanningEnabled; }
     bool dbusExternalControlEnabled() const { return m_dbusExternalControlEnabled; }
@@ -244,6 +247,10 @@ public:
     Q_INVOKABLE void renameCategory(const QString& id, const QString& name);
     Q_INVOKABLE void deleteCategory(const QString& id);
     Q_INVOKABLE void clearHistory();
+    Q_INVOKABLE void refreshUsageLog();
+    Q_INVOKABLE void setUsageLoggingEnabled(bool enabled);
+    Q_INVOKABLE void clearUsageLog();
+    Q_INVOKABLE void openUsageLogFolder();
     Q_INVOKABLE void requestPredictions(const QString& context);
     Q_INVOKABLE void applyPrediction(const QString& word);
 
@@ -396,6 +403,7 @@ signals:
     void backupExportFinished(bool ok, const QString& path);
     void availableScreensChanged();
     void krunnerIncludeHistoryChanged();
+    void usageLogChanged();
     void hideToTrayOnCloseChanged();
     void auditoryScanningEnabledChanged();
     void dbusExternalControlEnabledChanged();
@@ -418,6 +426,7 @@ private:
     void applySession(const QJsonValue& val);
     void mergePlaybackAndNotice(const QJsonValue& val);
     void applyTyping(const QJsonValue& val);
+    void noteUsageLogWrite(const QJsonValue& result);
     void applyScreens(const QJsonValue& val);
     void applyBoardSnapshotIfCurrent(const QJsonObject& snapObj, const QString& expectedBoardId);
     /** After a vocabulary Button selection, move to the Page the shared return rule picks (Stay, Previous or Start Page). */
@@ -477,6 +486,7 @@ private:
     const bool m_callAudioAvailable = m_audio.callRoutingAvailable();
     bool m_krunnerInstalled = false;
     bool m_krunnerIncludeHistory = false;
+    QVariantMap m_usageLog;
     bool m_hideToTrayOnClose = false;
     bool m_auditoryScanningEnabled = false;
     bool m_dbusExternalControlEnabled = true;
