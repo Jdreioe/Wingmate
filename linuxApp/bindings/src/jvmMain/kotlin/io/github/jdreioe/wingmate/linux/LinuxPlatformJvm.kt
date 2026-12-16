@@ -14,6 +14,7 @@ import java.nio.file.attribute.AclEntryFlag
 import java.nio.file.attribute.AclEntryPermission
 import java.nio.file.attribute.AclEntryType
 import java.nio.file.attribute.AclFileAttributeView
+import java.nio.file.attribute.PosixFilePermissions
 import java.security.SecureRandom
 
 private val secureRandom = SecureRandom()
@@ -61,12 +62,8 @@ internal actual fun restrictDirectoryToOwner(path: String) {
     val dir = File(path)
     if (!dir.exists()) return
     if (File.separatorChar == '\\') return restrictWindowsAccess(dir)
-    dir.setReadable(false, false)
-    dir.setWritable(false, false)
-    dir.setExecutable(false, false)
-    dir.setReadable(true, true)
-    dir.setWritable(true, true)
-    dir.setExecutable(true, true)
+    // One chmod like Linux; toggling bits briefly locks the owner out of the profile folder.
+    Files.setPosixFilePermissions(dir.toPath(), PosixFilePermissions.fromString("rwx------"))
 }
 
 internal actual fun fsyncFile(path: String) {

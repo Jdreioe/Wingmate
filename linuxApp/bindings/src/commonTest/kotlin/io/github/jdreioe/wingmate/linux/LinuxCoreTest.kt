@@ -174,6 +174,140 @@ class LinuxCoreTest {
         }
     }
 
+    @Test
+    fun usageRecordIsOptInIndependentOfHistoryAndSurvivesRestartUntilCleared() {
+        val dir = tempDir()
+        var (core, host, _) = newCore(dir)
+        fun call(method: String, params: String = "{}") =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok").jsonObject
+        fun count() = call("usageLog.status").getValue("eventCount").jsonPrimitive.intOrNull
+        try {
+            val phrase = call("phrases.add", """{"text":"Synthetic alpha"}""").getValue("phrase").jsonObject
+            val phraseId = phrase.getValue("id").jsonPrimitive.content
+            val set = call("screens.create", """{"name":"Usage","rows":1,"columns":1}""").getValue("boardSet").jsonObject
+            val board = set.getValue("rootBoardId").jsonPrimitive.content
+            call("screens.upsertButton", """{"boardId":"$board","label":"Synthetic beta"}""")
+            val button = call("screens.snapshot", """{"boardId":"$board"}""")
+                .getValue("cells").jsonArray.single().jsonObject.getValue("buttonId").jsonPrimitive.content
+            fun communicate() {
+                call("session.activatePhrase", """{"phraseId":"$phraseId","behavior":"AddOnly"}""")
+                call("usageLog.recordButton", """{"pageId":"$board","buttonId":"$button"}""")
+                call("session.prepareSpeak")
+            }
+
+            communicate()
+            assertFalse(call("usageLog.status").getValue("enabled").jsonPrimitive.boolean)
+            assertEquals(0, count())
+            assertFalse(FileSystem.SYSTEM.exists(dir / "usage-log" / "usage_log.obl"))
+
+            call("usageLog.setEnabled", """{"enabled":true}""")
+            // Usage recording ignores History visibility and survives clearing History.
+            call("settings.update", """{"historyVisible":false}""")
+            communicate()
+            // Direct speech, Message part replay and voice tests are not usage events.
+            call("session.speakText", """{"text":"Synthetic gamma","recordHistory":true}""")
+            call("session.speakPart", """{"index":0}""")
+            call("history.clear")
+            assertEquals(3, count())
+            val events = FileSystem.SYSTEM.read(dir / "usage-log" / "usage_log.obl") { readUtf8() }
+                .lines().filter { it.isNotBlank() }.map { json.parseToJsonElement(it).jsonObject }
+            assertEquals(listOf("button_click", "button_click", "sentence_speak"), events.map { it.getValue("event").jsonPrimitive.content })
+            assertEquals(phraseId, events[0].getValue("phrase_id").jsonPrimitive.content)
+            assertEquals(button, events[1].getValue("button_id").jsonPrimitive.content)
+            assertEquals("Synthetic alpha Synthetic alpha", events[2].getValue("sentence").jsonPrimitive.content.trim())
+            assertTrue(host.spoken.isNotEmpty())
+
+            core.close()
+            core = newCore(dir).first
+            assertTrue(call("usageLog.status").getValue("enabled").jsonPrimitive.boolean)
+            assertEquals(3, count())
+            communicate()
+            assertEquals(6, count())
+
+            call("usageLog.setEnabled", """{"enabled":false}""")
+            communicate()
+            assertEquals(6, count())
+
+            assertEquals(0, call("usageLog.clear").getValue("eventCount").jsonPrimitive.intOrNull)
+            assertFalse(FileSystem.SYSTEM.exists(dir / "usage-log" / "usage_log.obl"))
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun usageRecordStorageFailureKeepsCommunicatingAndReportsWithoutContent() {
+        val (core, _, dir) = newCore()
+        fun raw(method: String, params: String = "{}") = core.callJson(method, params)
+        fun call(method: String, params: String = "{}") =
+            json.parseToJsonElement(raw(method, params)).jsonObject.getValue("ok").jsonObject
+        try {
+            val secret = "Synthetic private delta"
+            val phraseId = call("phrases.add", """{"text":"$secret"}""").getValue("phrase").jsonObject
+                .getValue("id").jsonPrimitive.content
+            call("usageLog.setEnabled", """{"enabled":true}""")
+            // A non-empty directory where the record belongs makes append, read and delete all fail.
+            val blocked = dir / "usage-log" / "usage_log.obl"
+            FileSystem.SYSTEM.createDirectories(blocked)
+            FileSystem.SYSTEM.write(blocked / "keep") { writeUtf8("x") }
+
+            val activation = call("session.activatePhrase", """{"phraseId":"$phraseId","behavior":"AddOnly"}""")
+            assertEquals("Failed", activation.getValue("usageLog").jsonPrimitive.content)
+            assertEquals(secret, activation.getValue("session").jsonObject.getValue("activeText").jsonPrimitive.content.trim())
+            assertEquals("Failed", call("session.prepareSpeak").getValue("usageLog").jsonPrimitive.content)
+
+            val status = raw("usageLog.status")
+            assertFalse(secret in status)
+            val parsed = json.parseToJsonElement(status).jsonObject.getValue("ok").jsonObject
+            assertTrue(parsed.getValue("writeFailed").jsonPrimitive.boolean)
+            assertNull(parsed.getValue("eventCount").jsonPrimitive.intOrNull)
+            val clear = raw("usageLog.clear")
+            assertFalse(secret in clear)
+            assertEquals("persistence", json.parseToJsonElement(clear).jsonObject.getValue("error").jsonObject.getValue("kind").jsonPrimitive.content)
+
+            FileSystem.SYSTEM.deleteRecursively(blocked)
+            assertEquals("Recorded", call("session.activatePhrase", """{"phraseId":"$phraseId","behavior":"AddOnly"}""").getValue("usageLog").jsonPrimitive.content)
+            assertFalse(call("usageLog.status").getValue("writeFailed").jsonPrimitive.boolean)
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun usageRecordStaysOutOfBackupsAndRestoreKeepsThisDevicesChoice() {
+        val (core, _, dir) = newCore()
+        fun call(method: String, params: String = "{}") =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok").jsonObject
+        try {
+            call("usageLog.setEnabled", """{"enabled":true}""")
+            call("session.editText", """{"text":"Synthetic epsilon"}""")
+            call("session.prepareSpeak")
+            assertEquals(1, call("usageLog.status").getValue("eventCount").jsonPrimitive.intOrNull)
+            val archive = """{"path":${JsonPrimitive("$dir/usage.wingmate-backup")}}"""
+            call("backup.exportToFile", archive)
+            FileSystem.SYSTEM.openZip(dir / "usage.wingmate-backup").use { zip ->
+                val entries = mutableListOf<Path>()
+                fun walk(path: Path) {
+                    zip.list(path).forEach { child -> if (zip.metadata(child).isDirectory) walk(child) else entries += child }
+                }
+                walk("/".toPath())
+                assertTrue(entries.isNotEmpty())
+                assertTrue(entries.none { "usage" in it.toString() })
+                // The draft Message is backed up as usual; the usage events are not.
+                assertTrue(entries.none { entry -> "sentence_speak" in zip.read(entry) { readUtf8() } })
+            }
+            call("usageLog.setEnabled", """{"enabled":false}""")
+            call("backup.restoreFromFile", archive)
+            assertFalse(call("usageLog.status").getValue("enabled").jsonPrimitive.boolean)
+            assertFalse(call("settings.get").getValue("usageLoggingEnabled").jsonPrimitive.boolean)
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
     private fun tempDir(): Path {
         val dir = FileSystem.SYSTEM_TEMPORARY_DIRECTORY / "wingmate-linux-test-${Random.nextLong().toString().replace('-', '0')}"
         FileSystem.SYSTEM.createDirectories(dir)
@@ -1377,7 +1511,10 @@ class LinuxCoreTest {
             )
             call("session.speakText", """{"text":"Synthetic hidden phrase","recordHistory":true}""")
             val recording = dir / "synthetic-recording.wav"
-            call("session.speakText", """{"text":"Synthetic hidden recording","recordHistory":true,"recordingPath":"$recording"}""")
+            call(
+                "session.speakText",
+                """{"text":"Synthetic hidden recording","recordHistory":true,"recordingPath":${JsonPrimitive(recording.toString())}}""",
+            )
             call("speech.setEngine", """{"engine":"ELEVENLABS"}""")
             call("session.editText", """{"text":"Synthetic hidden fallback"}""")
             val fallback = call("session.speak").jsonObject

@@ -22,7 +22,7 @@ import kotlin.uuid.Uuid
 
 private const val MAX_PACKAGE = 50L * 1024 * 1024
 
-internal enum class FolderStatus { Disconnected, Synced, ReadOnly, Failed, Conflict, Deferred }
+internal enum class FolderStatus { Disconnected, Synced, ReadOnly, Failed, Conflict, Changed, Resolved, Deferred }
 
 /** Qt picks the parent. Only the initial connection may create its Wingmate directory. */
 internal class LinuxFolderSync(private val store: LinuxStore, private val fs: FileSystem) :
@@ -52,14 +52,29 @@ internal class LinuxFolderSync(private val store: LinuxStore, private val fs: Fi
         store.setFolder(connection)
     }
 
-    suspend fun refresh(sync: RemoteScreenSyncUseCase, activeId: String): FolderStatus {
-        val connection = store.folder?.takeIf { it.enabled } ?: return FolderStatus.Disconnected
+    suspend fun prepare(activeId: String) {
+        val connection = checkNotNull(store.folder?.takeIf { it.enabled })
         directory = connection.folderLocation.toPath()
         checkDirectory()
         activeLocation = store.getBoardSet(activeId)?.remoteLink?.location
         readOnly = !canWrite(directory.toString())
         deferred = false
         listed = false
+    }
+
+    fun writable(location: String) = canWrite(directory.toString()) && canWrite(location)
+
+    suspend fun refresh(sync: RemoteScreenSyncUseCase, activeId: String): FolderStatus {
+        if (store.folder?.enabled != true) {
+            val cloud = store.listBoardSets().filter { it.remoteLink?.kind?.isCloudDrive == true }
+            val outcomes = cloud.map { sync.syncAutomatic(it.id) }
+            return when {
+                outcomes.any { it is RemoteSyncOutcome.Conflict } -> FolderStatus.Conflict
+                outcomes.any { it is RemoteSyncOutcome.Error || it is RemoteSyncOutcome.Offline } -> FolderStatus.Failed
+                else -> FolderStatus.Disconnected
+            }
+        }
+        prepare(activeId)
         val outcomes = sync.syncAllAutomatic(force = true)
         return when {
             outcomes.any { it is RemoteSyncOutcome.Conflict } -> FolderStatus.Conflict
