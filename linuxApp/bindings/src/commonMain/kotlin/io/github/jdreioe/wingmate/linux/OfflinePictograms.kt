@@ -7,7 +7,7 @@ import io.ktor.client.HttpClient
 import io.ktor.client.request.prepareGet
 import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.isSuccess
-import io.ktor.utils.io.readRemaining
+import io.ktor.utils.io.readBuffer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -110,7 +110,7 @@ internal class OfflinePictograms(
         if (fs.metadataOrNull(path)?.size in 1L..MAX_SYMBOL_BYTES && valid(fs.read(path) { readByteArray() })) return true
         val bytes = client.prepareGet(arasaacUrl(id)).execute { response ->
             if (!response.status.isSuccess()) null
-            else response.bodyAsChannel().readRemaining(MAX_SYMBOL_BYTES + 1).readByteArray()
+            else response.bodyAsChannel().readBuffer(MAX_SYMBOL_BYTES + 1).readByteArray()
         } ?: return false
         if (bytes.size > MAX_SYMBOL_BYTES || !valid(bytes)) return false
         currentCoroutineContext().ensureActive()
