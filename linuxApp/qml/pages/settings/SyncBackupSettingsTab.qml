@@ -166,7 +166,7 @@ FormCard.FormCardPage {
 
         FormCard.FormButtonDelegate {
             text: i18n("Export Backup…")
-            description: i18n("Save a portable .wingmate-backup archive for Android, iOS, or Linux")
+            description: i18n("Save a portable .wingmate-backup archive for Wingmate on Android, iOS, Linux, or Windows")
             icon.name: "document-save-as-symbolic"
             onClicked: {
                 exportBackupDialog.currentFolder = wingmate.defaultExportFolderUrl()
