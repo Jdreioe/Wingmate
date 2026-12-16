@@ -250,6 +250,48 @@ private slots:
         QCOMPARE(arr.first().toObject().value(QStringLiteral("actionKind")).toString(), QStringLiteral("phrase"));
     }
 
+    void restartedFolderConflictKeepsBothScreensAfterCopy() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto shared = tmp.filePath(QStringLiteral("shared"));
+        QVERIFY(QDir().mkpath(shared));
+        const auto local = tmp.filePath(QStringLiteral("local"));
+        AudioSpeechEngine audio;
+        // Open one profile at a time, just as on separate computers.
+        for (bool first : {true, false}) {
+            CoreBridge core(first ? local : tmp.filePath(QStringLiteral("peer")), &audio);
+            if (first) {
+                QVERIFY(core.call(QStringLiteral("screens.create"), {
+                    {QStringLiteral("name"), QStringLiteral("Shapes")}
+                }).ok);
+            }
+            QVERIFY(core.call(QStringLiteral("sync.connect"), {{QStringLiteral("path"), shared}}).ok);
+            const auto screens = core.call(QStringLiteral("screens.list"), {}).data.toArray();
+            QCOMPARE(screens.size(), 1);
+            const auto id = screens.first().toObject().value(QStringLiteral("boardSet")).toObject().value(QStringLiteral("id"));
+            QVERIFY(core.call(QStringLiteral("screens.rename"), {
+                {QStringLiteral("boardSetId"), id},
+                {QStringLiteral("name"), first ? QStringLiteral("Local") : QStringLiteral("Shared")}
+            }).ok);
+            if (!first) QVERIFY(core.call(QStringLiteral("sync.refresh"), {}).ok);
+        }
+
+        WingmateController controller(local);
+        controller.bootstrap();
+        const auto conflicts = [&] { return controller.property("syncConflicts").toList(); };
+        QTRY_COMPARE(conflicts().size(), 1);
+        const auto review = conflicts().first().toMap();
+        QCOMPARE(review.value(QStringLiteral("name")).toString(), QStringLiteral("Local"));
+        controller.resolveConflict(review, QStringLiteral("save_remote_as_copy"));
+        QTRY_COMPARE(controller.folderStatus(), QStringLiteral("Resolved"));
+        QVERIFY(conflicts().isEmpty());
+        QStringList names;
+        for (const auto& screen : controller.screens())
+            names << screen.toMap().value(QStringLiteral("boardSet")).toMap().value(QStringLiteral("name")).toString();
+        names.sort();
+        QCOMPARE(names, QStringList({QStringLiteral("Local"), QStringLiteral("Shared (remote copy)")}));
+    }
+
     void folderSyncWaitsForEditingAndReportsReadOnlyStorage() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
