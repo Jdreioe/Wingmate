@@ -197,6 +197,7 @@ class LinuxCore(
                         saidTextRepository = get(),
                         speechCacheDir = store.speechCacheDir,
                         fileSystem = fileSystem,
+                        speechCacheLimit = store::speechCacheLimit,
                         systemVoicesProvider = { systemVoices },
                     )
                 }
@@ -646,7 +647,7 @@ class LinuxCore(
         }
         "history.clear" -> stateMutex.withLock {
             saidTextRepository.deleteAll()
-            store.clearSpeechAudioCache()
+            linuxSpeech.cache.clear()
             predictionService.refresh()
             json.encodeToJsonElement(buildTypingState())
         }
@@ -1452,11 +1453,25 @@ class LinuxCore(
         // --- KRunner Unified Instant Search ---
         "krunner.query" -> json.encodeToJsonElement(buildKRunnerMatches(p.str("query")))
 
-        else -> if (method.startsWith("speech.")) {
-            dispatchSpeech(method, p)
-        } else {
-            throw IllegalArgumentException("Unknown method '$method'")
+        else -> when {
+            method.startsWith("speech.") -> dispatchSpeech(method, p)
+            method.startsWith("speechCache.") -> dispatchSpeechCache(method, p)
+            else -> throw IllegalArgumentException("Unknown method '$method'")
         }
+    }
+
+    /** Generated speech only. History, recordings, symbols, credentials and Messages live elsewhere. */
+    private suspend fun dispatchSpeechCache(method: String, p: JsonObject): JsonElement = when (method) {
+        "speechCache.status" -> json.encodeToJsonElement(linuxSpeech.cache.usage())
+        "speechCache.setLimit" -> {
+            val limit = runCatching { json.decodeFromJsonElement(SpeechCacheLimit.serializer(), p.getValue("limit")) }
+                .getOrElse { throw IllegalArgumentException("Unknown speech cache limit") }
+            store.setSpeechCacheLimit(limit)
+            linuxSpeech.cache.prune()
+            json.encodeToJsonElement(linuxSpeech.cache.usage())
+        }
+        "speechCache.clear" -> json.encodeToJsonElement(linuxSpeech.cache.clear())
+        else -> throw IllegalArgumentException("Unknown method '$method'")
     }
 
     private suspend fun speechStatePayload(voices: List<Voice>, selected: Voice?): JsonObject = buildJsonObject {

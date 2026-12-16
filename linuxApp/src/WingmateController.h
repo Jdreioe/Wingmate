@@ -41,6 +41,8 @@ class WingmateController : public QObject {
     Q_PROPERTY(QVariantList voices READ voices NOTIFY voicesChanged)
     Q_PROPERTY(QVariantMap selectedVoice READ selectedVoice NOTIFY voicesChanged)
     Q_PROPERTY(QVariantMap speechConfigs READ speechConfigs NOTIFY speechConfigsChanged)
+    /** Generated speech storage: usedBytes, usedText, fileCount and limit (off, 100mb, 500mb, 1gb). Empty until loaded. */
+    Q_PROPERTY(QVariantMap speechCache READ speechCache NOTIFY speechCacheChanged)
     Q_PROPERTY(QVariantMap elevenLabsUsage READ elevenLabsUsage NOTIFY elevenLabsUsageChanged)
     Q_PROPERTY(QVariantList elevenLabsPreviews READ elevenLabsPreviews NOTIFY elevenLabsPreviewsChanged)
     Q_PROPERTY(QVariantList pronunciations READ pronunciations NOTIFY pronunciationsChanged)
@@ -111,6 +113,7 @@ public:
     QVariantList voices() const { return m_voices; }
     QVariantMap selectedVoice() const { return m_selectedVoice; }
     QVariantMap speechConfigs() const { return m_speechConfigs; }
+    QVariantMap speechCache() const { return m_speechCache; }
     QVariantMap elevenLabsUsage() const { return m_elevenLabsUsage; }
     QVariantList elevenLabsPreviews() const { return m_elevenLabsPreviews; }
     QVariantList pronunciations() const { return m_pronunciations; }
@@ -327,6 +330,10 @@ public:
     // --- Settings, Editing Access, Backup & KDE Desktop Integration ---
     Q_INVOKABLE void updateSettings(const QVariantMap& patch);
     Q_INVOKABLE void setKRunnerIncludeHistory(bool enabled);
+    Q_INVOKABLE void refreshSpeechCache();
+    Q_INVOKABLE void setSpeechCacheLimit(const QString& limit);
+    /** Deletes generated speech only and reports kept or failed files in the status banner. */
+    Q_INVOKABLE void clearSpeechCache();
     Q_INVOKABLE void setHideToTrayOnClose(bool enabled);
     Q_INVOKABLE void setAuditoryScanningEnabled(bool enabled);
     Q_INVOKABLE void setDbusExternalControlEnabled(bool enabled);
@@ -359,6 +366,7 @@ signals:
     void pageStayChanged();
     void voicesChanged();
     void speechConfigsChanged();
+    void speechCacheChanged();
     void elevenLabsUsageChanged();
     void elevenLabsPreviewsChanged();
     void pronunciationsChanged();
@@ -428,6 +436,7 @@ private:
     QVariantList buildMessageBarScanItems(const QStringList& actions) const;
     QString localizeCoreError(const QString& kind, const QString& rawMessage) const;
     void showBanner(const QString& msg, bool isError = false);
+    void applySpeechCache(const QJsonObject& usage);
     void setBusy(bool b);
     QString callAccess(const QString& method, QJsonObject params = {});
     bool handleAccessKey(const QKeyEvent* event);
@@ -461,6 +470,7 @@ private:
     QVariantList m_voices;
     QVariantMap m_selectedVoice;
     QVariantMap m_speechConfigs;
+    QVariantMap m_speechCache;
     QVariantMap m_elevenLabsUsage;
     QVariantList m_elevenLabsPreviews;
     QVariantList m_pronunciations;

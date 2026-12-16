@@ -18,6 +18,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QGuiApplication>
+#include <QLocale>
 #include <QMetaObject>
 #include <QRegularExpression>
 #include <QRunnable>
@@ -1523,7 +1524,56 @@ void WingmateController::clearHistory() {
         if (r.ok) {
             applyTyping(r.data);
             showBanner(i18n("Spoken history cleared."));
+            refreshSpeechCache();
         }
+    });
+}
+
+void WingmateController::applySpeechCache(const QJsonObject& usage) {
+    const qint64 used = usage.value(QStringLiteral("usedBytes")).toInteger();
+    m_speechCache = {
+        {QStringLiteral("usedBytes"), used},
+        {QStringLiteral("usedText"), QLocale().formattedDataSize(used)},
+        {QStringLiteral("fileCount"), usage.value(QStringLiteral("fileCount")).toInt()},
+        {QStringLiteral("limit"), usage.value(QStringLiteral("limit")).toString()},
+    };
+    emit speechCacheChanged();
+}
+
+void WingmateController::refreshSpeechCache() {
+    runAsync(QStringLiteral("speechCache.status"), {}, [this](const CoreReply& r) {
+        if (r.ok) applySpeechCache(r.data.toObject());
+    });
+}
+
+void WingmateController::setSpeechCacheLimit(const QString& limit) {
+    runAsync(QStringLiteral("speechCache.setLimit"), {{QStringLiteral("limit"), limit}}, [this](const CoreReply& r) {
+        if (r.ok) {
+            applySpeechCache(r.data.toObject());
+        } else {
+            showBanner(i18n("The speech cache setting could not be saved. Try again."), true);
+            refreshSpeechCache();
+        }
+    });
+}
+
+void WingmateController::clearSpeechCache() {
+    runAsync(QStringLiteral("speechCache.clear"), {}, [this](const CoreReply& r) {
+        if (!r.ok) {
+            showBanner(i18n("The speech cache could not be cleared. Try again."), true);
+            refreshSpeechCache();
+            return;
+        }
+        const QJsonObject result = r.data.toObject();
+        applySpeechCache(result.value(QStringLiteral("remaining")).toObject());
+        const QString freed = QLocale().formattedDataSize(result.value(QStringLiteral("freedBytes")).toInteger());
+        const int inUse = result.value(QStringLiteral("inUseFiles")).toInt();
+        const int failed = result.value(QStringLiteral("failedFiles")).toInt();
+        QStringList parts{i18n("Speech cache cleared. Freed %1.", freed)};
+        if (inUse > 0) parts << i18np("1 file is still playing and was kept. Clear again after playback.",
+                                      "%1 files are still playing and were kept. Clear again after playback.", inUse);
+        if (failed > 0) parts << i18np("1 file could not be removed. Try again.", "%1 files could not be removed. Try again.", failed);
+        showBanner(parts.join(QLatin1Char(' ')), failed > 0);
     });
 }
 
