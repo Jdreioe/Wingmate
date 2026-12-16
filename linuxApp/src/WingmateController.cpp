@@ -16,6 +16,8 @@
 #include <QPainter>
 #include <QCoreApplication>
 #include <QDateTime>
+#include <QDesktopServices>
+#include <QFileInfo>
 #include <QDir>
 #include <QGuiApplication>
 #include <QLocale>
@@ -1052,6 +1054,7 @@ void WingmateController::activatePhrase(const QString& phraseId, const QString& 
     runAsync(QStringLiteral("session.activatePhrase"), params, [this, rev](const CoreReply& r) {
         if (!r.ok) return;
         const QJsonObject obj = r.data.toObject();
+        noteUsageLogWrite(obj.value(QStringLiteral("usageLog")));
         if (rev == m_sessionRev) {
             applySession(obj.value(QStringLiteral("session")));
             requestPredictions(m_session.value(QStringLiteral("activeText")).toString());
@@ -1208,6 +1211,7 @@ void WingmateController::speakActiveMessage() {
             return;
         }
         const QJsonObject prepObj = prep.data.toObject();
+        noteUsageLogWrite(prepObj.value(QStringLiteral("usageLog")));
         const QString textToSpeak = prepObj.value(QStringLiteral("activeText")).toString();
         if (textToSpeak.trimmed().isEmpty()) {
             m_session[QStringLiteral("playback")] = QStringLiteral("Idle");
@@ -1577,6 +1581,60 @@ void WingmateController::clearSpeechCache() {
     });
 }
 
+void WingmateController::refreshUsageLog() {
+    runAsync(QStringLiteral("usageLog.status"), {}, [this](const CoreReply& r) {
+        if (!r.ok) return;
+        m_usageLog = r.data.toObject().toVariantMap();
+        emit usageLogChanged();
+    });
+}
+
+void WingmateController::setUsageLoggingEnabled(bool enabled) {
+    runAsync(QStringLiteral("usageLog.setEnabled"), {{QStringLiteral("enabled"), enabled}}, [this, enabled](const CoreReply& r) {
+        if (!r.ok) {
+            emit usageLogChanged(); // Let bound switches fall back to the saved choice.
+            return;
+        }
+        m_usageLog = r.data.toObject().toVariantMap();
+        emit usageLogChanged();
+        showBanner(enabled ? i18n("Usage record turned on.") : i18n("Usage record turned off. Nothing new is recorded."));
+    });
+}
+
+void WingmateController::clearUsageLog() {
+    runAsync(QStringLiteral("usageLog.clear"), {}, [this](const CoreReply& r) {
+        if (!r.ok) return; // runAsync reports the failure; the record and the Delete action stay available.
+        m_usageLog = r.data.toObject().toVariantMap();
+        emit usageLogChanged();
+        showBanner(i18n("Usage record deleted."));
+    });
+}
+
+void WingmateController::openUsageLogFolder() {
+    const QString folder = m_usageLog.value(QStringLiteral("folder")).toString();
+    if (folder.isEmpty() || !QFileInfo(folder).isDir()) {
+        showBanner(i18n("There is no usage record on this computer yet."), true);
+        return;
+    }
+    if (!QDesktopServices::openUrl(QUrl::fromLocalFile(folder))) {
+        showBanner(i18n("Couldn't open the usage record folder."), true);
+    }
+}
+
+// Reports a failed usage write once per failure streak. The message never includes event content.
+void WingmateController::noteUsageLogWrite(const QJsonValue& result) {
+    const QString outcome = result.toString();
+    if (outcome != QLatin1String("Recorded") && outcome != QLatin1String("Failed")) return;
+    const bool failed = outcome == QLatin1String("Failed");
+    if (m_usageLog.value(QStringLiteral("writeFailed")).toBool() == failed) return;
+    m_usageLog[QStringLiteral("writeFailed")] = failed;
+    emit usageLogChanged();
+    if (failed) {
+        showBanner(i18n("Couldn't save the usage record. Communication continues; check Settings → Privacy."), true);
+    }
+    refreshUsageLog();
+}
+
 void WingmateController::requestPredictions(const QString& context) {
     m_pendingPredictionContext = context;
     m_predictionTimer.start();
@@ -1886,6 +1944,15 @@ void WingmateController::activateScreenButton(const QVariantMap& cell) {
     const bool immediateAllowed = (speechPolicy != QLatin1String("SentenceOnly"));
     const bool shouldSpeak = (behavior == QLatin1String("SpeakOnly")) || (behavior == QLatin1String("SpeakAndAdd") && immediateAllowed);
 
+    const QString buttonId = cell.value(QStringLiteral("buttonId")).toString();
+    if (((shouldAdd && !label.isEmpty()) || shouldSpeak) && !buttonId.isEmpty()) {
+        // One usage event per selection, whether the Button composes, speaks or both.
+        runAsync(QStringLiteral("usageLog.recordButton"), {
+            {QStringLiteral("pageId"), m_activeBoardId}, {QStringLiteral("buttonId"), buttonId}
+        }, [this](const CoreReply& r) {
+            if (r.ok) noteUsageLogWrite(r.data.toObject().value(QStringLiteral("usageLog")));
+        });
+    }
     if (shouldAdd && !label.isEmpty()) {
         appendScreenPart(
             label,
@@ -2012,7 +2079,7 @@ void WingmateController::saveBoardSettings(const QString& screenId, const QStrin
         } else if (gen == m_boardSettingsGen) {
             emit boardSettingsFailed(localizeCoreError(r.errorKind, r.errorMessage));
         }
-    });
+    }, true);
 }
 
 void WingmateController::loadMessageBarActions(const QString& screenId) {
@@ -2779,6 +2846,12 @@ void WingmateController::refreshFolder() {
     syncFolder(QStringLiteral("sync.refresh"));
 }
 
+void WingmateController::resolveConflict(const QVariantMap& review, const QString& choice) {
+    auto params = QJsonObject::fromVariantMap(review);
+    params.insert(QStringLiteral("choice"), choice);
+    syncFolder(QStringLiteral("sync.resolve"), params);
+}
+
 void WingmateController::syncFolder(const QString& method, QJsonObject params) {
     if (m_folderPaused && method != QStringLiteral("sync.disconnect")) return;
     if (m_folderSyncing || !m_bootstrapped || !m_corruptStoragePath.isEmpty()) return;
@@ -2789,6 +2862,7 @@ void WingmateController::syncFolder(const QString& method, QJsonObject params) {
         m_folderSyncing = false;
         if (reply.ok) {
             const auto result = reply.data.toObject();
+            m_syncConflicts = result.value(QStringLiteral("conflicts")).toArray().toVariantList();
             m_folderConnected = result.value(QStringLiteral("connected")).toBool();
             m_folderStatus = result.value(QStringLiteral("status")).toString();
             const auto screens = result.value(QStringLiteral("screens"));

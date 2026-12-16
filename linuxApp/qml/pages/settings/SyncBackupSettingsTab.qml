@@ -123,10 +123,12 @@ FormCard.FormCardPage {
             text: {
                 if (wingmate.folderSyncing) return i18n("Checking folder…")
                 switch (wingmate.folderStatus) {
+                case "Changed": return i18n("The Screen changed again. Review the latest copies before choosing.")
+                case "Resolved": return i18n("Conflict resolved. Pending changes will sync on the next check.")
                 case "Synced": return i18n("Screens synced")
                 case "ReadOnly": return i18n("Read-only access. Some changes stay on this computer.")
                 case "Conflict": return i18n("Conflicting edits. Both copies are kept. Sync has stopped for affected Screens.")
-                case "Failed": return i18n("Sync failed. Check folder access and wait for incomplete files to finish copying. Local Screens are still available.")
+                case "Failed": return i18n("Sync failed. Check Editing and storage access, then try again. Local Screens are still available.")
                 case "Deferred": return i18n("Close the open Screen to receive its update.")
                 default: return i18n("Folder disconnected")
                 }
@@ -141,7 +143,7 @@ FormCard.FormCardPage {
             onClicked: syncTab.canModifyData(function() { syncFolder.open() })
         }
         FormCard.FormButtonDelegate {
-            visible: wingmate.folderConnected
+            visible: wingmate.folderConnected || wingmate.syncConflicts.length > 0
             enabled: !wingmate.folderSyncing && !wingmate.folderPaused
             text: i18n("Sync Now")
             icon.name: "view-refresh-symbolic"
@@ -157,6 +159,72 @@ FormCard.FormCardPage {
             text: i18n("Disconnect Folder")
             icon.name: "network-disconnect-symbolic"
             onClicked: syncTab.canModifyData(function() { wingmate.disconnectFolder() })
+        }
+    }
+
+    Repeater {
+        model: wingmate.syncConflicts
+        delegate: FormCard.FormCard {
+            id: conflictCard
+            required property var modelData
+            FormCard.FormButtonDelegate {
+                text: i18n("Resolve conflict for %1…", conflictCard.modelData.name)
+                description: {
+                    if (wingmate.activeScreenId === conflictCard.modelData.id)
+                        return i18n("Close this Screen before resolving the conflict.")
+                    if (!conflictCard.modelData.revision)
+                        return i18n("The shared copy is unavailable. Use Sync Now to retry.")
+                    return i18n("Both copies have edits. Sync is paused for this Screen.")
+                }
+                enabled: !wingmate.folderPaused && !wingmate.folderSyncing
+                    && wingmate.activeScreenId !== conflictCard.modelData.id && !!conflictCard.modelData.revision
+                onClicked: {
+                    const review = Object.assign({}, conflictCard.modelData)
+                    syncTab.canModifyData(function() {
+                        resolution.review = review
+                        resolution.open()
+                    })
+                }
+            }
+        }
+    }
+
+    Kirigami.PromptDialog {
+        id: resolution
+        parent: syncTab.Controls.Overlay.overlay
+        property var review: ({})
+        title: i18n("Resolve edits to %1", review.name || "")
+        subtitle: i18n("Cancel keeps both copies unchanged and leaves sync paused for this Screen.")
+        standardButtons: Kirigami.Dialog.Cancel
+        function choose(choice) {
+            wingmate.resolveConflict(review, choice)
+            close()
+        }
+        ColumnLayout {
+            enabled: !wingmate.folderSyncing && !wingmate.folderPaused && wingmate.activeScreenId !== resolution.review.id
+            FormCard.FormButtonDelegate {
+                Layout.fillWidth: true
+                text: i18n("Save Shared Copy as Another Screen")
+                description: i18n("Keep your edits here and save the shared version separately. The next sync can publish both Screens.")
+                onClicked: resolution.choose("save_remote_as_copy")
+            }
+            FormCard.FormButtonDelegate {
+                Layout.fillWidth: true
+                text: i18n("Replace Local Screen")
+                description: i18n("Discard your unsent edits and use the shared version. The local lock stays in place.")
+                onClicked: resolution.choose("use_remote")
+            }
+            FormCard.FormButtonDelegate {
+                Layout.fillWidth: true
+                visible: !!resolution.review.writable
+                text: i18n("Overwrite Shared Screen")
+                description: i18n("Replace the shared edits with your local version for everyone.")
+                onClicked: resolution.choose("keep_local")
+            }
+            Controls.Label {
+                visible: !resolution.review.writable
+                text: i18n("The shared copy is read-only.")
+            }
         }
     }
 
