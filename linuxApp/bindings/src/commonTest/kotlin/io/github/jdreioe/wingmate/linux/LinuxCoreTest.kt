@@ -1,6 +1,17 @@
 package io.github.jdreioe.wingmate.linux
 
 import io.github.jdreioe.wingmate.application.TYPING_SCREEN_ID
+import io.github.jdreioe.wingmate.domain.SpeechServiceConfig
+import io.github.jdreioe.wingmate.domain.TtsEngine
+import io.github.jdreioe.wingmate.domain.Voice
+import io.github.jdreioe.wingmate.domain.VoiceProvider
+import io.github.jdreioe.wingmate.domain.obf.ObfBoard
+import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
+import io.github.jdreioe.wingmate.domain.obf.ObfButton
+import io.github.jdreioe.wingmate.domain.obf.ObfGrid
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -1183,8 +1194,6 @@ class LinuxCoreTest {
     }
 
     @Test
-
-    @Test
     fun corruptStateFileIsQuarantinedAndNeverSilentlyOverwritten() {
         val dir = tempDir()
         try {
@@ -1430,6 +1439,98 @@ class LinuxCoreTest {
             assertTrue(FileSystem.SYSTEM.exists(ephemeralAudio))
         } finally {
             core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun cloudPreloadRespectsConsentCancellationAndPlaybackIdentity() = runBlocking {
+        val dir = tempDir()
+        val store = LinuxStore(dir.toString())
+        val first = Voice(name = "en-US-JennyNeural", selectedLanguage = "en-US", provider = VoiceProvider.AZURE)
+        store.saveSpeechConfig(SpeechServiceConfig("https://westeurope.api.cognitive.microsoft.com/", "fake"))
+        store.saveVoices(listOf(first, first.copy(name = "en-US-GuyNeural")))
+        store.saveSelected(first)
+        store.update(store.get().copy(ttsEngine = TtsEngine.AZURE_USER_RESOURCE, primaryLanguage = "en-US"))
+        val buttons = listOf(ObfButton("a", "Alpha"), ObfButton("b", "Beta"), ObfButton("c", "Gamma", soundId = "personal"))
+        store.saveBoard(ObfBoard("open-board-0.1", "page", buttons = buttons, grid = ObfGrid(1, 3, listOf(buttons.map { it.id }))))
+        store.saveBoardSet(ObfBoardSet("set", "Synthetic", "page", listOf("page"), createdAt = 1, updatedAt = 1))
+        store.close()
+
+        val passes = Channel<Boolean>(Channel.UNLIMITED)
+        val started = Channel<Unit>(Channel.UNLIMITED)
+        val release = Channel<Unit>(Channel.UNLIMITED)
+        val host = FakeSpeechHost()
+        val count = kotlinx.coroutines.flow.MutableStateFlow(0)
+        val engine = MockEngine {
+            val request = ++count.value
+            started.send(Unit)
+            if (request == 1) release.receive()
+            if (request == 2) respond("", HttpStatusCode.BadRequest)
+            else respond(byteArrayOf(1, 2, 3))
+        }
+        val core = LinuxCore(dir.toString(), host, preloadFailureChanged = { passes.trySend(it) }) {
+            HttpClient(engine) { followRedirects = false }
+        }
+        fun call(method: String, params: String = "{}") =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok")
+        fun save(page: Boolean, choice: String) = call(
+            "screens.updateSettings",
+            """{"boardSetId":"set","boardId":"page","forPage":$page,"cacheSpeech":"$choice"}""",
+        )
+        suspend fun completed(failed: Boolean = false) {
+            assertEquals(failed, withTimeout(5000) { passes.receive() })
+        }
+        try {
+            completed() // Starts offline.
+            save(false, "on")
+            completed()
+            assertTrue(started.tryReceive().isFailure)
+            save(true, "off")
+            completed()
+            call("preload.online", """{"online":true}""")
+            completed()
+            assertTrue(started.tryReceive().isFailure)
+
+            save(true, "inherit")
+            withTimeout(5000) { started.receive() }
+            call("session.editText", """{"text":"Synthetic draft"}""")
+            save(false, "off")
+            completed()
+            release.send(Unit)
+            assertTrue(started.tryReceive().isFailure)
+
+            save(false, "on")
+            completed(failed = true)
+            call("preload.retry")
+            completed()
+            assertTrue(host.playedFiles.isEmpty())
+            assertTrue(host.spoken.isEmpty())
+            assertTrue(call("typing.state").jsonObject.getValue("history").jsonArray.isEmpty())
+            call("preload.retry")
+            completed()
+            call("session.speakText", """{"text":"Alpha","button":true}""")
+            assertEquals(1, host.playedFiles.size)
+            assertEquals(4, count.value)
+            call("pronunciation.add", """{"word":"Alpha","phoneme":"Alfa","alphabet":"alias"}""")
+            completed()
+            assertEquals(5, count.value)
+            call("speech.selectVoice", """{"voice":{"name":"en-US-GuyNeural","selectedLanguage":"en-US","provider":"AZURE"}}""")
+            completed()
+            assertEquals(7, count.value)
+            call("screens.upsertButton", """{"boardId":"page","row":0,"col":0,"label":"Delta"}""")
+            completed()
+            assertEquals(8, count.value)
+            call("screens.upsertButton", """{"boardId":"page","row":0,"col":0,"label":"Delta","language":"da-DK"}""")
+            completed()
+            assertEquals(9, count.value)
+            save(false, "off")
+            completed()
+            call("session.speakText", """{"text":"Delta","button":true,"language":"da-DK"}""")
+            assertEquals(9, count.value)
+        } finally {
+            core.close()
+            engine.close()
             FileSystem.SYSTEM.deleteRecursively(dir)
         }
     }

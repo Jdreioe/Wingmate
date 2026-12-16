@@ -77,6 +77,7 @@ class WingmateController : public QObject {
     Q_PROPERTY(int accessResumeHoldMillis READ accessResumeHoldMillis CONSTANT)
     Q_PROPERTY(QString partnerOverrideText READ partnerOverrideText NOTIFY partnerOverrideTextChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    Q_PROPERTY(bool preloadFailed READ preloadFailed NOTIFY preloadFailedChanged)
     Q_PROPERTY(bool bootstrapped READ bootstrapped NOTIFY bootstrappedChanged)
     Q_PROPERTY(bool symbolSearchBusy READ symbolSearchBusy NOTIFY symbolSearchBusyChanged)
     Q_PROPERTY(QString statusBanner READ statusBanner NOTIFY statusBannerChanged)
@@ -148,6 +149,8 @@ public:
     int accessResumeHoldMillis() const { return 2000; }
     QString partnerOverrideText() const { return m_partnerOverrideText; }
     bool busy() const { return m_busy; }
+    bool preloadFailed() const { return m_preloadFailed; }
+    Q_INVOKABLE void retryPreload();
     bool bootstrapped() const { return m_bootstrapped; }
     bool symbolSearchBusy() const { return m_symbolSearchBusy; }
     QString statusBanner() const { return m_statusBanner; }
@@ -373,6 +376,7 @@ signals:
     void availableMicrophonesChanged();
     void desktopIntegrationChanged();
     void busyChanged();
+    void preloadFailedChanged();
     void bootstrappedChanged();
     void symbolSearchBusyChanged();
     void statusBannerChanged();
@@ -410,7 +414,8 @@ signals:
     void accessInputReset();
 
 private:
-    void requestDirectSpeech(const QString& text, bool recordHistory, const QString& recordingPath, bool visibleInHistory);
+    void speakWithOptions(const QString& text, bool recordHistory, const QString& recordingPath, const QJsonObject& button);
+    void requestDirectSpeech(const QString& text, bool recordHistory, const QString& recordingPath, bool visibleInHistory, const QJsonObject& button);
     enum class Pool { Core, Speech, Network };
     void runAsync(const QString& method, const QJsonObject& params, std::function<void(const CoreReply&)> onDone, bool showBusy = false, Pool pool = Pool::Core, quint64 speechReqId = 0);
     void syncFolder(const QString& method, QJsonObject params = {});
@@ -486,6 +491,7 @@ private:
     QString m_partnerOverrideText;
     int m_busyCount = 0;
     bool m_busy = false;
+    bool m_preloadFailed = false;
     bool m_bootstrapped = false;
     bool m_symbolSearchBusy = false;
     quint64 m_navGen = 0;

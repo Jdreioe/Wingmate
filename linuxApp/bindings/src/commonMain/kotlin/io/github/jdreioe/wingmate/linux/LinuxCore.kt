@@ -72,7 +72,15 @@ import io.github.jdreioe.wingmate.domain.obf.pageSettingsOverrides
 import io.github.jdreioe.wingmate.domain.obf.resolveBoardSettings
 import io.github.jdreioe.wingmate.domain.obf.withBackgroundImage
 import io.github.jdreioe.wingmate.infrastructure.AzureTtsClient
+import io.github.jdreioe.wingmate.application.BoardSetSpeechCacheUseCase
+import io.github.jdreioe.wingmate.domain.withLanguageOverride
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import io.github.jdreioe.wingmate.domain.obf.UnsupportedRemoteScreenCredentialStorage
 import io.github.jdreioe.wingmate.infrastructure.BoardImportResult
 import io.github.jdreioe.wingmate.infrastructure.BoardImportService
@@ -127,6 +135,7 @@ class LinuxCore(
     dataDirectory: String,
     private val speechHost: LinuxSpeechHost = NoopLinuxSpeechHost,
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
+    private val preloadFailureChanged: (Boolean) -> Unit = {},
     httpClientFactory: () -> HttpClient = ::createPlatformHttpClient,
 ) {
     private val json = Json {
@@ -226,7 +235,11 @@ class LinuxCore(
     private val speechService: SpeechService get() = koin.get()
     private val linuxSpeech: LinuxSpeechService get() = koin.get()
 
+    private val preloadOnline = MutableStateFlow(false)
+
     init {
+        // Shared import/edit hooks run inline. Only the background pass may synthesize on desktop.
+        koin.get<BoardSetSpeechCacheUseCase>().setOnline(false)
         runBlocking {
             OpenSymbolsClient.setProxyBaseUrl(
                 "https://wingmate-opensymbols-proxy.jdreioe.workers.dev",
@@ -239,11 +252,33 @@ class LinuxCore(
         }
     }
 
+    private val preloadJob = koin.get<kotlinx.coroutines.CoroutineScope>().launch(Dispatchers.Default) {
+        val cache = BoardSetSpeechCacheUseCase(store, store, store, store, linuxSpeech)
+        combine(preloadOnline, store.speechRevision) { online, _ -> online }.collectLatest { online ->
+            if (!online) {
+                preloadFailureChanged(false)
+                return@collectLatest
+            }
+            // Coalesce multi-write imports and voice changes. Cancellation takes effect immediately.
+            delay(300)
+            try {
+                cache.cacheAll()
+                preloadFailureChanged(false)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                preloadFailureChanged(true)
+            }
+        }
+    }
+
     fun cancelNetwork() {
+        preloadJob.cancel()
         runCatching { httpClient.close() }
     }
 
     fun close() {
+        runBlocking { preloadJob.cancelAndJoin() }
         runCatching {
             val s = sessionFacade.state()
             val snap = io.github.jdreioe.wingmate.domain.CommunicationSessionSnapshot(
@@ -292,6 +327,14 @@ class LinuxCore(
     }
 
     private suspend fun dispatch(method: String, p: JsonObject): JsonElement = when (method) {
+        "preload.online" -> {
+            preloadOnline.value = p.bool("online", false)
+            JsonNull
+        }
+        "preload.retry" -> {
+            store.speechRevision.update { it + 1 }
+            JsonNull
+        }
         // --- Bootstrap ---
         "app.bootstrap" -> stateMutex.withLock { json.encodeToJsonElement(buildBootstrap()) }
         "app.acknowledgeCorruptStorage" -> stateMutex.withLock {
@@ -483,7 +526,12 @@ class LinuxCore(
                     "visibleInHistory" in p -> SpeechHistory.Record(p.bool("visibleInHistory", false))
                     else -> requestHistory()
                 }
-                resolveActiveVoice() to decision
+                val selected = resolveActiveVoice()
+                val buttonVoice = if (p.bool("button", false)) {
+                    selected.withLanguageOverride(p.strOrNull("language")?.ifBlank { null } ?: store.get().primaryLanguage)
+                        ?.copy(mathMode = p.bool("mathMode", false))
+                } else selected
+                buttonVoice to decision
             }
             val played = recordingPath != null && linuxSpeech.playRecording(recordingPath, text.ifBlank { null }, voice, history)
             if (!played && text.isNotBlank()) {
@@ -694,6 +742,10 @@ class LinuxCore(
             }
         }
 
+        else -> dispatchScreens(method, p)
+    }
+
+    private suspend fun dispatchScreens(method: String, p: JsonObject): JsonElement = when (method) {
         // --- Screens workspace & Editor ---
         "screens.list" -> stateMutex.withLock { json.encodeToJsonElement(listScreenSummaries()) }
         "screens.snapshot" -> stateMutex.withLock {
@@ -797,7 +849,7 @@ class LinuxCore(
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
             buildJsonObject {
                 put("editor", json.encodeToJsonElement(messageBarActionsEditor(boardSetId)))
-                put("snapshot", json.encodeToJsonElement(snap.toDto()))
+                put("snapshot", json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board))))
             }
         }
         "screens.addPage" -> stateMutex.withLock {
@@ -848,7 +900,7 @@ class LinuxCore(
             require(!set.isLocked) { "editing_locked" }
             require("recording" in p)
             store.setButtonRecording(set, boardId, buttonId, savedRecording(p.str("recording")))
-            json.encodeToJsonElement(boardsFacade.loadBoardSnapshot(boardId)?.toDto())
+            json.encodeToJsonElement(boardsFacade.loadBoardSnapshot(boardId)?.let { it.toDto(pageBackgroundOf(it.board)) })
         }
         "screens.upsertButton" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -1163,7 +1215,7 @@ class LinuxCore(
                 messageBarEditable = choices.messageBarEditable,
                 activationBehavior = choices.activationBehavior,
                 returnBehavior = choices.returnBehavior,
-                cacheSpeech = kept.cacheSpeech,
+                cacheSpeech = if ("cacheSpeech" in p) choices.cacheSpeech else kept.cacheSpeech,
                 cellGapDp = choices.cellGapDp,
                 outerMarginDp = choices.outerMarginDp,
             )
@@ -1176,6 +1228,10 @@ class LinuxCore(
             }
         }
 
+        else -> dispatchServices(method, p)
+    }
+
+    private suspend fun dispatchServices(method: String, p: JsonObject): JsonElement = when (method) {
         // --- Pronunciation Dictionary ---
         "pronunciation.list" -> json.encodeToJsonElement(pronunciationFacade.list().entries)
         "pronunciation.add" -> {
@@ -1874,6 +1930,7 @@ class LinuxCore(
             pageName = board.name.orEmpty(),
             isLocked = set.isLocked,
             choices = LinuxBoardSettingsChoicesDto(
+                cacheSpeech = draft.cacheSpeech,
                 showLabels = draft.showLabels,
                 showSymbols = draft.showSymbols,
                 labelAtTop = draft.labelAtTop,
@@ -1884,6 +1941,7 @@ class LinuxCore(
                 cellGapDp = draft.cellGapDp,
                 outerMarginDp = draft.outerMarginDp,
             ),
+            inheritedCacheSpeech = inherited.cacheSpeech,
             inherited = LinuxResolvedBoardSettingsDto(
                 showLabels = inherited.showLabels,
                 showSymbols = inherited.showSymbols,
@@ -2384,6 +2442,7 @@ private fun JsonObject.boardSettingsChoices(): LinuxBoardSettingsChoicesDto {
     }
     val toggle = setOf("on", "off")
     return LinuxBoardSettingsChoicesDto(
+        cacheSpeech = choice("cacheSpeech", toggle),
         showLabels = choice("showLabels", toggle),
         showSymbols = choice("showSymbols", toggle),
         labelAtTop = choice("labelAtTop", toggle),
@@ -2506,6 +2565,7 @@ private fun String.toOverride(): Boolean? = when (this) {
     "on" -> true
     "off" -> false
     else -> null
+}
 
 /**
  * Reads `actions` for `screens.updateMessageBarActions`: an array of [MessageBarAction] names,

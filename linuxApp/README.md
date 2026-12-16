@@ -22,6 +22,7 @@ Native **C++20 / Qt 6 / QML / Kirigami 6** Linux desktop client for Wingmate, st
   - **Select key and Rest mode** (Settings → Accessibility → Select & Rest Keys): the Select key activates the item under the pointer or with keyboard focus (Space and Enter still type in text fields; switch scanning keeps the key while it runs). The Rest key, the toolbar **Rest** button or the Focus Mode **Rest** button pause dwell, Select and scanning; a banner shows the paused state. Resume with **Resume**, the Rest key, or by holding Select for two seconds.
 - **Speech & PipeWire Call Audio**:
   - Local offline `espeak-ng` speech synthesis routed through PipeWire (never interrupts Orca / `speech-dispatcher`) plus ElevenLabs (including subscription usage & voice design), Azure Speech, and Google Cloud TTS, with shared Pronunciation Dictionary support.
+  - **Preload cloud speech** is off by default. In Screen settings, turn it on to send Button text to the selected cloud provider while online. This may incur charges. Pages can inherit the Screen setting or opt in or out separately. Personal recordings are skipped. Turning preloading off leaves cached audio on the device. If a request fails, use **Retry preloading**.
   - **Speak into Calls & Apps**: Creates a live PipeWire virtual microphone (`Wingmate Virtual Mic`) selectable in Discord, Zoom, Meet, and other apps while monitoring locally.
 - **KDE Plasma Integration**:
   - **KRunner D-Bus plugin (`org.kde.krunner1`)**: Press `Alt+Space` anywhere and type `say <text>` to speak immediately or `wm <query>` to recall Phrases and Screen words (plus actions to Hold or open Partner Display).
@@ -43,7 +44,7 @@ Connecting and disconnecting require Editing access. Disconnect keeps local and 
 
 Both targets share the same controller, Kotlin C API, Typing, Screens and Message QML. Use CMake 3.22+, C++20 and matching builds of these libraries.
 
-- Qt 6 Core, Gui, Qml, Quick, QuickControls2, Widgets, Svg and PrintSupport. Deploy Qt Quick Controls, Layouts and Dialogs. Qt Test is only required with `BUILD_TESTING=ON`.
+- Qt 6 Core, Network, Gui, Qml, Quick, QuickControls2, Widgets, Svg and PrintSupport. Deploy Qt Quick Controls, Layouts and Dialogs. Qt Test is only required with `BUILD_TESTING=ON`.
 - KF6 I18n and I18nQml, gettext tools for translations, Kirigami 6 and Kirigami Addons (formcard, settings, components and delegates). Deploy the QML plugins and an icon theme such as Breeze on both systems.
 - Linux additionally uses ECM, Qt DBus and the `org.kde.desktop` controls style for Plasma. The Linux Kotlin/Native archive links curl, zlib, threads, resolv, dl and m.
 - Windows uses Qt's default controls style. CMake excludes the Plasma launcher, tray, D-Bus, KRunner, Wayland activation and Linux audio backend. No Linux system libraries or KDE desktop session are required. The Windows Kotlin bridge is tracked in #491 and Windows speech in #492. Until a playback backend is present, selections compose text and speech and call controls stay hidden.

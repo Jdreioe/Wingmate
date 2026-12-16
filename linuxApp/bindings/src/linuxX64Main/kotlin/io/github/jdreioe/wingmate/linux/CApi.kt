@@ -93,6 +93,7 @@ fun wmCreate(
     stopFn: WmSimpleAudioFn?,
     isPlayingFn: WmQueryAudioFn?,
     isPausedFn: WmQueryAudioFn?,
+    preloadFailureFn: CPointer<CFunction<(Int, COpaquePointer?) -> Unit>>?,
     userData: COpaquePointer?,
 ): COpaquePointer? = runCatching {
     val dir = dataDirectory?.toKString().orEmpty()
@@ -107,7 +108,10 @@ fun wmCreate(
         isPausedFn = isPausedFn,
         userData = userData,
     )
-    StableRef.create(LinuxCore(dataDirectory = dir, speechHost = host)).asCPointer()
+    val core = LinuxCore(dataDirectory = dir, speechHost = host, preloadFailureChanged = { failed ->
+        preloadFailureFn?.invoke(if (failed) 1 else 0, userData)
+    })
+    StableRef.create(core).asCPointer()
 }.getOrNull()
 
 @CName("wm_call_json")

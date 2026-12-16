@@ -146,6 +146,7 @@ data class LinuxResolvedBoardSettingsDto(
  */
 @Serializable
 data class LinuxBoardSettingsChoicesDto(
+    val cacheSpeech: String = "inherit",
     val showLabels: String = "inherit",
     val showSymbols: String = "inherit",
     val labelAtTop: String = "inherit",
@@ -172,6 +173,7 @@ data class LinuxBoardSettingsEditorDto(
     val isLocked: Boolean,
     val choices: LinuxBoardSettingsChoicesDto,
     val inherited: LinuxResolvedBoardSettingsDto,
+    val inheritedCacheSpeech: Boolean,
     /** The Page's saved background. Only set when [forPage]; a Screen has no background of its own. */
     val background: LinuxPageBackgroundDto? = null,
     val maxCellGapDp: Int,
