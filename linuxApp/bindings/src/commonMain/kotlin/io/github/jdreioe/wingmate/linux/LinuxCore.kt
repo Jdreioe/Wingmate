@@ -75,6 +75,10 @@ import io.github.jdreioe.wingmate.domain.obf.resolveBoardSettings
 import io.github.jdreioe.wingmate.domain.obf.withBackgroundImage
 import io.github.jdreioe.wingmate.infrastructure.AzureTtsClient
 import kotlinx.coroutines.Dispatchers
+import io.github.jdreioe.wingmate.domain.obf.RemoteConflictResolution
+import io.github.jdreioe.wingmate.domain.obf.RemoteScreenStorage
+import io.github.jdreioe.wingmate.domain.obf.RemoteStorageKind
+import io.github.jdreioe.wingmate.domain.obf.RemoteSyncOutcome
 import io.github.jdreioe.wingmate.domain.obf.UnsupportedRemoteScreenCredentialStorage
 import io.github.jdreioe.wingmate.infrastructure.BoardImportResult
 import io.github.jdreioe.wingmate.infrastructure.BoardImportService
@@ -129,6 +133,7 @@ class LinuxCore(
     dataDirectory: String,
     private val speechHost: LinuxSpeechHost = NoopLinuxSpeechHost,
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
+    remoteStorage: RemoteScreenStorage? = null,
     httpClientFactory: () -> HttpClient = ::createPlatformHttpClient,
 ) {
     private val json = Json {
@@ -169,7 +174,7 @@ class LinuxCore(
                         boardSetUseCase = get(),
                         boardSetRepository = store,
                         importService = get(),
-                        storage = folderSync,
+                        storage = remoteStorage ?: folderSync,
                         linkedFileStorage = folderSync,
                         credentials = UnsupportedRemoteScreenCredentialStorage,
                         settingsRepository = store.folderSettings,
@@ -296,6 +301,28 @@ class LinuxCore(
         errorEnvelope("cancelled", "Operation cancelled", retryable = false)
     } catch (failure: Throwable) {
         errorEnvelope("unexpected", failure.message ?: "Unexpected desktop error", retryable = false)
+    }
+
+    private suspend fun resolveConflict(
+        sync: RemoteScreenSyncUseCase,
+        params: JsonObject,
+        active: String,
+    ): FolderStatus {
+        val id = params.str("id")
+        if (id == active) return FolderStatus.Deferred
+        val link = checkNotNull(store.getBoardSet(id)?.remoteLink)
+        if (link.kind == RemoteStorageKind.LINKED_FILE) folderSync.prepare(active)
+        val choice = requireNotNull(RemoteConflictResolution.fromWireValue(params.str("choice")))
+        val review = RemoteScreenSyncUseCase.ConflictReview(params.str("revision"), params.str("localHash"))
+        require(review.revision.isNotBlank() && review.localHash.isNotBlank())
+        return store.commitResolution {
+            when (sync.resolveReviewedConflict(id, choice, review)) {
+                is RemoteSyncOutcome.CopiedRemote, is RemoteSyncOutcome.Pulled, is RemoteSyncOutcome.Pushed ->
+                    FolderStatus.Resolved
+                is RemoteSyncOutcome.Conflict -> FolderStatus.Changed
+                else -> FolderStatus.Failed
+            }
+        }
     }
 
     private suspend fun dispatch(method: String, p: JsonObject): JsonElement = when (method) {
@@ -687,27 +714,58 @@ class LinuxCore(
             }
         }
 
-        "sync.connect", "sync.disconnect", "sync.refresh" -> {
+        "sync.connect", "sync.disconnect", "sync.refresh", "sync.resolve" -> {
             if (method != "sync.refresh") stateMutex.withLock { requireEditingUnlocked() }
             val before = store.listBoardSets()
+            val sync = koin.get<RemoteScreenSyncUseCase>()
+            val active = p.str("activeId")
             val status = try {
                 when (method) {
                     "sync.connect" -> folderSync.connect(p.str("path"))
                     "sync.disconnect" -> store.setFolder(store.folder?.copy(enabled = false))
                 }
-                folderSync.refresh(koin.get(), p.str("activeId"))
+                if (method == "sync.resolve") resolveConflict(sync, p, active)
+                else folderSync.refresh(sync, active)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 FolderStatus.Failed
             }
+            val connected = store.folder?.enabled == true
+            val conflicts = kotlinx.serialization.json.buildJsonArray {
+                for (set in store.listBoardSets()) {
+                    val link = set.remoteLink?.takeIf { it.hasConflict } ?: continue
+                    val folder = link.kind == RemoteStorageKind.LINKED_FILE
+                    if (folder && !connected) continue
+                    val review = try {
+                        if (folder) folderSync.prepare(active)
+                        sync.reviewConflict(set.id)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (_: Exception) {
+                        null // The persisted conflict remains visible while offline.
+                    }
+                    add(buildJsonObject {
+                        put("id", set.id)
+                        put("name", set.name)
+                        put("writable", review != null && link.isWritable && (!folder || folderSync.writable(link.location)))
+                        put("revision", review?.revision.orEmpty())
+                        put("localHash", review?.localHash.orEmpty())
+                    })
+                }
+            }
             buildJsonObject {
-                put("connected", store.folder?.enabled == true)
-                put("status", status.name)
+                put("connected", connected)
+                put("conflicts", conflicts)
+                put("status", if (conflicts.isNotEmpty() && status == FolderStatus.Disconnected) "Conflict" else status.name)
                 if (before != store.listBoardSets()) put("screens", json.encodeToJsonElement(listScreenSummaries()))
             }
         }
 
+        else -> dispatchScreens(method, p)
+    }
+
+    private suspend fun dispatchScreens(method: String, p: JsonObject): JsonElement = when (method) {
         // --- Screens workspace & Editor ---
         "screens.list" -> stateMutex.withLock { json.encodeToJsonElement(listScreenSummaries()) }
         "screens.snapshot" -> stateMutex.withLock {
@@ -1190,6 +1248,10 @@ class LinuxCore(
             }
         }
 
+        else -> dispatchServices(method, p)
+    }
+
+    private suspend fun dispatchServices(method: String, p: JsonObject): JsonElement = when (method) {
         // --- Pronunciation Dictionary ---
         "pronunciation.list" -> json.encodeToJsonElement(pronunciationFacade.list().entries)
         "pronunciation.add" -> {
