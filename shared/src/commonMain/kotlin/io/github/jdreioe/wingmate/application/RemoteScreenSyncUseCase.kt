@@ -548,6 +548,9 @@ class RemoteScreenSyncUseCase(
         RemoteSyncOutcome.Disconnected(updated)
     }
 
+    /** Check an individual linked Screen when its provider is available independently of a folder. */
+    suspend fun syncAutomatic(boardSetId: String): RemoteSyncOutcome = sync(boardSetId, automatic = true)
+
     internal suspend fun sync(boardSetId: String, automatic: Boolean = false): RemoteSyncOutcome = guarded(boardSetId) {
         val set = requireScreen(boardSetId)
         val link = requireLink(set)
@@ -606,18 +609,41 @@ class RemoteScreenSyncUseCase(
         }
     }
 
+    /** Identifies both copies shown for review, without exposing credentials or storage paths. */
+    data class ConflictReview(val revision: String, val localHash: String)
+
+    suspend fun reviewConflict(boardSetId: String): ConflictReview = mutex.withLock {
+        val link = requireLink(requireScreen(boardSetId))
+        require(link.hasConflict)
+        val meta = storage.head(link, readCredential(link))
+        check(meta.exists)
+        ConflictReview(checkNotNull(meta.revision), checkNotNull(boardSetUseCase.screenFingerprint(boardSetId)))
+    }
+
+    /** The caller must authorize Editing and discard staged imports if the review becomes stale. */
+    suspend fun resolveReviewedConflict(
+        boardSetId: String,
+        resolution: RemoteConflictResolution,
+        review: ConflictReview,
+    ): RemoteSyncOutcome = resolveConflict(boardSetId, resolution, review)
+
     internal suspend fun resolveConflict(
         boardSetId: String,
         resolution: RemoteConflictResolution,
+        review: ConflictReview? = null,
     ): RemoteSyncOutcome = guarded(boardSetId) {
         val set = requireScreen(boardSetId)
         val link = requireLink(set)
         if (!link.hasConflict) fail(RemoteStorageErrorCode.INVALID_CONFIGURATION, "This Screen has no conflict to resolve")
         val secret = readCredential(link)
+        fun changed() = RemoteSyncOutcome.Conflict(set, "The Screen changed again. Review both copies.")
+        if (review != null && boardSetUseCase.screenFingerprint(set.id) != review.localHash) return@guarded changed()
         val outcome = when (resolution) {
             RemoteConflictResolution.USE_REMOTE -> {
                 val fingerprint = boardSetUseCase.screenFingerprint(set.id)
-                pull(set, storage.download(link, secret), fingerprint, allowLocked = true)
+                val remote = storage.download(link, secret)
+                if (review != null && remote.revision != review.revision) return@guarded changed()
+                pull(set, remote, fingerprint, allowLocked = true)
             }
             RemoteConflictResolution.KEEP_LOCAL -> {
                 if (!link.isWritable) fail(RemoteStorageErrorCode.READ_ONLY, "This remote link is read-only")
@@ -626,10 +652,12 @@ class RemoteScreenSyncUseCase(
                     meta.revision ?: storage.download(link, secret).revision
                         ?: fail(RemoteStorageErrorCode.CONFLICT, "The storage provider did not supply a file revision")
                 } else null
+                if (review != null && revision != review.revision) return@guarded changed()
                 push(set, secret, revision)
             }
             RemoteConflictResolution.SAVE_REMOTE_AS_COPY -> {
                 val remote = storage.download(link, secret)
+                if (review != null && remote.revision != review.revision) return@guarded changed()
                 val copy = import(remote.bytes).boardSet
                 val renamed = boardSetUseCase.renameBoardSet(copy.id, "${copy.name} (remote copy)") ?: copy
                 // Keep lastSyncedLocalHash as null so local edits remain marked dirty and can
@@ -647,6 +675,11 @@ class RemoteScreenSyncUseCase(
                 cache(renamed.id)
                 RemoteSyncOutcome.CopiedRemote(updated, renamed)
             }
+        }
+        // A desktop import is staged until this final check, including archive and media processing.
+        if (review != null && resolution != RemoteConflictResolution.KEEP_LOCAL) {
+            val latest = storage.head(link, secret)
+            if (!latest.exists || latest.revision != review.revision) return@guarded changed()
         }
         bumpVersion()
         outcome
