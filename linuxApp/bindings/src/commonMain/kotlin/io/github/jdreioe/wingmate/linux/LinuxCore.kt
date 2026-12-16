@@ -694,6 +694,10 @@ class LinuxCore(
             }
         }
 
+        else -> dispatchScreens(method, p)
+    }
+
+    private suspend fun dispatchScreens(method: String, p: JsonObject): JsonElement = when (method) {
         // --- Screens workspace & Editor ---
         "screens.list" -> stateMutex.withLock { json.encodeToJsonElement(listScreenSummaries()) }
         "screens.snapshot" -> stateMutex.withLock {
@@ -797,7 +801,7 @@ class LinuxCore(
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
             buildJsonObject {
                 put("editor", json.encodeToJsonElement(messageBarActionsEditor(boardSetId)))
-                put("snapshot", json.encodeToJsonElement(snap.toDto()))
+                put("snapshot", json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board))))
             }
         }
         "screens.addPage" -> stateMutex.withLock {
@@ -848,7 +852,7 @@ class LinuxCore(
             require(!set.isLocked) { "editing_locked" }
             require("recording" in p)
             store.setButtonRecording(set, boardId, buttonId, savedRecording(p.str("recording")))
-            json.encodeToJsonElement(boardsFacade.loadBoardSnapshot(boardId)?.toDto())
+            json.encodeToJsonElement(boardsFacade.loadBoardSnapshot(boardId)?.let { it.toDto(pageBackgroundOf(it.board)) })
         }
         "screens.upsertButton" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -1176,6 +1180,10 @@ class LinuxCore(
             }
         }
 
+        else -> dispatchServices(method, p)
+    }
+
+    private suspend fun dispatchServices(method: String, p: JsonObject): JsonElement = when (method) {
         // --- Pronunciation Dictionary ---
         "pronunciation.list" -> json.encodeToJsonElement(pronunciationFacade.list().entries)
         "pronunciation.add" -> {
@@ -2506,6 +2514,7 @@ private fun String.toOverride(): Boolean? = when (this) {
     "on" -> true
     "off" -> false
     else -> null
+}
 
 /**
  * Reads `actions` for `screens.updateMessageBarActions`: an array of [MessageBarAction] names,
