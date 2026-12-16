@@ -12,9 +12,11 @@ Controls.Pane {
     // Control ids in display order: "speak", "hold", "deleteLast", "clear", "pause".
     // Pages pass wingmate.typingMessageBarActions() or wingmate.screenMessageBarActions(settings).
     property var actions: []
+    // Speech controls do nothing without an audio backend, so they are never shown there.
+    readonly property var shownActions: (actions || []).filter(act => wingmate.speechAvailable || (act !== "speak" && act !== "pause"))
 
     function allowsAction(name) {
-        return !!actions && actions.indexOf(name) >= 0
+        return shownActions.indexOf(name) >= 0
     }
 
     function focusComposer() {
@@ -290,7 +292,7 @@ Controls.Pane {
                 // Message bar controls in the order of `actions`. Controls that are not
                 // listed are never created, so focus, dwell and clicks cannot reach them.
                 Repeater {
-                    model: msgBarRoot.actions
+                    model: msgBarRoot.shownActions
                     delegate: Loader {
                         required property string modelData
                         Layout.preferredHeight: msgBarRoot.actionHeight

@@ -10,6 +10,21 @@
 class DesktopTest : public QObject {
     Q_OBJECT
 
+    // Loads the shared UI on a fresh profile after onboarding; returns the window or nullptr.
+    static QObject* loadMain(QQmlApplicationEngine& engine, WingmateController& controller) {
+        controller.bootstrap();
+        if (!QTest::qWaitFor([&] { return controller.bootstrapped(); })) return nullptr;
+        controller.updateSettings({{"welcomeFlowCompleted", true}});
+        if (!QTest::qWaitFor([&] { return controller.settings().value("welcomeFlowCompleted").toBool(); })) return nullptr;
+        KLocalization::setupLocalizedContext(&engine);
+        engine.rootContext()->setContextProperty("wingmate", &controller);
+        engine.rootContext()->setContextProperty("wingmateAboutData", QVariantMap{});
+        engine.rootContext()->setContextProperty("startHidden", false);
+        engine.rootContext()->setContextProperty("hasSystemTray", false);
+        engine.load(QUrl::fromLocalFile(QFINDTESTDATA("../qml/Main.qml")));
+        return engine.rootObjects().isEmpty() ? nullptr : engine.rootObjects().first();
+    }
+
 private slots:
     void workspaceShortcutsKeepTheMessage() {
         KLocalizedString::setApplicationDomain("wingmate-kde");
@@ -42,6 +57,18 @@ private slots:
     }
 
 #ifndef WINGMATE_LINUX_INTEGRATIONS
+    void messageBarOffersNoSpeechWithoutAudio() {
+        QTemporaryDir profile;
+        WingmateController controller(profile.path());
+        QQmlApplicationEngine engine;
+        QObject* window = loadMain(engine, controller);
+        QVERIFY(window);
+        QTRY_VERIFY(window->property("activeMessageBarActions").toStringList().contains("hold"));
+        const QStringList actions = window->property("activeMessageBarActions").toStringList();
+        QVERIFY(!actions.contains("speak"));
+        QVERIFY(!actions.contains("pause"));
+    }
+
     void compositionWithoutAudioSkipsSpeechInSwitchScanning() {
         QTemporaryDir profile;
         QVERIFY(profile.isValid());
