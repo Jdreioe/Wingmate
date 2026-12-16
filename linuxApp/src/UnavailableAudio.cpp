@@ -5,6 +5,7 @@ AudioSpeechEngine::AudioSpeechEngine(QObject* parent, bool) : QObject(parent) {}
 AudioSpeechEngine::~AudioSpeechEngine() = default;
 bool AudioSpeechEngine::playbackAvailable() const { return false; }
 bool AudioSpeechEngine::callRoutingAvailable() const { return false; }
+bool AudioSpeechEngine::isRealPhysicalMicSource(const QString&, const QString&) { return false; }
 bool AudioSpeechEngine::hasSystemSpeechBackend() const { return false; }
 bool AudioSpeechEngine::hasAudioFilePlayerFor(const QString&) const { return false; }
 QJsonArray AudioSpeechEngine::discoverSystemVoices() const { return {}; }

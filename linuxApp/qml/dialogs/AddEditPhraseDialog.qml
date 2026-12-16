@@ -105,8 +105,9 @@ FormCard.FormCardDialog {
 
     FormCard.FormDelegateSeparator {}
 
-    RecordingEditor { id: recording; objectName: "phraseRecording" }
-    FormCard.FormDelegateSeparator {}
+    // Recording needs local playback to preview takes; without an audio backend it can only fail.
+    RecordingEditor { id: recording; objectName: "phraseRecording"; visible: wingmate.speechAvailable }
+    FormCard.FormDelegateSeparator { visible: recording.visible }
 
     FormCard.FormComboBoxDelegate {
         id: catCombo
