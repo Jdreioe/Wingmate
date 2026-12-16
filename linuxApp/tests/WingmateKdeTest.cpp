@@ -175,10 +175,36 @@ class WingmateKdeTest : public QObject {
         engine.load(QUrl::fromLocalFile(QFileInfo(QString::fromUtf8(__FILE__)).absolutePath() + QStringLiteral("/../qml/Main.qml")));
     }
 
-    static QObject* findNamed(QObject* root, const QString& name) {
+    static bool applyTiming(WingmateController& controller, int holdMs, int debounceMs) {
+        controller.updateSettings({
+            {QStringLiteral("holdToSelectMillis"), holdMs},
+            {QStringLiteral("selectionDebounceMillis"), debounceMs},
+        });
+        QElapsedTimer t;
+        t.start();
+        while (t.elapsed() < 5000) {
+            const QVariantMap s = controller.settings();
+            if (s.value(QStringLiteral("holdToSelectMillis")).toInt() == holdMs
+                && s.value(QStringLiteral("selectionDebounceMillis")).toInt() == debounceMs) {
+                return true;
+            }
+            QTest::qWait(10);
+        }
+        return false;
+    }
+
+    static bool sendAccessKey(WingmateController& controller, QWindow& window, QEvent::Type type, Qt::Key key, bool autoRepeat = false) {
+        QKeyEvent event(type, key, Qt::NoModifier, QString(), autoRepeat);
+        return controller.eventFilter(&window, &event);
+    }
+
+    static QQuickItem* findItem(QQuickItem* root, const QString& objectName) {
         if (!root) return nullptr;
-        if (root->objectName() == name) return root;
-        return root->findChild<QObject*>(name, Qt::FindChildrenRecursively);
+        if (root->objectName() == objectName) return root;
+        for (QQuickItem* child : root->childItems()) {
+            if (QQuickItem* found = findItem(child, objectName)) return found;
+        }
+        return nullptr;
     }
 
     static QObject* findNamedAnywhere(const QString& name) {
