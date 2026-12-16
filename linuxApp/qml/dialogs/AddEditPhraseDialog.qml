@@ -6,7 +6,7 @@ import org.kde.kirigamiaddons.formcard as FormCard
 
 import "../components"
 
-FormCard.FormCardDialog {
+FormDialog {
     id: dlg
     objectName: "phraseEditor"
     title: editingId.length > 0 ? i18n("Edit Phrase") : i18n("Add Phrase")

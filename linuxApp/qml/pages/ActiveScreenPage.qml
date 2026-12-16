@@ -551,7 +551,7 @@ Kirigami.Page {
         }
     ]
 
-    FormCard.FormCardDialog {
+    FormDialog {
         id: addPageDialog
         title: i18n("Add Page to Screen")
         standardButtons: Controls.Dialog.Ok | Controls.Dialog.Cancel
@@ -580,7 +580,7 @@ Kirigami.Page {
         }
     }
 
-    FormCard.FormCardDialog {
+    FormDialog {
         id: renamePageDialog
         title: i18n("Rename Page")
         standardButtons: Controls.Dialog.Ok | Controls.Dialog.Cancel

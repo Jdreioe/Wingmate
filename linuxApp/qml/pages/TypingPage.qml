@@ -509,7 +509,7 @@ Kirigami.Page {
         symbolSearchDialog: typingRoot.symbolSearchDialog
     }
 
-    FormCard.FormCardDialog {
+    FormDialog {
         id: addCategoryDialog
         title: i18n("New Category")
         standardButtons: Controls.Dialog.Ok | Controls.Dialog.Cancel
@@ -533,7 +533,7 @@ Kirigami.Page {
         }
     }
 
-    FormCard.FormCardDialog {
+    FormDialog {
         id: renameCategoryDialog
         title: i18n("Rename Category")
         standardButtons: Controls.Dialog.Ok | Controls.Dialog.Cancel

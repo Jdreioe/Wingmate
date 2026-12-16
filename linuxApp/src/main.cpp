@@ -1,4 +1,7 @@
 #include "DesktopStartup.h"
+#ifndef WINGMATE_LINUX_INTEGRATIONS
+#include "DesktopAppearance.h"
+#endif
 #include "WingmateController.h"
 
 #include <KLocalizedQmlContext>
@@ -108,6 +111,8 @@ int main(int argc, char* argv[]) {
     if (QIcon::themeName().isEmpty()) {
         QIcon::setThemeName(QStringLiteral("breeze"));
     }
+#else
+    DesktopAppearance::apply(app);
 #endif
 
     QCommandLineParser parser;

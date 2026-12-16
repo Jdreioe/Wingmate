@@ -702,7 +702,7 @@ Rectangle {
                     icon.name: "list-add-symbolic"
                     onClicked: addActionMenu.popup(addActionButton)
 
-                    Controls.Menu {
+                    FittedMenu {
                         id: addActionMenu
                         Controls.MenuItem {
                             text: i18n("Insert text…")

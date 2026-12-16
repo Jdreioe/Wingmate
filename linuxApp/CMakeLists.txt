@@ -114,7 +114,11 @@ if(WINGMATE_LINUX_INTEGRATIONS)
         src/TrayManager.h
     )
 else()
-    target_sources(wingmate_kde_lib PRIVATE src/UnavailableAudio.cpp)
+    target_sources(wingmate_kde_lib PRIVATE
+        src/DesktopAppearance.cpp
+        src/DesktopAppearance.h
+        src/UnavailableAudio.cpp
+    )
 endif()
 
 qt_add_executable(wingmate-kde
@@ -131,6 +135,8 @@ qt_add_qml_module(wingmate-kde
         qml/Main.qml
         qml/components/AacTileButton.qml
         qml/components/DwellArea.qml
+        qml/components/FittedMenu.qml
+        qml/components/FormDialog.qml
         qml/components/RestAction.qml
         qml/components/MessageBar.qml
         qml/components/PhotoPicker.qml

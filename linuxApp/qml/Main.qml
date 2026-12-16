@@ -41,6 +41,17 @@ Kirigami.ApplicationWindow {
                                            || !!(settingsView.configViewItem)
                                            || !!(activePage && activePage.hasOpenDialog === true)
 
+    // Fluent WinUI 3 controls use a fixed font size. The Windows build sets the application
+    // font from the system text size, so give it to every window's controls too.
+    readonly property bool fluentStyle: Kirigami.Settings.style === "FluentWinUI3"
+    Binding { target: root; property: "font"; value: Application.font; when: root.fluentStyle }
+    Binding {
+        target: settingsView.configViewItem
+        property: "font"
+        value: Application.font
+        when: root.fluentStyle && !!settingsView.configViewItem
+    }
+
     readonly property bool activePageSearchOpen: !!(activePage && activePage.searchVisible === true)
     readonly property bool activePageInScanGroup: !!(activePage && activePage.scanningActive === true && activePage.scanInGroup === true)
 
@@ -308,7 +319,7 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    Controls.Menu {
+    FittedMenu {
         id: callMicMenu
         Controls.MenuItem {
             text: i18n("Turn Off Call Virtual Mic")
@@ -324,7 +335,7 @@ Kirigami.ApplicationWindow {
 
     onPartnerWindowOpenChanged: partnerMenuItem.checked = partnerWindowOpen
 
-    Controls.Menu {
+    FittedMenu {
         id: appMenu
         Controls.MenuItem {
             id: partnerMenuItem
@@ -336,6 +347,7 @@ Kirigami.ApplicationWindow {
         }
         Controls.MenuItem {
             visible: wingmate.callAudioAvailable
+            height: visible ? implicitHeight : 0
             text: wingmate.callAudioEnabled ? i18n("Disable Call Virtual Mic") : i18n("Enable Call Virtual Mic")
             icon.name: "audio-input-microphone-symbolic"
             enabled: !wingmate.callAudioBusy
@@ -380,6 +392,7 @@ Kirigami.ApplicationWindow {
     // Official KDE Plasma 6 Settings Window (KirigamiAddons ConfigurationView)
     KirigamiSettings.ConfigurationView {
         id: settingsView
+        objectName: "settingsView"
         window: root
         title: i18n("Configure Wingmate")
 

@@ -6,7 +6,7 @@ import org.kde.kirigamiaddons.formcard as FormCard
 
 import "../components"
 
-FormCard.FormCardDialog {
+FormDialog {
     id: eaDlg
     title: i18n("Editing Access Protection")
     standardButtons: Controls.Dialog.NoButton

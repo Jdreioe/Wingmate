@@ -1,9 +1,13 @@
 #include "WingmateController.h"
+#ifndef WINGMATE_LINUX_INTEGRATIONS
+#include "DesktopAppearance.h"
+#endif
 
 #include <KLocalizedQmlContext>
 #include <KLocalizedString>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QQuickStyle>
 #include <QQuickWindow>
 #include <QtTest/QtTest>
 
@@ -26,6 +30,17 @@ class DesktopTest : public QObject {
     }
 
 private slots:
+#ifndef WINGMATE_LINUX_INTEGRATIONS
+    // Run the shared UI as the Windows build does. 13.5 pt stands in for Windows text size at 150%.
+    void initTestCase() {
+        KLocalizedString::setApplicationDomain("wingmate-kde");
+        QFont large = QGuiApplication::font();
+        large.setPointSizeF(13.5);
+        QGuiApplication::setFont(large);
+        DesktopAppearance::apply(*qApp);
+    }
+#endif
+
     void workspaceShortcutsKeepTheMessage() {
         KLocalizedString::setApplicationDomain("wingmate-kde");
         QTemporaryDir profile;
@@ -57,6 +72,42 @@ private slots:
     }
 
 #ifndef WINGMATE_LINUX_INTEGRATIONS
+    void fluentFontKeepsWindowsTextSize() {
+        QFont system(QStringLiteral("Segoe UI"));
+        system.setPointSizeF(9);
+        const QFont regular = DesktopAppearance::fluentFont(system, true);
+        QCOMPARE(regular.pointSizeF(), 10.5);
+        QCOMPARE(regular.families(), QStringList{QStringLiteral("Segoe UI Variable")});
+
+        system.setPointSizeF(13.5);
+        QCOMPARE(DesktopAppearance::fluentFont(system, false).pointSizeF(), 15.75);
+        QCOMPARE(DesktopAppearance::fluentFont(system, false).family(), QStringLiteral("Segoe UI"));
+
+        QFont pixels(QStringLiteral("Segoe UI"));
+        pixels.setPixelSize(12);
+        QCOMPARE(DesktopAppearance::fluentFont(pixels, false).pixelSize(), 14);
+    }
+
+    void fluentWindowsUseTheSystemTextSize() {
+        QCOMPARE(QQuickStyle::name(), QStringLiteral("FluentWinUI3"));
+        QCOMPARE(QGuiApplication::font().pointSizeF(), 15.75);
+        QTemporaryDir profile;
+        WingmateController controller(profile.path());
+        QQmlApplicationEngine engine;
+        QObject* window = loadMain(engine, controller);
+        QVERIFY(window);
+
+        auto* button = window->findChild<QObject*>("focusRestButton");
+        QVERIFY(button);
+        QCOMPARE(button->property("font").value<QFont>().pointSizeF(), 15.75);
+
+        QMetaObject::invokeMethod(window, "openSettingsModule", Q_ARG(QVariant, QStringLiteral("display")));
+        QObject* settings = nullptr;
+        QTRY_VERIFY((settings = window->findChild<QObject*>("settingsView")->property("configViewItem").value<QObject*>()));
+        QCOMPARE(settings->property("font").value<QFont>().pointSizeF(), 15.75);
+        QMetaObject::invokeMethod(settings, "close");
+    }
+
     void messageBarOffersNoSpeechWithoutAudio() {
         QTemporaryDir profile;
         WingmateController controller(profile.path());

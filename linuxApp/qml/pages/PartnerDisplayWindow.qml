@@ -139,7 +139,7 @@ Window {
                     icon.name: "view-presentation-symbolic"
                     onClicked: screenMenu.popup(0, height)
                     DwellArea { target: partnerDisplaySelectBtn }
-                    Controls.Menu {
+                    FittedMenu {
                         id: screenMenu
                         Repeater {
                             model: wingmate.availableScreens

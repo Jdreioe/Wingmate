@@ -8,7 +8,7 @@ import "../components"
 
 // Edits one inheritance level: a Screen's defaults or a single Page's overrides, plus the Page's own
 // background. Choices stay in a local draft until Save succeeds, so Cancel and failed saves never lose or apply them.
-FormCard.FormCardDialog {
+FormDialog {
     id: dlg
     objectName: "boardSettingsDialog"
     title: forPage ? i18n("Page Settings") : i18n("Screen Settings")

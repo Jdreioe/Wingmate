@@ -225,7 +225,7 @@ Kirigami.Page {
         }
     }
 
-    FormCard.FormCardDialog {
+    FormDialog {
         id: newScreenDialog
         title: i18n("Create New Screen")
         standardButtons: Controls.Dialog.Ok | Controls.Dialog.Cancel
@@ -284,7 +284,7 @@ Kirigami.Page {
         }
     }
 
-    FormCard.FormCardDialog {
+    FormDialog {
         id: renameScreenDialog
         title: i18n("Rename Screen")
         standardButtons: Controls.Dialog.Ok | Controls.Dialog.Cancel
