@@ -16,7 +16,7 @@ FormCard.FormCardPage {
     readonly property var cfg: wingmate.speechConfigs || {}
     readonly property var engineIds: ["SYSTEM", "ELEVENLABS", "AZURE_USER_RESOURCE", "GOOGLE_CLOUD"]
     readonly property var engineLabels: [
-        i18n("System (espeak-ng)"),
+        Qt.platform.os === "windows" ? i18n("Windows (offline)") : i18n("System (espeak-ng)"),
         i18n("ElevenLabs"),
         i18n("Azure Speech"),
         i18n("Google Cloud TTS")
@@ -65,7 +65,7 @@ FormCard.FormCardPage {
         FormCard.FormComboBoxDelegate {
             id: engineCombo
             text: i18n("Speech Engine")
-            description: i18n("Local offline espeak-ng synthesis (Orca-safe) or cloud neural voices")
+            description: Qt.platform.os === "windows" ? i18n("Installed Windows voices or cloud speech") : i18n("Local offline espeak-ng synthesis (Orca-safe) or cloud neural voices")
             model: speechTab.engineLabels
             currentIndex: Math.max(0, speechTab.engineIds.indexOf(s.ttsEngine || "SYSTEM"))
             onActivated: function(idx) {
@@ -99,7 +99,15 @@ FormCard.FormCardPage {
 
         FormCard.FormComboBoxDelegate {
             text: i18n("Voice")
-            description: i18np("1 voice available for active engine", "%1 voices available for active engine", wingmate.voices.length)
+            description: {
+                if (Qt.platform.os === "windows" && s.ttsEngine === "SYSTEM") {
+                    if (!wingmate.voices.length)
+                        return i18n("Install a voice in Windows Speech settings, then choose Refresh Voices.")
+                    if ((s.voice || "").startsWith("windows:") && !wingmate.voices.some(v => v.name === s.voice))
+                        return i18n("Your saved voice is unavailable. Choose a replacement or reinstall it and refresh voices.")
+                }
+                return i18np("1 voice available for active engine", "%1 voices available for active engine", wingmate.voices.length)
+            }
             model: wingmate.voices
             textRole: "displayName"
             currentIndex: {
