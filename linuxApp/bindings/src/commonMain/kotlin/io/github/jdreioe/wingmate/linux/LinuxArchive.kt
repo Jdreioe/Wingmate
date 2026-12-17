@@ -1,15 +1,10 @@
 package io.github.jdreioe.wingmate.linux
 
-import io.github.jdreioe.wingmate.platform.ArchiveEntry
-import io.github.jdreioe.wingmate.platform.ArchiveReadError
-import io.github.jdreioe.wingmate.platform.ArchiveReadException
 import io.github.jdreioe.wingmate.platform.ArchiveReader
 import io.github.jdreioe.wingmate.platform.FilePicker
-import okio.Buffer
 import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
-import okio.openZip
 import kotlin.random.Random
 
 internal class LinuxFileAccess(
@@ -23,7 +18,7 @@ internal class LinuxFileAccess(
     }.getOrNull()
 
     override suspend fun openArchive(path: String): ArchiveReader? = runCatching {
-        OkioArchiveReader(fileSystem.openZip(path.toPath()))
+        openDesktopZip(fileSystem, path.toPath()) {}
     }.getOrNull()
 
     override suspend fun openArchiveBytes(content: ByteArray): ArchiveReader? = runCatching {
@@ -31,7 +26,7 @@ internal class LinuxFileAccess(
         val tmpPath = tempDirectory / "archive-${Random.nextLong().toString().replace('-', '0')}.zip"
         fileSystem.write(tmpPath) { write(content) }
         try {
-            OkioArchiveReader(fileSystem.openZip(tmpPath)) {
+            openDesktopZip(fileSystem, tmpPath) {
                 runCatching { fileSystem.delete(tmpPath) }
             }
         } catch (t: Throwable) {
@@ -41,41 +36,4 @@ internal class LinuxFileAccess(
     }.getOrNull()
 }
 
-private class OkioArchiveReader(
-    private val zip: FileSystem,
-    private val onClose: () -> Unit = {},
-) : ArchiveReader {
-    override suspend fun entries(): List<ArchiveEntry> = zip.listRecursively("/".toPath()).map { path ->
-        val metadata = zip.metadata(path)
-        ArchiveEntry(
-            name = path.toString().removePrefix("/"),
-            uncompressedSize = if (metadata.isDirectory) 0 else metadata.size ?: -1,
-            compressedSize = metadata.extras.filterValues { it is Long }.values.firstOrNull() as? Long ?: -1,
-            isDirectory = metadata.isDirectory,
-        )
-    }.toList()
-
-    override suspend fun readEntry(name: String, maxBytes: Long, onChunk: suspend (ByteArray) -> Unit) {
-        val path = ("/" + name.trimStart('/')).toPath()
-        if (!zip.exists(path)) {
-            throw ArchiveReadException(ArchiveReadError.ENTRY_NOT_FOUND, "Missing archive entry '$name'")
-        }
-        zip.read(path) {
-            val buffer = Buffer()
-            var total = 0L
-            while (true) {
-                val read = read(buffer, 64 * 1024)
-                if (read == -1L) break
-                total += read
-                if (total > maxBytes) {
-                    throw ArchiveReadException(ArchiveReadError.ENTRY_TOO_LARGE, "Archive entry '$name' is too large")
-                }
-                onChunk(buffer.readByteArray(read))
-            }
-        }
-    }
-
-    override suspend fun close() {
-        onClose()
-    }
-}
+internal expect fun openDesktopZip(fileSystem: FileSystem, path: Path, onClose: () -> Unit): ArchiveReader

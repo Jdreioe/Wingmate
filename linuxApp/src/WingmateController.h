@@ -17,12 +17,14 @@
 #include <QVariantList>
 #include <QVariantMap>
 #include <functional>
+#include <memory>
 
 class QKeyEvent;
 
 class WingmateController : public QObject {
     Q_OBJECT
 
+    Q_PROPERTY(bool exportingAudio READ exportingAudio NOTIFY exportingAudioChanged)
     Q_PROPERTY(ButtonPreviews* previews READ previews CONSTANT)
     Q_PROPERTY(QVariantMap session READ session NOTIFY sessionChanged)
     Q_PROPERTY(QVariantMap settings READ settings NOTIFY settingsChanged)
@@ -168,7 +170,11 @@ public:
     Q_INVOKABLE void acknowledgeCorruptStorage();
     Q_INVOKABLE void requestQuit();
     Q_INVOKABLE void announceScanCue(const QString& text);
-    Q_INVOKABLE QVariantList buildTypingScanGroups(const QVariantList& pageNavItems, const QVariantList& displayedPhrases, int gridCols) const;
+    Q_INVOKABLE QVariantList buildTypingScanGroups(const QVariantList& pageNavItems, const QVariantList& displayedPhrases, int gridCols, const QVariantList& stripActions = {}) const;
+    // Typing Action-strip Buttons the current voice supports, each with a localized label and `enabled`.
+    Q_INVOKABLE QVariantList typingStripActions() const;
+    // Runs an Action-strip Button's effects in order at the composer selection [start, end).
+    Q_INVOKABLE void runTypingAction(const QVariantMap& action, int start, int end);
     Q_INVOKABLE QVariantList buildScreenScanGroups(const QVariantList& fields, const QVariantList& cells, const QVariantMap& snapSettings, int pageCount) const;
     /**
      * Message bar control ids, in display order, for a Screen's resolved settings.
@@ -224,8 +230,12 @@ public:
     Q_INVOKABLE void holdExternalText(const QString& text);
     Q_INVOKABLE void showOnPartnerDisplay(const QString& text);
     Q_INVOKABLE void clearPartnerOverrideText();
+    bool exportingAudio() const { return bool(m_exportCancelled); }
+    Q_INVOKABLE void prepareAudioExport();
+    Q_INVOKABLE void saveAudio(const QUrl& destination);
+    Q_INVOKABLE void cancelAudioExport();
     Q_INVOKABLE void speakActiveMessage();
-    Q_INVOKABLE void speakDirectText(const QString& text, bool recordHistory = false, const QString& recordingPath = {});
+    Q_INVOKABLE void speakDirectText(const QString& text, bool recordHistory = false, const QString& recordingPath = {}, const QString& languageTag = {});
     Q_INVOKABLE void speakExternalText(const QString& text, const QString& recordingPath = {});
     Q_INVOKABLE void speakMessagePart(int index);
     Q_INVOKABLE void pauseSpeech();
@@ -266,6 +276,7 @@ public:
     Q_INVOKABLE void toggleStayOnCurrentPage();
     Q_INVOKABLE void createScreen(const QString& name, int rows, int columns, const QString& rootBoardName);
     Q_INVOKABLE void createKeyboardScreen(const QString& name, const QString& preset);
+    Q_INVOKABLE void createCalculatorScreen(const QString& name);
     Q_INVOKABLE void renameScreen(const QString& screenId, const QString& name);
     Q_INVOKABLE void deleteScreen(const QString& screenId);
     Q_INVOKABLE void duplicateScreen(const QString& screenId);
@@ -283,6 +294,7 @@ public:
     Q_INVOKABLE void loadMessageBarActions(const QString& screenId);
     Q_INVOKABLE void saveMessageBarActions(const QString& screenId, const QString& boardId, const QVariant& actions);
     Q_INVOKABLE void upsertButton(const QString& boardId, int row, int col, const QString& label, const QString& vocalization, const QString& backgroundColor, const QString& borderColor, const QString& linkedBoardId, const QString& imageUrl, bool clearImage, const QStringList& actions, const QString& wordType, bool hidden, const QString& shape);
+    Q_INVOKABLE void setButtonProperty(const QString& boardId, const QString& buttonId, const QString& field, const QString& value);
     Q_INVOKABLE void upsertButtonMap(const QVariantMap& data);
     Q_INVOKABLE void clearButton(const QString& boardId, int row, int col);
     Q_INVOKABLE void moveCell(const QString& boardId, int fromRow, int fromCol, int toRow, int toCol);
@@ -291,7 +303,7 @@ public:
     // Page grid geometry from the shared keyguard rules: outerMargin, columnGap, rowGap,
     // cellWidth and cellHeight in logical pixels. Null spacing uses the Qt defaults.
     Q_INVOKABLE QVariantMap screenGridLayout(double width, double height, int columns, int rows, const QVariant& cellGapDp, const QVariant& outerMarginDp) const;
-    Q_INVOKABLE void activateScreenButton(const QVariantMap& cell);
+    Q_INVOKABLE void activateScreenButton(const QVariantMap& cell, int start = 0, int end = 0);
     Q_INVOKABLE void toggleButtonHidden(const QString& screenId, const QString& boardId, const QString& buttonId);
     Q_INVOKABLE void runWordFinder(const QString& screenId, const QString& query, bool includeHidden = false);
     Q_INVOKABLE void importScreenFile(const QString& path);
@@ -359,6 +371,12 @@ public:
     Q_INVOKABLE QUrl defaultExportFolderUrl() const;
 
 signals:
+    void audioExportReady(const QString& provider);
+    void exportingAudioChanged();
+    void audioSaved(const QUrl& destination);
+    void typingWorkspaceRequested();
+    // Asks the composer to take focus; a cursor >= 0 also moves the caret there.
+    void composerFocusRequested(int cursor);
     void buttonRecordingSaved(const QString& boardId, const QString& buttonId, bool success);
     void sessionChanged();
     void settingsChanged();
@@ -424,11 +442,20 @@ signals:
     void accessInputReset();
 
 private:
-    void requestDirectSpeech(const QString& text, bool recordHistory, const QString& recordingPath, bool visibleInHistory);
+    void requestDirectSpeech(const QString& text, bool recordHistory, const QString& recordingPath, bool visibleInHistory, const QString& languageTag = {});
     enum class Pool { Core, Speech, Network };
     void runAsync(const QString& method, const QJsonObject& params, std::function<void(const CoreReply&)> onDone, bool showBusy = false, Pool pool = Pool::Core, quint64 speechReqId = 0);
     void syncFolder(const QString& method, QJsonObject params = {});
     void applyBootstrap(const QJsonObject& obj);
+    struct MessageSpeech {
+        quint64 generation;
+        quint64 requestId;
+        QList<QJsonObject> pending;
+    };
+    void queueMessageSpeech(std::shared_ptr<MessageSpeech>& speech);
+    void speakNextPrepared(const std::shared_ptr<MessageSpeech>& speech);
+    void applyButtonEdit(const QJsonObject& edit);
+    void invalidatePredictions();
     void applySession(const QJsonValue& val);
     void mergePlaybackAndNotice(const QJsonValue& val);
     void applyTyping(const QJsonValue& val);
@@ -440,6 +467,8 @@ private:
     /** On every Page change: drop Stay Here once the Communicator left its Page, then re-ask the core whether to offer it. */
     void refreshPageStay();
     void applyEditingAccess(const QJsonObject& obj);
+    bool typingActionEnabled(const QVariantMap& action) const;
+    void runTypingEffects(const QVariantList& effects, int index, int start, int end, std::shared_ptr<MessageSpeech> speech);
     QVariantList buildMessageBarScanItems(const QStringList& actions) const;
     QString localizeCoreError(const QString& kind, const QString& rawMessage) const;
     void showBanner(const QString& msg, bool isError = false);
@@ -449,6 +478,8 @@ private:
     void setAccessResumeHoldActive(bool active);
 
     QString m_dataDir;
+    QJsonArray m_exportParts;
+    std::shared_ptr<std::atomic_bool> m_exportCancelled;
     AudioSpeechEngine m_audio;
     ButtonPreviews m_previews;
     CoreBridge m_core;
@@ -459,6 +490,7 @@ private:
     QTimer m_predictionTimer;
     QTimer m_editingExpiryTimer;
     QTimer m_undoClearTimer;
+    quint64 m_predictionRev = 0;
     QString m_pendingPredictionContext;
 
     QVariantMap m_session;

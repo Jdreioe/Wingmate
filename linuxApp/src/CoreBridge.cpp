@@ -7,8 +7,8 @@
 
 CoreBridge::CoreBridge(const QString& dataDir, AudioSpeechEngine* audioEngine)
     : m_audio(audioEngine) {
-    QDir().mkpath(dataDir);
-    const QByteArray dirUtf8 = dataDir.toUtf8();
+    if (dataDir.isEmpty() || !QDir().mkpath(dataDir)) return;
+    const QByteArray dirUtf8 = QDir::toNativeSeparators(dataDir).toUtf8();
     m_ctx = wm_create(
         dirUtf8.constData(),
         &CoreBridge::onSpeakSystem,
