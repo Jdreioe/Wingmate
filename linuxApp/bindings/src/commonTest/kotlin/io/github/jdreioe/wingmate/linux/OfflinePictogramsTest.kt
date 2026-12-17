@@ -82,7 +82,7 @@ class OfflinePictogramsTest {
                 fun image(items: JsonElement): String {
                     val url = items.jsonArray.single().jsonObject.getValue("imageUrl").jsonPrimitive.content
                     assertTrue(url.startsWith("file://"))
-                    assertContentEquals(png, fs.read(url.removePrefix("file://").toPath()) { readByteArray() })
+                    assertContentEquals(png, fs.read(url.localFilePath()) { readByteArray() })
                     return url
                 }
                 val tile = image(call("screens.snapshot", """{"boardId":"$board"}""").jsonObject.getValue("cells"))
@@ -93,7 +93,7 @@ class OfflinePictogramsTest {
             verifyImages()
             assertTrue(call("symbols.cacheImage", """{"url":"$staticUrl"}""").jsonObject.getValue("localUrl").jsonPrimitive.content.startsWith("file://"))
             val archive = dir / "test.wingmate-backup"
-            val args = """{"path":"$archive"}"""
+            val args = buildJsonObject { put("path", archive.toString()) }.toString()
             call("backup.exportToFile", args)
             fs.openZip(archive).use { assertEquals(2, it.list("/media".toPath()).size) }
             fs.list(dir / "media").forEach { fs.delete(it) }

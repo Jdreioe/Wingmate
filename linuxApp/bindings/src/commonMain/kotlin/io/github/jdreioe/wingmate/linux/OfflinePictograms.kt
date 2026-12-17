@@ -92,7 +92,7 @@ internal class OfflinePictograms(
     override suspend fun getCachedImagePath(url: String): String {
         val id = arasaacId(url) ?: return url
         return try {
-            if (cacheArasaacSymbol(id)) "file://${store.pictogramPath(id)}" else url
+            if (cacheArasaacSymbol(id)) store.pictogramPath(id).localFileUrl() else url
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

@@ -748,7 +748,7 @@ internal class LinuxStore(
     override fun localImageUrl(url: String?): String? {
         val id = url?.let(::arasaacId) ?: return url
         val path = pictogramPath(id)
-        return if (fileSystem.metadataOrNull(path)?.size in 1L..MAX_SYMBOL_BYTES) "file://$path" else url
+        return if (fileSystem.metadataOrNull(path)?.size in 1L..MAX_SYMBOL_BYTES) path.localFileUrl() else url
     }
 
     // Share the original single-symbol cache so a bulk retry also reuses previously picked images.
