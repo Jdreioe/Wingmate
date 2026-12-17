@@ -57,10 +57,9 @@ public:
     QString callRealMicSource() const;
     QVariantList discoverRealMicrophones() const;
     QString callAudioStatus() const;
+    static bool isRealPhysicalMicSource(const QString& sourceName, const QString& monitorOfSink);
 #ifdef WINGMATE_LINUX_INTEGRATIONS
     QString virtualMicName() const { return QStringLiteral("Wingmate Virtual Mic"); }
-
-    static bool isRealPhysicalMicSource(const QString& sourceName, const QString& monitorOfSink);
 #endif
 
 signals:

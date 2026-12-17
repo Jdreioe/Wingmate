@@ -6,7 +6,7 @@ import org.kde.kirigamiaddons.formcard as FormCard
 
 import "../components"
 
-FormCard.FormCardDialog {
+FormDialog {
     id: dlg
     objectName: "phraseEditor"
     title: editingId.length > 0 ? i18n("Edit Phrase") : i18n("Add Phrase")
@@ -105,8 +105,9 @@ FormCard.FormCardDialog {
 
     FormCard.FormDelegateSeparator {}
 
-    RecordingEditor { id: recording; objectName: "phraseRecording" }
-    FormCard.FormDelegateSeparator {}
+    // Recording needs local playback to preview takes; without an audio backend it can only fail.
+    RecordingEditor { id: recording; objectName: "phraseRecording"; visible: wingmate.speechAvailable }
+    FormCard.FormDelegateSeparator { visible: recording.visible }
 
     FormCard.FormComboBoxDelegate {
         id: catCombo
