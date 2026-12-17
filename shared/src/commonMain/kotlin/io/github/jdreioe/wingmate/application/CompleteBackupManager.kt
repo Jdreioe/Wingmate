@@ -250,7 +250,7 @@ class CompleteBackupManager(
             }
             fun restored(path: String?): String? = path?.let { restoredPaths[it] ?: error("Missing media: $it") }
             fun restoredLocalUrl(url: String?): String? = url?.let { value ->
-                restoredPaths[value]?.let { "file://$it" } ?: value
+                restoredPaths[value]?.let(::fileUrlForRestoredPath) ?: value
             }
             fun Message.restoreMedia(): Message = copy(
                 parts = parts.map { part -> part.copy(recordingPath = restored(part.recordingPath)) },
@@ -387,6 +387,18 @@ class CompleteBackupManager(
             total += size
         }
         require(total <= MAX_TOTAL_BYTES) { "Backup is too large" }
+    }
+
+    /**
+     * File URL for a path [BackupMediaAccess.restore] just wrote.
+     * Unix paths stay `file:///tmp/...`. A Windows drive (`C:\foo` or `C:/foo`) becomes `file:///C:/foo`.
+     */
+    private fun fileUrlForRestoredPath(path: String): String {
+        val windowsDrive = path.length >= 3 &&
+            path[0].isLetter() &&
+            path[1] == ':' &&
+            (path[2] == '\\' || path[2] == '/')
+        return if (windowsDrive) "file:///" + path.replace('\\', '/') else "file://$path"
     }
 
     private fun ByteArray.fileDescription(path: String) = WingmateBackupFile(path, size.toLong(), sha256())

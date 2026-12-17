@@ -1,6 +1,7 @@
 package io.github.jdreioe.wingmate.domain
 
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import io.github.jdreioe.wingmate.domain.obf.ObfBoard
 import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
 
@@ -232,6 +233,10 @@ interface TextPredictionService {
     /** Observing starts model loading; callers never need to train or check readiness. */
     fun predictions(context: String, maxWords: Int = 5, maxLetters: Int = 5):
         Flow<PredictionResult>
+
+    /** One-shot clients can retry a loading model (null) but keep a genuine empty result. */
+    suspend fun predictionSnapshot(context: String, maxWords: Int, maxLetters: Int): PredictionResult? =
+        predictions(context, maxWords, maxLetters).first()
 
     /** Reload after persisted communication history changes. Does not block speech. */
     fun refresh()
