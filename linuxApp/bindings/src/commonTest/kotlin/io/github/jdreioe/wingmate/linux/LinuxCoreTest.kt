@@ -47,8 +47,8 @@ class LinuxCoreTest {
         FileSystem.SYSTEM.write(dir / "session.json") {
             writeUtf8("""{"activeMessage":{"parts":[
                 {"displayText":"A","spokenText":"Alpha [0.2s]"},
-                {"displayText":"B","recordingPath":"$path"},
-                {"displayText":"C","spokenText":"Charlie","languageTag":"fr-CA","recordingPath":"$dir/missing.wav"}
+                {"displayText":"B","recordingPath":${JsonPrimitive(path.toString())}},
+                {"displayText":"C","spokenText":"Charlie","languageTag":"fr-CA","recordingPath":${JsonPrimitive((dir / "missing.wav").toString())}}
             ]},"heldMessage":{"parts":[{"displayText":"Held"}]}}""")
         }
         val (core, host) = newCore(dir)
@@ -126,6 +126,9 @@ class LinuxCoreTest {
         val spoken = mutableListOf<String>()
         val voices = mutableListOf<Pair<String, String>>()
         var acceptFiles = true
+        /** Like the real player, refuse files that no longer exist. Off by default for synthetic recording paths. */
+        var rejectMissingFiles = false
+        var playing = false
         val playedFiles = mutableListOf<String>()
         /** Runs while playback is still in progress, before the speech request completes. */
         var duringPlayback: (String) -> Unit = {}
@@ -136,6 +139,7 @@ class LinuxCoreTest {
             return true
         }
         override fun playAudioFile(path: String): Boolean {
+            if (rejectMissingFiles && !FileSystem.SYSTEM.exists(path.toPath())) return false
             playedFiles += path
             duringPlayback(path)
             return acceptFiles
@@ -143,7 +147,7 @@ class LinuxCoreTest {
         override fun pauseAudio() = Unit
         override fun resumeAudio() = Unit
         override fun stopAudio() = Unit
-        override fun isAudioPlaying(): Boolean = false
+        override fun isAudioPlaying(): Boolean = playing
         override fun isAudioPaused(): Boolean = false
     }
 
@@ -475,8 +479,16 @@ class LinuxCoreTest {
         }
     }
 
-    private fun newCore(dir: Path = tempDir(), host: FakeSpeechHost = FakeSpeechHost()): Triple<LinuxCore, FakeSpeechHost, Path> {
-        val core = LinuxCore(dataDirectory = dir.toString(), speechHost = host, fileSystem = FileSystem.SYSTEM)
+    private fun newCore(
+        dir: Path = tempDir(),
+        host: FakeSpeechHost = FakeSpeechHost(),
+        http: HttpClient? = null,
+    ): Triple<LinuxCore, FakeSpeechHost, Path> {
+        val core = if (http == null) {
+            LinuxCore(dataDirectory = dir.toString(), speechHost = host, fileSystem = FileSystem.SYSTEM)
+        } else {
+            LinuxCore(dataDirectory = dir.toString(), speechHost = host, fileSystem = FileSystem.SYSTEM, httpClientFactory = { http })
+        }
         return Triple(core, host, dir)
     }
 
@@ -512,7 +524,7 @@ class LinuxCoreTest {
         val (core, _, dir) = newCore()
         fun call(method: String, params: String) =
             json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok").jsonObject
-        fun importScreen(path: Path) = call("screens.importFile", """{"path":"$path"}""").getValue("boardSet").jsonObject
+        fun importScreen(path: Path) = call("screens.importFile", """{"path":${JsonPrimitive(path.toString())}}""").getValue("boardSet").jsonObject
         fun snapshot(id: String) = call("screens.snapshot", """{"boardId":"$id"}""")
         try {
             val source = dir / "test.obf"
@@ -548,7 +560,7 @@ class LinuxCoreTest {
             change("language", "da-DK")
             change("borderColor", "#abcdef")
             val obz = dir / "test.obz"
-            call("screens.exportObz", """{"boardSetId":"$set","path":"$obz"}""")
+            call("screens.exportObz", """{"boardSetId":"$set","path":${JsonPrimitive(obz.toString())}}""")
             val restored = snapshot(importScreen(obz).getValue("rootBoardId").jsonPrimitive.content)
             val restoredCell = cell(restored)
             val edited = cell(snapshot(board))
@@ -1838,22 +1850,231 @@ class LinuxCoreTest {
     }
 
     @Test
-    fun clearHistoryPurgesCachedSpeechAudioWhilePreservingEphemeralFiles() {
+    fun clearHistoryPurgesGeneratedSpeechButKeepsPersonalRecordings() {
         val dir = tempDir()
         val (core, _, _) = newCore(dir)
+        fun call(method: String, params: String = "{}") =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok").jsonObject
         try {
             val speechDir = dir / "cache" / "speech"
-            FileSystem.SYSTEM.createDirectories(speechDir)
-            val cachedAudio = speechDir / "tts-12345.mp3"
-            val ephemeralAudio = speechDir / "ephemeral-99999.mp3"
-            FileSystem.SYSTEM.write(cachedAudio) { writeUtf8("fake audio") }
-            FileSystem.SYSTEM.write(ephemeralAudio) { writeUtf8("playing now") }
+            val cachedAudio = speechDir / "azure-12345.mp3"
+            val ephemeralAudio = speechDir / "ephemeral-azure-99999.mp3"
+            FileSystem.SYSTEM.write(cachedAudio) { writeUtf8("synthetic audio") }
+            FileSystem.SYSTEM.write(ephemeralAudio) { writeUtf8("finished one-off audio") }
+            val recording = call("phrases.add", """{"text":"Synthetic recorded","recording":"$firstTake"}""")
+                .getValue("phrase").jsonObject.getValue("recordingPath").jsonPrimitive.content
 
-            core.callJson("history.clear", "{}")
-            assertTrue(!FileSystem.SYSTEM.exists(cachedAudio))
-            assertTrue(FileSystem.SYSTEM.exists(ephemeralAudio))
+            call("history.clear")
+            assertFalse(FileSystem.SYSTEM.exists(cachedAudio))
+            assertFalse(FileSystem.SYSTEM.exists(ephemeralAudio))
+            assertTrue(FileSystem.SYSTEM.exists(recording.toPath()))
         } finally {
             core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    /** Fake Azure provider: GET lists one voice, POST returns synthetic MP3 bytes unless [offline]. */
+    private class FakeAzure {
+        var offline = false
+        var syntheses = 0
+        val client = HttpClient(MockEngine { request ->
+            check(!offline) { "Synthetic network failure" }
+            if (request.method.value == "GET") {
+                respond(
+                    content = """[{"Name":"Synthetic Voice","ShortName":"en-US-SyntheticNeural","Gender":"Female","Locale":"en-US","DisplayName":"Synthetic"}]""",
+                    status = HttpStatusCode.OK,
+                    headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
+                )
+            } else {
+                syntheses += 1
+                respond(ByteArray(1_000 * syntheses) { 7 }, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "audio/mpeg"))
+            }
+        }) {
+            followRedirects = false
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+        }
+    }
+
+    @Test
+    fun messageExportKeepsRecordingsAfterSpeechCacheClearAndNeverFillsTheCache() {
+        val dir = tempDir()
+        val recording = dir / "media" / "clip.wav"
+        FileSystem.SYSTEM.createDirectories(recording.parent!!)
+        FileSystem.SYSTEM.write(recording) { writeUtf8("synthetic recording") }
+        FileSystem.SYSTEM.write(dir / "session.json") {
+            writeUtf8("""{"activeMessage":{"parts":[
+                {"displayText":"Synthetic cached","spokenText":"Synthetic cached"},
+                {"displayText":"Synthetic recorded","recordingPath":${JsonPrimitive(recording.toString())}}
+            ]},"heldMessage":{"parts":[{"displayText":"Synthetic held"}]}}""")
+        }
+        val azure = FakeAzure()
+        val (core, _, _) = newCore(dir, http = azure.client)
+        fun call(method: String, params: String = "{}"): JsonElement {
+            val reply = json.parseToJsonElement(core.callJson(method, params)).jsonObject
+            return assertNotNull(reply["ok"], "$method failed: $reply")
+        }
+        fun cachedFiles() = call("speechCache.status").jsonObject.getValue("fileCount").jsonPrimitive.int
+        try {
+            call("speech.saveAzureConfig", """{"endpoint":"https://westeurope.api.cognitive.microsoft.com/","subscriptionKey":"synthetic-key"}""")
+            val session = kotlinx.coroutines.runBlocking {
+                kotlinx.coroutines.withTimeout(5000) {
+                    while (!call("session.state").jsonObject.getValue("isLoaded").jsonPrimitive.boolean) kotlinx.coroutines.delay(10)
+                    call("session.state")
+                }
+            }
+            call("session.speakText", """{"text":"Synthetic cached","recordHistory":true,"visibleInHistory":true}""")
+            assertEquals(1, cachedFiles())
+            assertEquals(0, call("speechCache.clear").jsonObject.getValue("remaining").jsonObject.getValue("fileCount").jsonPrimitive.int)
+
+            val plan = call("session.prepareAudioExport").jsonArray.map { it.jsonObject }
+            assertEquals(listOf("speech", "recording"), plan.map { it.getValue("type").jsonPrimitive.content })
+            assertEquals(recording.toString(), plan[1].getValue("path").jsonPrimitive.content)
+            val before = azure.syntheses
+            call("session.synthesizeExport", plan[0].toString())
+            assertEquals(before + 1, azure.syntheses)
+
+            // Export renders directly: nothing lands in the cache, and the Message, History and recording are untouched.
+            assertEquals(0, cachedFiles())
+            assertEquals(session, call("session.state"))
+            assertEquals(listOf("Synthetic cached"), call("typing.state").jsonObject.getValue("history").jsonArray.map {
+                it.jsonObject.getValue("text").jsonPrimitive.content
+            })
+            assertTrue(FileSystem.SYSTEM.exists(recording))
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun clearingSpeechCacheKeepsDataProtectsPlaybackAndReplaysOnlineAndOffline() {
+        val dir = tempDir()
+        val azure = FakeAzure()
+        val (core, host, _) = newCore(dir, http = azure.client)
+        fun call(method: String, params: String = "{}"): JsonObject {
+            val reply = json.parseToJsonElement(core.callJson(method, params)).jsonObject
+            return assertNotNull(reply["ok"], "$method failed: $reply").jsonObject
+        }
+        fun history() = call("typing.state").getValue("history").jsonArray.map { it.jsonObject }
+        fun replay(entry: JsonObject) = call(
+            "session.speakText",
+            buildJsonObject {
+                put("text", entry.getValue("text").jsonPrimitive.content)
+                put("recordingPath", entry.getValue("recordingPath").jsonPrimitive.content)
+            }.toString(),
+        )
+        fun exists(path: String) = FileSystem.SYSTEM.exists(path.toPath())
+        val recording: String
+        try {
+            call("speech.saveAzureConfig", """{"endpoint":"https://westeurope.api.cognitive.microsoft.com/","subscriptionKey":"synthetic-key"}""")
+            call("session.speakText", """{"text":"Synthetic first","recordHistory":true,"visibleInHistory":true}""")
+            call("session.speakText", """{"text":"Synthetic second","recordHistory":true,"visibleInHistory":true}""")
+            recording = call("phrases.add", """{"text":"Synthetic recorded","recording":"$firstTake"}""")
+                .getValue("phrase").jsonObject.getValue("recordingPath").jsonPrimitive.content
+            call("session.editText", """{"text":"Synthetic held"}""")
+            call("session.holdOrSwap")
+            call("session.editText", """{"text":"Synthetic active"}""")
+
+            val (second, first) = history()
+            val firstAudio = first.getValue("recordingPath").jsonPrimitive.content
+            val secondAudio = second.getValue("recordingPath").jsonPrimitive.content
+            val status = call("speechCache.status")
+            assertEquals(2, status.getValue("fileCount").jsonPrimitive.content.toInt())
+            assertEquals(3_000L, status.getValue("usedBytes").jsonPrimitive.content.toLong())
+            assertEquals("100mb", status.getValue("limit").jsonPrimitive.content)
+
+            // Offline replay plays the kept audio without contacting the provider.
+            azure.offline = true
+            host.rejectMissingFiles = true
+            val offlineCached = replay(first)
+            assertEquals(firstAudio, host.playedFiles.last())
+            assertNull(offlineCached["notice"]?.jsonPrimitive?.contentOrNull)
+
+            // The replayed file is still queued in the player, so clearing keeps it and says so.
+            host.playing = true
+            val partial = call("speechCache.clear")
+            assertEquals(1, partial.getValue("removedFiles").jsonPrimitive.content.toInt())
+            assertEquals(2_000L, partial.getValue("freedBytes").jsonPrimitive.content.toLong())
+            assertEquals(1, partial.getValue("inUseFiles").jsonPrimitive.content.toInt())
+            assertEquals(1_000L, partial.getValue("remaining").jsonObject.getValue("usedBytes").jsonPrimitive.content.toLong())
+            assertTrue(exists(firstAudio))
+            assertFalse(exists(secondAudio))
+
+            host.playing = false
+            val rest = call("speechCache.clear")
+            assertEquals(1, rest.getValue("removedFiles").jsonPrimitive.content.toInt())
+            assertEquals(0, rest.getValue("remaining").jsonObject.getValue("fileCount").jsonPrimitive.content.toInt())
+
+            // Offline replay of cleared audio falls back to system speech and reports it.
+            val offline = replay(second)
+            assertEquals("SpeechFallback", offline.getValue("notice").jsonPrimitive.content)
+            assertEquals("Synthetic second", host.spoken.last())
+
+            // Online replay regenerates with the cloud voice and keeps the new audio.
+            azure.offline = false
+            val before = azure.syntheses
+            val online = replay(second)
+            assertNull(online["notice"]?.jsonPrimitive?.contentOrNull)
+            assertEquals(before + 1, azure.syntheses)
+            assertTrue(host.playedFiles.last().startsWith((dir / "cache" / "speech").toString()))
+            assertEquals(1, call("speechCache.status").getValue("fileCount").jsonPrimitive.content.toInt())
+
+            val live = call("session.state")
+            assertEquals("Synthetic active", live.getValue("activeText").jsonPrimitive.content)
+            assertEquals("Synthetic held", live.getValue("heldText").jsonPrimitive.content)
+            // History text and visibility are untouched; replays did not add entries.
+            assertEquals(listOf("Synthetic second", "Synthetic first"), history().map { it.getValue("text").jsonPrimitive.content })
+        } finally {
+            core.close()
+        }
+
+        val (restarted, _, _) = newCore(dir, http = azure.client)
+        try {
+            fun call(method: String, params: String = "{}") =
+                json.parseToJsonElement(restarted.callJson(method, params)).jsonObject.getValue("ok").jsonObject
+            val texts = call("typing.state").getValue("history").jsonArray.map { it.jsonObject.getValue("text").jsonPrimitive.content }
+            assertTrue("Synthetic first" in texts && "Synthetic second" in texts)
+            assertTrue(FileSystem.SYSTEM.exists(recording.toPath()))
+            // Bootstrap waits for the restored session.
+            val session = call("app.bootstrap").getValue("session").jsonObject
+            assertEquals("Synthetic active", session.getValue("activeText").jsonPrimitive.content)
+            assertEquals("Synthetic held", session.getValue("heldText").jsonPrimitive.content)
+            assertTrue(call("speech.getConfigs").getValue("azureConfigured").jsonPrimitive.boolean)
+            assertEquals(1, call("speechCache.status").getValue("fileCount").jsonPrimitive.content.toInt())
+        } finally {
+            restarted.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun speechCacheOffStopsKeepingNewSpeechAndPersists() {
+        val dir = tempDir()
+        val azure = FakeAzure()
+        val (core, _, _) = newCore(dir, http = azure.client)
+        fun reply(method: String, params: String = "{}") = json.parseToJsonElement(core.callJson(method, params)).jsonObject
+        fun call(method: String, params: String = "{}") = assertNotNull(reply(method, params)["ok"], "$method failed").jsonObject
+        try {
+            call("speech.saveAzureConfig", """{"endpoint":"https://westeurope.api.cognitive.microsoft.com/","subscriptionKey":"synthetic-key"}""")
+            assertTrue("error" in reply("speechCache.setLimit", """{"limit":"unlimited"}"""))
+            assertEquals("off", call("speechCache.setLimit", """{"limit":"off"}""").getValue("limit").jsonPrimitive.content)
+            call("session.speakText", """{"text":"Synthetic unkept","recordHistory":true,"visibleInHistory":true}""")
+            call("session.speakText", """{"text":"Synthetic unkept","recordHistory":true,"visibleInHistory":true}""")
+            val entry = call("typing.state").getValue("history").jsonArray.first().jsonObject
+            assertNull(entry["recordingPath"]?.jsonPrimitive?.contentOrNull)
+            // Each request reaches the provider again, and only the latest one-off file remains.
+            assertEquals(2, azure.syntheses)
+            assertEquals(1, call("speechCache.status").getValue("fileCount").jsonPrimitive.content.toInt())
+        } finally {
+            core.close()
+        }
+        val (restarted, _, _) = newCore(dir, http = azure.client)
+        try {
+            val status = json.parseToJsonElement(restarted.callJson("speechCache.status", "{}")).jsonObject.getValue("ok").jsonObject
+            assertEquals("off", status.getValue("limit").jsonPrimitive.content)
+        } finally {
+            restarted.close()
             FileSystem.SYSTEM.deleteRecursively(dir)
         }
     }

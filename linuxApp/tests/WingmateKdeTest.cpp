@@ -560,6 +560,40 @@ private slots:
         QVERIFY(matches.first().text.contains(QStringLiteral("hello plasma")));
     }
 
+    void speechCacheReportsSizeAndClearsOnlyGeneratedSpeech() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        const QString speechDir = tmp.filePath(QStringLiteral("cache/speech"));
+        QVERIFY(QDir().mkpath(speechDir));
+        QFile generated(speechDir + QStringLiteral("/azure-synthetic.mp3"));
+        QVERIFY(generated.open(QIODevice::WriteOnly));
+        generated.write(QByteArray(2048, 'x'));
+        generated.close();
+        const QString recording = tmp.filePath(QStringLiteral("media/synthetic-recording.wav"));
+        QFile kept(recording);
+        QVERIFY(kept.open(QIODevice::WriteOnly));
+        kept.write("RIFF");
+        kept.close();
+
+        controller.refreshSpeechCache();
+        QTRY_COMPARE(controller.speechCache().value(QStringLiteral("fileCount")).toInt(), 1);
+        QCOMPARE(controller.speechCache().value(QStringLiteral("usedBytes")).toLongLong(), 2048);
+        QCOMPARE(controller.speechCache().value(QStringLiteral("limit")).toString(), QStringLiteral("100mb"));
+
+        controller.setSpeechCacheLimit(QStringLiteral("500mb"));
+        QTRY_COMPARE(controller.speechCache().value(QStringLiteral("limit")).toString(), QStringLiteral("500mb"));
+
+        controller.clearSpeechCache();
+        QTRY_COMPARE(controller.speechCache().value(QStringLiteral("fileCount")).toInt(), 0);
+        QVERIFY(controller.statusBanner().contains(QStringLiteral("Speech cache cleared")));
+        QVERIFY(!controller.statusIsError());
+        QVERIFY(!QFileInfo::exists(generated.fileName()));
+        QVERIFY(QFileInfo::exists(recording));
+    }
+
     void recordingDraftOnlyCommitsOnSaveAndCaptureStopsOnClose() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
