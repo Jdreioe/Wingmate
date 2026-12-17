@@ -22,6 +22,7 @@ import io.github.jdreioe.wingmate.application.SpeechFacade
 import io.github.jdreioe.wingmate.application.StarterScreenLanguage
 import io.github.jdreioe.wingmate.application.StarterScreenSize
 import io.github.jdreioe.wingmate.application.SymbolSearchFacade
+import io.github.jdreioe.wingmate.application.TypingEffectKind
 import io.github.jdreioe.wingmate.application.TYPING_SCREEN_ID
 import io.github.jdreioe.wingmate.application.TypingScreenFacade
 import io.github.jdreioe.wingmate.di.sharedModules
@@ -65,12 +66,16 @@ import io.github.jdreioe.wingmate.domain.obf.MAX_KEYGUARD_OUTER_MARGIN_DP
 import io.github.jdreioe.wingmate.domain.obf.MessageBarAction
 import io.github.jdreioe.wingmate.domain.obf.ObfBoard
 import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
+import io.github.jdreioe.wingmate.domain.obf.ObfButtonActionEffect
+import io.github.jdreioe.wingmate.domain.obf.ObfButtonShape
 import io.github.jdreioe.wingmate.domain.obf.PageBackgroundFit
 import io.github.jdreioe.wingmate.domain.obf.ResolvedBoardSettings
 import io.github.jdreioe.wingmate.domain.obf.ScreenKind
 import io.github.jdreioe.wingmate.domain.obf.backgroundImage
 import io.github.jdreioe.wingmate.domain.obf.effectiveKeyguardSpacing
+import io.github.jdreioe.wingmate.domain.obf.orderedPredictionButtonIds
 import io.github.jdreioe.wingmate.domain.obf.pageSettingsOverrides
+import io.github.jdreioe.wingmate.domain.obf.parseObfButtonAction
 import io.github.jdreioe.wingmate.domain.obf.resolveBoardSettings
 import io.github.jdreioe.wingmate.domain.obf.withBackgroundImage
 import io.github.jdreioe.wingmate.infrastructure.AzureTtsClient
@@ -106,6 +111,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.doubleOrNull
+import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.encodeToJsonElement
 import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.intOrNull
@@ -124,12 +130,13 @@ import org.koin.dsl.module
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.time.Clock
+import kotlin.jvm.JvmOverloads
 
 /**
  * Isolated Linux KDE Wingmate core built directly on `:shared` Koin modules and facades.
  * All calls enter through [callJson], returning `{"ok": ...}` or `{"error": {...}}`.
  */
-class LinuxCore(
+class LinuxCore @JvmOverloads constructor(
     dataDirectory: String,
     private val speechHost: LinuxSpeechHost = NoopLinuxSpeechHost,
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
@@ -349,6 +356,56 @@ class LinuxCore(
             sessionFacade.replaceRange(len, len, " ")
             json.encodeToJsonElement(sessionDto())
         }
+        // Read the current Message on the FIFO session queue, including earlier keys
+        // whose replies have not yet reached the Qt event loop.
+        "session.buttonEdit" -> stateMutex.withLock {
+            val message = sessionFacade.state().activeMessage
+            val text = message.displayText
+            val end = p.int("end").coerceIn(0, text.length)
+            val start = p.int("start").coerceIn(0, end)
+            fun Message.insert(at: Int, value: String): Message {
+                if (value.isEmpty()) return this
+                val part = MessagePart(value, languageTag = p.strOrNull("language"), mathMode = p.bool("mathMode", false))
+                return replaceRange(at, at, part)
+            }
+            val edited = when (p.str("kind")) {
+                "append" -> message.insert(text.length, p.str("text"))
+                "prediction" -> message.insert(text.length, boardsFacade.nGramPredictionInsertion(text, p.str("word")))
+                "wrap" -> if (end > start) {
+                    message.insert(end, p.str("suffix")).insert(start, p.str("prefix"))
+                } else {
+                    message.insert(text.length, p.str("prefix") + p.str("fallback") + p.str("suffix"))
+                }
+                "backspace" -> if (text.isNotEmpty()) {
+                    val count = if (text.last().isLowSurrogate() && text.getOrNull(text.lastIndex - 1)?.isHighSurrogate() == true) 2 else 1
+                    message.replaceRange(text.length - count, text.length, null)
+                } else message
+                "language" -> {
+                    if (end > start) sessionFacade.toggleSecondaryLanguage(start, end)
+                    else sessionFacade.toggleSecondaryLanguage(0, text.length)
+                    message
+                }
+                else -> throw NativeFailure(NativeFailureKind.Validation)
+            }
+            if (edited !== message) communicationSession.accept(CommunicationAction.ReplaceMessage(edited))
+            json.encodeToJsonElement(sessionDto())
+        }
+        // A Typing Action-strip text effect at the composer selection; returns the new cursor.
+        "session.typingEdit" -> stateMutex.withLock {
+            val kind = TypingEffectKind.entries.firstOrNull { it.name == p.str("kind") }
+                ?: throw NativeFailure(NativeFailureKind.Validation)
+            val message = sessionFacade.state().activeMessage
+            val edit = try {
+                message.applyTypingEffect(kind, p.str("prefix", ""), p.str("suffix", ""), p.int("start"), p.int("end"))
+            } catch (_: IllegalArgumentException) {
+                throw NativeFailure(NativeFailureKind.Validation)
+            }
+            if (edit.message != message) communicationSession.accept(CommunicationAction.ReplaceMessage(edit.message))
+            buildJsonObject {
+                put("cursor", edit.cursor)
+                put("session", json.encodeToJsonElement(sessionDto()))
+            }
+        }
         "session.toggleSecondaryLanguage" -> stateMutex.withLock {
             sessionFacade.toggleSecondaryLanguage(p.int("start"), p.int("end"))
             json.encodeToJsonElement(sessionDto())
@@ -451,6 +508,14 @@ class LinuxCore(
             communicationSession.accept(CommunicationAction.ReplaceMessage(savedActive))
             json.encodeToJsonElement(sessionDto())
         }
+        "session.prepareAudioExport" -> stateMutex.withLock {
+            val service = speechService as LinuxSpeechService
+            json.encodeToJsonElement(service.prepareExport(sessionFacade.state().activeMessage, resolveActiveVoice()))
+        }
+        "session.synthesizeExport" -> {
+            val part = json.decodeFromJsonElement<ExportPart.Speech>(p)
+            JsonPrimitive((speechService as LinuxSpeechService).synthesizeExport(part).toByteString().base64())
+        }
         "session.prepareSpeak" -> stateMutex.withLock {
             store.flushSessionToDisk()
             val activeMessage = sessionFacade.state().activeMessage
@@ -529,7 +594,12 @@ class LinuxCore(
             }
             val played = recordingPath != null && linuxSpeech.playRecording(recordingPath, text.ifBlank { null }, voice, history)
             if (!played && text.isNotBlank()) {
-                speakWithSystemFallback(listOf(SpeechSegment(text)), voice, cacheAudio = true, history = history)
+                speakWithSystemFallback(
+                    listOf(SpeechSegment(text, languageTag = p.strOrNull("languageTag"))),
+                    voice,
+                    cacheAudio = true,
+                    history = history,
+                )
             }
             stateMutex.withLock { json.encodeToJsonElement(sessionDto()) }
         }
@@ -696,11 +766,12 @@ class LinuxCore(
             val context = p.str("context")
             val maxWords = p.int("maxWords", 6)
             val maxLetters = p.int("maxLetters", 5)
-            val res = predictionService.predictions(context, maxWords, maxLetters).first()
+            val res = predictionService.predictionSnapshot(context, maxWords, maxLetters)
             json.encodeToJsonElement(
                 LinuxPredictionDto(
-                    words = res.words,
-                    letters = res.letters.map { it.toString() },
+                    loading = res == null,
+                    words = res?.words.orEmpty(),
+                    letters = res?.letters.orEmpty().map { it.toString() },
                 ),
             )
         }
@@ -763,6 +834,7 @@ class LinuxCore(
             }
         }
 
+        // Keep each suspend state machine below the JVM method size limit.
         else -> dispatchScreens(method, p)
     }
 
@@ -824,6 +896,14 @@ class LinuxCore(
                 name = p.str("name").trim().ifEmpty { "Keyboard" },
                 preset = p.str("preset", "qwerty"),
             )
+            buildJsonObject {
+                put("boardSet", json.encodeToJsonElement(created))
+                put("screens", json.encodeToJsonElement(listScreenSummaries()))
+            }
+        }
+        "screens.createCalculator" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            val created = boardsFacade.createCalculatorBoardSet(p.str("name").trim().ifEmpty { "Calculator" })
             buildJsonObject {
                 put("boardSet", json.encodeToJsonElement(created))
                 put("screens", json.encodeToJsonElement(listScreenSummaries()))
@@ -912,6 +992,26 @@ class LinuxCore(
             requireEditingUnlocked()
             boardsFacade.deleteBoard(p.str("boardSetId"), p.str("boardId"))
             json.encodeToJsonElement(listScreenSummaries())
+        }
+        "screens.setButtonProperty" -> stateMutex.withLock {
+            val boardId = p.str("boardId")
+            val screen = requireEditableScreen(boardId)
+            val board = store.getBoard(boardId) ?: throw NativeFailure(NativeFailureKind.NotFound)
+            val button = board.buttons.firstOrNull { it.id == p.str("buttonId") }
+                ?: throw NativeFailure(NativeFailureKind.NotFound)
+            // Edit the original OBF record. Snapshot labels, links and media are resolved for display.
+            val value = p.str("value").trim()
+            val updated = when (p.str("field")) {
+                "shape" -> button.withShape(ObfButtonShape.entries.firstOrNull { it.wireValue == value }
+                    ?: throw NativeFailure(NativeFailureKind.Validation))
+                "language" -> button.copy(locale = value.ifEmpty { null })
+                "borderColor" -> button.copy(borderColor = value.ifEmpty { null })
+                else -> throw NativeFailure(NativeFailureKind.Validation)
+            }
+            store.saveBoard(board.copy(buttons = board.buttons.map { if (it.id == button.id) updated else it }))
+            boardsFacade.touchBoardSet(screen.id)
+            val snap = boardsFacade.loadBoardSnapshot(boardId) ?: throw NativeFailure(NativeFailureKind.NotFound)
+            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
         }
         "screens.setRecording" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -1310,7 +1410,7 @@ class LinuxCore(
                         store.atomicWriteBytes(dest.toString(), bytes, ownerOnly = true)
                     }
                 }
-                val resolved = if (fileSystem.exists(dest)) "file://${dest}" else url
+                val resolved = if (fileSystem.exists(dest)) dest.localFileUrl() else url
                 buildJsonObject { put("localUrl", resolved) }
             }
         }
@@ -1884,7 +1984,7 @@ class LinuxCore(
         val bytes = Base64.decode(url.removePrefix(prefix)).toByteString()
         val path = store.mediaDir / "photo-${bytes.sha256().hex()}.png"
         if (!fileSystem.exists(path)) store.atomicWriteBytes(path.toString(), bytes.toByteArray(), ownerOnly = true)
-        return "file://$path"
+        return path.localFileUrl()
     }
 
     private suspend fun buildTypingState(): LinuxTypingStateDto {
@@ -1911,6 +2011,7 @@ class LinuxCore(
             gridColumns = tray?.gridColumns ?: settings.gridColumns,
             phraseColumns = tray?.phraseColumns ?: settings.gridColumns,
             activationBehavior = (tray?.activationBehavior ?: BoardActivationBehavior.SpeakOnly).name,
+            actions = tray?.stripActions().orEmpty(),
         )
     }
 
@@ -2026,6 +2127,14 @@ class LinuxCore(
             retryNotBeforeMillis = s.retryNotBeforeMillis,
             unlockedExpiresAtMillis = if (s.enabled && s.unlocked) editingUnlockedUntilMillis else 0L,
         )
+    }
+
+    private suspend fun requireEditableScreen(boardId: String): ObfBoardSet {
+        requireEditingUnlocked()
+        val screen = store.listBoardSets().firstOrNull { boardId in it.boardIds }
+            ?: throw NativeFailure(NativeFailureKind.NotFound)
+        if (screen.isLocked) throw NativeFailure(NativeFailureKind.Validation)
+        return screen
     }
 
     /** Reads one inheritance level and what `inherit` currently resolves to there. */
@@ -2202,18 +2311,26 @@ class LinuxCore(
     }
 
     private fun buildSpeechSegments(message: Message): List<PlaybackPart> {
+        // Language spans and per-part languages stay separate. A recording stands in for its part
+        // and is spoken only if playback fails. Pause shorthand stays in the text for the engine.
         val result = mutableListOf<PlaybackPart>()
-        for (part in message.parts) {
-            val spoken = part.spokenText.ifBlank { part.displayText }.trim()
-            if (spoken.isEmpty()) continue
-            val tag = part.languageTag?.trim()?.ifBlank { null }
-            val last = result.lastOrNull()
-            if (last != null && last.recordingPath == null && part.recordingPath == null && last.languageTag == tag && last.pauseDurationMs == 0L) {
-                result[result.lastIndex] = last.copy(text = "${last.text} $spoken")
-            } else {
-                result += PlaybackPart(spoken, languageTag = tag, recordingPath = part.recordingPath)
-            }
-        }
+        message.visitSpeech(
+            available = { _ -> true },
+            speech = { segments ->
+                segments.forEach { segment ->
+                    result += PlaybackPart(segment.text, segment.pauseDurationMs, segment.languageTag)
+                }
+            },
+            recording = { path ->
+                val part = message.parts.firstOrNull { it.recordingPath == path }
+                val spoken = part?.let { it.spokenText.ifBlank { it.displayText }.trim() }.orEmpty()
+                result += PlaybackPart(
+                    text = spoken,
+                    languageTag = part?.languageTag?.trim()?.ifBlank { null },
+                    recordingPath = path,
+                )
+            },
+        )
         return result
     }
 
@@ -2471,7 +2588,35 @@ class LinuxCore(
 
 private data class Quad4<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
 
-private fun io.github.jdreioe.wingmate.application.IosBoardCell.toDto() = LinuxBoardCellDto(
+private fun ObfButtonActionEffect.toDto() = buildJsonObject {
+    val kind = when (val effect = this@toDto) {
+        is ObfButtonActionEffect.AppendText -> {
+            put("text", effect.text)
+            "append"
+        }
+        is ObfButtonActionEffect.WrapSelection -> {
+            put("prefix", effect.prefix)
+            put("suffix", effect.suffix)
+            put("fallback", effect.fallback)
+            "wrap"
+        }
+        ObfButtonActionEffect.Backspace -> "backspace"
+        ObfButtonActionEffect.Clear -> "clear"
+        ObfButtonActionEffect.Speak -> "speak"
+        ObfButtonActionEffect.Home -> "home"
+        ObfButtonActionEffect.NativeKeyboard -> "typing"
+        ObfButtonActionEffect.Predictions -> "prediction"
+        ObfButtonActionEffect.Pause -> "pause"
+        ObfButtonActionEffect.Resume -> "resume"
+        ObfButtonActionEffect.Stop -> "stop"
+        ObfButtonActionEffect.ToggleSecondaryLanguage -> "language"
+        ObfButtonActionEffect.SwapHeldMessage -> "swap"
+        is ObfButtonActionEffect.Unsupported -> "unsupported"
+    }
+    put("kind", kind)
+}
+
+private fun io.github.jdreioe.wingmate.application.IosBoardCell.toDto(predictionIndex: Int = -1) = LinuxBoardCellDto(
     row = row,
     col = col,
     buttonId = buttonId,
@@ -2486,6 +2631,10 @@ private fun io.github.jdreioe.wingmate.application.IosBoardCell.toDto() = LinuxB
     imageUrl = imageUrl,
     hidden = hidden,
     actions = actions,
+    effects = actions.map { parseObfButtonAction(it).toDto() }.ifEmpty {
+        if (predictionIndex >= 0) listOf(ObfButtonActionEffect.Predictions.toDto()) else emptyList()
+    },
+    predictionIndex = predictionIndex,
     actionDetails = actions.map(::describeButtonAction),
     soundPath = soundPath,
     shape = shape,
@@ -2509,7 +2658,9 @@ private fun io.github.jdreioe.wingmate.application.IosBoardSnapshot.toDto(backgr
         cellGapDp = settings.cellGapDp,
         outerMarginDp = settings.outerMarginDp,
     ),
-    cells = cells.map { it.toDto() },
+    cells = orderedPredictionButtonIds(board, showHiddenButtons = false).let { ids ->
+        cells.map { it.toDto(ids.indexOf(it.buttonId)) }
+    },
     fieldItems = fieldItems.map { LinuxBoardFieldDto(it.row, it.column, it.rowSpan, it.columnSpan, it.buttonId) },
     rows = board.grid?.rows ?: 0,
     columns = board.grid?.columns ?: 0,

@@ -49,7 +49,7 @@ Kirigami.Page {
         const _s = wingmate.session
         const _p = wingmate.predictions
         const _u = wingmate.canUndoClear
-        return wingmate.buildTypingScanGroups(pageNavItems, displayedPhrases, gridCols)
+        return wingmate.buildTypingScanGroups(pageNavItems, displayedPhrases, gridCols, actionStrip.actions)
     }
     readonly property var activeScanGroup: {
         if (!scanningActive || scanGroups.length === 0) return null
@@ -67,6 +67,8 @@ Kirigami.Page {
         return items.length > 0 ? items[0] : null
     }
     readonly property bool isBarGroupScanned: !!(scanningActive && !scanInGroup && activeScanGroup && activeScanGroup.key === "bar")
+    readonly property bool isActionGroupScanned: !!(scanningActive && !scanInGroup && activeScanGroup && activeScanGroup.key === "actions")
+    readonly property string currentScannedActionId: (activeScanItem && activeScanItem.kind === "action") ? activeScanItem.action.id : ""
     readonly property bool isNavGroupScanned: !!(scanningActive && !scanInGroup && activeScanGroup && activeScanGroup.key === "nav")
     readonly property int scannedRowGroupIndex: (scanningActive && !scanInGroup && activeScanGroup && activeScanGroup.rowIndex !== undefined) ? activeScanGroup.rowIndex : -1
     readonly property var messageBarActions: messageBar.actions
@@ -175,6 +177,8 @@ Kirigami.Page {
     function triggerScanItem(t) {
         if (t.kind === "bar") {
             messageBar.triggerScannedAction(t.action)
+        } else if (t.kind === "action") {
+            actionStrip.run(t.action)
         } else if (t.kind === "workspace" && t.workspace === "screens") {
             if (appHost) appHost.openScreensWorkspace()
         } else if (t.kind === "nav") {
@@ -941,6 +945,21 @@ Kirigami.Page {
         }
 
         Kirigami.Separator { Layout.fillWidth: true }
+    }
+
+    Connections {
+        target: wingmate
+        // Action-strip edits keep the composer editable at the edit's cursor.
+        function onComposerFocusRequested(cursor) {
+            if (typingRoot.isCurrentPage) messageBar.focusComposerAt(cursor)
+        }
+    }
+
+    footer: TypingActionStrip {
+        id: actionStrip
+        messageBar: messageBar
+        scannedActionId: typingRoot.currentScannedActionId
+        groupScanned: typingRoot.isActionGroupScanned
     }
 
     // Virtualized Breeze GridView inside a FocusScope: single Tab stop + real active focus on the
