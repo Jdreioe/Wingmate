@@ -207,11 +207,31 @@ endif()
 
 ki18n_install(po)
 
+if(NOT WIN32)
+    # Native gaze through a running tobiifreed daemon (#129). It needs no Kotlin core, so its
+    # tests build and run on their own.
+    find_package(Qt6 REQUIRED COMPONENTS Network)
+    add_library(wingmate_gaze STATIC
+        src/GazeProtocol.cpp
+        src/GazeProtocol.h
+        src/TobiifreeClient.cpp
+        src/TobiifreeClient.h
+    )
+    target_include_directories(wingmate_gaze PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    target_link_libraries(wingmate_gaze PUBLIC Qt6::Core Qt6::Network)
+endif()
+
 if(BUILD_TESTING)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     add_executable(wingmate-desktop-tests tests/DesktopTest.cpp)
     target_link_libraries(wingmate-desktop-tests PRIVATE wingmate_kde_lib Qt6::Test)
     add_test(NAME wingmate-desktop-tests COMMAND wingmate-desktop-tests)
+
+    if(NOT WIN32)
+        add_executable(wingmate-gaze-tests tests/GazeTest.cpp)
+        target_link_libraries(wingmate-gaze-tests PRIVATE wingmate_gaze Qt6::Test)
+        add_test(NAME wingmate-gaze-tests COMMAND wingmate-gaze-tests)
+    endif()
 
     if(WINGMATE_LINUX_INTEGRATIONS)
         add_executable(wingmate-kde-tests tests/WingmateKdeTest.cpp)
