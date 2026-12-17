@@ -107,6 +107,15 @@ data class IosBoardCell(
     val mathMode: Boolean = false,
 )
 
+/** How many Buttons a Page and its Screen hold and how many of those are hidden. */
+data class ButtonVisibilitySummary(
+    val pageButtons: Int,
+    val pageHidden: Int,
+    val screenPages: Int,
+    val screenButtons: Int,
+    val screenHidden: Int,
+)
+
 /** A starter vocabulary's Home Page for the iOS create sheet, mapped like a stored Page. */
 data class IosStarterScreenPreview(
     val board: ObfBoard,
@@ -787,20 +796,38 @@ class BoardsFacade(
         board
     }
 
-    /** Sets [ObfButton.hidden] on every Button across all Pages in [boardSetId]. Rejects locked Screens. */
+    /**
+     * Sets [ObfButton.hidden] on every Button across all Pages in [boardSetId]. Rejects locked Screens.
+     * Every changed Page is written in one [BoardRepository.saveBoards] batch, so the change lands
+     * (and can later be undone) as a single step and a failed write never leaves some Pages changed.
+     */
     @Throws(NativeFailure::class, CancellationException::class)
     suspend fun setScreenButtonsHidden(boardSetId: String, hidden: Boolean): Boolean = nativeCall {
         val graph = boardSetUseCase.loadBoardSetGraph(boardSetId) ?: throw NativeFailure(NativeFailureKind.NotFound)
         if (graph.boardSet.isLocked) throw NativeFailure(NativeFailureKind.Validation)
         val updated = io.github.jdreioe.wingmate.domain.obf.setDraftScreenButtonsHidden(graph, hidden)
         if (updated == graph) return@nativeCall false
-        updated.boards.forEach { board ->
-            if (board != graph.boardsById[board.id]) {
-                boardRepository.saveBoard(board)
-            }
-        }
+        val before = graph.boardsById
+        boardRepository.saveBoards(updated.boards.filter { it != before[it.id] })
         boardSetUseCase.touchBoardSet(boardSetId)
         true
+    }
+
+    /** Button and hidden-Button counts for [boardId] and its whole Screen, shown before a bulk visibility change. */
+    @Throws(NativeFailure::class, CancellationException::class)
+    suspend fun buttonVisibilitySummary(boardSetId: String, boardId: String): ButtonVisibilitySummary = nativeCall {
+        val graph = boardSetUseCase.loadBoardSetGraph(boardSetId) ?: throw NativeFailure(NativeFailureKind.NotFound)
+        val page = graph.boardsById[boardId]
+            ?.takeIf { boardId in graph.boardSet.boardIds }
+            ?: throw NativeFailure(NativeFailureKind.NotFound)
+        val screenButtons = graph.boards.flatMap { it.buttons }
+        ButtonVisibilitySummary(
+            pageButtons = page.buttons.size,
+            pageHidden = page.buttons.count { it.hidden },
+            screenPages = graph.boards.size,
+            screenButtons = screenButtons.size,
+            screenHidden = screenButtons.count { it.hidden },
+        )
     }
 
     /** Marks the Screen as edited so linked remote storage receives the change automatically. */
