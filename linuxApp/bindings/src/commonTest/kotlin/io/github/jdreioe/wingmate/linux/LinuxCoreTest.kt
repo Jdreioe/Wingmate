@@ -873,6 +873,74 @@ class LinuxCoreTest {
     }
 
     @Test
+    fun bulkButtonVisibilityHonorsScopeLocksAndSurvivesRestart() {
+        val dir = tempDir()
+        var core = newCore(dir).first
+        fun call(method: String, params: String = "{}") =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject
+        fun ok(method: String, params: String = "{}") = call(method, params).let { reply ->
+            reply["ok"] ?: error("$method failed: ${reply["error"]}")
+        }
+        fun errorMessage(method: String, params: String) =
+            call(method, params).getValue("error").jsonObject.getValue("message").jsonPrimitive.content
+        fun hiddenLabels(boardId: String) = ok("screens.snapshot", """{"boardId":"$boardId"}""").jsonObject
+            .getValue("cells").jsonArray.filter { it.jsonObject.getValue("hidden").jsonPrimitive.boolean }
+            .map { it.jsonObject.getValue("label").jsonPrimitive.content }.sorted()
+        try {
+            val set = ok("screens.create", """{"name":"Synthetic bulk","rows":2,"columns":2}""").jsonObject.getValue("boardSet").jsonObject
+            val setId = set.getValue("id").jsonPrimitive.content
+            val home = set.getValue("rootBoardId").jsonPrimitive.content
+            val food = ok("screens.addPage", """{"boardSetId":"$setId","name":"Food","rows":2,"columns":2}""")
+                .jsonObject.getValue("board").jsonObject.getValue("id").jsonPrimitive.content
+            fun button(boardId: String, row: Int, col: Int, label: String, extra: String = "") =
+                ok("screens.upsertButton", """{"boardId":"$boardId","row":$row,"col":$col,"label":"$label"$extra}""")
+            button(home, 0, 0, "Food", ""","linkedBoardId":"$food"""")
+            button(home, 0, 1, "Stop", ""","hidden":true""")
+            button(home, 1, 0, "Wide", ""","columnSpan":2""")
+            button(food, 0, 0, "Apple")
+            fun params(scope: String, hidden: Boolean, boardId: String = home) =
+                """{"boardSetId":"$setId","boardId":"$boardId","scope":"$scope","hidden":$hidden}"""
+            fun summary() = ok("screens.buttonVisibility", """{"boardSetId":"$setId","boardId":"$home"}""").jsonObject
+                .mapValues { it.value.jsonPrimitive.content.toInt() }
+            assertEquals(mapOf("pageButtons" to 3, "pageHidden" to 1, "screenPages" to 2, "screenButtons" to 4, "screenHidden" to 1), summary())
+
+            // Page scope leaves other Pages alone; the reply is the refreshed Page.
+            val page = ok("screens.setButtonsHidden", params("page", true)).jsonObject
+            assertTrue(page.getValue("cells").jsonArray.all { it.jsonObject.getValue("hidden").jsonPrimitive.boolean })
+            assertEquals(emptyList(), hiddenLabels(food))
+            ok("screens.setButtonsHidden", params("screen", true))
+            assertEquals(listOf("Apple"), hiddenLabels(food))
+            assertEquals(mapOf("pageButtons" to 3, "pageHidden" to 3, "screenPages" to 2, "screenButtons" to 4, "screenHidden" to 4), summary())
+
+            assertEquals("Choose a Page or Screen scope", errorMessage("screens.setButtonsHidden", params("all", false)))
+            ok("screens.toggleLock", """{"boardSetId":"$setId"}""")
+            assertEquals("screen_locked", errorMessage("screens.setButtonsHidden", params("screen", false)))
+            ok("screens.toggleLock", """{"boardSetId":"$setId"}""")
+            ok("editingAccess.setCode", """{"code":"1234"}""")
+            ok("editingAccess.lock")
+            assertEquals("editing_locked", errorMessage("screens.setButtonsHidden", params("screen", false)))
+            assertEquals(4, summary().getValue("screenHidden"))
+            ok("editingAccess.unlock", """{"code":"1234"}""")
+            ok("editingAccess.clear", """{"code":"1234"}""")
+
+            ok("screens.setButtonsHidden", params("screen", false))
+            core.close()
+            core = newCore(dir).first
+            // Revealed after restart with links and spans intact.
+            assertEquals(emptyList(), hiddenLabels(home))
+            assertEquals(emptyList(), hiddenLabels(food))
+            val reopened = ok("screens.snapshot", """{"boardId":"$home"}""").jsonObject
+            val linked = reopened.getValue("cells").jsonArray.single { it.jsonObject.getValue("label").jsonPrimitive.content == "Food" }
+            assertEquals(food, linked.jsonObject.getValue("linkedBoardId").jsonPrimitive.content)
+            val wide = reopened.getValue("fieldItems").jsonArray.single { it.jsonObject.getValue("row").jsonPrimitive.content == "1" }
+            assertEquals(2, wide.jsonObject.getValue("columnSpan").jsonPrimitive.content.toInt())
+        } finally {
+            core.close()
+        }
+    }
+
+
+    @Test
     fun templateCopiesKeepTheirOwnPagesAndLinksAcrossRestart() {
         val dir = tempDir()
         try {
@@ -943,6 +1011,7 @@ class LinuxCoreTest {
             FileSystem.SYSTEM.deleteRecursively(dir)
         }
     }
+
 
     @Test
     fun screenAndPageSettingsInheritResetAndSurviveReopenAndObz() {

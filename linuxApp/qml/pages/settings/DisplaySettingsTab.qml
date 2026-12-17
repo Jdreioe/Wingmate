@@ -90,6 +90,45 @@ FormCard.FormCardPage {
         }
     }
 
+    readonly property var download: wingmate.pictogramDownload || {}
+    readonly property string downloadLanguage: s.primaryLanguage || "en-US"
+
+    FormCard.FormHeader { title: i18n("Offline Pictograms") }
+    FormCard.FormCard {
+        FormCard.FormTextDelegate {
+            text: i18n("ARASAAC · Sergio Palao · Government of Aragón · CC BY-NC-SA")
+            description: i18n("Downloading the full catalog can use considerable data and disk space. Wi-Fi is recommended. Only images used in your vocabulary go into Backups.")
+        }
+        FormCard.FormTextDelegate {
+            visible: !!displayTab.download.locale || !!displayTab.download.error
+            text: {
+                const d = displayTab.download
+                if (d.error) return i18n("Could not load the catalog. Check your connection and retry.")
+                if (d.cancelled) return d.running ? i18n("Cancelling…") : i18n("Cancelled. Saved pictograms are still available.")
+                if (d.running) return d.total ? i18n("Downloading pictograms…") : i18n("Loading catalog…")
+                return d.failed ? i18n("Some pictograms are missing. Check your connection and free space.") : i18n("Download complete")
+            }
+            description: i18n("%1 · %2 of %3 completed · %4 failed", displayTab.download.locale || "",
+                              displayTab.download.completed || 0, displayTab.download.total || 0, displayTab.download.failed || 0)
+        }
+        FormCard.FormButtonDelegate {
+            visible: !displayTab.download.running
+            icon.name: "download"
+            text: displayTab.download.locale === displayTab.downloadLanguage &&
+                  (displayTab.download.failed || displayTab.download.cancelled || displayTab.download.error)
+                  ? i18n("Retry Missing Pictograms (%1)", displayTab.downloadLanguage)
+                  : i18n("Download Pictograms (%1)", displayTab.downloadLanguage)
+            onClicked: wingmate.downloadPictograms(displayTab.downloadLanguage)
+        }
+        FormCard.FormButtonDelegate {
+            visible: !!displayTab.download.running
+            enabled: !displayTab.download.cancelled
+            icon.name: "dialog-cancel"
+            text: i18n("Cancel Download")
+            onClicked: wingmate.cancelPictograms()
+        }
+    }
+
     FormCard.FormHeader { title: i18n("Size & Readability") }
     FormCard.FormCard {
         FormCard.FormSliderDelegate {

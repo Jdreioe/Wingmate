@@ -94,6 +94,10 @@ WingmateController::WingmateController(const QString& dataDir, QObject* parent, 
         emit sessionChanged();
     }, Qt::QueuedConnection);
 
+    m_pictogramTimer.setInterval(500);
+    connect(&m_pictogramTimer, &QTimer::timeout, this, [this] {
+        updatePictograms(QStringLiteral("symbols.progress"));
+    });
     m_predictionTimer.setSingleShot(true);
     connect(&m_predictionTimer, &QTimer::timeout, this, [this]() {
         const QString ctx = m_pendingPredictionContext;
@@ -933,7 +937,7 @@ void WingmateController::runAsync(const QString& method, const QJsonObject& para
             if (onDone) onDone(reply);
             if (reply.ok && method.startsWith(QStringLiteral("screens."))) {
                 static const QStringList reads = {
-                    QStringLiteral("screens.snapshot"), QStringLiteral("screens.list"), QStringLiteral("screens.wordFinder"),
+                    QStringLiteral("screens.snapshot"), QStringLiteral("screens.list"), QStringLiteral("screens.wordFinder"), QStringLiteral("screens.buttonVisibility"),
                     QStringLiteral("screens.starterCatalog"), QStringLiteral("screens.starterPreview"), QStringLiteral("screens.previewSpeech"),
                     QStringLiteral("screens.printPages"), QStringLiteral("screens.exportGridset"), QStringLiteral("screens.exportObz")
                 };
@@ -2471,6 +2475,34 @@ void WingmateController::toggleButtonHidden(const QString& screenId, const QStri
     });
 }
 
+void WingmateController::loadButtonVisibility(const QString& screenId, const QString& boardId) {
+    const quint64 gen = ++m_buttonVisibilityGen;
+    runAsync(QStringLiteral("screens.buttonVisibility"), {
+        {QStringLiteral("boardSetId"), screenId},
+        {QStringLiteral("boardId"), boardId}
+    }, [this, gen](const CoreReply& r) {
+        if (gen != m_buttonVisibilityGen) return;
+        if (r.ok) emit buttonVisibilityLoaded(r.data.toObject().toVariantMap());
+        else emit buttonVisibilityFailed(localizeCoreError(r.errorKind, r.errorMessage));
+    });
+}
+
+void WingmateController::setButtonsHidden(const QString& screenId, const QString& boardId, const QString& scope, bool hidden) {
+    const quint64 gen = ++m_buttonVisibilityGen;
+    runAsync(QStringLiteral("screens.setButtonsHidden"), {
+        {QStringLiteral("boardSetId"), screenId},
+        {QStringLiteral("boardId"), boardId},
+        {QStringLiteral("scope"), scope},
+        {QStringLiteral("hidden"), hidden}
+    }, [this, gen, boardId](const CoreReply& r) {
+        // The change applies even if the dialog has since been reopened.
+        if (r.ok) applyBoardSnapshotIfCurrent(r.data.toObject(), boardId);
+        if (gen != m_buttonVisibilityGen) return;
+        if (r.ok) emit buttonVisibilitySaved();
+        else emit buttonVisibilityFailed(localizeCoreError(r.errorKind, r.errorMessage));
+    });
+}
+
 void WingmateController::runWordFinder(const QString& screenId, const QString& query, bool includeHidden) {
     if (query.trimmed().isEmpty()) {
         m_wordFinderResults.clear();
@@ -2957,6 +2989,39 @@ quint64 WingmateController::preparePhoto(const QUrl& file, int maxEdge) {
         }, Qt::QueuedConnection);
     });
     return id;
+}
+
+void WingmateController::downloadPictograms(const QString& locale) {
+    updatePictograms(QStringLiteral("symbols.download"), {{QStringLiteral("locale"), locale}});
+}
+
+void WingmateController::cancelPictograms() {
+    updatePictograms(QStringLiteral("symbols.cancel"));
+}
+
+// These calls only start, cancel or inspect the coroutine. No network or disk work runs here.
+void WingmateController::updatePictograms(const QString& method, const QJsonObject& params) {
+    const auto reply = m_core.call(method, params);
+    m_pictogramDownload = reply.ok ? reply.data.toObject().toVariantMap()
+                                   : QVariantMap{{QStringLiteral("error"), true}};
+    emit pictogramDownloadChanged();
+    if (m_pictogramDownload.value(QStringLiteral("running")).toBool()) {
+        m_pictogramTimer.start();
+        return;
+    }
+    m_pictogramTimer.stop();
+    // Interrupted batches can also have newly available images.
+    runAsync(QStringLiteral("typing.state"), {}, [this](const CoreReply& r) {
+        if (r.ok) applyTyping(r.data);
+    });
+    if (!m_activeBoardId.isEmpty()) {
+        runAsync(QStringLiteral("screens.snapshot"), {{QStringLiteral("boardId"), m_activeBoardId}},
+                 [this, gen = m_navGen, board = m_activeBoardId](const CoreReply& r) {
+            if (!r.ok || gen != m_navGen || board != m_activeBoardId) return;
+            m_activeBoardSnapshot = r.data.toObject().toVariantMap();
+            emit activeBoardChanged();
+        });
+    }
 }
 
 void WingmateController::clearSymbolResults() {
