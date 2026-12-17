@@ -235,40 +235,6 @@ class WingmateKdeTest : public QObject {
         return false;
     }
 
-    static bool applyTiming(WingmateController& controller, int holdMs, int debounceMs) {
-        controller.updateSettings({
-            {QStringLiteral("holdToSelectMillis"), holdMs},
-            {QStringLiteral("selectionDebounceMillis"), debounceMs},
-        });
-        QElapsedTimer t;
-        t.start();
-        while (t.elapsed() < 5000) {
-            const QVariantMap s = controller.settings();
-            if (s.value(QStringLiteral("holdToSelectMillis")).toInt() == holdMs
-                && s.value(QStringLiteral("selectionDebounceMillis")).toInt() == debounceMs) {
-                return true;
-            }
-            QTest::qWait(10);
-        }
-        return false;
-    }
-
-    // Pages from Kirigami's PagePool are not QObject children of the window, so walk the item tree.
-    static QQuickItem* findItem(QQuickItem* root, const QString& objectName) {
-        if (!root) return nullptr;
-        if (root->objectName() == objectName) return root;
-        for (QQuickItem* child : root->childItems()) {
-            if (QQuickItem* found = findItem(child, objectName)) return found;
-        }
-        return nullptr;
-    }
-
-    // Sends a key through the controller's window filter; returns whether it was consumed.
-    static bool sendAccessKey(WingmateController& controller, QWindow& window, QEvent::Type type, Qt::Key key, bool autoRepeat = false) {
-        QKeyEvent event(type, key, Qt::NoModifier, QString(), autoRepeat);
-        return controller.eventFilter(&window, &event);
-    }
-
 private slots:
     void initTestCase() {
         KLocalizedString::setApplicationDomain("wingmate-kde");
@@ -1778,7 +1744,7 @@ Window {
         auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
         QVERIFY(window);
         QVERIFY(QTest::qWaitForWindowExposed(window));
-        auto* speak = findItem(window->contentItem(), QStringLiteral("speakButton"));
+        auto* speak = findItem(window->contentItem(), QStringLiteral("messageBar.speak"));
         QVERIFY(speak);
         QTRY_VERIFY(speak->isVisible() && speak->isEnabled());
         auto* banner = findItem(window->contentItem(), QStringLiteral("restingBanner"));
