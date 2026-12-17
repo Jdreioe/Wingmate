@@ -3185,6 +3185,25 @@ void WingmateController::disconnectFolder() {
     syncFolder(QStringLiteral("sync.disconnect"));
 }
 
+bool WingmateController::syncConnected() const {
+    for (const auto& drive : m_cloudDrives) {
+        if (!drive.toMap().value(QStringLiteral("id")).toString().isEmpty()) return true;
+    }
+    return m_folderConnected;
+}
+
+void WingmateController::authorizeDrive(const QString& provider) {
+    syncFolder(QStringLiteral("sync.authorize"), {{QStringLiteral("provider"), provider}});
+}
+
+void WingmateController::disconnectDrive(const QString& id) {
+    syncFolder(QStringLiteral("sync.remove"), {{QStringLiteral("id"), id}});
+}
+
+void WingmateController::cancelDriveSignIn() {
+    if (m_authorizingDrive) m_core.call(QStringLiteral("cloud.cancel"));
+}
+
 void WingmateController::refreshFolder() {
     syncFolder(QStringLiteral("sync.refresh"));
 }
@@ -3198,13 +3217,16 @@ void WingmateController::resolveConflict(const QVariantMap& review, const QStrin
 void WingmateController::syncFolder(const QString& method, QJsonObject params) {
     if (m_folderPaused && method != QStringLiteral("sync.disconnect")) return;
     if (m_folderSyncing || !m_bootstrapped || !m_corruptStoragePath.isEmpty()) return;
+    m_authorizingDrive = method == QStringLiteral("sync.authorize");
     m_folderSyncing = true;
     emit folderSyncChanged();
     params.insert(QStringLiteral("activeId"), m_activeScreenId);
     runAsync(method, params, [this](const CoreReply& reply) {
+        m_authorizingDrive = false;
         m_folderSyncing = false;
         if (reply.ok) {
             const auto result = reply.data.toObject();
+            m_cloudDrives = result.value(QStringLiteral("drives")).toArray().toVariantList();
             m_syncConflicts = result.value(QStringLiteral("conflicts")).toArray().toVariantList();
             m_folderConnected = result.value(QStringLiteral("connected")).toBool();
             m_folderStatus = result.value(QStringLiteral("status")).toString();

@@ -81,6 +81,9 @@ import io.github.jdreioe.wingmate.domain.obf.withBackgroundImage
 import io.github.jdreioe.wingmate.infrastructure.AzureTtsClient
 import kotlinx.coroutines.Dispatchers
 import io.github.jdreioe.wingmate.domain.obf.RemoteConflictResolution
+import io.github.jdreioe.wingmate.domain.obf.RemoteScreenCredentialStorage
+import io.github.jdreioe.wingmate.infrastructure.OAuthBrowser
+import io.github.jdreioe.wingmate.infrastructure.OAuthClientConfig
 import io.github.jdreioe.wingmate.domain.obf.RemoteScreenStorage
 import io.github.jdreioe.wingmate.domain.obf.RemoteStorageKind
 import io.github.jdreioe.wingmate.domain.obf.RemoteSyncOutcome
@@ -142,6 +145,9 @@ class LinuxCore @JvmOverloads constructor(
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
     canDecodePng: (ByteArray) -> Boolean = { true },
     remoteStorage: RemoteScreenStorage? = null,
+    private val credentials: RemoteScreenCredentialStorage = UnsupportedRemoteScreenCredentialStorage,
+    cloudConfigs: List<OAuthClientConfig> = emptyList(),
+    private val browser: OAuthBrowser? = null,
     httpClientFactory: () -> HttpClient = ::createPlatformHttpClient,
 ) {
     private val json = Json {
@@ -159,6 +165,9 @@ class LinuxCore @JvmOverloads constructor(
     private val selectionMutex = Mutex()
     private val stateMutex = Mutex()
     private val folderSync = LinuxFolderSync(store, fileSystem)
+    private val cloud = browser?.let { LinuxCloudSync(httpClient, cloudConfigs, it, credentials, folderSync, store) }
+    private val providers = if (remoteStorage != null) RemoteStorageKind.entries.filter { it.isCloudDrive }
+        else cloud?.providers.orEmpty()
     private val screenMutex = Mutex()
     private val exportMutex = Mutex()
     @Volatile private var systemVoices: List<Voice> = emptyList()
@@ -183,9 +192,10 @@ class LinuxCore @JvmOverloads constructor(
                         boardSetUseCase = get(),
                         boardSetRepository = store,
                         importService = get(),
-                        storage = remoteStorage ?: folderSync,
+                        storage = remoteStorage ?: cloud ?: folderSync,
                         linkedFileStorage = folderSync,
-                        credentials = UnsupportedRemoteScreenCredentialStorage,
+                        credentials = credentials,
+                        cloudDriveFiles = cloud?.files,
                         settingsRepository = store.folderSettings,
                     )
                 }
@@ -261,6 +271,7 @@ class LinuxCore @JvmOverloads constructor(
     }
 
     fun cancelNetwork() {
+        cloud?.cancel()
         runBlocking { pictograms.cancel() }
         runCatching { httpClient.close() }
     }
@@ -289,6 +300,10 @@ class LinuxCore @JvmOverloads constructor(
         else json.parseToJsonElement(paramsJson).jsonObject
         val payload: JsonElement = runBlocking {
             val action = method.trim()
+            if (action == "cloud.cancel") {
+                cloud?.cancel()
+                return@runBlocking buildJsonObject {}
+            }
             // Keep navigation and communication responsive while the sync worker checks storage.
             val screenWrite = action.startsWith("screens.") && action != "screens.snapshot" && action != "screens.wordFinder"
             if (screenWrite || action.startsWith("sync.") || action.startsWith("backup.")) {
@@ -789,18 +804,32 @@ class LinuxCore @JvmOverloads constructor(
             }
         }
 
-        "sync.connect", "sync.disconnect", "sync.refresh", "sync.resolve" -> {
+        "sync.authorize", "sync.remove", "sync.connect", "sync.disconnect", "sync.refresh", "sync.resolve" -> {
             if (method != "sync.refresh") stateMutex.withLock { requireEditingUnlocked() }
             val before = store.listBoardSets()
             val sync = koin.get<RemoteScreenSyncUseCase>()
             val active = p.str("activeId")
+            cloud?.activeId = active
+            cloud?.deferred = false
             val status = try {
+                var cancelled = false
                 when (method) {
+                    "sync.authorize" -> {
+                        val kind = requireNotNull(RemoteStorageKind.fromWireValue(p.str("provider")))
+                        cancelled = !checkNotNull(cloud).connect(sync, kind) {
+                            stateMutex.withLock { requireEditingUnlocked() }
+                        }
+                    }
+                    "sync.remove" -> {
+                        val drive = store.drives.single { it.id == p.str("id") }
+                        sync.removeConnection(drive.id)
+                    }
                     "sync.connect" -> folderSync.connect(p.str("path"))
                     "sync.disconnect" -> store.setFolder(store.folder?.copy(enabled = false))
                 }
-                if (method == "sync.resolve") resolveConflict(sync, p, active)
-                else folderSync.refresh(sync, active)
+                if (cancelled) FolderStatus.Cancelled
+                else if (method == "sync.resolve") resolveConflict(sync, p, active)
+                else folderSync.refresh(sync, active, providers)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -811,7 +840,7 @@ class LinuxCore @JvmOverloads constructor(
                 for (set in store.listBoardSets()) {
                     val link = set.remoteLink?.takeIf { it.hasConflict } ?: continue
                     val folder = link.kind == RemoteStorageKind.LINKED_FILE
-                    if (folder && !connected) continue
+                    if (folder && !connected || !folder && link.kind !in providers) continue
                     val review = try {
                         if (folder) folderSync.prepare(active)
                         sync.reviewConflict(set.id)
@@ -831,8 +860,25 @@ class LinuxCore @JvmOverloads constructor(
             }
             buildJsonObject {
                 put("connected", connected)
+                put("drives", kotlinx.serialization.json.buildJsonArray {
+                    for (kind in cloud?.providers.orEmpty()) {
+                        val drive = store.drives.singleOrNull { it.kind == kind }
+                        add(buildJsonObject {
+                            put("provider", kind.wireValue)
+                            put("id", drive?.id.orEmpty())
+                            put("primary", !connected && drive != null && drive == store.drives.firstOrNull { it.kind in providers })
+                            put("screens", store.listBoardSets().filter {
+                                it.remoteLink?.kind == kind
+                            }.joinToString { it.name })
+                        })
+                    }
+                })
                 put("conflicts", conflicts)
-                put("status", if (conflicts.isNotEmpty() && status == FolderStatus.Disconnected) "Conflict" else status.name)
+                put("status", when {
+                    conflicts.isNotEmpty() && status == FolderStatus.Disconnected -> FolderStatus.Conflict
+                    cloud?.deferred == true && status == FolderStatus.Synced -> FolderStatus.Deferred
+                    else -> status
+                }.name)
                 if (before != store.listBoardSets()) put("screens", json.encodeToJsonElement(listScreenSummaries()))
             }
         }
@@ -1640,6 +1686,7 @@ class LinuxCore @JvmOverloads constructor(
                 store.restoreCorruptBlockIfFailed(prevStateCorrupt, prevSecretsCorrupt)
                 throw IllegalArgumentException(res.message ?: "Restore failed")
             }
+            store.drives.forEach { koin.get<RemoteScreenSyncUseCase>().removeConnection(it.id) }
             store.setFolder(null)
             store.clearSeparateSessionFile()
             keepUsageConsent(usageConsent)
@@ -2295,7 +2342,7 @@ class LinuxCore @JvmOverloads constructor(
             else -> throw IllegalArgumentException("Choose a Page or Screen scope")
         }
         val snap = boardsFacade.loadBoardSnapshot(boardId) ?: throw NativeFailure(NativeFailureKind.NotFound)
-        return json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
+        return json.encodeToJsonElement(snap.toDesktopSnapshot())
     }
 
     private suspend fun requireEditingUnlocked() {

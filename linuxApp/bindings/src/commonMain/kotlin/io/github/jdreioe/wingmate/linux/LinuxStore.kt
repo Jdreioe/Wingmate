@@ -53,6 +53,7 @@ internal data class LinuxStateSnapshot(
     val boardSets: List<ObfBoardSet> = emptyList(),
     val settings: Settings = Settings(),
     val folder: SyncConnection? = null,
+    val drives: List<SyncConnection> = emptyList(),
     val pronunciations: List<PronunciationEntry> = emptyList(),
     val phrases: List<Phrase> = emptyList(),
     val voices: List<Voice> = emptyList(),
@@ -510,10 +511,18 @@ internal class LinuxStore(
         commitStateLocked(state.copy(folder = connection, boardSets = sets))
     }
 
+    val drives get() = state.drives
+
     val folderSettings = object : SettingsRepository {
-        override suspend fun get() = Settings(syncConnections = listOfNotNull(folder))
+        override suspend fun get() = Settings(syncConnections = listOfNotNull(folder) + drives)
         override suspend fun update(settings: Settings): Settings {
-            setFolder(settings.syncConnections.singleOrNull())
+            writeMutex.withLock {
+                val connections = settings.syncConnections
+                commitStateLocked(state.copy(
+                    folder = connections.singleOrNull { !it.kind.isCloudDrive },
+                    drives = connections.filter { it.kind.isCloudDrive },
+                ))
+            }
             return settings
         }
     }

@@ -22,7 +22,7 @@ import kotlin.uuid.Uuid
 
 private const val MAX_PACKAGE = 50L * 1024 * 1024
 
-internal enum class FolderStatus { Disconnected, Synced, ReadOnly, Failed, Conflict, Changed, Resolved, Deferred }
+internal enum class FolderStatus { Disconnected, Cancelled, SignInRequired, Synced, ReadOnly, Failed, Conflict, Changed, Resolved, Deferred }
 
 /** Qt picks the parent. Only the initial connection may create its Wingmate directory. */
 internal class LinuxFolderSync(private val store: LinuxStore, private val fs: FileSystem) :
@@ -64,26 +64,32 @@ internal class LinuxFolderSync(private val store: LinuxStore, private val fs: Fi
 
     fun writable(location: String) = canWrite(directory.toString()) && canWrite(location)
 
-    suspend fun refresh(sync: RemoteScreenSyncUseCase, activeId: String): FolderStatus {
-        if (store.folder?.enabled != true) {
-            val cloud = store.listBoardSets().filter { it.remoteLink?.kind?.isCloudDrive == true }
-            val outcomes = cloud.map { sync.syncAutomatic(it.id) }
-            return when {
-                outcomes.any { it is RemoteSyncOutcome.Conflict } -> FolderStatus.Conflict
-                outcomes.any { it is RemoteSyncOutcome.Error || it is RemoteSyncOutcome.Offline } -> FolderStatus.Failed
-                else -> FolderStatus.Disconnected
-            }
+    suspend fun refresh(
+        sync: RemoteScreenSyncUseCase,
+        activeId: String,
+        providers: List<RemoteStorageKind>,
+    ): FolderStatus {
+        val folderEnabled = store.folder?.enabled == true
+        if (folderEnabled) prepare(activeId)
+        val outcomes = sync.syncAllAutomatic(force = true) { kind ->
+            kind in providers || (kind == RemoteStorageKind.LINKED_FILE && folderEnabled)
         }
-        prepare(activeId)
-        val outcomes = sync.syncAllAutomatic(force = true)
         return when {
             outcomes.any { it is RemoteSyncOutcome.Conflict } -> FolderStatus.Conflict
-            !listed || outcomes.any {
+            outcomes.any { it is RemoteSyncOutcome.Error && it.code == RemoteStorageErrorCode.UNAUTHORIZED } ->
+                FolderStatus.SignInRequired
+            (folderEnabled && !listed) || outcomes.any {
                 it is RemoteSyncOutcome.Offline || it is RemoteSyncOutcome.Error &&
                     it.code != RemoteStorageErrorCode.READ_ONLY && it.code != RemoteStorageErrorCode.UNSUPPORTED_PLATFORM
             } -> FolderStatus.Failed
-            readOnly -> FolderStatus.ReadOnly
-            deferred -> FolderStatus.Deferred
+            outcomes.any {
+                it is RemoteSyncOutcome.ReadOnlyLocalEdits ||
+                    it is RemoteSyncOutcome.Error && it.code == RemoteStorageErrorCode.READ_ONLY
+            } ->
+                FolderStatus.ReadOnly
+            !folderEnabled && store.drives.none { it.kind in providers } -> FolderStatus.Disconnected
+            folderEnabled && readOnly -> FolderStatus.ReadOnly
+            folderEnabled && deferred -> FolderStatus.Deferred
             else -> FolderStatus.Synced
         }
     }

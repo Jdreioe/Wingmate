@@ -110,9 +110,11 @@ fun wmCreate(
         isPausedFn = isPausedFn,
         userData = userData,
     )
-    StableRef.create(LinuxCore(dataDirectory = dir, speechHost = host, canDecodePng = { bytes ->
-        bytes.usePinned { decodePng(it.addressOf(0), bytes.size) != 0 }
-    })).asCPointer()
+    StableRef.create(LinuxCore(
+        dataDirectory = dir, speechHost = host, credentials = SecretService,
+        browser = LinuxOAuthBrowser(), cloudConfigs = desktopClients(),
+        canDecodePng = { bytes -> bytes.usePinned { decodePng(it.addressOf(0), bytes.size) != 0 } },
+    )).asCPointer()
 }.getOrNull()
 
 @CName("wm_call_json")
