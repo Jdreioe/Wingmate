@@ -2612,7 +2612,10 @@ private fun ObfButtonActionEffect.toDto() = buildJsonObject {
     put("kind", kind)
 }
 
-private fun io.github.jdreioe.wingmate.application.IosBoardCell.toDto(store: LinuxStore, predictionIndex: Int = -1) = LinuxBoardCellDto(
+private fun io.github.jdreioe.wingmate.application.IosBoardCell.toDto(
+    store: LinuxStore,
+    predictionIndex: Int = -1,
+) = LinuxBoardCellDto(
     row = row,
     col = col,
     buttonId = buttonId,
