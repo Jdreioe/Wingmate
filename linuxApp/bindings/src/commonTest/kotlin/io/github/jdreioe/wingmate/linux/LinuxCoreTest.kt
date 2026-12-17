@@ -58,8 +58,8 @@ class LinuxCoreTest {
         FileSystem.SYSTEM.write(dir / "session.json") {
             writeUtf8("""{"activeMessage":{"parts":[
                 {"displayText":"A","spokenText":"Alpha [0.2s]"},
-                {"displayText":"B","recordingPath":"$path"},
-                {"displayText":"C","spokenText":"Charlie","languageTag":"fr-CA","recordingPath":"$dir/missing.wav"}
+                {"displayText":"B","recordingPath":${JsonPrimitive(path.toString())}},
+                {"displayText":"C","spokenText":"Charlie","languageTag":"fr-CA","recordingPath":${JsonPrimitive((dir / "missing.wav").toString())}}
             ]},"heldMessage":{"parts":[{"displayText":"Held"}]}}""")
         }
         val (core, host) = newCore(dir)
@@ -523,7 +523,7 @@ class LinuxCoreTest {
         val (core, _, dir) = newCore()
         fun call(method: String, params: String) =
             json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok").jsonObject
-        fun importScreen(path: Path) = call("screens.importFile", """{"path":"$path"}""").getValue("boardSet").jsonObject
+        fun importScreen(path: Path) = call("screens.importFile", """{"path":${JsonPrimitive(path.toString())}}""").getValue("boardSet").jsonObject
         fun snapshot(id: String) = call("screens.snapshot", """{"boardId":"$id"}""")
         try {
             val source = dir / "test.obf"
@@ -559,7 +559,7 @@ class LinuxCoreTest {
             change("language", "da-DK")
             change("borderColor", "#abcdef")
             val obz = dir / "test.obz"
-            call("screens.exportObz", """{"boardSetId":"$set","path":"$obz"}""")
+            call("screens.exportObz", """{"boardSetId":"$set","path":${JsonPrimitive(obz.toString())}}""")
             val restored = snapshot(importScreen(obz).getValue("rootBoardId").jsonPrimitive.content)
             val restoredCell = cell(restored)
             val edited = cell(snapshot(board))
