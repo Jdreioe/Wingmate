@@ -1897,6 +1897,57 @@ class LinuxCoreTest {
     }
 
     @Test
+    fun messageExportKeepsRecordingsAfterSpeechCacheClearAndNeverFillsTheCache() {
+        val dir = tempDir()
+        val recording = dir / "media" / "clip.wav"
+        FileSystem.SYSTEM.createDirectories(recording.parent!!)
+        FileSystem.SYSTEM.write(recording) { writeUtf8("synthetic recording") }
+        FileSystem.SYSTEM.write(dir / "session.json") {
+            writeUtf8("""{"activeMessage":{"parts":[
+                {"displayText":"Synthetic cached","spokenText":"Synthetic cached"},
+                {"displayText":"Synthetic recorded","recordingPath":${JsonPrimitive(recording.toString())}}
+            ]},"heldMessage":{"parts":[{"displayText":"Synthetic held"}]}}""")
+        }
+        val azure = FakeAzure()
+        val (core, _, _) = newCore(dir, http = azure.client)
+        fun call(method: String, params: String = "{}"): JsonElement {
+            val reply = json.parseToJsonElement(core.callJson(method, params)).jsonObject
+            return assertNotNull(reply["ok"], "$method failed: $reply")
+        }
+        fun cachedFiles() = call("speechCache.status").jsonObject.getValue("fileCount").jsonPrimitive.int
+        try {
+            call("speech.saveAzureConfig", """{"endpoint":"https://westeurope.api.cognitive.microsoft.com/","subscriptionKey":"synthetic-key"}""")
+            val session = kotlinx.coroutines.runBlocking {
+                kotlinx.coroutines.withTimeout(5000) {
+                    while (!call("session.state").jsonObject.getValue("isLoaded").jsonPrimitive.boolean) kotlinx.coroutines.delay(10)
+                    call("session.state")
+                }
+            }
+            call("session.speakText", """{"text":"Synthetic cached","recordHistory":true,"visibleInHistory":true}""")
+            assertEquals(1, cachedFiles())
+            assertEquals(0, call("speechCache.clear").jsonObject.getValue("remaining").jsonObject.getValue("fileCount").jsonPrimitive.int)
+
+            val plan = call("session.prepareAudioExport").jsonArray.map { it.jsonObject }
+            assertEquals(listOf("speech", "recording"), plan.map { it.getValue("type").jsonPrimitive.content })
+            assertEquals(recording.toString(), plan[1].getValue("path").jsonPrimitive.content)
+            val before = azure.syntheses
+            call("session.synthesizeExport", plan[0].toString())
+            assertEquals(before + 1, azure.syntheses)
+
+            // Export renders directly: nothing lands in the cache, and the Message, History and recording are untouched.
+            assertEquals(0, cachedFiles())
+            assertEquals(session, call("session.state"))
+            assertEquals(listOf("Synthetic cached"), call("typing.state").jsonObject.getValue("history").jsonArray.map {
+                it.jsonObject.getValue("text").jsonPrimitive.content
+            })
+            assertTrue(FileSystem.SYSTEM.exists(recording))
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
     fun clearingSpeechCacheKeepsDataProtectsPlaybackAndReplaysOnlineAndOffline() {
         val dir = tempDir()
         val azure = FakeAzure()
