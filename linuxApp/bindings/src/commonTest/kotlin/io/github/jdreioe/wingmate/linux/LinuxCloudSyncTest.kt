@@ -11,6 +11,7 @@ import kotlinx.serialization.json.*
 import okio.FileSystem
 import okio.Path.Companion.toPath
 import okio.openZip
+import okio.use
 import okio.ByteString.Companion.toByteString
 import kotlin.test.*
 import kotlin.uuid.Uuid
