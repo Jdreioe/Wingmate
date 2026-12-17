@@ -17,7 +17,8 @@ Controls.AbstractButton {
     property string buttonShape: "rounded"
     readonly property bool bubble: buttonShape === "speech" || buttonShape === "thought"
     readonly property real tailHeight: bubble ? Math.min(height * 0.18, width * 0.18, 18) : 0
-    readonly property int outlineWidth: slideTarget ? 5 : isScanned ? 4 : (isSelected || isHighlightedMatch || visualFocus || selectionFlashing)
+    readonly property int outlineWidth: slideTarget ? 5 : isScanned ? 4
+                                        : (isSelected || isHighlightedMatch || visualFocus || selectionFlashing)
                                         ? 3 : (highContrast ? 2 : 1)
     property bool isEmptyCell: false
     property bool isDimmed: false
