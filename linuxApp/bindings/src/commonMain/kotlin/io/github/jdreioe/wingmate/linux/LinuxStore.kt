@@ -745,6 +745,15 @@ internal class LinuxStore(
     override fun secureRandomBytes(size: Int): ByteArray = platformSecureRandomBytes(size)
 
     // --- BackupMediaAccess ---
+    override fun localImageUrl(url: String?): String? {
+        val id = url?.let(::arasaacId) ?: return url
+        val path = pictogramPath(id)
+        return if (fileSystem.metadataOrNull(path)?.size in 1L..MAX_SYMBOL_BYTES) path.localFileUrl() else url
+    }
+
+    // Share the original single-symbol cache so a bulk retry also reuses previously picked images.
+    fun pictogramPath(id: Long): Path = mediaDir / "sym-${stableHexDigest128(arasaacUrl(id))}.png"
+
     override suspend fun read(path: String): ByteArray? = runCatching {
         val p = fileSystem.canonicalize(path.localFilePath())
         // Imported file URLs must never cause arbitrary local files to be included in an export.
