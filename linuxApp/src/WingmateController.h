@@ -52,6 +52,7 @@ class WingmateController : public QObject {
     Q_PROPERTY(QVariantList pronunciations READ pronunciations NOTIFY pronunciationsChanged)
     Q_PROPERTY(QVariantMap editingAccess READ editingAccess NOTIFY editingAccessChanged)
     Q_PROPERTY(QVariantMap predictions READ predictions NOTIFY predictionsChanged)
+    Q_PROPERTY(QVariantMap pictogramDownload MEMBER m_pictogramDownload NOTIFY pictogramDownloadChanged)
     Q_PROPERTY(QVariantList symbolResults READ symbolResults NOTIFY symbolResultsChanged)
     Q_PROPERTY(QString symbolSearchStatus READ symbolSearchStatus NOTIFY symbolResultsChanged)
     Q_PROPERTY(QVariantList wordFinderResults READ wordFinderResults NOTIFY wordFinderResultsChanged)
@@ -308,6 +309,10 @@ public:
     Q_INVOKABLE QVariantMap screenGridLayout(double width, double height, int columns, int rows, const QVariant& cellGapDp, const QVariant& outerMarginDp) const;
     Q_INVOKABLE void activateScreenButton(const QVariantMap& cell, int start = 0, int end = 0);
     Q_INVOKABLE void toggleButtonHidden(const QString& screenId, const QString& boardId, const QString& buttonId);
+    // Bulk visibility for one Page or the whole Screen. Counts arrive as buttonVisibilityLoaded;
+    // the change as buttonVisibilitySaved or buttonVisibilityFailed. scope is "page" or "screen".
+    Q_INVOKABLE void loadButtonVisibility(const QString& screenId, const QString& boardId);
+    Q_INVOKABLE void setButtonsHidden(const QString& screenId, const QString& boardId, const QString& scope, bool hidden);
     Q_INVOKABLE void runWordFinder(const QString& screenId, const QString& query, bool includeHidden = false);
     Q_INVOKABLE void importScreenFile(const QString& path);
     Q_INVOKABLE void exportScreenObz(const QString& screenId, const QString& path);
@@ -342,6 +347,8 @@ public:
     Q_INVOKABLE void refreshMicrophones();
 
     // --- Symbols ---
+    Q_INVOKABLE void downloadPictograms(const QString& locale);
+    Q_INVOKABLE void cancelPictograms();
     Q_INVOKABLE void searchSymbols(const QString& query, const QString& symbolPackage = QStringLiteral("all"));
     Q_INVOKABLE void clearSymbolResults();
     // Copies a local photo's pixels into a PNG data URL no larger than maxEdge on either side.
@@ -398,6 +405,7 @@ signals:
     void pronunciationsChanged();
     void editingAccessChanged();
     void predictionsChanged();
+    void pictogramDownloadChanged();
     void symbolResultsChanged();
     void wordFinderResultsChanged();
     void starterCatalogChanged();
@@ -422,6 +430,9 @@ signals:
     void boardSettingsLoaded(const QVariantMap& editor);
     void boardSettingsSaved(const QVariantMap& editor);
     void boardSettingsFailed(const QString& message);
+    void buttonVisibilityLoaded(const QVariantMap& summary);
+    void buttonVisibilitySaved();
+    void buttonVisibilityFailed(const QString& message);
     void windowActivationRequested(const QString& activationToken = {});
     void windowHiddenToTray();
     void partnerDisplayRequested();
@@ -519,6 +530,9 @@ private:
     QVariantList m_pronunciations;
     QVariantMap m_editingAccess;
     QVariantMap m_predictions;
+    void updatePictograms(const QString& method, const QJsonObject& params = {});
+    QVariantMap m_pictogramDownload;
+    QTimer m_pictogramTimer;
     QVariantList m_symbolResults;
     QString m_symbolSearchStatus;
     QVariantList m_wordFinderResults;
@@ -555,6 +569,7 @@ private:
     quint64 m_messageBarActionsGen = 0;
     quint64 m_starterPreviewGen = 0;
     quint64 m_boardSettingsGen = 0;
+    quint64 m_buttonVisibilityGen = 0;
     bool m_dwellLatched = false;
     double m_dwellLatchX = -1.0;
     double m_dwellLatchY = -1.0;

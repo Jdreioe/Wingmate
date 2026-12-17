@@ -45,6 +45,8 @@ import okio.ByteString.Companion.toByteString
 import kotlin.time.Clock
 
 interface BackupMediaAccess {
+    /** Resolve cached vocabulary images without enumerating the device's offline library. */
+    fun localImageUrl(url: String?): String? = url
     suspend fun read(path: String): ByteArray?
     suspend fun restore(archiveName: String, bytes: ByteArray): String
     suspend fun deleteRestored(path: String)
@@ -167,12 +169,12 @@ class CompleteBackupManager(
             settings = original.settings.copy(syncConnections = emptyList()),
             boards = original.boards.map { board ->
                 board.copy(
-                    images = board.images.map { it.copy(path = archivePath(it.path), url = archiveLocalUrl(it.url)) },
+                    images = board.images.map { it.copy(path = archivePath(it.path), url = archiveLocalUrl(mediaAccess.localImageUrl(it.url))) },
                     sounds = board.sounds.map { it.copy(path = archivePath(it.path), url = archiveLocalUrl(it.url)) }
                 )
             },
             phrases = original.phrases.map {
-                it.copy(recordingPath = archivePath(it.recordingPath), imageUrl = archiveLocalUrl(it.imageUrl))
+                it.copy(recordingPath = archivePath(it.recordingPath), imageUrl = archiveLocalUrl(mediaAccess.localImageUrl(it.imageUrl)))
             },
             history = original.history.map { it.copy(audioFilePath = archivePath(it.audioFilePath)) },
             communicationSession = original.communicationSession.copy(
