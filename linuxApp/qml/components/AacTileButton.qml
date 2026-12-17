@@ -14,7 +14,12 @@ Controls.AbstractButton {
     property bool showLabel: true
     property bool showSymbol: true
     property bool labelAtTop: false
-    property bool pillShape: false
+    property string buttonShape: "rounded"
+    readonly property bool bubble: buttonShape === "speech" || buttonShape === "thought"
+    readonly property real tailHeight: bubble ? Math.min(height * 0.18, width * 0.18, 18) : 0
+    readonly property int outlineWidth: slideTarget ? 5 : isScanned ? 4
+                                        : (isSelected || isHighlightedMatch || visualFocus || selectionFlashing)
+                                        ? 3 : (highContrast ? 2 : 1)
     property bool isEmptyCell: false
     property bool isDimmed: false
     property bool isSelected: false
@@ -89,9 +94,8 @@ Controls.AbstractButton {
         if (slideTarget || selectionFlashing) return Kirigami.Theme.highlightColor
         if (isScanned) return Kirigami.Theme.highlightColor
         if (isHighlightedMatch) return Kirigami.Theme.neutralTextColor
-        if (isSelected || tile.visualFocus) return Kirigami.Theme.focusColor
         if (customBorderColor.length > 0) return Qt.color(customBorderColor)
-        if (tile.pointerDown) return Kirigami.Theme.focusColor
+        if (isSelected || tile.visualFocus || tile.pointerDown) return Kirigami.Theme.focusColor
         if (tile.hovered) return Kirigami.ColorUtils.tintWithAlpha(Kirigami.Theme.hoverColor, baseBg, 0.35)
         return Kirigami.ColorUtils.linearInterpolation(
             baseBg,
@@ -227,15 +231,77 @@ Controls.AbstractButton {
     Accessible.name: labelText.length > 0 ? labelText : (spokenText.length > 0 ? spokenText : (isEmptyCell ? i18n("Empty cell") : i18n("Button")))
     Accessible.description: showFolderBadge ? i18n("Opens Page") : ""
 
-    background: Kirigami.ShadowedRectangle {
-        radius: tile.pillShape ? Math.round(height / 2) : Kirigami.Units.cornerRadius
-        color: tile.effectiveBg
-        border.color: tile.effectiveBorder
-        border.width: tile.slideTarget ? 5 : (tile.isSelected || tile.isHighlightedMatch || tile.isScanned || tile.visualFocus || tile.selectionFlashing)
-                      ? (tile.isScanned ? 4 : 3)
-                      : (tile.highContrast ? 2 : 1)
+    // Keep an edited border visible while showing focus around the full target.
+    Rectangle {
+        anchors.fill: parent
+        anchors.margins: -2
+        visible: tile.customBorderColor.length > 0 && (tile.isSelected || tile.visualFocus)
+        color: "transparent"
+        border.width: 2
+        border.color: Kirigami.Theme.focusColor
+    }
 
-        shadow.size: tile.isEmptyCell ? 0 : (tile.pointerDown ? 1 : 4)
+    // Only the background changes shape. The AbstractButton keeps the full span as its hit target.
+    bottomPadding: padding + tailHeight
+    background: Kirigami.ShadowedRectangle {
+        radius: tile.buttonShape === "square" ? 0 : tile.buttonShape === "pill"
+                ? Math.min(width, height) / 2 : Kirigami.Units.cornerRadius
+        color: tile.bubble ? "transparent" : tile.effectiveBg
+        border.color: tile.effectiveBorder
+        border.width: tile.bubble ? 0 : tile.outlineWidth
+
+        Loader {
+            anchors.fill: parent
+            active: tile.bubble
+            sourceComponent: Canvas {
+                readonly property color fill: tile.effectiveBg
+                readonly property color stroke: tile.effectiveBorder
+                readonly property int line: tile.outlineWidth
+                readonly property bool thought: tile.buttonShape === "thought"
+                onFillChanged: requestPaint()
+                onStrokeChanged: requestPaint()
+                onLineChanged: requestPaint()
+                onThoughtChanged: requestPaint()
+                onPaint: {
+                    const ctx = getContext("2d")
+                    ctx.reset()
+                    if (width <= line || height <= line + tile.tailHeight) return
+                    ctx.fillStyle = fill
+                    ctx.strokeStyle = stroke
+                    ctx.lineWidth = line
+                    ctx.lineJoin = "round"
+                    const inset = line / 2
+                    const right = width - inset
+                    const bottom = height - tile.tailHeight - inset
+                    const r = Math.min(width * 0.2, bottom * 0.4, thought ? 32 : 12)
+                    ctx.beginPath()
+                    ctx.moveTo(inset + r, inset)
+                    ctx.arcTo(right, inset, right, bottom, r)
+                    ctx.arcTo(right, bottom, inset, bottom, r)
+                    if (!thought) {
+                        ctx.lineTo(width * 0.44, bottom)
+                        ctx.lineTo(width * 0.24, height - inset)
+                        ctx.lineTo(width * 0.29, bottom)
+                    }
+                    ctx.arcTo(inset, bottom, inset, inset, r)
+                    ctx.arcTo(inset, inset, right, inset, r)
+                    ctx.closePath()
+                    ctx.fill()
+                    ctx.stroke()
+                    if (thought) {
+                        const h = tile.tailHeight
+                        ctx.beginPath()
+                        ctx.arc(width * 0.35, bottom + h * 0.35, h * 0.25, 0, Math.PI * 2)
+                        ctx.moveTo(width * 0.35 - h * 0.55, bottom + h * 0.82)
+                        ctx.arc(width * 0.35 - h * 0.7, bottom + h * 0.82, h * 0.15, 0, Math.PI * 2)
+                        ctx.fill()
+                        ctx.stroke()
+                    }
+                }
+            }
+        }
+
+        shadow.size: tile.isEmptyCell || tile.bubble ? 0 : (tile.pointerDown ? 1 : 4)
         shadow.yOffset: tile.isEmptyCell ? 0 : (tile.pointerDown ? 0 : 1)
         shadow.color: tile.isEmptyCell ? "transparent" : Qt.rgba(0, 0, 0, 0.14)
 

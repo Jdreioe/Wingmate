@@ -58,3 +58,12 @@ kotlin {
         }
     }
 }
+
+// Keep runtime dependencies separate (including service descriptors and same-named project jars).
+tasks.register("desktopJvmClasspath") {
+    val runtime = files(tasks.named("jvmJar"), configurations.named("jvmRuntimeClasspath"))
+    val output = layout.buildDirectory.file("desktop/classpath.txt")
+    inputs.files(runtime)
+    outputs.file(output)
+    doLast { output.get().asFile.writeText(runtime.asPath) }
+}
