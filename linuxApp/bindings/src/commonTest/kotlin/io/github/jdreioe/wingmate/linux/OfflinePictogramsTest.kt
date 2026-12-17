@@ -38,8 +38,10 @@ class OfflinePictogramsTest {
             }
         })
         var core = LinuxCore(dir.toString(), httpClientFactory = { client })
-        fun call(method: String, args: String = "{}") =
-            Json.parseToJsonElement(core.callJson(method, args)).jsonObject.getValue("ok")
+        fun call(method: String, args: String = "{}"): JsonElement {
+            val reply = Json.parseToJsonElement(core.callJson(method, args)).jsonObject
+            return reply["ok"] ?: fail("$method failed: ${reply["error"] ?: reply}")
+        }
         suspend fun finished(): JsonObject = withTimeout(10_000) {
             var state = call("symbols.progress").jsonObject
             while (state.getValue("running").jsonPrimitive.boolean) {
@@ -82,7 +84,7 @@ class OfflinePictogramsTest {
                 fun image(items: JsonElement): String {
                     val url = items.jsonArray.single().jsonObject.getValue("imageUrl").jsonPrimitive.content
                     assertTrue(url.startsWith("file://"))
-                    assertContentEquals(png, fs.read(url.removePrefix("file://").toPath()) { readByteArray() })
+                    assertContentEquals(png, fs.read(url.localFilePath()) { readByteArray() })
                     return url
                 }
                 val tile = image(call("screens.snapshot", """{"boardId":"$board"}""").jsonObject.getValue("cells"))
@@ -93,7 +95,7 @@ class OfflinePictogramsTest {
             verifyImages()
             assertTrue(call("symbols.cacheImage", """{"url":"$staticUrl"}""").jsonObject.getValue("localUrl").jsonPrimitive.content.startsWith("file://"))
             val archive = dir / "test.wingmate-backup"
-            val args = """{"path":"$archive"}"""
+            val args = """{"path":${JsonPrimitive(archive.toString())}}"""
             call("backup.exportToFile", args)
             fs.openZip(archive).use { assertEquals(2, it.list("/media".toPath()).size) }
             fs.list(dir / "media").forEach { fs.delete(it) }
