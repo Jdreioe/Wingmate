@@ -16,6 +16,9 @@ See [current capabilities](docs/CAPABILITIES.md) and
 [supported platforms](docs/PLATFORM_SUPPORT.md).
 
 New users can follow the Danish guide: [Wingmate – manual til nye brugere](docs/MANUAL.md).
+The KDE Plasma client in `linuxApp/` (`wingmate-kde`) has its own guide:
+[Wingmate for KDE Plasma](docs/MANUAL-qt.md). It is the Qt 6 / Kirigami app on
+this branch, not the paused client at `desktop-archive`.
 
 For pointer, switch, head-tracking, and eye-tracking setup, see
 [Pointer input and Rest mode](docs/HEAD_EYE_TRACKING.md).
