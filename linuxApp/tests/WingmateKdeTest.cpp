@@ -1858,7 +1858,7 @@ Window {
         auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
         QVERIFY(window);
         QVERIFY(QTest::qWaitForWindowExposed(window));
-        auto* speak = findItem(window->contentItem(), QStringLiteral("speakButton"));
+        auto* speak = findItem(window->contentItem(), QStringLiteral("messageBar.speak"));
         QVERIFY(speak);
         QTRY_VERIFY(speak->isVisible() && speak->isEnabled());
         auto* banner = findItem(window->contentItem(), QStringLiteral("restingBanner"));
