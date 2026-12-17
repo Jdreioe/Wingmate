@@ -401,7 +401,11 @@ Kirigami.ApplicationWindow {
 
     FittedMenu {
         id: appMenu
+        objectName: "appMenu"
         Controls.MenuItem {
+            objectName: "saveAudioMenuItem"
+            visible: wingmate.speechAvailable
+            height: visible ? implicitHeight : 0
             text: wingmate.exportingAudio ? i18n("Cancel Audio Export") : i18n("Save Audio…")
             icon.name: wingmate.exportingAudio ? "process-stop" : "document-save-as"
             enabled: wingmate.exportingAudio || (wingmate.session.activeText || "").trim().length > 0

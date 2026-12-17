@@ -378,6 +378,8 @@ bool isTextEffect(const QString& kind) {
 } // namespace
 
 QVariantList WingmateController::typingStripActions() const {
+    // Every strip Button shapes the current voice's speech, so there is nothing to offer without playback.
+    if (!m_speechAvailable) return {};
     const QString engine = m_settings.value(QStringLiteral("ttsEngine"), QStringLiteral("SYSTEM")).toString();
     QVariantList visible;
     for (const auto& value : m_typing.value(QStringLiteral("actions")).toList()) {

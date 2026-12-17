@@ -160,6 +160,14 @@ private slots:
         const QStringList actions = window->property("activeMessageBarActions").toStringList();
         QVERIFY(!actions.contains("speak"));
         QVERIFY(!actions.contains("pause"));
+        // Speech-shaping strip Buttons and Save Audio need a voice to play.
+        QVERIFY(controller.typingStripActions().isEmpty());
+        auto* menu = window->findChild<QObject*>("appMenu");
+        auto* saveAudio = window->findChild<QObject*>("saveAudioMenuItem");
+        QVERIFY(menu && saveAudio);
+        QMetaObject::invokeMethod(menu, "popup");
+        QTRY_VERIFY(menu->property("opened").toBool());
+        QVERIFY(!saveAudio->property("visible").toBool());
     }
 
     void compositionWithoutAudioSkipsSpeechInSwitchScanning() {
