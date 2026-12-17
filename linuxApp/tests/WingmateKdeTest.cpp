@@ -763,10 +763,13 @@ private slots:
             return loaded.first().at(0).toMap().value(key).toInt();
         };
         const auto screenHidden = [&] { return screenCount(QStringLiteral("screenHidden")); };
-        const auto addButton = [&](const QString& boardId, int col, const QString& label, const QString& link = {}) {
+        const auto addButton = [&](const QString& boardId, int col, const QString& label, const QString& link = {},
+                                   const QStringList& actions = {}) {
             controller.upsertButtonMap({{QStringLiteral("boardId"), boardId}, {QStringLiteral("row"), 0}, {QStringLiteral("col"), col},
-                                        {QStringLiteral("label"), label}, {QStringLiteral("linkedBoardId"), link}});
+                                        {QStringLiteral("label"), label}, {QStringLiteral("linkedBoardId"), link},
+                                        {QStringLiteral("actions"), actions}});
         };
+        const auto activeText = [&] { return controller.session().value(QStringLiteral("activeText")).toString(); };
 
         QQmlApplicationEngine engine;
         loadMainWindow(engine, controller);
@@ -777,7 +780,8 @@ private slots:
         const auto homeCells = [&] { return controller.activeBoardSnapshot().value(QStringLiteral("cells")).toList(); };
         addButton(homeId, 0, QStringLiteral("Food"), foodId());
         QTRY_COMPARE(homeCells().size(), 1);
-        addButton(homeId, 1, QStringLiteral("Stop"));
+        // An action Button, so hiding is checked against the Button action path too.
+        addButton(homeId, 1, QStringLiteral("Stop"), {}, {QStringLiteral("+synthetic stop")});
         QTRY_COMPARE(homeCells().size(), 2);
         addButton(foodId(), 0, QStringLiteral("Apple"));
         QTRY_COMPARE(screenCount(QStringLiteral("screenButtons")), 3);
@@ -813,6 +817,16 @@ private slots:
         QCOMPARE(screenHidden(), 3);
         // The link survives hiding.
         QCOMPARE(homeCells().first().toMap().value(QStringLiteral("linkedBoardId")).toString(), foodId());
+        // A hidden action Button never runs, even when activated directly.
+        const auto stopCell = [&] {
+            for (const QVariant& c : homeCells()) {
+                if (c.toMap().value(QStringLiteral("label")).toString() == QStringLiteral("Stop")) return c.toMap();
+            }
+            return QVariantMap();
+        };
+        controller.activateScreenButton(stopCell());
+        QTest::qWait(100);
+        QCOMPARE(activeText(), QString());
 
         // Outside Edit a fully hidden Page explains itself and still offers Edit Page.
         page->setProperty("editMode", false);
@@ -836,6 +850,9 @@ private slots:
         QTRY_VERIFY(!dialog->property("opened").toBool());
         QTRY_VERIFY(std::none_of(homeCells().cbegin(), homeCells().cend(), [](const QVariant& c) { return c.toMap().value(QStringLiteral("hidden")).toBool(); }));
         QCOMPARE(screenHidden(), 1);
+        // Revealed, the Button kept its action and runs it.
+        controller.activateScreenButton(stopCell());
+        QTRY_COMPARE(activeText(), QStringLiteral("synthetic stop"));
     }
 
     void usageRecordIsOptInCountsEachSelectionOnceAndReportsFailureWithoutContent() {
