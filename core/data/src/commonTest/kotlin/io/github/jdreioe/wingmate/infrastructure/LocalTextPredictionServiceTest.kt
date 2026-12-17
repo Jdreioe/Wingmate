@@ -36,12 +36,14 @@ class LocalTextPredictionServiceTest {
                 service.predictions("he").onEach { emissions.add(it) }.first { it.words.isNotEmpty() }
             }
             started.await()
+            assertEquals(null, service.predictionSnapshot("he", 5, 5))
             val second = async { service.predictions("h").first { it.words.isNotEmpty() } }
             dictionary.complete(listOf("hello" to 100))
 
             assertEquals(listOf("hello"), first.await().words)
             assertEquals(listOf("hello"), second.await().words)
             assertEquals(PredictionResult(), emissions.first())
+            assertTrue(service.predictionSnapshot("zzz", 5, 5)?.words?.isEmpty() == true)
             assertEquals(1, loads)
         }
     }

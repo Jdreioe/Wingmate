@@ -10,6 +10,7 @@ import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
 import io.github.jdreioe.wingmate.domain.obf.ObfButtonActionEffect
 import io.github.jdreioe.wingmate.domain.obf.parseObfButtonAction
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonObject
 
 @Serializable
 data class LinuxErrorBody(
@@ -55,10 +56,12 @@ data class LinuxTypingStateDto(
     val gridColumns: Int,
     val phraseColumns: Int,
     val activationBehavior: String,
+    val actions: List<LinuxTypingActionDto> = emptyList(),
 )
 
 @Serializable
 data class LinuxPredictionDto(
+    val loading: Boolean,
     val words: List<String>,
     val letters: List<String>,
 )
@@ -79,6 +82,8 @@ data class LinuxBoardCellDto(
     val imageUrl: String?,
     val hidden: Boolean,
     val actions: List<String>,
+    val effects: List<JsonObject>,
+    val predictionIndex: Int,
     /** [actions] in order, classified by the shared OBF action parser for the Button inspector. */
     val actionDetails: List<LinuxButtonActionDto> = emptyList(),
     val soundPath: String? = null,

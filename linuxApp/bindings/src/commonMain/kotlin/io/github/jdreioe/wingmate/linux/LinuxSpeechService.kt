@@ -2,6 +2,7 @@ package io.github.jdreioe.wingmate.linux
 
 import io.github.jdreioe.wingmate.domain.AudioRouteDecision
 import io.github.jdreioe.wingmate.domain.ConfigRepository
+import io.github.jdreioe.wingmate.domain.Message
 import io.github.jdreioe.wingmate.domain.PronunciationDictionaryRepository
 import io.github.jdreioe.wingmate.domain.SaidText
 import io.github.jdreioe.wingmate.domain.SaidTextRepository
@@ -26,6 +27,7 @@ import kotlinx.coroutines.ensureActive
 import okio.ByteString.Companion.encodeUtf8
 import okio.FileSystem
 import okio.Path
+import okio.Path.Companion.toPath
 import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 
@@ -79,6 +81,57 @@ internal class LinuxSpeechService(
     @Volatile private var requestId: Long = 0L
     @Volatile private var playing: Boolean = false
     @Volatile private var paused: Boolean = false
+    suspend fun prepareExport(message: Message, selected: Voice?): List<ExportPart> {
+        val settings = settingsRepository.get()
+        val engine = settings.ttsEngine
+        val voices = if (engine == TtsEngine.SYSTEM) systemVoicesProvider() else voiceRepository.getVoices()
+        val dictionary = pronunciationRepository.getAll()
+        val parts = mutableListOf<ExportPart>()
+        message.visitSpeech(
+            available = { fileSystem.metadataOrNull(it.toPath())?.isRegularFile == true },
+            recording = { parts += ExportPart.Recording(it) },
+            speech = { chunks ->
+                for (segment in speechSegmentsFor(engine, chunks)) {
+                    if (segment.text.isNotBlank()) {
+                        val tag = segment.languageTag?.takeUnless { it.equals(settings.primaryLanguage, true) }
+                        val match = tag?.let { matchVoiceForLanguage(it, engine, voices) }
+                        val voice = match ?: selected ?: Voice(selectedLanguage = settings.primaryLanguage)
+                        val language = match?.let { tag } ?: voice.selectedLanguage.ifBlank { settings.primaryLanguage }
+                        val text = when (engine) {
+                            TtsEngine.AZURE_MANAGED, TtsEngine.AZURE_USER_RESOURCE -> segment.text
+                            else -> applyPlainPronunciations(segment.text, dictionary)
+                        }
+                        parts += ExportPart.Speech(engine, text, voice.copy(
+                            selectedLanguage = language,
+                            rate = voice.rate ?: settings.speechRate.toDouble(),
+                            pitch = voice.pitch ?: 1.0,
+                        ))
+                    }
+                    if (segment.pauseDurationMs > 0) parts += ExportPart.Pause(segment.pauseDurationMs.coerceAtMost(5000))
+                }
+            },
+        )
+        return parts
+    }
+
+    /** Render bytes directly. Export never enters the playback queue, cache or History. */
+    suspend fun synthesizeExport(part: ExportPart.Speech): ByteArray {
+        val (engine, text, voice) = part
+        return when (engine) {
+            TtsEngine.AZURE_USER_RESOURCE -> {
+                val ssml = AzureTtsClient.generateSsml(text, voice, pronunciationRepository.getAll())
+                AzureTtsClient.synthesize(httpClient, ssml, requireNotNull(configRepository.getSpeechConfig()))
+            }
+            TtsEngine.GOOGLE_CLOUD -> GoogleTtsClient.synthesize(
+                httpClient, text, voice, requireNotNull(configRepository.getGoogleSpeechConfig()), voice.pitch, voice.rate,
+            )
+            TtsEngine.ELEVENLABS -> ElevenLabsTtsClient.synthesize(
+                httpClient, text, voice, requireNotNull(configRepository.getElevenLabsSpeechConfig()), voice.rate,
+            )
+            else -> error("Unsupported cloud speech engine")
+        }
+    }
+
 
     override suspend fun speak(text: String, voice: Voice?, pitch: Double?, rate: Double?) {
         speakWithCachePolicy(text, voice, pitch, rate, cacheAudio = true)
@@ -92,7 +145,15 @@ internal class LinuxSpeechService(
         cacheAudio: Boolean,
     ) {
         val settings = settingsRepository.get()
-        speakInternal(text, voice, pitch, rate, cacheAudio, settings.ttsEngine, SpeechHistory.Record(settings.historyVisible))
+        speakSegmentsInternal(
+            listOf(SpeechSegment(text)),
+            voice,
+            pitch,
+            rate,
+            cacheAudio,
+            settings.ttsEngine,
+            SpeechHistory.Record(settings.historyVisible),
+        )
     }
 
     override suspend fun speakSegments(
@@ -123,7 +184,15 @@ internal class LinuxSpeechService(
         cacheAudio: Boolean,
         engine: TtsEngine,
     ) {
-        speakInternal(text, voice, pitch, rate, cacheAudio, engine, SpeechHistory.Skip)
+        speakSegmentsInternal(
+            listOf(SpeechSegment(text)),
+            voice,
+            pitch,
+            rate,
+            cacheAudio,
+            engine,
+            SpeechHistory.Skip,
+        )
     }
 
     override suspend fun speakWithoutHistory(
@@ -135,7 +204,15 @@ internal class LinuxSpeechService(
         engine: TtsEngine,
         audioRoute: AudioRouteDecision,
     ) {
-        speakInternal(text, voice, pitch, rate, cacheAudio, engine, SpeechHistory.Skip)
+        speakSegmentsInternal(
+            listOf(SpeechSegment(text)),
+            voice,
+            pitch,
+            rate,
+            cacheAudio,
+            engine,
+            SpeechHistory.Skip,
+        )
     }
 
     override suspend fun speakSegmentsWithoutHistory(
@@ -181,8 +258,10 @@ internal class LinuxSpeechService(
         engine: TtsEngine,
         history: SpeechHistory,
     ) {
-        val activeSegments = segments.filter { it.text.isNotBlank() }
-        if (activeSegments.isEmpty()) return
+        // History keeps the composed markup so a Message can be reused with any voice.
+        val combinedText = segments.joinToString(" ") { it.text.trim() }.trim()
+        val activeSegments = speechSegmentsFor(engine, segments)
+        if (activeSegments.none { it.text.isNotBlank() }) return
 
         val settings = settingsRepository.get()
         val hasLanguageOverride = activeSegments.any { seg ->
@@ -192,35 +271,27 @@ internal class LinuxSpeechService(
         val hasPauses = activeSegments.any { it.pauseDurationMs > 0 }
         if (!hasLanguageOverride && !hasPauses) {
             val joined = activeSegments.joinToString(" ") { it.text.trim() }.trim()
-            speakInternal(joined, voice, pitch, rate, cacheAudio, engine, history)
+            speakInternal(joined, voice, pitch, rate, cacheAudio, engine, history, historyText = combinedText)
             return
         }
 
-        val combinedText = activeSegments.joinToString(" ") { it.text.trim() }.trim()
         val availableVoices = if (engine == TtsEngine.SYSTEM) systemVoicesProvider() else voiceRepository.getVoices()
 
         for (seg in activeSegments) {
             val segLang = seg.languageTag?.trim()?.ifBlank { null }
-            val segVoice = if (segLang != null && !segLang.equals(settings.primaryLanguage, ignoreCase = true)) {
-                matchVoiceForLanguage(segLang, engine, availableVoices)
-                    ?: Voice(
-                        name = "",
-                        primaryLanguage = segLang,
-                        selectedLanguage = segLang,
-                        supportedLanguages = listOf(segLang),
-                    )
-            } else {
-                voice
-            }
+            // Match exact locale, then base language. Keep the active voice AND its
+            // language on a miss so providers never receive an unsupported locale.
+            val matched = segLang?.takeUnless { it.equals(settings.primaryLanguage, ignoreCase = true) }
+                ?.let { matchVoiceForLanguage(it, engine, availableVoices) }
             speakInternal(
                 rawText = seg.text,
-                voice = segVoice,
+                voice = matched ?: voice,
                 pitch = pitch,
                 rate = rate,
                 cacheAudio = cacheAudio,
                 engine = engine,
                 history = SpeechHistory.Skip,
-                languageOverride = segLang,
+                languageOverride = matched?.let { segLang },
             )
             if (seg.pauseDurationMs > 0) {
                 host.enqueuePause(seg.pauseDurationMs.coerceAtMost(5_000L))
@@ -326,6 +397,7 @@ internal class LinuxSpeechService(
         engine: TtsEngine,
         history: SpeechHistory,
         languageOverride: String? = null,
+        historyText: String = rawText,
     ) {
         val normalized = SpeechTextProcessor.normalizeShorthandSsml(rawText).trim()
         if (normalized.isEmpty()) return
@@ -374,7 +446,7 @@ internal class LinuxSpeechService(
             record(
                 history,
                 SaidText(
-                    saidText = rawText,
+                    saidText = historyText,
                     date = now,
                     createdAt = now,
                     voiceName = effectiveVoice.name ?: settings.voice,
