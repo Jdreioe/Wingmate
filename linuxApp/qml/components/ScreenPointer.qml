@@ -72,13 +72,7 @@ Item {
 
     function releaseAt(x, y) {
         if (!tracking) return
-        let tile = tileAt(x, y)
-        // Touch release is sometimes reported outside the grid after the finger
-        // has already settled on a Button. A move onto a gap clears currentTile,
-        // so this still selects nothing for a real gap, hidden cell, or empty cell.
-        if (!tile && currentTile && !contains(Qt.point(x, y)))
-            tile = currentTile
-        tile = updateTarget("release", tile)
+        const tile = updateTarget("release", tileAt(x, y))
         currentTile = null
         tracking = false
         activate(tile)
@@ -132,38 +126,19 @@ Item {
             grabPermissions: PointerHandler.CanTakeOverFromItems
                              | PointerHandler.CanTakeOverFromHandlersOfSameType
                              | PointerHandler.CanTakeOverFromHandlersOfDifferentType
-            property bool trackingTouch: false
-            onPressedChanged: {
+            onPressedChanged: if (pressed) {
                 const local = root.localFromScene(point.scenePosition)
-                if (pressed) {
-                    trackingTouch = true
-                    root.beginAt(local.x, local.y)
-                } else if (trackingTouch) {
-                    const x = local.x
-                    const y = local.y
-                    // canceled() is emitted after pressed becomes false. Defer the
-                    // commit so a stolen gesture selects nothing.
-                    Qt.callLater(() => {
-                        if (!trackingTouch) return
-                        trackingTouch = false
-                        root.releaseAt(x, y)
-                    })
-                }
+                root.beginAt(local.x, local.y)
+            }
+            onTapped: eventPoint => {
+                const local = root.localFromScene(eventPoint.scenePosition)
+                root.releaseAt(local.x, local.y)
             }
             onPointChanged: if (pressed) {
                 const local = root.localFromScene(point.scenePosition)
                 root.moveAt(local.x, local.y)
             }
-            onCanceled: eventPoint => {
-                trackingTouch = false
-                const local = root.localFromScene(eventPoint.scenePosition)
-                // Release outside this item is reported as a cancel. The finger
-                // was still on currentTile; commit that Button.
-                if (!root.contains(local) && root.tracking && root.currentTile)
-                    root.releaseAt(local.x, local.y)
-                else
-                    root.cancelGesture()
-            }
+            onCanceled: root.cancelGesture()
         }
     }
 

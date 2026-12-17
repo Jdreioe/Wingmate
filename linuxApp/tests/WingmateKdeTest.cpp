@@ -1281,6 +1281,12 @@ private slots:
         auto* device = QTest::createTouchDevice();
         QTest::touchEvent(window, device).press(0, a, window);
         QTRY_VERIFY(tile(wide)->property("slideTarget").toBool());
+        // A lift can land outside without an intervening move. Never commit the last highlight.
+        QTest::touchEvent(window, device).release(0, QPoint(10, 10), window);
+        QTRY_VERIFY(!tile(wide)->property("slideTarget").toBool());
+        QCOMPARE(first.size(), 0);
+        QTest::touchEvent(window, device).press(0, a, window);
+        QTRY_VERIFY(tile(wide)->property("slideTarget").toBool());
         QSignalSpy changes(tile(wide), SIGNAL(slideTargetChanged()));
         QTest::touchEvent(window, device).move(0, point(wide, .75, .75), window);
         QCOMPARE(changes.size(), 0);
@@ -1301,10 +1307,17 @@ private slots:
         QTRY_VERIFY(tile(wide));
         QSignalSpy down(tile(wide), SIGNAL(selectionAccepted()));
         const QPoint start = point(wide, .25, .25);
+        QTest::touchEvent(window, device).press(0, start, window);
+        QCOMPARE(down.size(), 1);
+        QTest::touchEvent(window, device).move(0, b, window);
+        QTest::touchEvent(window, device).release(0, b, window);
+        QCOMPARE(down.size(), 1);
+        QCOMPARE(second.size(), 1);
+
         QTest::mousePress(window, Qt::LeftButton, {}, start);
-        QCOMPARE(down.size(), 1);
+        QCOMPARE(down.size(), 2);
         QTest::mouseRelease(window, Qt::LeftButton, {}, start);
-        QCOMPARE(down.size(), 1);
+        QCOMPARE(down.size(), 2);
     }
 
     void holdToSelectActivatesOnceAfterThresholdAndCancelsSafely() {
