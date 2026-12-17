@@ -23,6 +23,7 @@ void* wm_create(
     wm_query_audio_fn is_playing_fn,
     wm_query_audio_fn is_paused_fn,
     void (*preload_failure_fn)(int failed, void* user_data),
+    int (*decode_png)(const char*, int),
     void* user_data
 );
 

@@ -7,6 +7,8 @@ import kotlinx.cinterop.CFunction
 import kotlinx.cinterop.COpaquePointer
 import kotlinx.cinterop.CPointer
 import kotlinx.cinterop.StableRef
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.allocArray
 import kotlinx.cinterop.asStableRef
 import kotlinx.cinterop.cstr
@@ -94,6 +96,7 @@ fun wmCreate(
     isPlayingFn: WmQueryAudioFn?,
     isPausedFn: WmQueryAudioFn?,
     preloadFailureFn: CPointer<CFunction<(Int, COpaquePointer?) -> Unit>>?,
+    decodePng: CPointer<CFunction<(CPointer<ByteVar>, Int) -> Int>>,
     userData: COpaquePointer?,
 ): COpaquePointer? = runCatching {
     val dir = dataDirectory?.toKString().orEmpty()
@@ -108,9 +111,12 @@ fun wmCreate(
         isPausedFn = isPausedFn,
         userData = userData,
     )
-    val core = LinuxCore(dataDirectory = dir, speechHost = host, preloadFailureChanged = { failed ->
-        preloadFailureFn?.invoke(if (failed) 1 else 0, userData)
-    })
+    val core = LinuxCore(
+        dataDirectory = dir,
+        speechHost = host,
+        preloadFailureChanged = { failed -> preloadFailureFn?.invoke(if (failed) 1 else 0, userData) },
+        canDecodePng = { bytes -> bytes.usePinned { decodePng(it.addressOf(0), bytes.size) != 0 } },
+    )
     StableRef.create(core).asCPointer()
 }.getOrNull()
 

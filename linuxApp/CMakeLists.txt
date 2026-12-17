@@ -25,11 +25,11 @@ if(WIN32 OR WINGMATE_CORE_ONLY)
         WINGMATE_CLASSPATH_FILE="${CMAKE_CURRENT_SOURCE_DIR}/bindings/build/desktop/classpath.txt")
     set(WINGMATE_CORE_LIB wingmate_jvm)
     if(BUILD_TESTING)
-        find_package(Qt6 REQUIRED COMPONENTS Test)
+        find_package(Qt6 REQUIRED COMPONENTS Gui Test)
         add_executable(wingmate-core-tests tests/CoreBridgeTest.cpp src/CoreBridge.cpp
             src/UnavailableAudio.cpp src/AudioSpeechEngine.h)
         target_include_directories(wingmate-core-tests PRIVATE src)
-        target_link_libraries(wingmate-core-tests PRIVATE Qt6::Test wingmate_jvm)
+        target_link_libraries(wingmate-core-tests PRIVATE Qt6::Gui Qt6::Test wingmate_jvm)
         if(MSVC)
             target_compile_options(wingmate-core-tests PRIVATE /utf-8)
         endif()
@@ -184,6 +184,7 @@ qt_add_qml_module(wingmate-kde
         qml/dialogs/EditingAccessDialog.qml
         qml/dialogs/WelcomeDialog.qml
         qml/dialogs/BoardSettingsDialog.qml
+        qml/dialogs/ButtonVisibilityDialog.qml
 )
 
 target_link_libraries(wingmate-kde PRIVATE wingmate_kde_lib)
