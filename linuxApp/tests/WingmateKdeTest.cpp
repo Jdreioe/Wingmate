@@ -982,6 +982,35 @@ private slots:
         };
         QCOMPARE(returnBehavior(), QStringLiteral("Stay"));
 
+        // A Page tracks its Screen until the user explicitly opts out.
+        const auto preload = QStringLiteral("cacheSpeech");
+        const auto effectivelyEnabled = [&] {
+            QVariant enabled;
+            const bool invoked = QMetaObject::invokeMethod(dialog, "effectiveToggle", Q_RETURN_ARG(QVariant, enabled),
+                                                          Q_ARG(QVariant, preload));
+            return invoked && enabled.toBool();
+        };
+        const auto saveAndClose = [&] {
+            QVERIFY(QMetaObject::invokeMethod(dialog, "save"));
+            QTRY_VERIFY(!dialog->property("opened").toBool());
+        };
+        QVERIFY(QMetaObject::invokeMethod(dialog, "openFor", Q_ARG(QVariant, screenId), Q_ARG(QVariant, homeId), Q_ARG(QVariant, false)));
+        QTRY_COMPARE(dialog->property("phase").toString(), QStringLiteral("ready"));
+        QVERIFY(!effectivelyEnabled());
+        choose(preload, QStringLiteral("on"));
+        saveAndClose();
+        openPageSettings();
+        QCOMPARE(draftChoice(preload), QStringLiteral("inherit"));
+        QVERIFY(effectivelyEnabled());
+        choose(preload, QStringLiteral("off"));
+        saveAndClose();
+        openPageSettings();
+        QCOMPARE(draftChoice(preload), QStringLiteral("off"));
+        QVERIFY(!effectivelyEnabled());
+        QVERIFY(QMetaObject::invokeMethod(dialog, "resetLevel"));
+        QVERIFY(effectivelyEnabled());
+        saveAndClose();
+
         openPageSettings();
         choose(QStringLiteral("returnBehavior"), QStringLiteral("Previous"));
         QVERIFY(QMetaObject::invokeMethod(dialog, "close"));

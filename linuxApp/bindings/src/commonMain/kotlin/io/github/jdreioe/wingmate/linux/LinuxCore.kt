@@ -69,6 +69,10 @@ import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
 import io.github.jdreioe.wingmate.domain.obf.ObfButtonActionEffect
 import io.github.jdreioe.wingmate.domain.obf.ObfButtonShape
 import io.github.jdreioe.wingmate.domain.obf.PageBackgroundFit
+import io.github.jdreioe.wingmate.domain.obf.RemoteConflictResolution
+import io.github.jdreioe.wingmate.domain.obf.RemoteScreenStorage
+import io.github.jdreioe.wingmate.domain.obf.RemoteStorageKind
+import io.github.jdreioe.wingmate.domain.obf.RemoteSyncOutcome
 import io.github.jdreioe.wingmate.domain.obf.ResolvedBoardSettings
 import io.github.jdreioe.wingmate.domain.obf.ScreenKind
 import io.github.jdreioe.wingmate.domain.obf.backgroundImage
@@ -79,11 +83,15 @@ import io.github.jdreioe.wingmate.domain.obf.parseObfButtonAction
 import io.github.jdreioe.wingmate.domain.obf.resolveBoardSettings
 import io.github.jdreioe.wingmate.domain.obf.withBackgroundImage
 import io.github.jdreioe.wingmate.infrastructure.AzureTtsClient
+import io.github.jdreioe.wingmate.application.BoardSetSpeechCacheUseCase
+import io.github.jdreioe.wingmate.domain.withLanguageOverride
 import kotlinx.coroutines.Dispatchers
-import io.github.jdreioe.wingmate.domain.obf.RemoteConflictResolution
-import io.github.jdreioe.wingmate.domain.obf.RemoteScreenStorage
-import io.github.jdreioe.wingmate.domain.obf.RemoteStorageKind
-import io.github.jdreioe.wingmate.domain.obf.RemoteSyncOutcome
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import io.github.jdreioe.wingmate.domain.obf.UnsupportedRemoteScreenCredentialStorage
 import io.github.jdreioe.wingmate.infrastructure.BoardImportResult
 import io.github.jdreioe.wingmate.infrastructure.BoardImportService
@@ -140,6 +148,7 @@ class LinuxCore @JvmOverloads constructor(
     dataDirectory: String,
     private val speechHost: LinuxSpeechHost = NoopLinuxSpeechHost,
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
+    private val preloadFailureChanged: (Boolean) -> Unit = {},
     canDecodePng: (ByteArray) -> Boolean = { true },
     remoteStorage: RemoteScreenStorage? = null,
     httpClientFactory: () -> HttpClient = ::createPlatformHttpClient,
@@ -247,7 +256,11 @@ class LinuxCore @JvmOverloads constructor(
     private val linuxSpeech: LinuxSpeechService get() = koin.get()
     private val aacLogger: AacLogger get() = koin.get()
 
+    private val preloadOnline = MutableStateFlow(false)
+
     init {
+        // Shared import/edit hooks run inline. Only the background pass may synthesize on desktop.
+        koin.get<BoardSetSpeechCacheUseCase>().setOnline(false)
         runBlocking {
             OpenSymbolsClient.setProxyBaseUrl(
                 "https://wingmate-opensymbols-proxy.jdreioe.workers.dev",
@@ -260,12 +273,34 @@ class LinuxCore @JvmOverloads constructor(
         }
     }
 
+    private val preloadJob = koin.get<kotlinx.coroutines.CoroutineScope>().launch(Dispatchers.Default) {
+        val cache = BoardSetSpeechCacheUseCase(store, store, store, store, linuxSpeech)
+        combine(preloadOnline, store.speechRevision) { online, _ -> online }.collectLatest { online ->
+            if (!online) {
+                preloadFailureChanged(false)
+                return@collectLatest
+            }
+            // Coalesce multi-write imports and voice changes. Cancellation takes effect immediately.
+            delay(300)
+            try {
+                cache.cacheAll()
+                preloadFailureChanged(false)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                preloadFailureChanged(true)
+            }
+        }
+    }
+
     fun cancelNetwork() {
+        preloadJob.cancel()
         runBlocking { pictograms.cancel() }
         runCatching { httpClient.close() }
     }
 
     fun close() {
+        runBlocking { preloadJob.cancelAndJoin() }
         pictograms.close()
         runCatching {
             val s = sessionFacade.state()
@@ -337,6 +372,14 @@ class LinuxCore @JvmOverloads constructor(
     }
 
     private suspend fun dispatch(method: String, p: JsonObject): JsonElement = when (method) {
+        "preload.online" -> {
+            preloadOnline.value = p.bool("online", false)
+            JsonNull
+        }
+        "preload.retry" -> {
+            store.speechRevision.update { it + 1 }
+            JsonNull
+        }
         // --- Bootstrap ---
         "app.bootstrap" -> stateMutex.withLock { json.encodeToJsonElement(buildBootstrap()) }
         "app.acknowledgeCorruptStorage" -> stateMutex.withLock {
@@ -593,12 +636,18 @@ class LinuxCore @JvmOverloads constructor(
                     "visibleInHistory" in p -> SpeechHistory.Record(p.bool("visibleInHistory", false))
                     else -> requestHistory()
                 }
-                resolveActiveVoice() to decision
+                val selected = resolveActiveVoice()
+                val buttonVoice = if (p.bool("button", false)) {
+                    selected.withLanguageOverride(p.strOrNull("language")?.ifBlank { null } ?: store.get().primaryLanguage)
+                        ?.copy(mathMode = p.bool("mathMode", false))
+                } else selected
+                buttonVoice to decision
             }
             val played = recordingPath != null && linuxSpeech.playRecording(recordingPath, text.ifBlank { null }, voice, history)
             if (!played && text.isNotBlank()) {
                 speakWithSystemFallback(
-                    listOf(SpeechSegment(text, languageTag = p.strOrNull("languageTag"))),
+                    // System speech picks an installed voice for a Button's language from the tag.
+                    listOf(SpeechSegment(text, languageTag = p.strOrNull("languageTag") ?: p.strOrNull("language")?.ifBlank { null })),
                     voice,
                     cacheAudio = true,
                     history = history,
@@ -1341,7 +1390,7 @@ class LinuxCore @JvmOverloads constructor(
                 messageBarEditable = choices.messageBarEditable,
                 activationBehavior = choices.activationBehavior,
                 returnBehavior = choices.returnBehavior,
-                cacheSpeech = kept.cacheSpeech,
+                cacheSpeech = if ("cacheSpeech" in p) choices.cacheSpeech else kept.cacheSpeech,
                 cellGapDp = choices.cellGapDp,
                 outerMarginDp = choices.outerMarginDp,
             )
@@ -2147,6 +2196,7 @@ class LinuxCore @JvmOverloads constructor(
             pageName = board.name.orEmpty(),
             isLocked = set.isLocked,
             choices = LinuxBoardSettingsChoicesDto(
+                cacheSpeech = draft.cacheSpeech,
                 showLabels = draft.showLabels,
                 showSymbols = draft.showSymbols,
                 labelAtTop = draft.labelAtTop,
@@ -2157,6 +2207,7 @@ class LinuxCore @JvmOverloads constructor(
                 cellGapDp = draft.cellGapDp,
                 outerMarginDp = draft.outerMarginDp,
             ),
+            inheritedCacheSpeech = inherited.cacheSpeech,
             inherited = LinuxResolvedBoardSettingsDto(
                 showLabels = inherited.showLabels,
                 showSymbols = inherited.showSymbols,
@@ -2295,7 +2346,7 @@ class LinuxCore @JvmOverloads constructor(
             else -> throw IllegalArgumentException("Choose a Page or Screen scope")
         }
         val snap = boardsFacade.loadBoardSnapshot(boardId) ?: throw NativeFailure(NativeFailureKind.NotFound)
-        return json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
+        return json.encodeToJsonElement(snap.toDesktopSnapshot())
     }
 
     private suspend fun requireEditingUnlocked() {
@@ -2739,6 +2790,7 @@ private fun JsonObject.boardSettingsChoices(): LinuxBoardSettingsChoicesDto {
     }
     val toggle = setOf("on", "off")
     return LinuxBoardSettingsChoicesDto(
+        cacheSpeech = choice("cacheSpeech", toggle),
         showLabels = choice("showLabels", toggle),
         showSymbols = choice("showSymbols", toggle),
         labelAtTop = choice("labelAtTop", toggle),

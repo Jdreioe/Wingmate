@@ -22,6 +22,8 @@ import io.github.jdreioe.wingmate.infrastructure.ElevenLabsTtsClient
 import io.github.jdreioe.wingmate.infrastructure.GoogleTtsClient
 import io.github.jdreioe.wingmate.infrastructure.NoGoogleApiRequestHeaders
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import okio.ByteString.Companion.encodeUtf8
 import okio.FileSystem
 import okio.Path
@@ -279,7 +281,9 @@ internal class LinuxSpeechService(
             val segLang = seg.languageTag?.trim()?.ifBlank { null }
             // Match exact locale, then base language. Keep the active voice AND its
             // language on a miss so providers never receive an unsupported locale.
-            val matched = segLang?.takeUnless { it.equals(settings.primaryLanguage, ignoreCase = true) }
+            // A cloud voice already set to this language keeps its identity, so preloaded Button audio is reused.
+            val keepsVoice = engine != TtsEngine.SYSTEM && voice?.selectedLanguage.equals(segLang, ignoreCase = true)
+            val matched = segLang?.takeUnless { it.equals(settings.primaryLanguage, ignoreCase = true) || keepsVoice }
                 ?.let { matchVoiceForLanguage(it, engine, availableVoices) }
             speakInternal(
                 rawText = seg.text,
@@ -433,94 +437,10 @@ internal class LinuxSpeechService(
                     if (!ok) error("System speech synthesis failed")
                 }
 
-                TtsEngine.AZURE_USER_RESOURCE,
-                TtsEngine.AZURE_MANAGED,
-                -> {
-                    val config = configRepository.getSpeechConfig()
-                        ?: error("Azure Speech is not configured")
-                    val azureVoice = if (effectiveVoice.resolvedProvider() == VoiceProvider.AZURE && !effectiveVoice.name.isNullOrBlank()) {
-                        effectiveVoice
-                    } else {
-                        voiceRepository.getVoices().firstOrNull { it.resolvedProvider() == VoiceProvider.AZURE }
-                            ?: error("Select an Azure voice first")
-                    }
-                    val clean = SpeechTextProcessor.stripAudioTags(normalized)
-                    val cacheFile = if (cacheAudio) {
-                        cachePathFor("azure", azureVoice.name.orEmpty(), language, effectiveRate, effectivePitch, clean, "mp3")
-                    } else {
-                        ephemeralPathFor("azure", "mp3")
-                    }
-                    if (!cacheAudio || !fileSystem.exists(cacheFile)) {
-                        val ssml = AzureTtsClient.generateSsml(
-                            text = clean,
-                            voice = azureVoice.copy(pitch = effectivePitch, rate = effectiveRate),
-                            dictionary = dictionary,
-                        )
-                        val data = AzureTtsClient.synthesize(httpClient, ssml, config)
-                        writeAudioCacheFile(cacheFile, data, cacheAudio)
-                    }
-                    cachedPath = if (cacheAudio) cacheFile.toString() else null
-                    if (!host.playAudioFile(cacheFile.toString())) error("Audio playback failed")
-                }
-
-                TtsEngine.GOOGLE_CLOUD -> {
-                    val config = configRepository.getGoogleSpeechConfig()
-                        ?: error("Google Cloud TTS is not configured")
-                    val googleVoice = if (effectiveVoice.resolvedProvider() == VoiceProvider.GOOGLE && !effectiveVoice.name.isNullOrBlank()) {
-                        effectiveVoice
-                    } else {
-                        voiceRepository.getVoices().firstOrNull { it.resolvedProvider() == VoiceProvider.GOOGLE }
-                            ?: error("Select a Google Cloud voice first")
-                    }
-                    val clean = applyPlainPronunciations(SpeechTextProcessor.stripAudioTags(normalized), dictionary)
-                    val cacheFile = if (cacheAudio) {
-                        cachePathFor("google", googleVoice.name.orEmpty(), language, effectiveRate, effectivePitch, clean, "mp3")
-                    } else {
-                        ephemeralPathFor("google", "mp3")
-                    }
-                    if (!cacheAudio || !fileSystem.exists(cacheFile)) {
-                        val bytes = GoogleTtsClient.synthesize(
-                            client = httpClient,
-                            text = clean,
-                            voice = googleVoice,
-                            config = config,
-                            pitch = effectivePitch,
-                            rate = effectiveRate,
-                            applicationHeaders = NoGoogleApiRequestHeaders,
-                        )
-                        writeAudioCacheFile(cacheFile, bytes, cacheAudio)
-                    }
-                    cachedPath = if (cacheAudio) cacheFile.toString() else null
-                    if (!host.playAudioFile(cacheFile.toString())) error("Audio playback failed")
-                }
-
-                TtsEngine.ELEVENLABS -> {
-                    val config = configRepository.getElevenLabsSpeechConfig()
-                        ?: error("ElevenLabs is not configured")
-                    val elVoice = if (effectiveVoice.resolvedProvider() == VoiceProvider.ELEVENLABS && !effectiveVoice.name.isNullOrBlank()) {
-                        effectiveVoice
-                    } else {
-                        voiceRepository.getVoices().firstOrNull { it.resolvedProvider() == VoiceProvider.ELEVENLABS }
-                            ?: error("Select an ElevenLabs voice first")
-                    }
-                    val spoken = applyPlainPronunciations(normalized, dictionary)
-                    val cacheFile = if (cacheAudio) {
-                        cachePathFor("elevenlabs", elVoice.name.orEmpty(), language, effectiveRate, effectivePitch, spoken, "mp3")
-                    } else {
-                        ephemeralPathFor("elevenlabs", "mp3")
-                    }
-                    if (!cacheAudio || !fileSystem.exists(cacheFile)) {
-                        val bytes = ElevenLabsTtsClient.synthesize(
-                            client = httpClient,
-                            text = spoken,
-                            voice = elVoice,
-                            config = config,
-                            rate = effectiveRate,
-                        )
-                        writeAudioCacheFile(cacheFile, bytes, cacheAudio)
-                    }
-                    cachedPath = if (cacheAudio) cacheFile.toString() else null
-                    if (!host.playAudioFile(cacheFile.toString())) error("Audio playback failed")
+                else -> {
+                    val file = cloudAudio(engine, effectiveVoice, language, effectiveRate, effectivePitch, normalized, dictionary, cacheAudio)
+                    cachedPath = if (cacheAudio) file.toString() else null
+                    if (!host.playAudioFile(file.toString())) error("Audio playback failed")
                 }
             }
 
@@ -542,6 +462,122 @@ internal class LinuxSpeechService(
         }
     }
 
+    override suspend fun cacheSpeech(text: String, voice: Voice?, pitch: Double?, rate: Double?): Boolean {
+        currentCoroutineContext().ensureActive()
+        val settings = settingsRepository.get()
+        if (settings.ttsEngine == TtsEngine.SYSTEM) return false
+        val selected = requireNotNull(voice)
+        require(!selected.name.isNullOrBlank())
+        val normalized = SpeechTextProcessor.normalizeShorthandSsml(text).trim()
+        if (normalized.isEmpty()) return false
+        cloudAudio(
+            settings.ttsEngine, selected, selected.selectedLanguage.ifBlank { settings.primaryLanguage },
+            rate ?: settings.speechRate.toDouble(), pitch ?: 1.0, normalized, pronunciationRepository.getAll(),
+            cacheAudio = true,
+        )
+        return true
+    }
+
+    /** The same synthesis inputs and files serve background preparation and foreground speech. */
+    private suspend fun cloudAudio(
+        engine: TtsEngine,
+        effectiveVoice: Voice,
+        language: String,
+        effectiveRate: Double,
+        effectivePitch: Double,
+        normalized: String,
+        dictionary: List<io.github.jdreioe.wingmate.domain.PronunciationEntry>,
+        cacheAudio: Boolean,
+    ): Path = when (engine) {
+        TtsEngine.SYSTEM -> error("System speech cannot be cached")
+        TtsEngine.AZURE_USER_RESOURCE,
+        TtsEngine.AZURE_MANAGED,
+        -> {
+            val config = configRepository.getSpeechConfig()
+                ?: error("Azure Speech is not configured")
+            val azureVoice = if (effectiveVoice.resolvedProvider() == VoiceProvider.AZURE && !effectiveVoice.name.isNullOrBlank()) {
+                effectiveVoice
+            } else {
+                voiceRepository.getVoices().firstOrNull { it.resolvedProvider() == VoiceProvider.AZURE }
+                    ?: error("Select an Azure voice first")
+            }
+            val clean = SpeechTextProcessor.stripAudioTags(normalized)
+            val ssml = AzureTtsClient.generateSsml(
+                text = clean,
+                voice = azureVoice.copy(pitch = effectivePitch, rate = effectiveRate),
+                dictionary = dictionary,
+            )
+            val cacheFile = if (cacheAudio) {
+                cachePathFor("azure", azureVoice, language, effectiveRate, effectivePitch, ssml, "mp3")
+            } else {
+                ephemeralPathFor("azure", "mp3")
+            }
+            if (!cacheAudio || !fileSystem.exists(cacheFile)) {
+                val data = AzureTtsClient.synthesize(httpClient, ssml, config)
+                writeAudioCacheFile(cacheFile, data, cacheAudio)
+            }
+            cacheFile
+        }
+
+        TtsEngine.GOOGLE_CLOUD -> {
+            val config = configRepository.getGoogleSpeechConfig()
+                ?: error("Google Cloud TTS is not configured")
+            val googleVoice = if (effectiveVoice.resolvedProvider() == VoiceProvider.GOOGLE && !effectiveVoice.name.isNullOrBlank()) {
+                effectiveVoice
+            } else {
+                voiceRepository.getVoices().firstOrNull { it.resolvedProvider() == VoiceProvider.GOOGLE }
+                    ?: error("Select a Google Cloud voice first")
+            }
+            val clean = applyPlainPronunciations(SpeechTextProcessor.stripAudioTags(normalized), dictionary)
+            val cacheFile = if (cacheAudio) {
+                cachePathFor("google", googleVoice, language, effectiveRate, effectivePitch, clean, "mp3")
+            } else {
+                ephemeralPathFor("google", "mp3")
+            }
+            if (!cacheAudio || !fileSystem.exists(cacheFile)) {
+                val bytes = GoogleTtsClient.synthesize(
+                    client = httpClient,
+                    text = clean,
+                    voice = googleVoice,
+                    config = config,
+                    pitch = effectivePitch,
+                    rate = effectiveRate,
+                    applicationHeaders = NoGoogleApiRequestHeaders,
+                )
+                writeAudioCacheFile(cacheFile, bytes, cacheAudio)
+            }
+            cacheFile
+        }
+
+        TtsEngine.ELEVENLABS -> {
+            val config = configRepository.getElevenLabsSpeechConfig()
+                ?: error("ElevenLabs is not configured")
+            val elVoice = if (effectiveVoice.resolvedProvider() == VoiceProvider.ELEVENLABS && !effectiveVoice.name.isNullOrBlank()) {
+                effectiveVoice
+            } else {
+                voiceRepository.getVoices().firstOrNull { it.resolvedProvider() == VoiceProvider.ELEVENLABS }
+                    ?: error("Select an ElevenLabs voice first")
+            }
+            val spoken = applyPlainPronunciations(normalized, dictionary)
+            val cacheFile = if (cacheAudio) {
+                cachePathFor("elevenlabs", elVoice, language, effectiveRate, effectivePitch, spoken, "mp3")
+            } else {
+                ephemeralPathFor("elevenlabs", "mp3")
+            }
+            if (!cacheAudio || !fileSystem.exists(cacheFile)) {
+                val bytes = ElevenLabsTtsClient.synthesize(
+                    client = httpClient,
+                    text = spoken,
+                    voice = elVoice,
+                    config = config,
+                    rate = effectiveRate,
+                )
+                writeAudioCacheFile(cacheFile, bytes, cacheAudio)
+            }
+            cacheFile
+        }
+    }
+
     private fun applyPlainPronunciations(text: String, dictionary: List<io.github.jdreioe.wingmate.domain.PronunciationEntry>): String {
         var result = text
         dictionary.forEach { entry ->
@@ -555,14 +591,15 @@ internal class LinuxSpeechService(
 
     private fun cachePathFor(
         provider: String,
-        voiceName: String,
+        voice: Voice,
         language: String,
         rate: Double,
         pitch: Double,
         text: String,
         ext: String,
     ): Path {
-        val hash = "$provider|$voiceName|$language|$rate|$pitch|$text".encodeUtf8().sha256().hex().take(24)
+        val hash = listOf(provider, voice.name, voice.providerVoiceName, voice.googleModel, language, rate, pitch, text)
+            .joinToString("") { "${it.toString().length}:$it" }.encodeUtf8().sha256().hex().take(24)
         return speechCacheDir / "$provider-$hash.$ext"
     }
 
@@ -571,10 +608,19 @@ internal class LinuxSpeechService(
         return speechCacheDir / "ephemeral-$provider-$ts-$requestId.$ext"
     }
 
-    private fun writeAudioCacheFile(target: Path, bytes: ByteArray, keepInCache: Boolean) {
+    private suspend fun writeAudioCacheFile(target: Path, bytes: ByteArray, keepInCache: Boolean) {
         fileSystem.createDirectories(speechCacheDir)
-        fileSystem.write(target) { write(bytes) }
-        restrictFileToOwner(target.toString())
+        require(bytes.isNotEmpty())
+        currentCoroutineContext().ensureActive()
+        // A foreground request may finish while the same Button is being prepared.
+        val temp = speechCacheDir / ".${target.name}.${kotlin.random.Random.nextLong()}.tmp"
+        try {
+            fileSystem.write(temp) { write(bytes) }
+            restrictFileToOwner(temp.toString())
+            fileSystem.atomicMove(temp, target)
+        } finally {
+            fileSystem.delete(temp)
+        }
         pruneSpeechCache(maxBytes = 100L * 1024L * 1024L, exclude = target, pruneEphemeral = !keepInCache)
     }
 
@@ -582,7 +628,7 @@ internal class LinuxSpeechService(
         runCatching {
             val entries = fileSystem.list(speechCacheDir).mapNotNull { path ->
                 val meta = runCatching { fileSystem.metadata(path) }.getOrNull() ?: return@mapNotNull null
-                if (!meta.isRegularFile) return@mapNotNull null
+                if (!meta.isRegularFile || path.name.endsWith(".tmp")) return@mapNotNull null
                 Triple(path, meta.size ?: 0L, meta.lastModifiedAtMillis ?: 0L)
             }.sortedBy { it.third }
 

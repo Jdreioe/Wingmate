@@ -30,6 +30,7 @@
 #include <QScreen>
 #include <QStandardPaths>
 #include <QThreadPool>
+#include <QNetworkInformation>
 #include <QTemporaryFile>
 #include <QUrl>
 #include <QWindow>
@@ -54,6 +55,11 @@ WingmateController::WingmateController(const QString& dataDir, QObject* parent, 
     m_krunnerInstalled = DesktopIntegration::isKRunnerInstalled();
 #endif
     // Separate pools so network HTTP calls and cloud TTS NEVER block local AAC composition/navigation
+    connect(&m_core, &CoreBridge::preloadFailureChanged, this, [this](bool failed) {
+        if (m_preloadFailed == failed) return;
+        m_preloadFailed = failed;
+        emit preloadFailedChanged();
+    }, Qt::QueuedConnection);
     m_corePool.setMaxThreadCount(1);      // Strictly FIFO local state/session/editing queue
     m_speechPool.setMaxThreadCount(2);    // Speech synthesis & playback (guarded by monotonic request IDs)
     m_networkPool.setMaxThreadCount(4);   // Symbols, voice catalogs, starter previews, KRunner
@@ -1004,6 +1010,10 @@ QVariantMap WingmateController::startupDestination() const {
     return dest;
 }
 
+void WingmateController::retryPreload() {
+    runAsync(QStringLiteral("preload.retry"), {}, [](const CoreReply&) {});
+}
+
 void WingmateController::bootstrap() {
     if (!m_core.isValid()) {
         showBanner(m_audio.hasSystemSpeechBackend()
@@ -1036,6 +1046,17 @@ void WingmateController::bootstrap() {
                 m_bootstrapped = true;
                 emit bootstrappedChanged();
                 refreshFolder();
+                // Only confirmed Internet access permits background provider requests.
+                QNetworkInformation::loadDefaultBackend();
+                if (auto* network = QNetworkInformation::instance()) {
+                    auto update = [this](QNetworkInformation::Reachability state) {
+                        runAsync(QStringLiteral("preload.online"),
+                                 {{QStringLiteral("online"), state == QNetworkInformation::Reachability::Online}},
+                                 [](const CoreReply&) {});
+                    };
+                    connect(network, &QNetworkInformation::reachabilityChanged, this, update);
+                    update(network->reachability());
+                }
             }
         }, Qt::QueuedConnection);
     }));
@@ -1232,7 +1253,7 @@ void WingmateController::activatePhrase(const QString& phraseId, const QString& 
             const QString spoken = obj.value(QStringLiteral("spokenText")).toString();
             const QString rec = obj.value(QStringLiteral("recordingPath")).toString();
             if (!spoken.isEmpty() || !rec.isEmpty()) {
-                requestDirectSpeech(spoken, true, rec, obj.value(QStringLiteral("visibleInHistory")).toBool());
+                requestDirectSpeech(spoken, true, rec, obj.value(QStringLiteral("visibleInHistory")).toBool(), {});
             }
         }
     });
@@ -1524,20 +1545,26 @@ void WingmateController::speakNextPrepared(const std::shared_ptr<MessageSpeech>&
 }
 
 void WingmateController::speakDirectText(const QString& text, bool recordHistory, const QString& recordingPath, const QString& languageTag) {
+    QJsonObject button;
+    if (!languageTag.isEmpty()) button.insert(QStringLiteral("languageTag"), languageTag);
+    speakWithOptions(text, recordHistory, recordingPath, button);
+}
+
+void WingmateController::speakWithOptions(const QString& text, bool recordHistory, const QString& recordingPath, const QJsonObject& button) {
     if (!recordHistory || !m_core.isValid()) {
-        requestDirectSpeech(text, recordHistory, recordingPath, false, languageTag);
+        requestDirectSpeech(text, recordHistory, recordingPath, false, button);
         return;
     }
     // Read behind any queued settings edit, before a later toggle or slow speech worker can race it.
     const auto gen = ++m_speakGen;
-    runAsync(QStringLiteral("settings.get"), {}, [this, gen, text, recordingPath, languageTag](const CoreReply& r) {
+    runAsync(QStringLiteral("settings.get"), {}, [this, gen, text, recordingPath, button](const CoreReply& r) {
         if (gen != m_speakGen) return;
         const bool visible = r.ok && r.data.toObject().value(QStringLiteral("historyVisible")).toBool();
-        requestDirectSpeech(text, true, recordingPath, visible, languageTag);
+        requestDirectSpeech(text, true, recordingPath, visible, button);
     });
 }
 
-void WingmateController::requestDirectSpeech(const QString& text, bool recordHistory, const QString& recordingPath, bool visibleInHistory, const QString& languageTag) {
+void WingmateController::requestDirectSpeech(const QString& text, bool recordHistory, const QString& recordingPath, bool visibleInHistory, const QJsonObject& button) {
     if (!speechAvailable()) return;
     if (text.trimmed().isEmpty() && recordingPath.isEmpty()) return;
     const quint64 rev = m_sessionRev;
@@ -1560,7 +1587,7 @@ void WingmateController::requestDirectSpeech(const QString& text, bool recordHis
         {QStringLiteral("recordHistory"), recordHistory},
         {QStringLiteral("visibleInHistory"), visibleInHistory}
     };
-    if (!languageTag.isEmpty()) params[QStringLiteral("languageTag")] = languageTag;
+    for (auto it = button.begin(); it != button.end(); ++it) params.insert(it.key(), it.value());
     if (!recordingPath.isEmpty()) params[QStringLiteral("recordingPath")] = recordingPath;
     runAsync(QStringLiteral("session.speakText"), params, [this, gen, rev, recordHistory](const CoreReply& r) {
         if (gen != m_speakGen) return;
@@ -2247,7 +2274,13 @@ void WingmateController::activateScreenButton(const QVariantMap& cell, int start
         );
     }
     if (shouldSpeak) {
-        speakDirectText(spoken, behavior == QLatin1String("SpeakOnly"), cell.value(QStringLiteral("soundPath")).toString(), cell.value(QStringLiteral("language")).toString());
+        QString language = cell.value(QStringLiteral("language")).toString();
+        if (language.isEmpty()) language = m_activeBoardSnapshot.value(QStringLiteral("board")).toMap().value(QStringLiteral("locale")).toString();
+        speakWithOptions(spoken, behavior == QLatin1String("SpeakOnly"), cell.value(QStringLiteral("soundPath")).toString(), {
+            {QStringLiteral("button"), true},
+            {QStringLiteral("language"), language},
+            {QStringLiteral("mathMode"), cell.value(QStringLiteral("mathMode")).toBool()}
+        });
     }
 
     returnAfterSelection();

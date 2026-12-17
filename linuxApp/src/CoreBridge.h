@@ -4,6 +4,7 @@
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QString>
+#include <QObject>
 #include <functional>
 
 class AudioSpeechEngine;
@@ -15,7 +16,8 @@ struct CoreReply {
     QString errorMessage;
 };
 
-class CoreBridge {
+class CoreBridge : public QObject {
+    Q_OBJECT
 public:
     CoreBridge(const QString& dataDir, AudioSpeechEngine* audioEngine);
     ~CoreBridge();
@@ -27,6 +29,9 @@ public:
 
     CoreReply call(const QString& method, const QJsonObject& params = {}) const;
     void cancelNetwork() const;
+
+signals:
+    void preloadFailureChanged(bool failed);
 
 private:
     static int onSpeakSystem(const char* text, const char* voice, const char* lang, double rate, double pitch, void* userData);
