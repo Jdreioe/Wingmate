@@ -18,6 +18,7 @@ public:
     ~AudioSpeechEngine() override;
 
     QJsonArray discoverSystemVoices() const;
+    QString resolveEspeakVoiceArg(const QString& voiceName, const QString& language) const;
 
     // Monotonic request IDs prevent Stop→Speak and out-of-order cloud TTS races:
     // - Stop cancels all IDs <= current, while a subsequent Speak gets a strictly larger ID.
@@ -96,7 +97,6 @@ private:
     void refreshCallStatusAndEmit();
     void cleanupStalePipeWireModules(const QString& pactl);
     QString findExecutable(const QStringList& candidates) const;
-    QString resolveEspeakVoiceArg(const QString& voiceName, const QString& language) const;
     QString secureRuntimeDir() const;
     void killActiveProcessesLocked();
     void signalActiveProcessesLocked(int sig);

@@ -97,7 +97,10 @@ internal class LinuxStore(
     BackupMediaAccess,
     ShareService {
 
-    val root: Path = dataDirectory.toPath()
+    val root: Path = dataDirectory.toPath().also {
+        fileSystem.createDirectories(it)
+        restrictDirectoryToOwner(it.toString())
+    }
     val cacheDir: Path = root / "cache"
     val speechCacheDir: Path = cacheDir / "speech"
     val mediaDir: Path = root / "media"
@@ -135,8 +138,6 @@ internal class LinuxStore(
     var nextShareDestinationPath: String? = null
 
     init {
-        fileSystem.createDirectories(root)
-        restrictDirectoryToOwner(root.toString())
         fileSystem.createDirectories(cacheDir)
         fileSystem.createDirectories(speechCacheDir)
         fileSystem.createDirectories(mediaDir)
@@ -443,7 +444,7 @@ internal class LinuxStore(
     private fun withLocalImagePaths(board: ObfBoard): ObfBoard = board.copy(
         images = board.images.map { image ->
             val url = image.url
-            if (url != null && url.startsWith("file://$mediaDir/")) image.copy(path = url) else image
+            if (url != null && url.startsWith("${mediaDir.localFileUrl()}/")) image.copy(path = url) else image
         },
     )
 
@@ -678,13 +679,13 @@ internal class LinuxStore(
 
     // --- FileStorage ---
     private fun resolvePrivateFile(fileName: String): Path {
-        val clean = fileName.trimStart('/').replace("..", "_")
+        val clean = fileName.replace('\\', '/').trimStart('/').replace("..", "_").replace(':', '_')
         return filesDir / clean
     }
 
     /** A `file://` URL Qt can draw for media an import stored under [filesDir], or null when it is gone. */
     fun privateFileUrl(fileName: String): String? =
-        resolvePrivateFile(fileName).takeIf { fileSystem.exists(it) }?.let { "file://$it" }
+        resolvePrivateFile(fileName).takeIf { fileSystem.exists(it) }?.let { it.localFileUrl() }
 
     override suspend fun save(fileName: String, content: String) {
         try {
@@ -713,7 +714,7 @@ internal class LinuxStore(
 
     override suspend fun loadBytes(fileName: String): ByteArray? = runCatching {
         if (fileName.startsWith("file://")) return read(fileName)
-        if (fileName.startsWith("$mediaDir/")) return read("file://$fileName")
+        if (fileName.toPath().parent == mediaDir) return read(fileName.toPath().localFileUrl())
         val target = resolvePrivateFile(fileName)
         if (fileSystem.exists(target)) fileSystem.read(target) { readByteArray() } else null
     }.getOrNull()
@@ -745,7 +746,7 @@ internal class LinuxStore(
 
     // --- BackupMediaAccess ---
     override suspend fun read(path: String): ByteArray? = runCatching {
-        val p = fileSystem.canonicalize(path.removePrefix("file://").toPath())
+        val p = fileSystem.canonicalize(path.localFilePath())
         // Imported file URLs must never cause arbitrary local files to be included in an export.
         if (path.startsWith("file://") && p.parent != fileSystem.canonicalize(mediaDir)) return null
         fileSystem.read(p) { readByteArray() }
@@ -753,7 +754,7 @@ internal class LinuxStore(
 
     override suspend fun restore(archiveName: String, bytes: ByteArray): String {
         fileSystem.createDirectories(mediaDir)
-        val safeName = archiveName.substringAfterLast('/').replace("..", "_").ifBlank { "media-${Random.nextLong()}" }
+        val safeName = archiveName.substringAfterLast('/').substringAfterLast('\\').replace(':', '_').replace("..", "_").ifBlank { "media-${Random.nextLong()}" }
         val target = mediaDir / safeName
         atomicWriteBytes(target.toString(), bytes, ownerOnly = true)
         return target.toString()
@@ -798,4 +799,13 @@ internal class LinuxStore(
         override suspend fun delete(word: String) = deletePronunciationInternal(word)
         override suspend fun clear() = clearPronunciationsInternal()
     }
+}
+
+// Qt expects file:///C:/... for a Windows drive. Keep existing Unix URLs unchanged.
+internal fun Path.localFileUrl(): String =
+    if (volumeLetter != null) "file:///" + toString().replace('\\', '/') else "file://$this"
+
+internal fun String.localFilePath(): Path {
+    val path = removePrefix("file://")
+    return if (path.startsWith('/') && path.getOrNull(2) == ':') path.drop(1).toPath() else path.toPath()
 }

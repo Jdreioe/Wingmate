@@ -28,8 +28,48 @@ Kirigami.Page {
     property string pendingExportFormat: "obz"
     property var pendingDeleteScreen: null
     property var pendingRenameScreen: null
-    property int newScreenTemplate: 0 // 0 = Blank Grid, 1 = QWERTY Keyboard
     property int scanIndex: 0
+    // Key of the selected entry in newScreenTemplates.
+    property string newScreenTemplate: "blank"
+    readonly property var newScreenTemplates: [
+        {
+            key: "blank",
+            label: i18n("Blank Grid"),
+            defaultName: i18n("My Screen"),
+            description: i18n("An empty grid with the rows and columns you choose.")
+        },
+        {
+            key: "qwerty",
+            label: i18n("QWERTY Keyboard"),
+            defaultName: i18n("QWERTY Keyboard"),
+            description: i18n("Lowercase, uppercase and numbers & symbols Pages in QWERTY order. Keys spell letter by letter below a row of Predictions, Delete and Say. Shift and 123 switch Pages.")
+        },
+        {
+            key: "alphabetical",
+            label: i18n("Alphabetical Keyboard"),
+            defaultName: i18n("Alphabetical Keyboard"),
+            description: i18n("Lowercase, uppercase and numbers & symbols Pages in A–Z order. Keys spell letter by letter below a row of Predictions, Delete and Say. Shift and 123 switch Pages.")
+        },
+        {
+            key: "calculator",
+            label: i18n("Calculator"),
+            defaultName: i18n("Calculator"),
+            description: i18n("Regular, Scientific and Engineering Pages linked by a mode row. Keys write a calculation into the Message, and Speak reads it aloud as math.")
+        }
+    ]
+    readonly property var selectedNewScreenTemplate: newScreenTemplates.find(t => t.key === newScreenTemplate)
+
+    /** Creates the chosen template as a new Screen; Wingmate opens it once the core has saved it. */
+    function createNewScreen() {
+        const name = newScreenName.text.trim() || selectedNewScreenTemplate.defaultName
+        if (newScreenTemplate === "calculator") {
+            wingmate.createCalculatorScreen(name)
+        } else if (newScreenTemplate === "qwerty" || newScreenTemplate === "alphabetical") {
+            wingmate.createKeyboardScreen(name, newScreenTemplate)
+        } else {
+            wingmate.createScreen(name, newScreenRows.value, newScreenCols.value, i18n("Home"))
+        }
+    }
 
     readonly property bool scanningEnabled: !!(wingmate.settings && wingmate.settings.scanningEnabled)
     readonly property string scanSelectKey: wingmate.normalizedScanSelectKey
@@ -152,8 +192,7 @@ Kirigami.Page {
             displayHint: Kirigami.DisplayHint.KeepVisible
             onTriggered: {
                 libPage.canEditNow(function() {
-                    libPage.newScreenTemplate = 0
-                    templateSelector.selectedIndex = 0
+                    libPage.newScreenTemplate = "blank"
                     newScreenName.text = ""
                     newScreenDialog.open()
                 })
@@ -227,58 +266,49 @@ Kirigami.Page {
 
     FormDialog {
         id: newScreenDialog
+        objectName: "newScreenDialog"
         title: i18n("Create New Screen")
         standardButtons: Controls.Dialog.Ok | Controls.Dialog.Cancel
         onOpened: newScreenName.forceActiveFocus()
         onAccepted: {
-            if (libPage.newScreenTemplate === 1) {
-                wingmate.createKeyboardScreen(newScreenName.text.trim() || i18n("QWERTY Keyboard"), "qwerty")
-            } else {
-                wingmate.createScreen(
-                    newScreenName.text.trim() || i18n("My Screen"),
-                    newScreenRows.value,
-                    newScreenCols.value,
-                    i18n("Home")
-                )
-            }
+            libPage.createNewScreen()
             newScreenName.text = ""
         }
 
         FormCard.FormTextFieldDelegate {
             id: newScreenName
             label: i18n("Screen name")
-            placeholderText: libPage.newScreenTemplate === 1 ? i18n("QWERTY Keyboard") : i18n("e.g. Core Vocabulary")
+            placeholderText: libPage.newScreenTemplate === "blank"
+                             ? i18n("e.g. Core Vocabulary")
+                             : libPage.selectedNewScreenTemplate.defaultName
             onAccepted: newScreenDialog.accept()
         }
         FormCard.FormDelegateSeparator {}
-        FormCard.FormRadioSelectorDelegate {
-            id: templateSelector
-            consistentWidth: true
-            selectedIndex: 0
-            actions: [
-                Kirigami.Action {
-                    text: i18n("Blank Grid")
-                    icon.name: "view-grid-symbolic"
-                    onTriggered: libPage.newScreenTemplate = 0
-                },
-                Kirigami.Action {
-                    text: i18n("QWERTY Keyboard")
-                    icon.name: "input-keyboard-symbolic"
-                    onTriggered: libPage.newScreenTemplate = 1
-                }
-            ]
+        Repeater {
+            model: libPage.newScreenTemplates
+            delegate: FormCard.FormRadioDelegate {
+                id: templateOption
+                required property var modelData
+                objectName: "newScreenTemplate-" + modelData.key
+                text: modelData.label
+                description: modelData.description
+                checked: libPage.newScreenTemplate === modelData.key
+                // Dwell emits clicked() without toggling, so select from the click itself.
+                onClicked: libPage.newScreenTemplate = modelData.key
+                DwellArea { target: templateOption }
+            }
         }
-        FormCard.FormDelegateSeparator { visible: libPage.newScreenTemplate === 0 }
+        FormCard.FormDelegateSeparator { visible: libPage.newScreenTemplate === "blank" }
         FormCard.FormSpinBoxDelegate {
             id: newScreenRows
-            visible: libPage.newScreenTemplate === 0
+            visible: libPage.newScreenTemplate === "blank"
             label: i18n("Grid rows")
             from: 1; to: 12; value: 4
         }
-        FormCard.FormDelegateSeparator { visible: libPage.newScreenTemplate === 0 }
+        FormCard.FormDelegateSeparator { visible: libPage.newScreenTemplate === "blank" }
         FormCard.FormSpinBoxDelegate {
             id: newScreenCols
-            visible: libPage.newScreenTemplate === 0
+            visible: libPage.newScreenTemplate === "blank"
             label: i18n("Grid columns")
             from: 1; to: 12; value: 4
         }

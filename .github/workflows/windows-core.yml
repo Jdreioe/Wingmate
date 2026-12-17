@@ -1,0 +1,43 @@
+name: Windows core
+on:
+  pull_request:
+    paths:
+      - 'linuxApp/**'
+      - 'shared/**'
+      - 'core/**'
+      - 'feature/communication/**'
+      - '.github/workflows/windows-core.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  bridge:
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          arch: win64_msvc2022_64
+      - name: Build the Kotlin core
+        run: .\gradlew.bat --max-workers=2 :linuxApp:bindings:desktopJvmClasspath
+      - name: Configure Qt MSVC x64
+        run: cmake -S linuxApp -B build/windows -G "Visual Studio 17 2022" -A x64 -DWINGMATE_CORE_ONLY=ON
+      - name: Link the Qt bridge
+        run: cmake --build build/windows --config Release --parallel 2
+      - name: Exercise the C API
+        run: |
+          $env:PATH = "$env:JAVA_HOME\bin\server;$env:JAVA_HOME\bin;$env:PATH"
+          ctest --test-dir build/windows -C Release --output-on-failure
+      - name: Run existing binding tests
+        if: success() || failure()
+        run: .\gradlew.bat --max-workers=2 :linuxApp:bindings:jvmTest

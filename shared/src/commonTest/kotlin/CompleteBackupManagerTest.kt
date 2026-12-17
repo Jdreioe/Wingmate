@@ -16,6 +16,7 @@ import io.github.jdreioe.wingmate.domain.GoogleSpeechConfig
 import io.github.jdreioe.wingmate.domain.obf.BoardSettingsOverrides
 import io.github.jdreioe.wingmate.domain.obf.ObfBoard
 import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
+import io.github.jdreioe.wingmate.domain.obf.ObfImage
 import io.github.jdreioe.wingmate.domain.obf.ObfSound
 import io.github.jdreioe.wingmate.domain.obf.ScreenKind
 import io.github.jdreioe.wingmate.domain.obf.pageElements
@@ -221,6 +222,67 @@ class CompleteBackupManagerTest {
         val restoredPage = target.boards.getBoard("page-1")?.pageSettingsOverrides()
         assertEquals(10, restoredPage?.cellGapDp)
         assertEquals(20, restoredPage?.outerMarginDp)
+    }
+
+    @Test
+    fun restoredImageUrlsKeepUnixPathsAndEncodeWindowsDrivePaths() = runBlocking {
+        val photo = "/photos/photo.png"
+        val forward = "/photos/forward.png"
+        val clip = "/recordings/clip.m4a"
+        val source = Repositories()
+        source.boards.saveBoard(
+            ObfBoard(
+                format = "open-board-0.1",
+                id = "board",
+                name = "Photos",
+                images = listOf(
+                    ObfImage(id = "photo", path = photo, url = photo),
+                    ObfImage(id = "forward", path = forward, url = forward),
+                ),
+                sounds = listOf(ObfSound(id = "clip", path = clip, url = clip)),
+            )
+        )
+        source.sets.saveBoardSet(ObfBoardSet("set", "Screen", "board", listOf("board"), createdAt = 1, updatedAt = 1))
+        source.phrases.add(Phrase("phrase", "Look", createdAt = 1, imageUrl = photo, recordingPath = clip))
+        val exporting = object : BackupMediaAccess {
+            override suspend fun read(path: String): ByteArray? = when (path) {
+                photo, forward -> "pixels".encodeToByteArray()
+                clip -> "audio".encodeToByteArray()
+                else -> null
+            }
+            override suspend fun restore(archiveName: String, bytes: ByteArray): String = error("export only")
+            override suspend fun deleteRestored(path: String) = Unit
+        }
+        val exported = source.manager(filePicker = null, media = exporting).exportBackup()
+
+        val target = Repositories()
+        val restoring = object : BackupMediaAccess {
+            override suspend fun read(path: String): ByteArray? = null
+            override suspend fun restore(archiveName: String, bytes: ByteArray): String = when {
+                archiveName.endsWith("photo.png") -> """C:\profile\media\photo.png"""
+                archiveName.endsWith("forward.png") -> "C:/profile/media/forward.png"
+                archiveName.endsWith("clip.m4a") -> "/tmp/wingmate/clip.m4a"
+                else -> error(archiveName)
+            }
+            override suspend fun deleteRestored(path: String) = Unit
+        }
+        val result = target.manager(MapArchivePicker(readStoredZip(exported)), restoring)
+            .restoreBackup("photos.wingmate-backup")
+
+        assertIs<BackupRestoreResult.Success>(result)
+        val phrase = target.phrases.getAll().single()
+        assertEquals("file:///C:/profile/media/photo.png", phrase.imageUrl)
+        // Recording paths stay real filesystem paths; only image and sound URLs become file URLs.
+        assertEquals("/tmp/wingmate/clip.m4a", phrase.recordingPath)
+        val board = target.boards.getBoard("board")
+        val images = board?.images.orEmpty().associateBy { it.id }
+        assertEquals("file:///C:/profile/media/photo.png", images["photo"]?.url)
+        assertEquals("""C:\profile\media\photo.png""", images["photo"]?.path)
+        assertEquals("file:///C:/profile/media/forward.png", images["forward"]?.url)
+        assertEquals("C:/profile/media/forward.png", images["forward"]?.path)
+        val sound = board?.sounds?.single()
+        assertEquals("file:///tmp/wingmate/clip.m4a", sound?.url)
+        assertEquals("/tmp/wingmate/clip.m4a", sound?.path)
     }
 
     @Test

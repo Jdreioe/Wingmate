@@ -5,6 +5,7 @@
 #include <QElapsedTimer>
 #include <functional>
 #include <QFileInfo>
+#include <QProcess>
 #include <QGuiApplication>
 #include <QKeyEvent>
 #include <QQmlApplicationEngine>
@@ -21,6 +22,7 @@
 #include <vector>
 
 #include "AudioSpeechEngine.h"
+#include "AudioExport.h"
 #include "CoreBridge.h"
 #include "KRunnerAdaptor.h"
 #include "PdfExporter.h"
@@ -175,6 +177,52 @@ class WingmateKdeTest : public QObject {
         engine.load(QUrl::fromLocalFile(QFileInfo(QString::fromUtf8(__FILE__)).absolutePath() + QStringLiteral("/../qml/Main.qml")));
     }
 
+    static QVariantMap cellData(QQuickItem* tile) {
+        const auto value = tile->property("cellData");
+        return value.metaType() == QMetaType::fromType<QJSValue>() ? value.value<QJSValue>().toVariant().toMap() : value.toMap();
+    }
+
+    static QQuickItem* screenTile(QQuickItem* parent, int row, int col) {
+        for (auto* child : parent->childItems()) {
+            const auto cell = cellData(child);
+            if (!cell.isEmpty() && cell.value("row").toInt() == row && cell.value("col").toInt() == col) return child;
+            if (auto* tile = screenTile(child, row, col)) return tile;
+        }
+        return nullptr;
+    }
+
+    // Searches the visual tree, which also holds Repeater delegates.
+    static QQuickItem* namedItem(QQuickItem* parent, const QString& name) {
+        for (auto* child : parent->childItems()) {
+            if (child->objectName() == name) return child;
+            if (auto* item = namedItem(child, name)) return item;
+        }
+        return nullptr;
+    }
+
+    static void clickTile(QQuickItem* tile) {
+        QVERIFY(tile && tile->isVisible());
+        // Kirigami exposes the next Page while its columns are still sliding.
+        auto* stack = tile->window()->property("pageStack").value<QObject*>();
+        QVERIFY(stack);
+        auto* columns = stack->property("columnView").value<QObject*>();
+        QVERIFY(columns);
+        QTRY_VERIFY(!columns->property("moving").toBool());
+        QTest::mouseClick(tile->window(), Qt::LeftButton, Qt::NoModifier,
+                          tile->mapToScene(tile->boundingRect().center()).toPoint());
+    }
+
+    /** Maps each Screen ID to its Page IDs. */
+    static QMap<QString, QStringList> screenPages(const WingmateController& controller) {
+        QMap<QString, QStringList> pages;
+        for (const auto& screen : controller.screens()) {
+            const auto set = screen.toMap().value("boardSet").toMap();
+            pages.insert(set.value("id").toString(), set.value("boardIds").toStringList());
+        }
+        return pages;
+    }
+
+
     static QObject* findNamedAnywhere(const QString& name) {
         const QList<QWindow*> windows = QGuiApplication::topLevelWindows();
         for (QWindow* window : windows) {
@@ -236,6 +284,106 @@ class WingmateKdeTest : public QObject {
     }
 
 private slots:
+    void audioExportAllowsEditingWhileFakeSynthesisIsInFlight() {
+        if (QStandardPaths::findExecutable("ffmpeg").isEmpty()) QSKIP("Requires FFmpeg");
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto path = qgetenv("PATH");
+        const auto restorePath = qScopeGuard([path] { qputenv("PATH", path); });
+        QFile clip(tmp.filePath("fixture.wav"));
+        QVERIFY(clip.open(QIODevice::WriteOnly));
+        clip.write(QByteArray::fromHex("524946462401000057415645666d74201000000001000100c05d000080bb0000020010006461746100010000"));
+        clip.write(QByteArray(256, 1));
+        clip.close();
+        QFile stub(tmp.filePath("espeak-ng"));
+        QVERIFY(stub.open(QIODevice::WriteOnly));
+        stub.write(
+            "#!/bin/sh\n"
+            "dir=$(dirname \"$0\")\n"
+            "while [ \"$#\" -gt 0 ]; do\n"
+            "    if [ \"$1\" = \"-w\" ]; then\n"
+            "        [ \"$(cat)\" = \"Snapshot\" ] || exit 1\n"
+            "        touch \"$dir/started\"\n"
+            "        for i in $(seq 1 200); do\n"
+            "            if [ -f \"$dir/finish\" ]; then exec cat \"$dir/fixture.wav\" > \"$2\"; fi\n"
+            "            sleep 0.05\n"
+            "        done\n"
+            "        exit 1\n"
+            "    fi\n"
+            "    shift\n"
+            "done\n");
+        QVERIFY(stub.setPermissions(QFile::ReadOwner | QFile::ExeOwner));
+        stub.close();
+        qputenv("PATH", tmp.path().toUtf8() + ":" + path);
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        QSignalSpy ready(&controller, &WingmateController::audioExportReady);
+        QSignalSpy saved(&controller, &WingmateController::audioSaved);
+        controller.editMessageText("Snapshot");
+        controller.prepareAudioExport();
+        QTRY_COMPARE(ready.size(), 1);
+        QVERIFY(ready.first().first().toString().isEmpty());
+        controller.saveAudio(QUrl::fromLocalFile(tmp.filePath("output.wav")));
+        QTRY_VERIFY(QFile::exists(tmp.filePath("started")));
+        controller.editMessageText("Next");
+        controller.holdOrSwapMessage();
+        QTRY_COMPARE(controller.session().value("heldText").toString(), QString("Next"));
+        QVERIFY(controller.exportingAudio());
+        QFile finish(tmp.filePath("finish"));
+        QVERIFY(finish.open(QIODevice::WriteOnly));
+        QTRY_COMPARE(saved.size(), 1);
+        QCOMPARE(controller.session().value("heldText").toString(), QString("Next"));
+        QVERIFY(controller.typing().value("history").toList().isEmpty());
+    }
+
+    void audioExportOrdersSpeechSilenceAndRecordingAndCommitsOnlyOnSuccess() {
+        if (QStandardPaths::findExecutable("ffmpeg").isEmpty()) QSKIP("Requires FFmpeg");
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto output = tmp.filePath("output.wav");
+        const auto recording = tmp.filePath("clip.wav");
+        auto wave = [](char sample) {
+            return QByteArray::fromHex("524946462401000057415645666d74201000000001000100c05d000080bb0000020010006461746100010000")
+                + QByteArray(256, sample);
+        };
+        QFile clip(recording);
+        QVERIFY(clip.open(QIODevice::WriteOnly));
+        QCOMPARE(clip.write(wave(2)), 300);
+        clip.close();
+        const QJsonArray parts{
+            QJsonObject{{"type", "speech"}, {"text", "first"}},
+            QJsonObject{{"type", "pause"}, {"millis", 100}},
+            QJsonObject{{"type", "recording"}, {"path", recording}},
+            QJsonObject{{"type", "speech"}, {"text", "last"}}
+        };
+        std::atomic_bool cancelled{false};
+        auto synth = [&](const QJsonObject& part) { return wave(part.value("text") == "first" ? 1 : 3); };
+        using namespace AudioExport;
+        QCOMPARE(save(output, parts, synth, cancelled), Result::Saved);
+        QProcess decoder;
+        decoder.start("ffmpeg", {"-v", "error", "-i", output, "-f", "s16le", "pipe:1"});
+        QVERIFY(decoder.waitForFinished());
+        QCOMPARE(decoder.exitCode(), 0);
+        QCOMPARE(decoder.readAllStandardOutput(), QByteArray(256, 1) + QByteArray(4800, 0)
+                 + QByteArray(256, 2) + QByteArray(256, 3));
+
+        QFile saved(output);
+        QVERIFY(saved.open(QIODevice::ReadOnly));
+        const auto original = saved.readAll();
+        saved.close();
+        QCOMPARE(save(output, parts, [&](const QJsonObject& part) {
+            if (part.value("text") == "last") cancelled = true;
+            return synth(part);
+        }, cancelled), Result::Cancelled);
+        cancelled = false;
+        QCOMPARE(save(output, parts, [](const auto&) { return QByteArray{}; }, cancelled), Result::SynthesisFailed);
+        QCOMPARE(save(tmp.filePath("missing/file.wav"), parts, synth, cancelled), Result::WriteFailed);
+        QVERIFY(saved.open(QIODevice::ReadOnly));
+        QCOMPARE(saved.readAll(), original);
+        QCOMPARE(QDir(tmp.path()).entryList(QDir::Files | QDir::Hidden).size(), 2);
+    }
+
     void initTestCase() {
         KLocalizedString::setApplicationDomain("wingmate-kde");
     }
@@ -1810,6 +1958,422 @@ Window {
         const QString pdfPath = tmp.path() + QStringLiteral("/clamped.pdf");
         QVERIFY(PdfExporter::exportScreenToPdf(QStringLiteral("Clamp Test"), pages, pdfPath));
         QVERIFY(QFileInfo(pdfPath).size() > 400);
+    }
+
+    void inspectorStylesFullSpanAndSpeaksWithItsLanguage() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        const auto path = qgetenv("PATH");
+        const auto restorePath = qScopeGuard([path] { qputenv("PATH", path); });
+        QFile synth(tmp.filePath("espeak-ng"));
+        QVERIFY(synth.open(QIODevice::WriteOnly));
+        synth.write(R"(#!/bin/sh
+if [ "$1" = "--voices" ]; then
+    printf 'Pty Language Age/Gender VoiceName\n5 en-US M Default\n5 da-DK F Danish\n'
+else
+    echo "$2" >> "$(dirname "$0")/voices"
+fi
+)");
+        QVERIFY(synth.setPermissions(QFile::ReadOwner | QFile::ExeOwner));
+        synth.close();
+        QFile player(tmp.filePath("pw-play"));
+        QVERIFY(player.open(QIODevice::WriteOnly));
+        player.write("#!/bin/sh\nexit 0\n");
+        QVERIFY(player.setPermissions(QFile::ReadOwner | QFile::ExeOwner));
+        player.close();
+        qputenv("PATH", tmp.path().toUtf8() + ":" + path);
+        QFile fixture(tmp.filePath("span.obf"));
+        QVERIFY(fixture.open(QIODevice::WriteOnly));
+        fixture.write(R"({"format":"open-board-0.1","id":"span","name":"Span",
+            "buttons":[{"id":"a","label":"A","vocalization":"Alpha"},{"id":"b","label":"B","actions":[":speak",":clear"]}],
+            "grid":{"rows":1,"columns":3,"order":[["a","a","b"]]}})");
+        fixture.close();
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{"welcomeFlowCompleted", true}});
+        QTRY_VERIFY(controller.settings().value("welcomeFlowCompleted").toBool());
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        controller.importScreenFile(fixture.fileName());
+        QTRY_VERIFY(!controller.activeBoardId().isEmpty());
+        auto* page = window->property("activePage").value<QQuickItem*>();
+        QVERIFY(page);
+        page->setProperty("editMode", true);
+        auto tile = [&] { return screenTile(page, 0, 0); };
+        QTRY_VERIFY(tile() && tile()->isVisible());
+        clickTile(tile());
+        QTRY_COMPARE(page->property("selectedRow").toInt(), 0);
+        auto* shape = page->findChild<QObject*>("buttonShape");
+        auto* language = page->findChild<QObject*>("buttonLanguage");
+        auto* border = page->findChild<QObject*>("buttonBorder");
+        QVERIFY(shape && language && border);
+        const QStringList shapes{"rounded", "square", "pill", "speech", "thought"};
+        for (int i = 1; i < shapes.size(); ++i) {
+            shape->setProperty("currentIndex", i);
+            QVERIFY(QMetaObject::invokeMethod(shape, "activated", Q_ARG(int, i)));
+            QTRY_VERIFY(tile() && tile()->property("buttonShape").toString() == shapes[i]);
+            QVERIFY(tile()->width() >= 2 * screenTile(page, 0, 2)->width());
+            QVERIFY(tile()->contains(QPointF(tile()->width() - 1, tile()->height() - 1)));
+        }
+        border->setProperty("color", QColor("#123456"));
+        QTRY_VERIFY(tile() && tile()->property("customBorderColor").toString() == "#123456");
+        language->setProperty("text", "da-DK");
+        QVERIFY(QMetaObject::invokeMethod(language, "textEdited"));
+        QVERIFY(QMetaObject::invokeMethod(language, "editingFinished"));
+        QTRY_VERIFY(tile() && cellData(tile()).value("language").toString() == "da-DK");
+        page->setProperty("editMode", false);
+        QTRY_VERIFY(tile() && tile()->width() > 0);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                          tile()->mapToScene(QPointF(tile()->width() - 3, tile()->height() - 3)).toPoint());
+        QTRY_COMPARE(controller.session().value("activeText").toString(), "A");
+        auto voices = [&] {
+            QFile log(tmp.filePath("voices"));
+            return log.open(QIODevice::ReadOnly) ? log.readAll() : QByteArray();
+        };
+        QTRY_COMPARE(voices(), "Danish\n");
+        clickTile(screenTile(page, 0, 2));
+        QTRY_VERIFY(controller.session().value("activeText").toString().isEmpty());
+        QTRY_COMPARE(voices(), "Danish\nDanish\n");
+    }
+
+    void keyboardUsesLivePredictionsForPointerAndSwitch() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        QFile dictionary(tmp.filePath("files/main_en_US.combined"));
+        QVERIFY(dictionary.open(QIODevice::WriteOnly));
+        dictionary.write("word=quick,f=200\n");
+        dictionary.close();
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{"welcomeFlowCompleted", true}, {"scanningEnabled", true}, {"scanAutoAdvanceSeconds", 5}});
+        QTRY_VERIFY(controller.settings().value("scanningEnabled").toBool());
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        controller.createKeyboardScreen("Keys", "qwerty");
+        QTRY_VERIFY(!controller.activeBoardId().isEmpty());
+        const auto rootId = controller.activeBoardId();
+        auto* page = window->property("activePage").value<QQuickItem*>();
+        QVERIFY(page);
+        QTRY_VERIFY(page->property("scanningActive").toBool());
+        auto tile = [&](int row, int col) { return screenTile(page, row, col); };
+        auto text = [&] { return controller.session().value("activeText").toString(); };
+        QTRY_VERIFY(tile(0, 0) && tile(0, 0)->isVisible());
+        QVERIFY(tile(0, 2) && !tile(0, 2)->isVisible());
+        controller.activateScreenButton(cellData(tile(0, 2)));
+        QVERIFY(text().isEmpty());
+        QTRY_VERIFY(tile(1, 0)->width() > 0);
+        clickTile(tile(1, 0));
+        QTRY_VERIFY(text() == "q");
+        QTRY_VERIFY(tile(0, 0)->property("labelText").toString() == "quick");
+        page->setProperty("scanGroupKey", "row:0");
+        QTest::keyClick(window, Qt::Key_Space);
+        QTRY_VERIFY(page->property("scanInGroup").toBool());
+        QCOMPARE(page->property("scanItemKey").toString(), "cell:0:0");
+        QTest::keyClick(window, Qt::Key_F9);
+        QCOMPARE(page->property("scanItemKey").toString(), "cell:0:8"); // Skip the other three empty predictions.
+        QTest::keyClick(window, Qt::Key_F9);
+        QTest::keyClick(window, Qt::Key_F9);
+        QCOMPARE(page->property("scanItemKey").toString(), "cell:0:0");
+        QTest::keyClick(window, Qt::Key_Space);
+        QTRY_VERIFY(text() == "quick");
+        clickTile(tile(4, 1));
+        clickTile(tile(1, 0));
+        clickTile(tile(1, 10));
+        QTRY_VERIFY(text() == "quick ");
+        clickTile(tile(4, 0));
+        QTRY_VERIFY(controller.activeBoardId() != rootId);
+        controller.upsertButtonMap({{"row", 1}, {"col", 0}, {"label", "Root"}, {"actions", QStringList{":home"}}});
+        QTRY_VERIFY(tile(1, 0) && tile(1, 0)->property("labelText").toString() == "Root");
+        clickTile(tile(1, 0));
+        QTRY_COMPARE(controller.activeBoardId(), rootId);
+        QVERIFY(controller.boardStack().isEmpty());
+        QVERIFY(controller.typing().value("history").toList().isEmpty());
+    }
+
+    void templateScreensAreIndependentWorkingCopies() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        // Stub synthesis and playback so Say never reaches a desktop audio sink.
+        const QByteArray path = qgetenv("PATH");
+        const auto restorePath = qScopeGuard([path] { qputenv("PATH", path); });
+        for (const auto* name : {"espeak-ng", "pw-play"}) {
+            QFile stub(tmp.filePath(name));
+            QVERIFY(stub.open(QIODevice::WriteOnly));
+            stub.write("#!/bin/sh\nexit 0\n");
+            QVERIFY(stub.setPermissions(QFile::ReadOwner | QFile::ExeOwner));
+        }
+        qputenv("PATH", tmp.path().toUtf8() + ":" + path);
+        const QString profile = tmp.filePath("profile");
+        QMap<QString, QStringList> created;
+        {
+            WingmateController controller(profile);
+            controller.bootstrap();
+            QTRY_VERIFY(controller.bootstrapped());
+            controller.updateSettings({{"welcomeFlowCompleted", true}});
+            QTRY_VERIFY(controller.settings().value("welcomeFlowCompleted").toBool());
+            QQmlApplicationEngine engine;
+            loadMainWindow(engine, controller);
+            auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+            QVERIFY(window);
+            QVERIFY(QTest::qWaitForWindowExposed(window));
+            auto text = [&] { return controller.session().value("activeText").toString(); };
+            auto page = [&] { return window->property("activePage").value<QQuickItem*>(); };
+            auto tile = [&](int row, int col) { return screenTile(page(), row, col); };
+            auto pageOf = [&](const QString& screenId) { return screenPages(controller).value(screenId); };
+            QString screenId;
+            QObject::connect(&controller, &WingmateController::screenCreated, &controller,
+                             [&](const QString& id, const QString&) { screenId = id; });
+            controller.editMessageText("Draft stays");
+            QTRY_COMPARE(text(), QStringLiteral("Draft stays"));
+
+            // Cancelling the dialog creates nothing; accepting creates the chosen template.
+            QVERIFY(QMetaObject::invokeMethod(window, "openScreensWorkspace"));
+            QTRY_VERIFY(page() && page()->findChild<QObject*>("newScreenDialog"));
+            auto* dialog = page()->findChild<QObject*>("newScreenDialog");
+            auto chooseCalculator = [&] {
+                QVERIFY(QMetaObject::invokeMethod(dialog, "open"));
+                QTRY_VERIFY(dialog->property("opened").toBool());
+                auto* option = namedItem(dialog->property("contentItem").value<QQuickItem*>(), "newScreenTemplate-calculator");
+                QVERIFY(option);
+                QVERIFY(!option->property("description").toString().isEmpty());
+                QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, option->mapToScene(option->boundingRect().center()).toPoint());
+                QTRY_COMPARE(page()->property("newScreenTemplate").toString(), QStringLiteral("calculator"));
+            };
+            chooseCalculator();
+            QVERIFY(QMetaObject::invokeMethod(dialog, "reject"));
+            QTRY_VERIFY(!dialog->property("opened").toBool());
+            QTest::qWait(200);
+            QVERIFY(controller.screens().isEmpty());
+            chooseCalculator();
+            QVERIFY(QMetaObject::invokeMethod(dialog, "accept"));
+            QTRY_VERIFY(!screenId.isEmpty());
+            const QString calcA = screenId;
+            QTRY_COMPARE(controller.activeBoardId(), pageOf(calcA).value(0));
+            QCOMPARE(text(), QStringLiteral("Draft stays"));
+
+            // Calculator: clear, enter a calculation in math mode and follow its mode links.
+            QTRY_VERIFY(tile(1, 0) && tile(1, 0)->isVisible());
+            clickTile(tile(1, 0)); // C
+            QTRY_VERIFY(text().isEmpty());
+            for (const auto& [row, col] : {std::pair{2, 0}, {4, 4}, {4, 1}, {1, 5}}) clickTile(tile(row, col)); // 7 + 2 =
+            QTRY_COMPARE(text(), QStringLiteral("7+2="));
+            for (const auto& part : controller.session().value("activeMessage").toMap().value("parts").toList()) {
+                QVERIFY(part.toMap().value("mathMode").toBool());
+            }
+            clickTile(tile(0, 2)); // Scientific
+            QTRY_COMPARE(controller.activeBoardId(), pageOf(calcA).value(1));
+            clickTile(tile(0, 4)); // Engineering
+            QTRY_COMPARE(controller.activeBoardId(), pageOf(calcA).value(2));
+
+            screenId.clear();
+            controller.createCalculatorScreen("Calculator 2");
+            QTRY_VERIFY(!screenId.isEmpty());
+            const QString calcB = screenId;
+            QTRY_COMPARE(controller.activeBoardId(), pageOf(calcB).value(0));
+            QTRY_VERIFY(tile(0, 4) && tile(0, 4)->isVisible());
+            clickTile(tile(0, 4));
+            QTRY_COMPARE(controller.activeBoardId(), pageOf(calcB).value(2));
+            clickTile(tile(0, 0));
+            QTRY_COMPARE(controller.activeBoardId(), pageOf(calcB).value(0));
+            QCOMPARE(text(), QStringLiteral("7+2="));
+
+            // Alphabetical keyboard: spell, shift, switch to symbols and Say.
+            QStringList keyboards;
+            for (const auto* name : {"ABC 1", "ABC 2"}) {
+                screenId.clear();
+                controller.createKeyboardScreen(name, "alphabetical");
+                QTRY_VERIFY(!screenId.isEmpty());
+                keyboards << screenId;
+            }
+            const QString abcA = keyboards.first();
+            controller.openScreen(abcA);
+            QTRY_COMPARE(controller.activeBoardId(), pageOf(abcA).value(0));
+            QTRY_VERIFY(tile(0, 8) && tile(0, 8)->isVisible());
+            clickTile(tile(0, 8)); // Delete
+            QTRY_VERIFY(text().isEmpty());
+            clickTile(tile(1, 0)); // a
+            clickTile(tile(4, 0)); // Shift
+            QTRY_COMPARE(controller.activeBoardId(), pageOf(abcA).value(1));
+            clickTile(tile(1, 1)); // B
+            clickTile(tile(4, 10)); // 123
+            QTRY_COMPARE(controller.activeBoardId(), pageOf(abcA).value(2));
+            clickTile(tile(1, 0)); // 1
+            QTRY_COMPARE(text(), QStringLiteral("aB1"));
+            clickTile(tile(0, 9)); // Say
+            QTRY_VERIFY(!controller.typing().value("history").toList().isEmpty());
+            QCOMPARE(controller.typing().value("history").toList().first().toMap().value("text").toString(), QStringLiteral("aB1"));
+            clickTile(tile(4, 0)); // ABC
+            QTRY_COMPARE(controller.activeBoardId(), pageOf(abcA).value(0));
+
+            created = screenPages(controller);
+            QCOMPARE(created.size(), 4);
+            QSet<QString> allPages;
+            for (const auto& pages : created) {
+                QCOMPARE(pages.size(), 3);
+                for (const auto& id : pages) allPages.insert(id);
+            }
+            QCOMPARE(allPages.size(), 12);
+        }
+
+        WingmateController reopened(profile);
+        reopened.bootstrap();
+        QTRY_VERIFY(reopened.bootstrapped());
+        QCOMPARE(screenPages(reopened), created);
+    }
+
+    void importedActionsSpeakEachIntermediateMessageOnce() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        // Stub synthesis and playback so this test never reaches a desktop audio sink.
+        const QByteArray path = qgetenv("PATH");
+        const auto restorePath = qScopeGuard([path] { qputenv("PATH", path); });
+        for (const auto* name : {"espeak-ng", "pw-play"}) {
+            QFile stub(tmp.filePath(name));
+            QVERIFY(stub.open(QIODevice::WriteOnly));
+            stub.write("#!/bin/sh\nexit 0\n");
+            QVERIFY(stub.setPermissions(QFile::ReadOwner | QFile::ExeOwner));
+        }
+        qputenv("PATH", tmp.path().toUtf8() + ":" + path);
+        QFile fixture(tmp.filePath("actions.obf"));
+        QVERIFY(fixture.open(QIODevice::WriteOnly));
+        fixture.write(R"({"format":"open-board-0.1","id":"fixture","name":"Actions",
+            "buttons":[{"id":"run","label":"Wrong","action":":stop",
+                        "actions":["+ab",":future",":backspace","+c",":speak","+d",":speak","+!"]},
+                       {"id":"swap","label":"Swap","actions":[":hold-message",":wrap=[|] "]},
+                       {"id":"exit","label":"Exit","actions":[":pause",":resume",":stop",":clear",":native-keyboard"]},
+                       {"id":"unknown","label":"Wrong","action":":future"}],
+            "grid":{"rows":4,"columns":1,"order":[["run"],["swap"],["exit"],["unknown"]]}})");
+        fixture.close();
+        WingmateController controller(tmp.path());
+        QFile dictionary(tmp.filePath("files/main_en_US.combined"));
+        QVERIFY(dictionary.open(QIODevice::WriteOnly));
+        dictionary.write("word=quick,f=200\n");
+        dictionary.close();
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{"welcomeFlowCompleted", true}, {"scanningEnabled", true}, {"scanAutoAdvanceSeconds", 5}});
+        QTRY_VERIFY(controller.settings().value("scanningEnabled").toBool());
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window);
+        controller.importScreenFile(fixture.fileName());
+        QTRY_VERIFY(!controller.activeBoardId().isEmpty());
+        auto* page = window->property("activePage").value<QQuickItem*>();
+        QVERIFY(page);
+        QTRY_VERIFY(page->property("scanningActive").toBool());
+        auto text = [&] { return controller.session().value("activeText").toString(); };
+        auto history = [&] { return controller.typing().value("history").toList(); };
+        page->setProperty("scanGroupKey", "row:0");
+        QTest::keyClick(window, Qt::Key_Space);
+        QTRY_VERIFY(text() == "acd!");
+        QTRY_COMPARE(history().size(), 2);
+        QVERIFY(history().first().toMap().value("text").toString() == "acd");
+        QVERIFY(history().last().toMap().value("text").toString() == "ac");
+        clickTile(screenTile(page, 3, 0)); // An unsupported action must never insert the label.
+        clickTile(screenTile(page, 1, 0));
+        QTRY_VERIFY(text() == "[text] ");
+        QVERIFY(controller.session().value("heldText").toString() == "acd!");
+        clickTile(screenTile(page, 2, 0));
+        QTRY_COMPARE(window->property("currentWorkspace").toString(), "typing");
+        QTRY_VERIFY(text().isEmpty());
+        QCOMPARE(history().size(), 2);
+    }
+
+    void typingActionStripEditsTheSelectionAndFollowsTheVoice() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        // Stub synthesis and playback; the speech stub records what the offline voice receives.
+        const QByteArray path = qgetenv("PATH");
+        const auto restorePath = qScopeGuard([path] { qputenv("PATH", path); });
+        const QString spokenPath = tmp.filePath("spoken.txt");
+        const QMap<QString, QByteArray> stubs{
+            {"espeak-ng", "#!/bin/sh\ncase \"$*\" in *--stdin*) cat >> '" + spokenPath.toUtf8() + "'; echo >> '" + spokenPath.toUtf8() + "';; esac\nexit 0\n"},
+            {"pw-play", "#!/bin/sh\nexit 0\n"},
+        };
+        for (auto it = stubs.cbegin(); it != stubs.cend(); ++it) {
+            QFile stub(tmp.filePath(it.key()));
+            QVERIFY(stub.open(QIODevice::WriteOnly));
+            stub.write(it.value());
+            QVERIFY(stub.setPermissions(QFile::ReadOwner | QFile::ExeOwner));
+        }
+        qputenv("PATH", tmp.path().toUtf8() + ":" + path);
+
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{"welcomeFlowCompleted", true}});
+        QTRY_VERIFY(controller.settings().value("welcomeFlowCompleted").toBool());
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        auto* page = window->property("activePage").value<QQuickItem*>();
+        QVERIFY(page);
+        QTRY_VERIFY(!controller.typingStripActions().isEmpty());
+        auto* composer = namedItem(page, "messageComposer");
+        QVERIFY(composer);
+        auto button = [&](const QString& id) { return namedItem(page, "typingAction:" + id); };
+        auto text = [&] { return controller.session().value("activeText").toString(); };
+        auto click = [&](const QString& id) {
+            auto* target = button(id);
+            QVERIFY(target && target->isVisible() && target->isEnabled());
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, target->mapToScene(target->boundingRect().center()).toPoint());
+        };
+
+        controller.editMessageText("Say hej now");
+        QTRY_COMPARE(composer->property("text").toString(), "Say hej now");
+        QTRY_VERIFY(button("typing:ssml:pause-05"));
+        QVERIFY(!button("typing:ssml:emphasis-strong"));
+        QVERIFY(!button("typing:tag:whispers"));
+        QVERIFY(!button("typing:playback:hold")); // The Message bar already offers Hold.
+
+        QMetaObject::invokeMethod(composer, "select", 4, 7);
+        click("typing:ssml:pause-05");
+        QTRY_COMPARE(text(), "Say [0.5s] hej now");
+        QTRY_COMPARE(composer->property("cursorPosition").toInt(), 11);
+
+        controller.setTtsEngine("AZURE_USER_RESOURCE");
+        QTRY_VERIFY(button("typing:ssml:emphasis-strong"));
+        QCOMPARE(button("typing:ssml:emphasis-strong")->property("text").toString(), "Strong");
+        QMetaObject::invokeMethod(composer, "select", 15, 18);
+        click("typing:ssml:emphasis-strong");
+        QTRY_COMPARE(text(), R"(Say [0.5s] hej <emphasis level="strong">now</emphasis>)");
+
+        const QString spell = R"(<say-as interpret-as="spell-out">)";
+        QMetaObject::invokeMethod(composer, "select", 0, 0);
+        click("typing:ssml:spell");
+        QTRY_VERIFY(text().startsWith(spell + "</say-as>Say"));
+        QTRY_COMPARE(composer->property("cursorPosition").toInt(), spell.size());
+
+        // Switching to the offline voice mid-draft hides Azure markup and never speaks it.
+        controller.setTtsEngine("SYSTEM");
+        QTRY_VERIFY(!button("typing:ssml:emphasis-strong"));
+        controller.speakActiveMessage();
+        QTRY_COMPARE(controller.typing().value("history").toList().size(), 1);
+        auto spoken = [&] {
+            QFile file(spokenPath);
+            return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()).split('\n', Qt::SkipEmptyParts) : QStringList();
+        };
+        QTRY_COMPARE(spoken(), QStringList({"Say", "hej now"}));
+        QVERIFY(text().startsWith(spell)); // Speaking keeps the editable draft.
+
+        // Switch access reaches the strip as its own group.
+        controller.updateSettings({{"scanningEnabled", true}, {"scanAutoAdvanceSeconds", 5}});
+        QTRY_VERIFY(page->property("scanningActive").toBool());
+        page->setProperty("scanGroupKey", "actions");
+        QTest::keyClick(window, Qt::Key_Space);
+        QTRY_VERIFY(page->property("scanInGroup").toBool());
+        QCOMPARE(page->property("scanItemKey").toString(), "action:typing:ssml:pause-05");
     }
 
     void pageReturnAfterButtonSelection_data() {
