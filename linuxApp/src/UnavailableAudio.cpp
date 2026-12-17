@@ -9,6 +9,7 @@ bool AudioSpeechEngine::isRealPhysicalMicSource(const QString&, const QString&) 
 bool AudioSpeechEngine::hasSystemSpeechBackend() const { return false; }
 bool AudioSpeechEngine::hasAudioFilePlayerFor(const QString&) const { return false; }
 QJsonArray AudioSpeechEngine::discoverSystemVoices() const { return {}; }
+QString AudioSpeechEngine::resolveEspeakVoiceArg(const QString&, const QString&) const { return {}; }
 quint64 AudioSpeechEngine::nextSpeechRequestId() { return ++m_nextReqId; }
 void AudioSpeechEngine::setThreadSpeechRequestId(quint64) {}
 void AudioSpeechEngine::cancelSpeechUpTo(quint64) {}
