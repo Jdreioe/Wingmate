@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformLatest
@@ -63,6 +64,9 @@ class LocalTextPredictionService(
         models.mapLatest { model ->
             model?.predict(context, maxWords, maxLetters) ?: PredictionResult()
         }.distinctUntilChanged()
+
+    override suspend fun predictionSnapshot(context: String, maxWords: Int, maxLetters: Int): PredictionResult? =
+        models.first()?.predict(context, maxWords, maxLetters)
 
     override fun refresh() {
         refreshes.update { it + 1 }

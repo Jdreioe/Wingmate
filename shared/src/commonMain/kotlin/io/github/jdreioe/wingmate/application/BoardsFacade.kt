@@ -289,6 +289,12 @@ class BoardsFacade(
         boardSetUseCase.importSpeech(name, text, paragraphsPerPage, previousLabel, nextLabel)
     }
 
+    /** Creates an editable three-Page calculator Screen from [CalculatorBoardTemplate]. */
+    @Throws(NativeFailure::class, CancellationException::class)
+    suspend fun createCalculatorBoardSet(name: String): ObfBoardSet = nativeCall {
+        boardSetUseCase.createCalculatorBoardSet(name)
+    }
+
     @Throws(NativeFailure::class, CancellationException::class)
     suspend fun createKeyboardBoardSet(name: String, preset: String): ObfBoardSet = nativeCall {
         boardSetUseCase.createKeyboardBoardSet(
