@@ -646,7 +646,8 @@ class LinuxCore @JvmOverloads constructor(
             val played = recordingPath != null && linuxSpeech.playRecording(recordingPath, text.ifBlank { null }, voice, history)
             if (!played && text.isNotBlank()) {
                 speakWithSystemFallback(
-                    listOf(SpeechSegment(text, languageTag = p.strOrNull("languageTag"))),
+                    // System speech picks an installed voice for a Button's language from the tag.
+                    listOf(SpeechSegment(text, languageTag = p.strOrNull("languageTag") ?: p.strOrNull("language")?.ifBlank { null })),
                     voice,
                     cacheAudio = true,
                     history = history,

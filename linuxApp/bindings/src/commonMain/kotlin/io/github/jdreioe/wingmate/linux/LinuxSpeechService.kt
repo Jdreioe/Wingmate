@@ -281,7 +281,9 @@ internal class LinuxSpeechService(
             val segLang = seg.languageTag?.trim()?.ifBlank { null }
             // Match exact locale, then base language. Keep the active voice AND its
             // language on a miss so providers never receive an unsupported locale.
-            val matched = segLang?.takeUnless { it.equals(settings.primaryLanguage, ignoreCase = true) }
+            // A cloud voice already set to this language keeps its identity, so preloaded Button audio is reused.
+            val keepsVoice = engine != TtsEngine.SYSTEM && voice?.selectedLanguage.equals(segLang, ignoreCase = true)
+            val matched = segLang?.takeUnless { it.equals(settings.primaryLanguage, ignoreCase = true) || keepsVoice }
                 ?.let { matchVoiceForLanguage(it, engine, availableVoices) }
             speakInternal(
                 rawText = seg.text,

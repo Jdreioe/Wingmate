@@ -1944,7 +1944,9 @@ class LinuxCoreTest {
         val store = LinuxStore(dir.toString())
         val first = Voice(name = "en-US-JennyNeural", selectedLanguage = "en-US", provider = VoiceProvider.AZURE)
         store.saveSpeechConfig(SpeechServiceConfig("https://westeurope.api.cognitive.microsoft.com/", "fake"))
-        store.saveVoices(listOf(first, first.copy(name = "en-US-GuyNeural")))
+        // A Danish voice must not replace the selected voice for a Danish Button, or preloaded audio is missed.
+        val danish = first.copy(name = "da-DK-ChristelNeural", selectedLanguage = "da-DK")
+        store.saveVoices(listOf(first, first.copy(name = "en-US-GuyNeural"), danish))
         store.saveSelected(first)
         store.update(store.get().copy(ttsEngine = TtsEngine.AZURE_USER_RESOURCE, primaryLanguage = "en-US"))
         val buttons = listOf(ObfButton("a", "Alpha"), ObfButton("b", "Beta"), ObfButton("c", "Gamma", soundId = "personal"))
