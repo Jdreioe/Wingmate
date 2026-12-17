@@ -2342,7 +2342,7 @@ class LinuxCore @JvmOverloads constructor(
             else -> throw IllegalArgumentException("Choose a Page or Screen scope")
         }
         val snap = boardsFacade.loadBoardSnapshot(boardId) ?: throw NativeFailure(NativeFailureKind.NotFound)
-        return json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
+        return json.encodeToJsonElement(snap.toDesktopSnapshot())
     }
 
     private suspend fun requireEditingUnlocked() {
