@@ -7,6 +7,7 @@
 #include <QFileInfo>
 #include <QProcess>
 #include <QGuiApplication>
+#include <QStyleHints>
 #include <QKeyEvent>
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
@@ -1296,6 +1297,8 @@ private slots:
         QTRY_VERIFY(fake.played().contains("Right"));
         QVERIFY(!fake.played().contains("Wide"));
         QCOMPARE(second.size(), 0);
+        // A slow correction outlasts the platform long-press time and must still commit.
+        QTest::qWait(QGuiApplication::styleHints()->mousePressAndHoldInterval() + 200);
         QTest::touchEvent(window, device).release(0, b, window);
         QTRY_COMPARE(second.size(), 1);
         QCOMPARE(first.size(), 0);
