@@ -110,7 +110,7 @@ class LinuxCloudSyncTest {
             assertFalse(key in connected.toString())
             assertFalse(fs.read(root / "state.json") { readUtf8() }.contains("fake-"))
             fs.write(root / "package.obz") { write(content) }
-            call("backup.exportToFile", """{"path":"$root/test.wingmate-backup"}""")
+            call("backup.exportToFile", """{"path":${JsonPrimitive((root / "test.wingmate-backup").toString())}}""")
             for (file in listOf("package.obz", "test.wingmate-backup")) {
                 fs.openZip(root / file).use { zip ->
                     zip.listRecursively("/".toPath()).filter { zip.metadata(it).isRegularFile }.forEach { path ->
