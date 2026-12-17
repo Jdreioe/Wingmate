@@ -8,6 +8,7 @@ kotlin {
 
     jvm()
     linuxX64 {
+        compilations.getByName("main").cinterops.create("cloud")
         binaries {
             staticLib {
                 baseName = "wingmate_core"
@@ -58,3 +59,22 @@ kotlin {
         }
     }
 }
+
+// Only public installed-app configuration enters the native binary.
+val desktopOAuth by tasks.registering {
+    val keys = listOf("GOOGLE_DESKTOP_CLIENT_ID", "GOOGLE_DESKTOP_CLIENT_SECRET", "MICROSOFT_CLIENT_ID")
+    val values = keys.associateWith { providers.gradleProperty("WINGMATE_$it").orElse("") }
+    inputs.properties(values)
+    val output = layout.buildDirectory.dir("generated/desktopOAuth")
+    outputs.dir(output)
+    doLast {
+        output.get().file("DesktopOAuth.kt").asFile.writeText(
+            "package io.github.jdreioe.wingmate.linux\n" + values.entries.joinToString("\n") { (key, prop) ->
+                val value = prop.get().trim()
+                require(value.matches(Regex("[a-zA-Z0-9._-]*"))) { "Invalid public OAuth configuration" }
+                "internal const val $key = \"$value\""
+            },
+        )
+    }
+}
+kotlin.sourceSets.getByName("linuxX64Main").kotlin.srcDir(desktopOAuth)

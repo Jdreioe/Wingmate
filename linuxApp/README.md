@@ -32,6 +32,10 @@ Native **C++20 / Qt 6 / QML / Kirigami 6** Linux desktop client for Wingmate, st
   - **Usage record** (Settings → Privacy) is off by default and independent of Spoken History. Before it turns on, Wingmate explains what it stores. Once on, it appends one OBL-style JSON line per selected Phrase, Screen Button that composes or speaks, and spoken Message (time and exact words) to `~/.local/share/wingmate/usage-log/usage_log.obl`. Previews, Message part replays, voice tests, speech started from KRunner or D-Bus, and navigation or action Buttons are not recorded. Turning it off stops recording at once. The record is never sent and stays out of backups, OBZ exports and synced folders, and restoring a backup keeps this computer's choice. Settings shows the event count, opens the folder and deletes the record after confirmation. If a write fails, communication continues and a content-free error appears.
   - **Known security note**: Cloud speech API keys and the PBKDF2 Editing Access PIN hash are stored locally in an owner-only (`0600`) `secrets.json` file (excluded from backups); KWallet / Freedesktop Secret Service integration via QtKeychain is planned for a future release.
 
+## Cloud Screen sync
+
+Configured builds offer Google Drive and OneDrive in **Settings → Sync, Backup & Restore**. See [setup and test account round-trip](../docs/REMOTE_SCREENS.md#linux-qt-setup-and-manual-round-trip). Each Screen keeps its existing link. A connected folder takes priority for new unlinked user Screens, followed by the first connected drive. Disconnecting a drive unlinks its Screens, so another active destination can receive them. An unavailable cloud file stays local until access returns.
+
 ## Linked folder sync
 
 In **Settings → Sync, Backup & Restore**, choose **Connect Folder** and select a local folder or one already synced by the OS. Choose the parent of the `Wingmate` subfolder on both devices. Everyone with access can read the vocabulary and media in all user Screens. Only portable OBZ packages (up to 50 MiB each) are exchanged. The Screen name travels inside the package, so renaming it leaves the filename stable.

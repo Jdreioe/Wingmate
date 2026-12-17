@@ -121,8 +121,11 @@ FormCard.FormCardPage {
     FormCard.FormCard {
         FormCard.FormTextDelegate {
             text: {
-                if (wingmate.folderSyncing) return i18n("Checking folder…")
+                if (wingmate.authorizingDrive) return i18n("Finish signing in in your browser…")
+                if (wingmate.folderSyncing) return i18n("Checking Screens…")
                 switch (wingmate.folderStatus) {
+                case "Cancelled": return i18n("Sign-in cancelled. Connections are unchanged.")
+                case "SignInRequired": return i18n("Sign in again to resume sync. Local edits are safe.")
                 case "Changed": return i18n("The Screen changed again. Review the latest copies before choosing.")
                 case "Resolved": return i18n("Conflict resolved. Pending changes will sync on the next check.")
                 case "Synced": return i18n("Screens synced")
@@ -136,14 +139,20 @@ FormCard.FormCardPage {
             description: i18n("Everyone with folder access can read your Screens. Wingmate exchanges all user Screens, including names, Pages, media and defaults, as OBZ files in the Wingmate subfolder. Messages, History, Backups and credentials stay private. Disconnecting keeps both local and shared files.")
         }
         FormCard.FormButtonDelegate {
+            visible: wingmate.authorizingDrive
+            text: i18n("Cancel sign-in")
+            onClicked: wingmate.cancelDriveSignIn()
+        }
+        FormCard.FormButtonDelegate {
             visible: !wingmate.folderConnected
             enabled: !wingmate.folderSyncing && !wingmate.folderPaused
+            objectName: "syncConnectFolder"
             text: i18n("Connect Folder…")
             icon.name: "folder-open-symbolic"
             onClicked: syncTab.canModifyData(function() { syncFolder.open() })
         }
         FormCard.FormButtonDelegate {
-            visible: wingmate.folderConnected || wingmate.syncConflicts.length > 0
+            visible: wingmate.syncConnected || wingmate.syncConflicts.length > 0
             enabled: !wingmate.folderSyncing && !wingmate.folderPaused
             text: i18n("Sync Now")
             icon.name: "view-refresh-symbolic"
@@ -159,6 +168,60 @@ FormCard.FormCardPage {
             text: i18n("Disconnect Folder")
             icon.name: "network-disconnect-symbolic"
             onClicked: syncTab.canModifyData(function() { wingmate.disconnectFolder() })
+        }
+    }
+
+    Repeater {
+        model: wingmate.cloudDrives
+        delegate: FormCard.FormCard {
+            id: driveCard
+            objectName: "drive-" + modelData.provider
+            required property var modelData
+            readonly property string providerName: modelData.provider === "google_drive" ? i18n("Google Drive") : i18n("OneDrive")
+            readonly property bool connected: modelData.id.length > 0
+            FormCard.FormTextDelegate {
+                text: driveCard.connected ? i18n("%1 connected", driveCard.providerName) : driveCard.providerName
+                description: {
+                    if (!driveCard.connected)
+                        return wingmate.syncConnected ? i18n("Import Screens from this drive. Existing links stay in place.")
+                            : i18n("Sync unlinked user Screens with the Wingmate folder on this drive.")
+                    const names = driveCard.modelData.screens || i18n("No Screens linked yet")
+                    return driveCard.modelData.primary ? i18n("New Screens sync here. Linked Screens — %1", names) : names
+                }
+            }
+            FormCard.FormButtonDelegate {
+                text: driveCard.connected ? i18n("Sign in again to %1…", driveCard.providerName) : i18n("Connect %1…", driveCard.providerName)
+                enabled: !wingmate.folderSyncing && !wingmate.folderPaused
+                onClicked: syncTab.canModifyData(function() { wingmate.authorizeDrive(driveCard.modelData.provider) })
+            }
+            FormCard.FormButtonDelegate {
+                objectName: "disconnect-" + driveCard.modelData.provider
+                visible: driveCard.connected
+                text: i18n("Disconnect %1", driveCard.providerName)
+                enabled: !wingmate.folderSyncing && !wingmate.folderPaused
+                onClicked: {
+                    disconnectDriveDialog.connectionId = driveCard.modelData.id
+                    disconnectDriveDialog.open()
+                }
+            }
+        }
+    }
+
+    Kirigami.PromptDialog {
+        id: disconnectDriveDialog
+        parent: syncTab.Controls.Overlay.overlay
+        property string connectionId
+        title: i18n("Disconnect drive?")
+        subtitle: i18n("Local and remote files will stay in place. If another sync destination is connected, it will receive the unlinked Screens.")
+        standardButtons: Kirigami.Dialog.Cancel
+        FormCard.FormButtonDelegate {
+            text: i18n("Disconnect drive")
+            enabled: !wingmate.folderSyncing && !wingmate.folderPaused
+            onClicked: {
+                const id = disconnectDriveDialog.connectionId
+                disconnectDriveDialog.close()
+                syncTab.canModifyData(function() { wingmate.disconnectDrive(id) })
+            }
         }
     }
 

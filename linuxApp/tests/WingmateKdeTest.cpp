@@ -278,6 +278,35 @@ private slots:
         QCOMPARE(arr.first().toObject().value(QStringLiteral("actionKind")).toString(), QStringLiteral("phrase"));
     }
 
+    void syncSettingsOfferOnlyConfiguredDrivesAndKeepFolderAvailable() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped() && !controller.folderSyncing());
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        QVERIFY(QMetaObject::invokeMethod(engine.rootObjects().first(), "openSettingsModule",
+                                          Q_ARG(QVariant, QStringLiteral("sync"))));
+        QTRY_VERIFY(findNamedAnywhere(QStringLiteral("syncConnectFolder")));
+        const QVariantMap drive{
+            {QStringLiteral("provider"), QStringLiteral("onedrive")},
+            {QStringLiteral("id"), QStringLiteral("opaque")},
+            {QStringLiteral("screens"), QStringLiteral("Shapes")},
+            {QStringLiteral("primary"), true},
+        };
+        QVERIFY(controller.setProperty("cloudDrives", QVariantList{drive}));
+        QTRY_VERIFY(findNamedAnywhere(QStringLiteral("drive-onedrive")));
+        QTRY_VERIFY(!findNamedAnywhere(QStringLiteral("drive-google_drive")));
+        QVERIFY(controller.syncConnected());
+        QVERIFY(!controller.folderConnected());
+        QVERIFY(controller.setProperty("cloudDrives", QVariantList{}));
+        QTRY_VERIFY(!findNamedAnywhere(QStringLiteral("drive-onedrive")));
+        QVERIFY(!controller.syncConnected());
+        QVERIFY(findNamedAnywhere(QStringLiteral("syncConnectFolder")));
+    }
+
     void folderSyncWaitsForEditingAndReportsReadOnlyStorage() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());

@@ -203,10 +203,11 @@ class RemoteScreenSyncUseCase(
     suspend fun syncAllAutomatic(
         minIntervalMillis: Long = DEFAULT_AUTO_SYNC_THROTTLE_MS,
         force: Boolean = false,
+        includeKind: (RemoteStorageKind) -> Boolean = { true },
     ): List<RemoteSyncOutcome> {
         val outcomes = mutableListOf<RemoteSyncOutcome>()
         val linked = runCatching {
-            boardSetRepository.listBoardSets().filter { it.remoteLink != null }
+            boardSetRepository.listBoardSets().filter { it.remoteLink?.kind?.let(includeKind) == true }
         }.getOrDefault(emptyList())
         for (set in linked) {
             val nowMs = now()
@@ -215,7 +216,7 @@ class RemoteScreenSyncUseCase(
             lastAutoSyncAttemptAt[set.id] = nowMs
             outcomes += sync(set.id, automatic = true)
         }
-        val connections = enabledConnections()
+        val connections = enabledConnections().filter { includeKind(it.kind) }
         if (connections.isNotEmpty()) {
             val nowMs = now()
             if (force || nowMs - lastConnectionsSyncAt >= minIntervalMillis) {
@@ -242,7 +243,7 @@ class RemoteScreenSyncUseCase(
     }
 
     /** Registers a Google Drive or OneDrive sync connection pointing at its `Wingmate` folder. */
-    internal suspend fun addCloudConnection(
+    suspend fun addCloudConnection(
         kind: RemoteStorageKind,
         secret: String,
         accountLabel: String?,
@@ -309,7 +310,7 @@ class RemoteScreenSyncUseCase(
     }
 
     /** Removes a Sync connection from Settings, deletes its credential/bookmark, and unlinks its Screens. */
-    internal suspend fun removeConnection(connectionId: String) = mutex.withLock {
+    suspend fun removeConnection(connectionId: String) = mutex.withLock {
         val repo = settingsRepository ?: return@withLock
         val current = repo.get()
         val target = current.syncConnections.firstOrNull { it.id == connectionId } ?: return@withLock
@@ -351,7 +352,10 @@ class RemoteScreenSyncUseCase(
         // 1. Auto-pull newly discovered .obz Screens from every connected folder.
         for (conn in connections) {
             val secret = conn.credentialId?.let { runCatching { credentials.read(it) }.getOrNull() }
-            if (conn.kind.isCloudDrive && secret == null) continue
+            if (conn.kind.isCloudDrive && secret == null) {
+                outcomes += RemoteSyncOutcome.Error(null, RemoteStorageErrorCode.UNAUTHORIZED, "Sign in again")
+                continue
+            }
             val files = runCatching {
                 when {
                     conn.kind.isCloudDrive -> cloudDriveFiles?.listScreenFiles(
@@ -363,7 +367,12 @@ class RemoteScreenSyncUseCase(
                         linkedFileStorage.listFolderScreenFiles(conn.folderLocation)
                     else -> emptyList()
                 }
-            }.getOrNull() ?: continue
+            }.getOrElse { error ->
+                if (error is CancellationException) throw error
+                val code = (error as? RemoteStorageException)?.code ?: RemoteStorageErrorCode.IO_ERROR
+                outcomes += RemoteSyncOutcome.Error(null, code, "Could not list Screens")
+                null
+            } ?: continue
 
             knownNamesByConnection[conn.id] = files.mapTo(mutableSetOf()) { it.name.lowercase() }
             val existingLocations = runCatching {
@@ -381,7 +390,7 @@ class RemoteScreenSyncUseCase(
         val primary = connections.firstOrNull() ?: return outcomes
         val primarySecret = primary.credentialId?.let { runCatching { credentials.read(it) }.getOrNull() }
         if (primary.kind.isCloudDrive && primarySecret == null) return outcomes
-        val usedNames = knownNamesByConnection[primary.id] ?: mutableSetOf()
+        val usedNames = knownNamesByConnection[primary.id] ?: return outcomes
         val unlinkedUserScreens = runCatching {
             boardSetRepository.listBoardSets().filter { it.kind == ScreenKind.User && it.remoteLink == null }
         }.getOrDefault(emptyList())

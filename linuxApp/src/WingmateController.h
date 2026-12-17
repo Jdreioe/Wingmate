@@ -28,6 +28,9 @@ class WingmateController : public QObject {
     Q_PROPERTY(QVariantMap settings READ settings NOTIFY settingsChanged)
     Q_PROPERTY(QVariantMap typing READ typing NOTIFY typingChanged)
     Q_PROPERTY(bool folderPaused MEMBER m_folderPaused NOTIFY folderPausedChanged)
+    Q_PROPERTY(QVariantList cloudDrives MEMBER m_cloudDrives NOTIFY folderSyncChanged)
+    Q_PROPERTY(bool syncConnected READ syncConnected NOTIFY folderSyncChanged)
+    Q_PROPERTY(bool authorizingDrive MEMBER m_authorizingDrive NOTIFY folderSyncChanged)
     Q_PROPERTY(QVariantList syncConflicts MEMBER m_syncConflicts NOTIFY folderSyncChanged)
     Q_PROPERTY(QString folderStatus READ folderStatus NOTIFY folderSyncChanged)
     Q_PROPERTY(bool folderConnected READ folderConnected NOTIFY folderSyncChanged)
@@ -100,6 +103,7 @@ public:
     QVariantMap settings() const { return m_settings; }
     QVariantMap typing() const { return m_typing; }
     QString folderStatus() const { return m_folderStatus; }
+    bool syncConnected() const;
     bool folderConnected() const { return m_folderConnected; }
     bool folderSyncing() const { return m_folderSyncing; }
     QVariantList screens() const { return m_screens; }
@@ -347,6 +351,9 @@ public:
     Q_INVOKABLE void connectFolder(const QUrl& folder);
     Q_INVOKABLE void disconnectFolder();
     Q_INVOKABLE void refreshFolder();
+    Q_INVOKABLE void authorizeDrive(const QString& provider);
+    Q_INVOKABLE void disconnectDrive(const QString& id);
+    Q_INVOKABLE void cancelDriveSignIn();
     Q_INVOKABLE void resolveConflict(const QVariantMap& review, const QString& choice);
     Q_INVOKABLE void restoreBackup(const QString& path);
     Q_INVOKABLE void installDesktopIntegration();
@@ -460,6 +467,8 @@ private:
     QVariantMap m_session;
     QVariantMap m_settings;
     QVariantMap m_typing;
+    QVariantList m_cloudDrives;
+    bool m_authorizingDrive = false;
     QVariantList m_syncConflicts;
     QString m_folderStatus = QStringLiteral("Disconnected");
     bool m_folderPaused = false;
