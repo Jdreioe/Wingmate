@@ -5,6 +5,7 @@
 #include <jni.h>
 #include <cstring>
 #include <new>
+#include <memory>
 
 namespace {
 // HotSpot supports one VM per process. Profiles own global references, never a thread's JNIEnv.
@@ -55,7 +56,78 @@ struct Frame {
     }
 };
 
+struct Audio {
+    wm_speak_system_fn speak;
+    wm_play_file_fn play;
+    wm_enqueue_pause_fn delay;
+    wm_simple_audio_fn pause, resume, stop;
+    wm_query_audio_fn playing, paused;
+    void* user;
+};
+
+Audio& audio(JNIEnv* env, jobject host) {
+    auto field = env->GetFieldID(env->GetObjectClass(host), "handle", "J");
+    return *reinterpret_cast<Audio*>(env->GetLongField(host, field));
+}
+
+QByteArray utf8(JNIEnv* env, jstring value) {
+    const auto chars = env->GetStringChars(value, nullptr);
+    if (!chars) return {};
+    auto bytes = QString::fromUtf16(reinterpret_cast<const char16_t*>(chars), env->GetStringLength(value)).toUtf8();
+    env->ReleaseStringChars(value, chars);
+    return bytes;
+}
+
+jboolean JNICALL speak(JNIEnv* env, jobject host, jstring text, jstring voice, jstring lang, jdouble rate, jdouble pitch) {
+    auto& a = audio(env, host);
+    return a.speak && a.speak(utf8(env, text), utf8(env, voice), utf8(env, lang), rate, pitch, a.user);
+}
+jboolean JNICALL play(JNIEnv* env, jobject host, jstring path) {
+    auto& a = audio(env, host);
+    return a.play && a.play(utf8(env, path), a.user);
+}
+void JNICALL delay(JNIEnv* env, jobject host, jlong ms) {
+    auto& a = audio(env, host);
+    if (a.delay) a.delay(ms, a.user);
+}
+
+template<wm_simple_audio_fn Audio::*member>
+void JNICALL control(JNIEnv* env, jobject host) {
+    auto& a = audio(env, host);
+    if (auto fn = a.*member) fn(a.user);
+}
+
+template<wm_query_audio_fn Audio::*member>
+jboolean JNICALL query(JNIEnv* env, jobject host) {
+    auto& a = audio(env, host);
+    return a.*member && (a.*member)(a.user);
+}
+
+template<typename F>
+JNINativeMethod binding(const char* name, const char* signature, F fn) {
+    return {const_cast<char*>(name), const_cast<char*>(signature), reinterpret_cast<void*>(fn)};
+}
+
+jobject speechHost(JNIEnv* env, Audio* callbacks) {
+    auto type = env->FindClass("io/github/jdreioe/wingmate/linux/JvmSpeechHost");
+    if (!type) return nullptr;
+    const JNINativeMethod methods[] = {
+        binding("speakSystem", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;DD)Z", speak),
+        binding("playAudioFile", "(Ljava/lang/String;)Z", play),
+        binding("enqueuePause", "(J)V", delay),
+        binding("pauseAudio", "()V", control<&Audio::pause>),
+        binding("resumeAudio", "()V", control<&Audio::resume>),
+        binding("stopAudio", "()V", control<&Audio::stop>),
+        binding("isAudioPlaying", "()Z", query<&Audio::playing>),
+        binding("isAudioPaused", "()Z", query<&Audio::paused>),
+    };
+    if (env->RegisterNatives(type, methods, std::size(methods)) != JNI_OK) return nullptr;
+    auto init = env->GetMethodID(type, "<init>", "(J)V");
+    return init ? env->NewObject(type, init, reinterpret_cast<jlong>(callbacks)) : nullptr;
+}
+
 struct Core {
+    Audio callbacks;
     jobject instance;
     jmethodID call;
     jmethodID cancel;
@@ -63,16 +135,16 @@ struct Core {
 };
 }
 
-void* wm_create(const char* path, wm_speak_system_fn, wm_play_file_fn, wm_enqueue_pause_fn,
-                wm_simple_audio_fn, wm_simple_audio_fn, wm_simple_audio_fn,
-                wm_query_audio_fn, wm_query_audio_fn, void*) {
+void* wm_create(const char* path, wm_speak_system_fn speech, wm_play_file_fn file, wm_enqueue_pause_fn gap,
+                wm_simple_audio_fn pause, wm_simple_audio_fn resume, wm_simple_audio_fn stop,
+                wm_query_audio_fn playing, wm_query_audio_fn paused, void* user) {
     if (!path || !*path) return nullptr;
     Frame frame;
     auto env = frame.env;
     if (!env) return nullptr;
     auto type = env->FindClass("io/github/jdreioe/wingmate/linux/LinuxCore");
     if (!type) return nullptr;
-    auto init = env->GetMethodID(type, "<init>", "(Ljava/lang/String;)V");
+    auto init = env->GetMethodID(type, "<init>", "(Ljava/lang/String;Lio/github/jdreioe/wingmate/linux/LinuxSpeechHost;)V");
     if (!init) return nullptr;
     auto call = env->GetMethodID(type, "callJson", "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/String;");
     if (!call) return nullptr;
@@ -82,14 +154,15 @@ void* wm_create(const char* path, wm_speak_system_fn, wm_play_file_fn, wm_enqueu
     if (!close) return nullptr;
     auto directory = frame.string(path);
     if (!directory) return nullptr;
-    // Windows has no playback backend yet. Use the core's default unavailable speech host.
-    auto instance = env->NewObject(type, init, directory);
+    auto core = std::unique_ptr<Core>(new (std::nothrow) Core{
+        {speech, file, gap, pause, resume, stop, playing, paused, user}, nullptr, call, cancel, close});
+    if (!core) return nullptr;
+    auto host = speechHost(env, &core->callbacks);
+    if (!host || env->ExceptionCheck()) return nullptr;
+    auto instance = env->NewObject(type, init, directory, host);
     if (!instance || env->ExceptionCheck()) return nullptr;
-    auto global = env->NewGlobalRef(instance);
-    if (!global) return nullptr;
-    auto core = new (std::nothrow) Core{global, call, cancel, close};
-    if (!core) env->DeleteGlobalRef(global);
-    return core;
+    core->instance = env->NewGlobalRef(instance);
+    return core->instance ? core.release() : nullptr;
 }
 
 char* wm_call_json(void* context, const char* method, const char* params) {
@@ -104,11 +177,8 @@ char* wm_call_json(void* context, const char* method, const char* params) {
     if (!json) return nullptr;
     auto result = static_cast<jstring>(env->CallObjectMethod(core->instance, core->call, action, json));
     if (env->ExceptionCheck() || !result) return nullptr;
-    const auto chars = env->GetStringChars(result, nullptr);
-    if (!chars) return nullptr;
-    const auto bytes = QString::fromUtf16(reinterpret_cast<const char16_t*>(chars),
-                                          env->GetStringLength(result)).toUtf8();
-    env->ReleaseStringChars(result, chars);
+    const auto bytes = utf8(env, result);
+    if (env->ExceptionCheck()) return nullptr;
     auto copy = new (std::nothrow) char[bytes.size() + 1];
     if (copy) std::memcpy(copy, bytes.constData(), bytes.size() + 1);
     return copy;

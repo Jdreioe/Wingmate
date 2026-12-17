@@ -1,4 +1,7 @@
 #include "WingmateController.h"
+#ifdef WINGMATE_WINDOWS_AUDIO
+#include "WindowsVoices.h"
+#endif
 #include "AudioExport.h"
 #ifdef WINGMATE_LINUX_INTEGRATIONS
 #include "DesktopIntegration.h"
@@ -87,6 +90,11 @@ WingmateController::WingmateController(const QString& dataDir, QObject* parent, 
     connect(&m_audio, &AudioSpeechEngine::callAudioChanged, this, [this](bool, const QString&) {
         emit callAudioChanged();
     }, Qt::QueuedConnection);
+#ifdef WINGMATE_WINDOWS_AUDIO
+    connect(&m_audio, &AudioSpeechEngine::playbackFailed, this, [this] {
+        showBanner(i18n("Playback stopped. Check the Windows output device or refresh voices in Speech settings, then try again."), true);
+    }, Qt::QueuedConnection);
+#endif
     connect(&m_audio, &AudioSpeechEngine::playbackStateChanged, this, [this](bool playing, bool paused) {
         m_session[QStringLiteral("playback")] = paused ? QStringLiteral("Paused")
                                               : playing ? QStringLiteral("Playing")
@@ -847,7 +855,11 @@ QString WingmateController::localizeCoreError(const QString& kind, const QString
         return i18n("Select an ElevenLabs voice first.");
     }
     if (rawMessage == QLatin1String("System speech synthesis failed") || rawMessage == QLatin1String("Audio playback failed")) {
+#ifdef WINGMATE_WINDOWS_AUDIO
+        return i18n("Check your Windows audio output and refresh voices in Speech settings.");
+#else
         return i18n("Could not play speech audio. Check that espeak-ng and pw-play/ffplay are installed.");
+#endif
     }
     if (rawMessage.contains(QLatin1String("Backup file does not exist"))
         || rawMessage.contains(QLatin1String("not a valid Wingmate backup"))) {
@@ -921,6 +933,10 @@ void WingmateController::runAsync(const QString& method, const QJsonObject& para
 
     targetPool->start(new LambdaTask([this, method, params, onDone = std::move(onDone), showBusyFlag, speechReqId]() {
         if (speechReqId != 0) m_audio.setThreadSpeechRequestId(speechReqId);
+#ifdef WINGMATE_WINDOWS_AUDIO
+        if (method == "speech.refreshVoices")
+            m_core.call("speech.setSystemVoices", {{"voices", m_audio.discoverSystemVoices()}});
+#endif
         const CoreReply reply = m_core.call(method, params);
         if (speechReqId != 0) m_audio.setThreadSpeechRequestId(0);
         QMetaObject::invokeMethod(this, [this, method, reply, onDone, showBusyFlag]() {
@@ -1392,6 +1408,9 @@ void WingmateController::saveAudio(const QUrl& destination) {
         showBanner(i18n("Choose a local file ending in .wav."), true);
         return;
     }
+#ifdef WINGMATE_WINDOWS_AUDIO
+    const QString espeak;
+#else
     auto espeak = QStandardPaths::findExecutable("espeak-ng");
     if (espeak.isEmpty()) espeak = QStandardPaths::findExecutable("espeak");
     if (espeak.isEmpty()) {
@@ -1402,6 +1421,7 @@ void WingmateController::saveAudio(const QUrl& destination) {
             }
         }
     }
+#endif
     m_exportCancelled = std::make_shared<std::atomic_bool>(false);
     emit exportingAudioChanged();
     m_networkPool.start([this, destination, parts, espeak, cancelled = m_exportCancelled] {
@@ -1411,6 +1431,11 @@ void WingmateController::saveAudio(const QUrl& destination) {
                 return reply.ok ? QByteArray::fromBase64(reply.data.toString().toLatin1()) : QByteArray{};
             }
             const auto voice = part.value("voice").toObject();
+#ifdef WINGMATE_WINDOWS_AUDIO
+            return WindowsVoices::synthesize(part.value("text").toString(), voice.value("name").toString(),
+                voice.value("selectedLanguage").toString(), voice.value("rate").toDouble(1),
+                voice.value("pitch").toDouble(1), [cancelled] { return cancelled->load(); });
+#else
             const auto name = m_audio.resolveEspeakVoiceArg(voice.value("name").toString(), voice.value("selectedLanguage").toString());
             const int speed = qBound(80, int(170 * voice.value("rate").toDouble(1)), 360);
             const int pitch = qBound(0, int(50 * voice.value("pitch").toDouble(1)), 99);
@@ -1424,6 +1449,7 @@ void WingmateController::saveAudio(const QUrl& destination) {
             process.closeWriteChannel();
             if (!process.waitForFinished(60000) || process.exitStatus() != QProcess::NormalExit || process.exitCode()) return {};
             return wav.readAll();
+#endif
         };
         const auto result = AudioExport::save(destination.toLocalFile(), parts, synthesize, *cancelled);
         QMetaObject::invokeMethod(this, [this, destination, result] {
@@ -2638,9 +2664,18 @@ void WingmateController::refreshVoices() {
     runAsync(QStringLiteral("speech.refreshVoices"), {}, [this](const CoreReply& r) {
         if (r.ok) {
             m_voices = r.data.toArray().toVariantList();
+#ifdef WINGMATE_WINDOWS_AUDIO
+            runAsync("speech.selectedVoice", {}, [this](const CoreReply& selected) {
+                if (selected.ok) {
+                    m_selectedVoice = selected.data.toObject().toVariantMap();
+                    emit voicesChanged();
+                }
+            });
+#else
             if (m_selectedVoice.isEmpty() && !m_voices.isEmpty()) {
                 m_selectedVoice = m_voices.first().toMap();
             }
+#endif
             emit voicesChanged();
             showBanner(i18np("Loaded 1 voice.", "Loaded %1 voices.", m_voices.size()));
         }
