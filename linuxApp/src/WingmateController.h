@@ -49,6 +49,7 @@ class WingmateController : public QObject {
     Q_PROPERTY(QVariantList pronunciations READ pronunciations NOTIFY pronunciationsChanged)
     Q_PROPERTY(QVariantMap editingAccess READ editingAccess NOTIFY editingAccessChanged)
     Q_PROPERTY(QVariantMap predictions READ predictions NOTIFY predictionsChanged)
+    Q_PROPERTY(QVariantMap pictogramDownload MEMBER m_pictogramDownload NOTIFY pictogramDownloadChanged)
     Q_PROPERTY(QVariantList symbolResults READ symbolResults NOTIFY symbolResultsChanged)
     Q_PROPERTY(QString symbolSearchStatus READ symbolSearchStatus NOTIFY symbolResultsChanged)
     Q_PROPERTY(QVariantList wordFinderResults READ wordFinderResults NOTIFY wordFinderResultsChanged)
@@ -342,6 +343,8 @@ public:
     Q_INVOKABLE void refreshMicrophones();
 
     // --- Symbols ---
+    Q_INVOKABLE void downloadPictograms(const QString& locale);
+    Q_INVOKABLE void cancelPictograms();
     Q_INVOKABLE void searchSymbols(const QString& query, const QString& symbolPackage = QStringLiteral("all"));
     Q_INVOKABLE void clearSymbolResults();
     // Copies a local photo's pixels into a PNG data URL no larger than maxEdge on either side.
@@ -395,6 +398,7 @@ signals:
     void pronunciationsChanged();
     void editingAccessChanged();
     void predictionsChanged();
+    void pictogramDownloadChanged();
     void symbolResultsChanged();
     void wordFinderResultsChanged();
     void starterCatalogChanged();
@@ -517,6 +521,9 @@ private:
     QVariantList m_pronunciations;
     QVariantMap m_editingAccess;
     QVariantMap m_predictions;
+    void updatePictograms(const QString& method, const QJsonObject& params = {});
+    QVariantMap m_pictogramDownload;
+    QTimer m_pictogramTimer;
     QVariantList m_symbolResults;
     QString m_symbolSearchStatus;
     QVariantList m_wordFinderResults;

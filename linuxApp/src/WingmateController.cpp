@@ -94,6 +94,10 @@ WingmateController::WingmateController(const QString& dataDir, QObject* parent, 
         emit sessionChanged();
     }, Qt::QueuedConnection);
 
+    m_pictogramTimer.setInterval(500);
+    connect(&m_pictogramTimer, &QTimer::timeout, this, [this] {
+        updatePictograms(QStringLiteral("symbols.progress"));
+    });
     m_predictionTimer.setSingleShot(true);
     connect(&m_predictionTimer, &QTimer::timeout, this, [this]() {
         const QString ctx = m_pendingPredictionContext;
@@ -2983,6 +2987,39 @@ quint64 WingmateController::preparePhoto(const QUrl& file, int maxEdge) {
         }, Qt::QueuedConnection);
     });
     return id;
+}
+
+void WingmateController::downloadPictograms(const QString& locale) {
+    updatePictograms(QStringLiteral("symbols.download"), {{QStringLiteral("locale"), locale}});
+}
+
+void WingmateController::cancelPictograms() {
+    updatePictograms(QStringLiteral("symbols.cancel"));
+}
+
+// These calls only start, cancel or inspect the coroutine. No network or disk work runs here.
+void WingmateController::updatePictograms(const QString& method, const QJsonObject& params) {
+    const auto reply = m_core.call(method, params);
+    m_pictogramDownload = reply.ok ? reply.data.toObject().toVariantMap()
+                                   : QVariantMap{{QStringLiteral("error"), true}};
+    emit pictogramDownloadChanged();
+    if (m_pictogramDownload.value(QStringLiteral("running")).toBool()) {
+        m_pictogramTimer.start();
+        return;
+    }
+    m_pictogramTimer.stop();
+    // Interrupted batches can also have newly available images.
+    runAsync(QStringLiteral("typing.state"), {}, [this](const CoreReply& r) {
+        if (r.ok) applyTyping(r.data);
+    });
+    if (!m_activeBoardId.isEmpty()) {
+        runAsync(QStringLiteral("screens.snapshot"), {{QStringLiteral("boardId"), m_activeBoardId}},
+                 [this, gen = m_navGen, board = m_activeBoardId](const CoreReply& r) {
+            if (!r.ok || gen != m_navGen || board != m_activeBoardId) return;
+            m_activeBoardSnapshot = r.data.toObject().toVariantMap();
+            emit activeBoardChanged();
+        });
+    }
 }
 
 void WingmateController::clearSymbolResults() {
