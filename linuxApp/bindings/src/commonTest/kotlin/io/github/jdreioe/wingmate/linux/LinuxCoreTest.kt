@@ -322,6 +322,9 @@ class LinuxCoreTest {
         fun texts(c: LinuxCore = core) = json.parseToJsonElement(c.callJson("typing.state")).jsonObject
             .getValue("ok").jsonObject.getValue("phrases").jsonArray.map { it.jsonObject.getValue("text").jsonPrimitive.content }
         fun undo(deletionId: Long) = reply("phrases.undoDelete", """{"deletionId":$deletionId}""")
+        // The Message save finishes on a background write, so isSaving flips after
+        // the snapshot. Undo must leave the session itself untouched.
+        fun settled(state: JsonObject) = JsonObject(state.filterKeys { it != "isSaving" })
         try {
             val removed = id(call("categories.add", """{"name":"Removed"}""").getValue("categories").jsonArray.single())
             call("phrases.add", """{"text":"Before"}""")
@@ -336,7 +339,7 @@ class LinuxCoreTest {
             call("session.holdOrSwap")
             call("session.editText", """{"text":"Still typing"}""")
             call("phrases.update", """{"id":"$aId","isHidden":true}""")
-            val session = call("session.state")
+            val session = settled(call("session.state"))
 
             val first = call("phrases.delete", """{"id":"$aId"}""")
             val second = call("phrases.delete", """{"id":"${id(call("typing.state").getValue("phrases").jsonArray.last())}"}""")
@@ -369,7 +372,7 @@ class LinuxCoreTest {
             call("phrases.undoDelete", """{"deletionId":$secondDeletion}""")
             assertNotNull(undo(secondDeletion)["error"])
             assertNotNull(undo(firstDeletion)["error"])
-            assertEquals(session, call("session.state"))
+            assertEquals(session, settled(call("session.state")), "undo changed the session")
             assertTrue(FileSystem.SYSTEM.exists(recording.toPath()))
         } finally {
             core.close()
