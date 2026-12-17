@@ -71,7 +71,7 @@ internal class LinuxSpeechService(
     private val pronunciationRepository: PronunciationDictionaryRepository,
     private val saidTextRepository: SaidTextRepository,
     speechCacheDir: Path,
-    fileSystem: FileSystem = FileSystem.SYSTEM,
+    private val fileSystem: FileSystem = FileSystem.SYSTEM,
     speechCacheLimit: () -> SpeechCacheLimit = { SpeechCacheLimit.Mb100 },
     private val systemVoicesProvider: () -> List<Voice> = { emptyList() },
 ) : SpeechService {
