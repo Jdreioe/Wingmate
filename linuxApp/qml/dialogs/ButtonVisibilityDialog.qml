@@ -78,7 +78,9 @@ FormCard.FormCardDialog {
     Connections {
         target: wingmate
         function onButtonVisibilityLoaded(loaded) {
-            if (!dlg.opened || dlg.phase !== "loading") return
+            // A warm core answers before the popup finishes opening. Dropping that
+            // reply left the dialog on "Counting Buttons…" forever.
+            if (dlg.phase !== "loading") return
             dlg.summary = loaded
             dlg.phase = "ready"
         }
