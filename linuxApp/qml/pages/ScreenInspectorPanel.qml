@@ -24,9 +24,15 @@ Rectangle {
     property int pendingShrinkRows: 0
     property int pendingShrinkCols: 0
     property string currentImageUrl: ""
-    property string preservedBorderColor: ""
-    property string preservedShape: ""
-    property string preservedLanguage: ""
+    property string selectedButtonId: ""
+    property bool languageDirty: false
+    readonly property var shapeEntries: [
+        { value: "rounded", text: i18n("Rounded (default)") },
+        { value: "square", text: i18n("Square") },
+        { value: "pill", text: i18n("Pill") },
+        { value: "speech", text: i18n("Speech bubble") },
+        { value: "thought", text: i18n("Thought bubble") }
+    ]
     property bool preservedMathMode: false
     // Background colour string as loaded; re-sent verbatim until the Supporter picks a new colour.
     property string loadedBackgroundColor: ""
@@ -156,9 +162,11 @@ Rectangle {
         btnColorDelegate.color = swatchColor(loadedBackgroundColor)
         backgroundColorTouched = false
         currentImageUrl = cell && cell.imageUrl ? cell.imageUrl : ""
-        preservedBorderColor = cell && cell.borderColor ? cell.borderColor : ""
-        preservedShape = cell && cell.shape ? cell.shape : ""
-        preservedLanguage = cell && cell.language ? cell.language : ""
+        selectedButtonId = cell ? cell.buttonId : ""
+        btnBorder.color = cell && cell.borderColor ? Qt.color(cell.borderColor) : "transparent"
+        btnShape.currentIndex = Math.max(0, shapeEntries.findIndex(entry => cell && entry.value === cell.shape))
+        btnLanguage.text = cell && cell.language ? cell.language : ""
+        languageDirty = false
         preservedMathMode = !!(cell && cell.mathMode)
         if (cell && cell.actionDetails) {
             actionItems = cell.actionDetails.map(a => ({ raw: a.raw, kind: a.kind }))
@@ -192,6 +200,14 @@ Rectangle {
 
     function flushPendingEdits() {
         if (textDirty) applyCurrentButton()
+        else if (languageDirty) saveProperty("language", btnLanguage.text.trim())
+    }
+
+    function saveProperty(field, value) {
+        if (loadingCell || selectedRow < 0 || !selectionBoardId || selectionBoardId !== wingmate.activeBoardId) return
+        if (field === "language") languageDirty = false
+        if (selectedButtonId) wingmate.setButtonProperty(selectionBoardId, selectedButtonId, field, value)
+        else applyCurrentButton()
     }
 
     function applyCurrentButton() {
@@ -213,15 +229,15 @@ Rectangle {
             label: btnLabelField.text.trim(),
             vocalization: btnVocField.text.trim(),
             backgroundColor: bgColor,
-            borderColor: preservedBorderColor,
+            borderColor: btnBorder.borderHex,
             imageUrl: currentImageUrl.trim(),
             clearImage: currentImageUrl.trim().length === 0,
             wordType: wt,
             linkedBoardId: linkedId,
             actions: actionItems.map(a => a.raw),
             hidden: btnHiddenSwitch.checked,
-            shape: preservedShape,
-            language: preservedLanguage,
+            shape: shapeEntries[btnShape.currentIndex].value,
+            language: btnLanguage.text.trim(),
             mathMode: preservedMathMode,
             rowSpan: btnRowSpanSpin.value,
             columnSpan: btnColSpanSpin.value
@@ -362,7 +378,7 @@ Rectangle {
                     label: i18n("Label")
                     placeholderText: i18n("Text shown on the button")
                     onTextEdited: if (!inspector.loadingCell) inspector.textDirty = true
-                    onEditingFinished: inspector.applyCurrentButton()
+                    onEditingFinished: inspector.flushPendingEdits()
                 }
                 FormCard.FormDelegateSeparator {}
                 FormCard.FormTextFieldDelegate {
@@ -370,7 +386,49 @@ Rectangle {
                     label: i18n("Spoken text (optional)")
                     placeholderText: i18n("Override spoken pronunciation")
                     onTextEdited: if (!inspector.loadingCell) inspector.textDirty = true
-                    onEditingFinished: inspector.applyCurrentButton()
+                    onEditingFinished: inspector.flushPendingEdits()
+                }
+                FormCard.FormDelegateSeparator {}
+
+                FormCard.FormTextFieldDelegate {
+                    id: btnLanguage
+                    objectName: "buttonLanguage"
+                    label: i18n("Speech language (optional)")
+                    placeholderText: i18n("Default voice, or enter e.g. da-DK")
+                    onTextEdited: if (!inspector.loadingCell) inspector.languageDirty = true
+                    onEditingFinished: inspector.flushPendingEdits()
+                }
+                FormCard.FormButtonDelegate {
+                    visible: btnLanguage.text.length > 0
+                    text: i18n("Reset Speech Language")
+                    icon.name: "edit-clear-symbolic"
+                    onClicked: {
+                        btnLanguage.text = ""
+                        inspector.saveProperty("language", "")
+                    }
+                }
+                FormCard.FormDelegateSeparator {}
+                FormCard.FormComboBoxDelegate {
+                    id: btnShape
+                    objectName: "buttonShape"
+                    text: i18n("Shape")
+                    model: inspector.shapeEntries
+                    textRole: "text"
+                    onActivated: inspector.saveProperty("shape", inspector.shapeEntries[currentIndex].value)
+                }
+                FormCard.FormDelegateSeparator {}
+                FormCard.FormColorDelegate {
+                    id: btnBorder
+                    objectName: "buttonBorder"
+                    text: i18n("Border Color")
+                    readonly property string borderHex: color.a > 0 ? color.toString() : ""
+                    onBorderHexChanged: if (!inspector.loadingCell) inspector.saveProperty("borderColor", borderHex)
+                }
+                FormCard.FormButtonDelegate {
+                    visible: btnBorder.color.a > 0
+                    text: i18n("Reset Border Color")
+                    icon.name: "edit-clear-symbolic"
+                    onClicked: btnBorder.color = "transparent"
                 }
                 FormCard.FormDelegateSeparator {}
 
@@ -496,6 +554,7 @@ Rectangle {
                 }
                 FormCard.FormDelegateSeparator {}
                 FormCard.FormComboBoxDelegate {
+
                     id: btnLinkCombo
                     text: i18n("Link to Page")
                     model: {

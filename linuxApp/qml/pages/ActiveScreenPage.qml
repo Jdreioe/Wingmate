@@ -191,7 +191,7 @@ Kirigami.Page {
             const c = f ? findCellAt(f.row, f.column) : null
             if (c && !c.hidden && wingmate.acceptSelection(buttonSelectionKey(c))) {
                 highlightedButtonId = ""
-                wingmate.activateScreenButton(c)
+                activateCell(c)
             }
         }
     }
@@ -297,7 +297,22 @@ Kirigami.Page {
     readonly property bool activeScreenLocked: !!(activeScreenSummary && activeScreenSummary.boardSet && activeScreenSummary.boardSet.isLocked)
     readonly property var snap: wingmate.activeBoardSnapshot || {}
     readonly property var snapSettings: snap.settings || {}
-    readonly property var snapCells: snap.cells || []
+    // Pointer, keyboard and switch input share the same live labels and availability.
+    readonly property var snapCells: {
+        const cells = snap.cells || []
+        if (editMode) return cells
+        const words = wingmate.predictions.words || []
+        return cells.map(function(cell) {
+            if (!(cell.predictionIndex >= 0)) return cell
+            const word = words[cell.predictionIndex] || ""
+            return Object.assign({}, cell, {label: word, vocalization: word, hidden: cell.hidden || !word.trim()})
+        })
+    }
+
+    function activateCell(cell) {
+        wingmate.activateScreenButton(cell, screenMessageBar.selectionStart, screenMessageBar.selectionEnd)
+    }
+
     readonly property var snapFields: snap.fieldItems || []
     readonly property int gridRows: Math.max(1, snap.rows || 4)
     readonly property int gridCols: Math.max(1, snap.columns || 4)
@@ -982,7 +997,7 @@ Kirigami.Page {
                         isScanned: isScanTarget
                         isHighlightedMatch: !!(cellData && activeScreenPage.highlightedButtonId.length > 0 && cellData.buttonId === activeScreenPage.highlightedButtonId)
                         showFolderBadge: isLinked
-                        pillShape: !!(cellData && cellData.shape === "pill")
+                        buttonShape: cellData && cellData.shape ? cellData.shape : "rounded"
                         overPageBackground: pageBackground.visible
                         allowPreview: !activeScreenPage.editMode
                         sliding: screenPointer.tracking
@@ -993,7 +1008,7 @@ Kirigami.Page {
                         labelText: cellData ? (cellData.label || "") : ""
                         spokenText: cellData ? (cellData.vocalization || cellData.label || "") : ""
                         imageSource: (cellData && cellData.imageUrl) ? cellData.imageUrl : ""
-                        showLabel: activeScreenPage.snapSettings.showLabels !== false
+                        showLabel: activeScreenPage.snapSettings.showLabels !== false || !!(cellData && cellData.predictionIndex >= 0)
                         showSymbol: activeScreenPage.snapSettings.showSymbols !== false
                         labelAtTop: activeScreenPage.snapSettings.labelAtTop === true
                         customBorderColor: (cellData && cellData.borderColor) ? cellData.borderColor : ""
@@ -1013,7 +1028,7 @@ Kirigami.Page {
                                 activeScreenPage.selectCellForEdit(modelData.row, modelData.column)
                             } else if (cellData) {
                                 activeScreenPage.highlightedButtonId = ""
-                                wingmate.activateScreenButton(cellData)
+                                activeScreenPage.activateCell(cellData)
                             }
                         }
                     }
