@@ -65,8 +65,7 @@ struct Core {
 
 void* wm_create(const char* path, wm_speak_system_fn, wm_play_file_fn, wm_enqueue_pause_fn,
                 wm_simple_audio_fn, wm_simple_audio_fn, wm_simple_audio_fn,
-                wm_query_audio_fn, wm_query_audio_fn, void (*)(int, void*), int (*)(const char*, int),
-                void*) {
+                wm_query_audio_fn, wm_query_audio_fn, void (*)(int, void*), int (*)(const char*, int), void*) {
     if (!path || !*path) return nullptr;
     Frame frame;
     auto env = frame.env;

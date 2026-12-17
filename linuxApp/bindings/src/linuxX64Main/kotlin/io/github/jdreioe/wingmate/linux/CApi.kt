@@ -114,8 +114,12 @@ fun wmCreate(
     val core = LinuxCore(
         dataDirectory = dir,
         speechHost = host,
-        preloadFailureChanged = { failed -> preloadFailureFn?.invoke(if (failed) 1 else 0, userData) },
-        canDecodePng = { bytes -> bytes.usePinned { decodePng(it.addressOf(0), bytes.size) != 0 } },
+        preloadFailureChanged = { failed ->
+            preloadFailureFn?.invoke(if (failed) 1 else 0, userData)
+        },
+        canDecodePng = { bytes ->
+            bytes.usePinned { decodePng(it.addressOf(0), bytes.size) != 0 }
+        },
     )
     StableRef.create(core).asCPointer()
 }.getOrNull()
