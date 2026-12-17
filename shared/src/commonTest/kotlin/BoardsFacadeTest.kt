@@ -2,6 +2,7 @@ import io.github.jdreioe.wingmate.application.BoardSetExportStatus
 import io.github.jdreioe.wingmate.application.BoardSetSpeechCacheUseCase
 import io.github.jdreioe.wingmate.application.BoardSetUseCase
 import io.github.jdreioe.wingmate.application.BoardsFacade
+import io.github.jdreioe.wingmate.application.ButtonVisibilitySummary
 import io.github.jdreioe.wingmate.application.NativeFailure
 import io.github.jdreioe.wingmate.application.NativeFailureKind
 import io.github.jdreioe.wingmate.application.NoopFeatureUsageReporter
@@ -215,6 +216,59 @@ class BoardsFacadeTest {
             facade.setScreenButtonsHidden(set.id, hidden = true)
         }
         assertEquals(NativeFailureKind.Validation, screenFailure.kind)
+    }
+
+    @Test
+    fun screenVisibilityChangeIsOneAtomicWriteThatKeepsButtonContent() = runBlocking {
+        val boards = RecordingBoardRepository(InMemoryBoardRepository())
+        val facade = facade(boards = boards)
+        val set = facade.createBoardSet("Bulk", rows = 2, columns = 2, rootBoardName = "Home")
+        val food = facade.createBoard(set.id, "Food", rows = 2, columns = 2)
+        val empty = facade.createBoard(set.id, "Empty", rows = 1, columns = 1)
+        val homeId = set.rootBoardId
+        fun cell(boardId: String, row: Int, col: Int, label: String, link: String? = null, hidden: Boolean = false) =
+            runBlocking {
+                facade.upsertBoardCellButton(
+                    boardId = boardId, row = row, col = col, label = label, vocalization = null,
+                    backgroundColor = "#FFAA00", borderColor = null, linkedBoardId = link,
+                    imageUrl = "file:///$label.png", clearImage = false, actions = listOf("+$label"),
+                    wordType = null, applyAppearance = true, hidden = hidden,
+                )
+            }
+        cell(homeId, 0, 0, "Food", link = food.id)
+        cell(homeId, 0, 1, "Stop", hidden = true)
+        cell(homeId, 1, 0, "Wide")
+        facade.resizeBoardField(homeId, 1, 0, rowSpan = 1, columnSpan = 2)
+        cell(food.id, 0, 0, "Apple", hidden = true)
+        cell(food.id, 0, 1, "Pear")
+        val before = listOf(homeId, food.id, empty.id).associateWith { facade.getBoard(it)!! }
+
+        val summary = facade.buttonVisibilitySummary(set.id, homeId)
+        assertEquals(ButtonVisibilitySummary(pageButtons = 3, pageHidden = 1, screenPages = 3, screenButtons = 5, screenHidden = 2), summary)
+
+        boards.writes.clear()
+        assertTrue(facade.setScreenButtonsHidden(set.id, hidden = true))
+        // One batch holding exactly the Pages whose visibility changed (not the empty one): one undoable step.
+        assertEquals(listOf(listOf(homeId, food.id)), boards.writes)
+        before.forEach { (id, original) ->
+            val now = facade.getBoard(id)!!
+            assertTrue(now.buttons.all { it.hidden })
+            // Links, spans, media and actions stay as they were.
+            assertEquals(original.copy(buttons = original.buttons.map { it.copy(hidden = true) }), now)
+        }
+
+        // A failed write reports failure and leaves every Page as it was.
+        boards.failWrites = true
+        val failure = assertFailsWith<NativeFailure> { facade.setScreenButtonsHidden(set.id, hidden = false) }
+        assertEquals(NativeFailureKind.Persistence, failure.kind)
+        assertTrue(listOf(homeId, food.id).all { id -> facade.getBoard(id)!!.buttons.all { it.hidden } })
+
+        boards.failWrites = false
+        boards.writes.clear()
+        assertTrue(facade.setScreenButtonsHidden(set.id, hidden = false))
+        assertEquals(1, boards.writes.size)
+        assertFalse(facade.setScreenButtonsHidden(set.id, hidden = false))
+        assertEquals(1, boards.writes.size)
     }
 
     @Test
@@ -623,6 +677,20 @@ class BoardsFacadeTest {
             return board
                 .copy(buttons = board.buttons.map { it.copy(label = "rev$reads") })
                 .withPageSettingsOverrides(BoardSettingsOverrides(cellGapDp = reads))
+        }
+    }
+
+    /** Records each Board write as the list of Page ids it stored, and can fail them all. */
+    private class RecordingBoardRepository(private val inner: BoardRepository) : BoardRepository by inner {
+        val writes = mutableListOf<List<String>>()
+        var failWrites = false
+
+        override suspend fun saveBoard(board: ObfBoard) = saveBoards(listOf(board))
+
+        override suspend fun saveBoards(boards: List<ObfBoard>) {
+            if (failWrites) throw IllegalStateException("synthetic write failure")
+            writes += boards.map { it.id }
+            inner.saveBoards(boards)
         }
     }
 

@@ -931,7 +931,7 @@ void WingmateController::runAsync(const QString& method, const QJsonObject& para
             if (onDone) onDone(reply);
             if (reply.ok && method.startsWith(QStringLiteral("screens."))) {
                 static const QStringList reads = {
-                    QStringLiteral("screens.snapshot"), QStringLiteral("screens.list"), QStringLiteral("screens.wordFinder"),
+                    QStringLiteral("screens.snapshot"), QStringLiteral("screens.list"), QStringLiteral("screens.wordFinder"), QStringLiteral("screens.buttonVisibility"),
                     QStringLiteral("screens.starterCatalog"), QStringLiteral("screens.starterPreview"), QStringLiteral("screens.previewSpeech"),
                     QStringLiteral("screens.printPages"), QStringLiteral("screens.exportGridset"), QStringLiteral("screens.exportObz")
                 };
@@ -2466,6 +2466,34 @@ void WingmateController::toggleButtonHidden(const QString& screenId, const QStri
         {QStringLiteral("buttonId"), buttonId}
     }, [this, boardId](const CoreReply& r) {
         if (r.ok) applyBoardSnapshotIfCurrent(r.data.toObject(), boardId);
+    });
+}
+
+void WingmateController::loadButtonVisibility(const QString& screenId, const QString& boardId) {
+    const quint64 gen = ++m_buttonVisibilityGen;
+    runAsync(QStringLiteral("screens.buttonVisibility"), {
+        {QStringLiteral("boardSetId"), screenId},
+        {QStringLiteral("boardId"), boardId}
+    }, [this, gen](const CoreReply& r) {
+        if (gen != m_buttonVisibilityGen) return;
+        if (r.ok) emit buttonVisibilityLoaded(r.data.toObject().toVariantMap());
+        else emit buttonVisibilityFailed(localizeCoreError(r.errorKind, r.errorMessage));
+    });
+}
+
+void WingmateController::setButtonsHidden(const QString& screenId, const QString& boardId, const QString& scope, bool hidden) {
+    const quint64 gen = ++m_buttonVisibilityGen;
+    runAsync(QStringLiteral("screens.setButtonsHidden"), {
+        {QStringLiteral("boardSetId"), screenId},
+        {QStringLiteral("boardId"), boardId},
+        {QStringLiteral("scope"), scope},
+        {QStringLiteral("hidden"), hidden}
+    }, [this, gen, boardId](const CoreReply& r) {
+        // The change applies even if the dialog has since been reopened.
+        if (r.ok) applyBoardSnapshotIfCurrent(r.data.toObject(), boardId);
+        if (gen != m_buttonVisibilityGen) return;
+        if (r.ok) emit buttonVisibilitySaved();
+        else emit buttonVisibilityFailed(localizeCoreError(r.errorKind, r.errorMessage));
     });
 }
 
