@@ -5,6 +5,8 @@ import org.kde.kirigami as Kirigami
 
 Controls.Pane {
     id: msgBarRoot
+    readonly property int selectionStart: visible ? messageInput.selectionStart : 0
+    readonly property int selectionEnd: visible ? messageInput.selectionEnd : 0
     property bool editable: true
     property bool showPredictions: true
     property string scannedAction: ""
@@ -23,6 +25,12 @@ Controls.Pane {
         if (editable && !(wingmate.settings && wingmate.settings.scanningEnabled)) {
             messageInput.forceActiveFocus()
         }
+    }
+
+    // Focuses the composer; a cursor >= 0 also moves the caret there.
+    function focusComposerAt(cursor) {
+        if (cursor >= 0) messageInput.cursorPosition = Math.min(cursor, messageInput.length)
+        focusComposer()
     }
 
     function blurComposer() {
@@ -227,13 +235,13 @@ Controls.Pane {
 
                     Controls.TextArea {
                         id: messageInput
+                        objectName: "messageComposer"
                         property string lastSentText: ""
                         placeholderText: i18n("Type a message, or select phrases and buttons…")
                         wrapMode: TextEdit.Wrap
                         persistentSelection: true
                         font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.25 * msgBarRoot.fontScale
                         readOnly: !msgBarRoot.editable
-                        text: msgBarRoot.activeText
                         Accessible.name: i18n("Message composer")
 
                         onTextChanged: {
@@ -248,6 +256,13 @@ Controls.Pane {
                                 event.accepted = true
                                 if (msgBarRoot.allowsAction("speak")) wingmate.speakActiveMessage()
                             }
+                        }
+
+                        // onSessionChanged owns the text; a binding would echo it back while focused.
+                        Component.onCompleted: {
+                            lastSentText = msgBarRoot.activeText
+                            text = lastSentText
+                            cursorPosition = length
                         }
 
                         Connections {

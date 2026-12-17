@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Controls as Controls
 import QtQuick.Layouts
+import QtQuick.Dialogs
 import org.kde.kirigami as Kirigami
 import org.kde.kirigamiaddons.settings as KirigamiSettings
 
@@ -333,10 +334,79 @@ Kirigami.ApplicationWindow {
         }
     }
 
+    FileDialog {
+        id: audioFile
+        title: i18n("Save Audio")
+        fileMode: FileDialog.SaveFile
+        defaultSuffix: "wav"
+        nameFilters: [i18n("WAV audio (*.wav)")]
+        onAccepted: wingmate.saveAudio(selectedFile)
+        onRejected: wingmate.cancelAudioExport()
+    }
+
+    Controls.Dialog {
+        id: cloudExport
+        width: Math.min(420, root.width - 40)
+        property string provider
+        anchors.centerIn: parent
+        modal: true
+        title: i18n("Use cloud speech?")
+        standardButtons: Controls.Dialog.Ok | Controls.Dialog.Cancel
+        contentItem: Controls.Label {
+            wrapMode: Text.Wrap
+            text: i18n("Saving audio sends the spoken text of unrecorded parts to %1 for synthesis. Your provider may charge for this. Recordings stay on this device.", cloudExport.provider)
+        }
+        onAccepted: audioFile.open()
+        onRejected: wingmate.cancelAudioExport()
+    }
+
+    Controls.Dialog {
+        id: shareAudio
+        anchors.centerIn: parent
+        title: i18n("Share Audio")
+        modal: true
+        width: Math.min(480, root.width - 40)
+        height: Math.min(420, root.height - 40)
+        standardButtons: Controls.Dialog.Close
+        onClosed: shareLoader.sourceComponent = null
+        contentItem: Loader {
+            id: shareLoader
+            readonly property var alternatives: item
+            Connections {
+                target: shareLoader.item
+                ignoreUnknownSignals: true
+                function onFinished(output, error, message) {
+                    shareAudio.close()
+                    if (error) root.announceAndNotify(i18n("Could not share the saved audio."))
+                }
+            }
+        }
+        function offer(file) {
+            // Purpose is optional. Only hand off the saved file on an explicit Share.
+            const view = Qt.createComponent("org.kde.purpose", "AlternativesView")
+            if (view.status !== Component.Ready) {
+                root.announceAndNotify(i18n("Audio saved."))
+                return
+            }
+            root.announceAndNotify(i18n("Audio saved."), "long", i18n("Share…"), function() {
+                shareLoader.sourceComponent = view
+                shareLoader.alternatives.pluginType = "Export"
+                shareLoader.alternatives.inputData = { urls: [file.toString()], mimeType: "audio/x-wav" }
+                shareAudio.open()
+            })
+        }
+    }
+
     onPartnerWindowOpenChanged: partnerMenuItem.checked = partnerWindowOpen
 
     FittedMenu {
         id: appMenu
+        Controls.MenuItem {
+            text: wingmate.exportingAudio ? i18n("Cancel Audio Export") : i18n("Save Audio…")
+            icon.name: wingmate.exportingAudio ? "process-stop" : "document-save-as"
+            enabled: wingmate.exportingAudio || (wingmate.session.activeText || "").trim().length > 0
+            onTriggered: wingmate.exportingAudio ? wingmate.cancelAudioExport() : wingmate.prepareAudioExport()
+        }
         Controls.MenuItem {
             id: partnerMenuItem
             text: i18n("Partner Display")
@@ -491,6 +561,15 @@ Kirigami.ApplicationWindow {
 
     Connections {
         target: wingmate
+        function onAudioExportReady(provider) {
+            audioFile.selectedFile = wingmate.defaultExportFileUrl("Wingmate", "wav")
+            if (provider.length) {
+                cloudExport.provider = provider
+                cloudExport.open()
+            } else audioFile.open()
+        }
+        function onAudioSaved(destination) { shareAudio.offer(destination) }
+        function onTypingWorkspaceRequested() { root.openTypingWorkspace() }
         function onScreenEdited() {
             if (wingmate.folderConnected || wingmate.folderSyncing) pushChanges.restart()
         }
