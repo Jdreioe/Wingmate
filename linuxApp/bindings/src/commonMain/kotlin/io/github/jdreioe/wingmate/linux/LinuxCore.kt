@@ -130,12 +130,13 @@ import org.koin.dsl.module
 import kotlin.io.encoding.Base64
 import kotlin.io.encoding.ExperimentalEncodingApi
 import kotlin.time.Clock
+import kotlin.jvm.JvmOverloads
 
 /**
  * Isolated Linux KDE Wingmate core built directly on `:shared` Koin modules and facades.
  * All calls enter through [callJson], returning `{"ok": ...}` or `{"error": {...}}`.
  */
-class LinuxCore(
+class LinuxCore @JvmOverloads constructor(
     dataDirectory: String,
     private val speechHost: LinuxSpeechHost = NoopLinuxSpeechHost,
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
@@ -832,6 +833,7 @@ class LinuxCore(
             }
         }
 
+        // Keep each suspend state machine below the JVM method size limit.
         else -> dispatchScreens(method, p)
     }
 
@@ -1407,7 +1409,7 @@ class LinuxCore(
                         store.atomicWriteBytes(dest.toString(), bytes, ownerOnly = true)
                     }
                 }
-                val resolved = if (fileSystem.exists(dest)) "file://${dest}" else url
+                val resolved = if (fileSystem.exists(dest)) dest.localFileUrl() else url
                 buildJsonObject { put("localUrl", resolved) }
             }
         }
@@ -1966,7 +1968,7 @@ class LinuxCore(
         val bytes = Base64.decode(url.removePrefix(prefix)).toByteString()
         val path = store.mediaDir / "photo-${bytes.sha256().hex()}.png"
         if (!fileSystem.exists(path)) store.atomicWriteBytes(path.toString(), bytes.toByteArray(), ownerOnly = true)
-        return "file://$path"
+        return path.localFileUrl()
     }
 
     private suspend fun buildTypingState(): LinuxTypingStateDto {

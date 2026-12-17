@@ -57,16 +57,24 @@ Both targets share the same controller, Kotlin C API, Typing, Screens and Messag
 - Qt 6 Core, Gui, Qml, Quick, QuickControls2, Widgets, Svg and PrintSupport. Deploy Qt Quick Controls, Layouts and Dialogs. Qt Test is only required with `BUILD_TESTING=ON`.
 - KF6 I18n and I18nQml, gettext tools for translations, Kirigami 6 and Kirigami Addons (formcard, settings, components and delegates). Deploy the QML plugins and an icon theme such as Breeze on both systems.
 - Linux additionally uses ECM, Qt DBus and the `org.kde.desktop` controls style for Plasma. The Linux Kotlin/Native archive links curl, zlib, threads, resolv, dl and m.
-- Windows uses Qt's default controls style. CMake excludes the Plasma launcher, tray, D-Bus, KRunner, Wayland activation and Linux audio backend. No Linux system libraries or KDE desktop session are required. The Windows Kotlin bridge is tracked in #491 and Windows speech in #492. Until a playback backend is present, selections compose text and speech and call controls stay hidden.
+- Windows uses Qt's default controls style. CMake excludes the Plasma launcher, tray, D-Bus, KRunner, Wayland activation and Linux audio backend. No Linux system libraries or KDE desktop session are required. Windows speech is tracked in #492. Until a playback backend is present, selections compose text and speech and call controls stay hidden.
 
-With the Windows Qt and KF6 development packages on `CMAKE_PREFIX_PATH`, configure from the repository root and compile the Qt library independently of the bridge.
+### Windows core verification
+
+Use x64 JDK 21 (set `JAVA_HOME`), Qt 6.8.3 MSVC 2022 x64 on PATH and CMAKE_PREFIX_PATH, Visual Studio 2022 C++ tools and CMake 3.24+. Run in PowerShell from the repository root on an NTFS volume. The existing folder sync tests require symbolic link privileges. The Windows core workflow runs these commands on a dedicated runner.
 
 ```powershell
-cmake -S linuxApp -B build/windows -G Ninja -DCMAKE_BUILD_TYPE=Debug
-cmake --build build/windows --target wingmate_kde_lib --parallel 2
+$env:PATH = "$env:JAVA_HOME\bin\server;$env:JAVA_HOME\bin;$env:PATH"
+.\gradlew.bat --max-workers=2 :linuxApp:bindings:desktopJvmClasspath
+cmake -S linuxApp -B build/windows -G "Visual Studio 17 2022" -A x64 -DWINGMATE_CORE_ONLY=ON
+cmake --build build/windows --config Release --parallel 2
+ctest --test-dir build/windows -C Release --output-on-failure
+.\gradlew.bat --max-workers=2 :linuxApp:bindings:jvmTest
 ```
 
-Linking the executable and running CTest require a Windows library exporting the functions in `src/wingmate_core_capi.h`. The default path is `linuxApp/bindings/build/bin/mingwX64/debugStatic/libwingmate_core.a`. Set `-DWINGMATE_CORE_LIB=<absolute-path>` to use another compatible archive or import library. The Windows package must supply the QML imports at runtime. ECM checks those imports at configure time on Plasma only.
+MSVC links the C adapter statically and imports HotSpot through the JDK's `jvm.lib`. One process-wide VM hosts the same Kotlin core as the binding tests. Each profile owns one JNI global reference until `wm_destroy`. Finish worker calls before destruction. Replies are owned UTF-8 copies released with `wm_string_free`. The development classpath points into this checkout and the Gradle cache. Regenerate it after dependency or build changes. Distribution of the runtime and jars belongs to packaging.
+
+The JVM uses OkHttp with Java TLS trust, SecureRandom, and Windows ACLs for the profile and credential files. Existing JSON and OBZ formats are unchanged. The Qt test uses temporary Unicode paths and the synthetic starter OBZ, restarts profiles, checks a draft and editing code, and exercises failed initialization, worker calls and reply ownership. It requires only Qt Core and Test. Omit `WINGMATE_CORE_ONLY` for the desktop build with KF6 and QML dependencies. The regular Linux build continues to link Kotlin/Native.
 
 To exercise the shared UI without Plasma or audio on a Linux host, first build the Linux core as below, then use a separate build directory.
 
