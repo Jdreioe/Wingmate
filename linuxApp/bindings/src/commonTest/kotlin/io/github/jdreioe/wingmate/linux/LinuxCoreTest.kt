@@ -15,8 +15,9 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.boolean
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.double
 import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonArray
@@ -37,16 +38,99 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class LinuxCoreTest {
+    @Test
+    fun exportSnapshotsOverridesRecordingsPausesAndLanguagesWithoutSpeaking() {
+        val dir = tempDir()
+        val path = dir / "clip.wav"
+        FileSystem.SYSTEM.write(path) { writeUtf8("fixture") }
+        FileSystem.SYSTEM.write(dir / "session.json") {
+            writeUtf8("""{"activeMessage":{"parts":[
+                {"displayText":"A","spokenText":"Alpha [0.2s]"},
+                {"displayText":"B","recordingPath":"$path"},
+                {"displayText":"C","spokenText":"Charlie","languageTag":"fr-CA","recordingPath":"$dir/missing.wav"}
+            ]},"heldMessage":{"parts":[{"displayText":"Held"}]}}""")
+        }
+        val (core, host) = newCore(dir)
+        fun call(method: String, params: String = "{}") =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok")
+        try {
+            call("speech.setSystemVoices", """{"voices":[{"name":"English","language":"en-US"},{"name":"French","language":"fr-CA"}]}""")
+            val before = kotlinx.coroutines.runBlocking {
+                kotlinx.coroutines.withTimeout(5000) {
+                    var state = call("session.state")
+                    while (!state.jsonObject.getValue("isLoaded").jsonPrimitive.boolean) {
+                        kotlinx.coroutines.delay(10)
+                        state = call("session.state")
+                    }
+                    state
+                }
+            }
+            val plan = call("session.prepareAudioExport").jsonArray.map { it.jsonObject }
+            assertEquals(before, call("session.state"))
+            assertEquals("Held", before.jsonObject.getValue("heldText").jsonPrimitive.content)
+            call("session.editText", """{"text":"Next"}""")
+            assertEquals("Next", call("session.state").jsonObject.getValue("activeText").jsonPrimitive.content)
+            assertEquals(listOf("speech", "pause", "recording", "speech"), plan.map { it.getValue("type").jsonPrimitive.content })
+            assertEquals("Alpha", plan[0].getValue("text").jsonPrimitive.content)
+            assertEquals(200, plan[1].getValue("millis").jsonPrimitive.int)
+            assertEquals(path.toString(), plan[2].getValue("path").jsonPrimitive.content)
+            assertEquals("Charlie", plan[3].getValue("text").jsonPrimitive.content)
+            assertEquals("French", plan[3].getValue("voice").jsonObject.getValue("name").jsonPrimitive.content)
+            assertTrue(host.spoken.isEmpty() && host.playedFiles.isEmpty())
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun cloudExportWaitsForExplicitRenderAndKeepsTheChosenProvider() {
+        val dir = tempDir()
+        var posts = 0
+        val client = HttpClient(MockEngine { request ->
+            if (request.method.value == "POST") {
+                posts++
+                respond(byteArrayOf(1, 2, 3))
+            } else {
+                respond("""[{"Name":"Microsoft Server Speech Text to Speech Voice (en-US, JennyNeural)","ShortName":"en-US-JennyNeural","Gender":"Female","Locale":"en-US","DisplayName":"Jenny"}]""",
+                    headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()))
+            }
+        }) {
+            followRedirects = false
+            install(ContentNegotiation) { json(Json { ignoreUnknownKeys = true }) }
+        }
+        val host = FakeSpeechHost()
+        val core = LinuxCore(dir.toString(), host, httpClientFactory = { client })
+        fun call(method: String, params: String = "{}") =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok")
+        try {
+            call("speech.saveAzureConfig", """{"endpoint":"https://westeurope.api.cognitive.microsoft.com/","subscriptionKey":"fixture"}""")
+            call("session.editText", """{"text":"Sample"}""")
+            val part = call("session.prepareAudioExport").jsonArray.single()
+            assertEquals(0, posts)
+            call("speech.setEngine", """{"engine":"SYSTEM"}""")
+            assertEquals("AQID", call("session.synthesizeExport", part.toString()).jsonPrimitive.content)
+            assertEquals(1, posts)
+            assertTrue(host.spoken.isEmpty() && host.playedFiles.isEmpty())
+            assertTrue(call("typing.state").jsonObject.getValue("history").jsonArray.isEmpty())
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
     private val json = Json { ignoreUnknownKeys = true }
 
     private class FakeSpeechHost : LinuxSpeechHost {
         val spoken = mutableListOf<String>()
+        val voices = mutableListOf<Pair<String, String>>()
         var acceptFiles = true
         val playedFiles = mutableListOf<String>()
         /** Runs while playback is still in progress, before the speech request completes. */
         var duringPlayback: (String) -> Unit = {}
         override fun speakSystem(text: String, voiceName: String, language: String, rate: Double, pitch: Double): Boolean {
             spoken += text
+            voices += voiceName to language
             duringPlayback(text)
             return true
         }
@@ -396,6 +480,107 @@ class LinuxCoreTest {
     }
 
     @Test
+    fun buttonLanguageUsesExactThenBaseThenActiveVoiceForImmediateAndOrderedSpeech() {
+        val (core, host, dir) = newCore()
+        fun call(method: String, params: String = "{}") =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok")
+        try {
+            call("speech.setSystemVoices", """{"voices":[{"name":"Default","language":"en-US"},
+                {"name":"French","language":"fr-FR"},{"name":"Canadian","language":"fr-CA"}]}""")
+            call("session.speakText", """{"text":"One","languageTag":"fr-CA","recordHistory":true}""")
+            call("session.speakText", """{"text":"Two","languageTag":"zz-ZZ"}""")
+            call("session.appendScreenPart", """{"text":"Three","screenId":"s","pageId":"p","buttonId":"b","languageTag":"fr-BE"}""")
+            call("session.buttonEdit", """{"kind":"append","text":" Four","language":"fr-CA"}""")
+            call("session.buttonEdit", """{"kind":"append","text":" Five","language":"zz-ZZ"}""")
+            call("session.buttonEdit", """{"kind":"append","text":" Six"}""")
+            val prepared = call("session.prepareSpeak")
+            call("session.clear")
+            call("session.speakPrepared", prepared.toString())
+            assertEquals(listOf("One", "Two", "Three", "Four", "Five", "Six"), host.spoken)
+            val default = "Default" to "en-US"
+            val canadian = "Canadian" to "fr-CA"
+            assertEquals(listOf(canadian, default, "French" to "fr-BE", canadian, default, default), host.voices)
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun importedSpanKeepsItsContentsAcrossIndependentEditsLocksAndObz() {
+        val (core, _, dir) = newCore()
+        fun call(method: String, params: String) =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok").jsonObject
+        fun importScreen(path: Path) = call("screens.importFile", """{"path":"$path"}""").getValue("boardSet").jsonObject
+        fun snapshot(id: String) = call("screens.snapshot", """{"boardId":"$id"}""")
+        try {
+            val source = dir / "test.obf"
+            FileSystem.SYSTEM.write(source) {
+                writeUtf8("""{"format":"open-board-0.1","id":"start","name":"Test","buttons":[
+                    {"id":"a","label":"A","vocalization":"Alpha","actions":["+go",":speak",":speak"],
+                     "load_board":{"id":"start"},"background_color":"#ffeedd","image_id":"i","sound_id":"s",
+                     "ext_wingmate_math_mode":true,"locale":"en-GB","border_color":"#123456","ext_wingmate_button_style":"pill"},
+                    {"id":"b","label":"B","image_id":"i"}],"images":[{"id":"i","url":"https://example.invalid/i.png"}],
+                    "sounds":[{"id":"s","url":"https://example.invalid/s.wav"}],
+                    "grid":{"rows":1,"columns":3,"order":[["a","a","b"]]}}""")
+            }
+            val screen = importScreen(source)
+            val board = screen.getValue("rootBoardId").jsonPrimitive.content
+            val set = screen.getValue("id").jsonPrimitive.content
+            val original = snapshot(board)
+            fun cell(page: JsonElement) = page.jsonObject.getValue("cells").jsonArray.first().jsonObject
+            val id = cell(original).getValue("buttonId").jsonPrimitive.content
+            fun edit(field: String, value: String) = """{"boardId":"$board","buttonId":"$id","field":"$field","value":"$value"}"""
+            fun change(field: String, value: String) {
+                call("screens.setButtonProperty", edit(field, value))
+                val page = snapshot(board)
+                assertEquals(original["fieldItems"], page["fieldItems"])
+                for (key in listOf("images", "sounds", "grid")) {
+                    assertEquals(original.getValue("board").jsonObject[key], page.getValue("board").jsonObject[key])
+                }
+                assertEquals(original.getValue("cells").jsonArray.last(), page.getValue("cells").jsonArray.last())
+                val style = listOf("shape", "borderColor", "language")
+                assertEquals(cell(original) - style, cell(page) - style)
+                assertEquals(value.ifEmpty { "null" }, cell(page).getValue(field).jsonPrimitive.content)
+            }
+            change("shape", "thought")
+            change("language", "da-DK")
+            change("borderColor", "#abcdef")
+            val obz = dir / "test.obz"
+            call("screens.exportObz", """{"boardSetId":"$set","path":"$obz"}""")
+            val restored = snapshot(importScreen(obz).getValue("rootBoardId").jsonPrimitive.content)
+            val restoredCell = cell(restored)
+            val edited = cell(snapshot(board))
+            assertEquals("thought", edited.getValue("shape").jsonPrimitive.content)
+            assertEquals("da-DK", edited.getValue("language").jsonPrimitive.content)
+            assertEquals("#abcdef", edited.getValue("borderColor").jsonPrimitive.content)
+            for (key in listOf("shape", "language", "borderColor", "label", "vocalization", "actions", "backgroundColor", "mathMode")) {
+                assertEquals(edited[key], restoredCell[key], key)
+            }
+            assertEquals("2", restored.getValue("fieldItems").jsonArray.first().jsonObject.getValue("columnSpan").jsonPrimitive.content)
+            change("borderColor", "")
+            assertEquals("da-DK", cell(snapshot(board)).getValue("language").jsonPrimitive.content)
+            change("language", "")
+            assertEquals("thought", cell(snapshot(board)).getValue("shape").jsonPrimitive.content)
+            change("shape", "rounded")
+            val lock = """{"boardSetId":"$set"}"""
+            fun rejected() = assertTrue("error" in json.parseToJsonElement(
+                core.callJson("screens.setButtonProperty", edit("shape", "square")),
+            ).jsonObject)
+            call("screens.toggleLock", lock)
+            rejected()
+            call("screens.toggleLock", lock)
+            call("editingAccess.setCode", """{"code":"1234"}""")
+            call("editingAccess.lock", "{}")
+            rejected()
+            assertEquals("rounded", cell(snapshot(board)).getValue("shape").jsonPrimitive.content)
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
     fun typingPhrasesCategoriesHistoryAndKRunnerWorkEndToEnd() {
         val (core, host, dir) = newCore()
         try {
@@ -565,6 +750,30 @@ class LinuxCoreTest {
     }
 
     @Test
+    fun buttonEditsPreserveSelectionLanguageAndTypedPrefix() {
+        val (core, _, dir) = newCore()
+        fun call(method: String, params: String) =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok").jsonObject
+        fun edit(params: String) = call("session.buttonEdit", params)
+        try {
+            call("settings.update", """{"secondaryLanguage":"da"}""")
+            call("session.editText", """{"text":"a bc"}""")
+            edit("""{"kind":"language","start":2,"end":4}""")
+            val wrapped = edit("""{"kind":"wrap","start":2,"end":4,"prefix":"[","suffix":"] "}""")
+            assertEquals("a [bc] ", wrapped.getValue("activeText").jsonPrimitive.content)
+            val span = wrapped.getValue("activeMessage").jsonObject.getValue("languageSpans").jsonArray.single().jsonObject
+            assertEquals("da", span.getValue("languageTag").jsonPrimitive.content)
+            edit("""{"kind":"append","text":"qu😀"}""")
+            edit("""{"kind":"backspace"}""")
+            val completed = edit("""{"kind":"prediction","word":"quick"}""")
+            assertEquals("a [bc] quick", completed.getValue("activeText").jsonPrimitive.content)
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
     fun savedSelectAndRestKeysDriveSharedAccessRules() {
         val (core, _, dir) = newCore()
         fun call(method: String, params: String = "{}") =
@@ -658,6 +867,78 @@ class LinuxCoreTest {
             assertNotNull(restoreRes["ok"])
         } finally {
             core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun templateCopiesKeepTheirOwnPagesAndLinksAcrossRestart() {
+        val dir = tempDir()
+        try {
+            val (core, _, _) = newCore(dir)
+            fun call(method: String, params: String = "{}") =
+                json.parseToJsonElement(core.callJson(method, params)).jsonObject
+            fun ok(method: String, params: String = "{}") = assertNotNull(call(method, params)["ok"], method)
+            val created = mutableListOf<Pair<String, Set<String>>>()
+            fun create(method: String, params: String) {
+                val boardSet = ok(method, params).jsonObject.getValue("boardSet").jsonObject
+                created += boardSet.getValue("id").jsonPrimitive.content to
+                    boardSet.getValue("boardIds").jsonArray.map { it.jsonPrimitive.content }.toSet()
+            }
+            try {
+                core.callJson("session.editText", """{"text":"Draft stays"}""")
+                repeat(2) {
+                    create("screens.createCalculator", """{"name":"Calc $it"}""")
+                    create("screens.createKeyboard", """{"name":"ABC $it","preset":"alphabetical"}""")
+                }
+                val allPages = created.flatMap { it.second }
+                assertEquals(12, allPages.size)
+                assertEquals(allPages.size, allPages.toSet().size, "Copies must not share Page IDs")
+
+                for ((index, copy) in created.withIndex()) {
+                    val cells = copy.second.flatMap { boardId ->
+                        val snapshot = ok("screens.snapshot", """{"boardId":"$boardId"}""").jsonObject
+                        snapshot.getValue("cells").jsonArray.map { it.jsonObject }
+                    }
+                    val links = cells.mapNotNull { it["linkedBoardId"]?.jsonPrimitive?.contentOrNull }
+                    assertTrue(links.isNotEmpty())
+                    assertTrue(links.all { it in copy.second }, "Every link stays inside its own copy")
+                    if (index % 2 == 0) {
+                        assertTrue(cells.any { it.getValue("mathMode").jsonPrimitive.boolean })
+                    } else {
+                        assertTrue(cells.any { it.getValue("predictionIndex").jsonPrimitive.int >= 0 })
+                        assertTrue(cells.any { "+a" in it.getValue("actions").jsonArray.map { a -> a.jsonPrimitive.content } })
+                    }
+                }
+
+                // Templates stay editable like any other Screen.
+                ok("screens.upsertButton", """{"boardId":"${created[0].second.first()}","row":1,"col":0,"label":"Edited"}""")
+                assertEquals("Draft stays", call("session.state").getValue("ok").jsonObject.getValue("activeText").jsonPrimitive.content)
+
+                // Editing access blocks creation without creating anything.
+                ok("editingAccess.setCode", """{"code":"1234"}""")
+                ok("editingAccess.lock")
+                assertNotNull(call("screens.createCalculator", """{"name":"Blocked"}""")["error"])
+                assertNotNull(call("screens.createKeyboard", """{"name":"Blocked","preset":"alphabetical"}""")["error"])
+            } finally {
+                core.close()
+            }
+
+            val (reopened, _, _) = newCore(dir)
+            try {
+                val screens = json.parseToJsonElement(reopened.callJson("screens.list", "{}"))
+                    .jsonObject.getValue("ok").jsonArray.map { it.jsonObject.getValue("boardSet").jsonObject }
+                assertEquals(
+                    created.toMap(),
+                    screens.associate { set ->
+                        set.getValue("id").jsonPrimitive.content to
+                            set.getValue("boardIds").jsonArray.map { it.jsonPrimitive.content }.toSet()
+                    },
+                )
+            } finally {
+                reopened.close()
+            }
+        } finally {
             FileSystem.SYSTEM.deleteRecursively(dir)
         }
     }

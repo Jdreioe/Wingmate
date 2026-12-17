@@ -1,4 +1,5 @@
 #include "WingmateController.h"
+#include "AudioExport.h"
 #ifdef WINGMATE_LINUX_INTEGRATIONS
 #include "DesktopIntegration.h"
 #include <QProcess>
@@ -7,6 +8,9 @@
 #include "PersonalRecorder.h"
 
 #include <KLocalizedString>
+#include <QHash>
+#include <algorithm>
+#include <limits>
 
 #include <QApplication>
 #include <QBuffer>
@@ -26,6 +30,7 @@
 #include <QScreen>
 #include <QStandardPaths>
 #include <QThreadPool>
+#include <QTemporaryFile>
 #include <QUrl>
 #include <QWindow>
 
@@ -90,11 +95,14 @@ WingmateController::WingmateController(const QString& dataDir, QObject* parent, 
     }, Qt::QueuedConnection);
 
     m_predictionTimer.setSingleShot(true);
-    m_predictionTimer.setInterval(45);
     connect(&m_predictionTimer, &QTimer::timeout, this, [this]() {
         const QString ctx = m_pendingPredictionContext;
-        runAsync(QStringLiteral("predictions.get"), {{QStringLiteral("context"), ctx}, {QStringLiteral("maxWords"), 6}}, [this](const CoreReply& r) {
-            if (r.ok) {
+        runAsync(QStringLiteral("predictions.get"), {{QStringLiteral("context"), ctx}, {QStringLiteral("maxWords"), 6}}, [this, rev = m_predictionRev](const CoreReply& r) {
+            if (r.ok && rev == m_predictionRev) {
+                if (r.data.toObject().value(QStringLiteral("loading")).toBool()) {
+                    m_predictionTimer.start(250);
+                    return;
+                }
                 m_predictions = r.data.toObject().toVariantMap();
                 emit predictionsChanged();
             }
@@ -245,7 +253,7 @@ QVariantList WingmateController::buildMessageBarScanItems(const QStringList& act
     return barItems;
 }
 
-QVariantList WingmateController::buildTypingScanGroups(const QVariantList& pageNavItems, const QVariantList& displayedPhrases, int gridCols) const {
+QVariantList WingmateController::buildTypingScanGroups(const QVariantList& pageNavItems, const QVariantList& displayedPhrases, int gridCols, const QVariantList& stripActions) const {
     QVariantList groups;
     const int cols = qMax(1, gridCols);
 
@@ -256,6 +264,26 @@ QVariantList WingmateController::buildTypingScanGroups(const QVariantList& pageN
             {QStringLiteral("key"), QStringLiteral("bar")},
             {QStringLiteral("label"), i18n("Message Bar")},
             {QStringLiteral("items"), barItems}
+        });
+    }
+
+    // Action strip: usable Buttons only, so a switch never lands on a disabled control
+    QVariantList actionItems;
+    for (const auto& value : stripActions) {
+        const QVariantMap action = value.toMap();
+        if (!action.value(QStringLiteral("enabled")).toBool()) continue;
+        actionItems.append(QVariantMap{
+            {QStringLiteral("key"), QStringLiteral("action:%1").arg(action.value(QStringLiteral("id")).toString())},
+            {QStringLiteral("kind"), QStringLiteral("action")},
+            {QStringLiteral("action"), action},
+            {QStringLiteral("label"), action.value(QStringLiteral("label"))}
+        });
+    }
+    if (!actionItems.isEmpty()) {
+        groups.append(QVariantMap{
+            {QStringLiteral("key"), QStringLiteral("actions")},
+            {QStringLiteral("label"), i18n("Speech controls")},
+            {QStringLiteral("items"), actionItems}
         });
     }
 
@@ -313,6 +341,143 @@ QVariantList WingmateController::buildTypingScanGroups(const QVariantList& pageN
         }
     }
     return groups;
+}
+
+namespace {
+// Localized labels for the default Typing Screen Buttons, keyed by their shared label key.
+QString defaultTypingActionLabel(const QString& key) {
+    static const QHash<QString, KLocalizedString> labels{
+        {QStringLiteral("typing:ssml:pause-05"), ki18nc("@action:button pause length", "0.5 s")},
+        {QStringLiteral("typing:ssml:pause-10"), ki18nc("@action:button pause length", "1.0 s")},
+        {QStringLiteral("typing:ssml:pause-20"), ki18nc("@action:button pause length", "2.0 s")},
+        {QStringLiteral("typing:ssml:emphasis-reduced"), ki18nc("@action:button emphasis level", "Reduced")},
+        {QStringLiteral("typing:ssml:emphasis-moderate"), ki18nc("@action:button emphasis level", "Moderate")},
+        {QStringLiteral("typing:ssml:emphasis-strong"), ki18nc("@action:button emphasis level", "Strong")},
+        {QStringLiteral("typing:ssml:spell"), ki18nc("@action:button read as", "Spell")},
+        {QStringLiteral("typing:ssml:number"), ki18nc("@action:button read as", "Number")},
+        {QStringLiteral("typing:ssml:date"), ki18nc("@action:button read as", "Date")},
+        {QStringLiteral("typing:ssml:time"), ki18nc("@action:button read as", "Time")},
+        {QStringLiteral("typing:ssml:telephone"), ki18nc("@action:button read as", "Telephone")},
+        {QStringLiteral("typing:ssml:currency"), ki18nc("@action:button read as", "Currency")},
+        {QStringLiteral("typing:tag:whispers"), ki18nc("@action:button expression", "Whisper")},
+        {QStringLiteral("typing:tag:laughs"), ki18nc("@action:button expression", "Laugh")},
+        {QStringLiteral("typing:tag:sighs"), ki18nc("@action:button expression", "Sigh")},
+        {QStringLiteral("typing:tag:happy"), ki18nc("@action:button expression", "Happy")},
+        {QStringLiteral("typing:tag:sad"), ki18nc("@action:button expression", "Sad")},
+        {QStringLiteral("typing:tag:excited"), ki18nc("@action:button expression", "Excited")},
+        {QStringLiteral("typing:tag:angry"), ki18nc("@action:button expression", "Angry")},
+        {QStringLiteral("typing:tag:sarcastic"), ki18nc("@action:button expression", "Sarcastic")},
+    };
+    const auto it = labels.constFind(key);
+    return it == labels.constEnd() ? QString() : it->toString();
+}
+
+bool isTextEffect(const QString& kind) {
+    return kind == QLatin1String("InsertText") || kind == QLatin1String("WrapSelection") || kind == QLatin1String("Backspace");
+}
+} // namespace
+
+QVariantList WingmateController::typingStripActions() const {
+    const QString engine = m_settings.value(QStringLiteral("ttsEngine"), QStringLiteral("SYSTEM")).toString();
+    QVariantList visible;
+    for (const auto& value : m_typing.value(QStringLiteral("actions")).toList()) {
+        QVariantMap action = value.toMap();
+        if (!action.value(QStringLiteral("engines")).toStringList().contains(engine)) continue;
+        const QString translated = defaultTypingActionLabel(action.value(QStringLiteral("labelKey")).toString());
+        if (!translated.isEmpty()) action[QStringLiteral("label")] = translated;
+        const QVariantList effects = action.value(QStringLiteral("effects")).toList();
+        const bool textOnly = !effects.isEmpty() && std::all_of(effects.cbegin(), effects.cend(), [](const QVariant& e) {
+            const QString kind = e.toMap().value(QStringLiteral("kind")).toString();
+            return kind == QLatin1String("InsertText") || kind == QLatin1String("WrapSelection");
+        });
+        // Markup Buttons explain where they apply; the selection rule is not visible otherwise.
+        if (textOnly) {
+            const bool wraps = std::any_of(effects.cbegin(), effects.cend(), [](const QVariant& e) {
+                return e.toMap().value(QStringLiteral("kind")).toString() == QLatin1String("WrapSelection");
+            });
+            action[QStringLiteral("description")] = wraps
+                ? i18n("Applies to the selected text, or inserts at the cursor")
+                : i18n("Inserts at the cursor");
+        }
+        action[QStringLiteral("markup")] = textOnly;
+        action[QStringLiteral("enabled")] = typingActionEnabled(action);
+        visible.append(action);
+    }
+    return visible;
+}
+
+bool WingmateController::typingActionEnabled(const QVariantMap& action) const {
+    const QVariantList effects = action.value(QStringLiteral("effects")).toList();
+    if (effects.isEmpty()) return false;
+    const QString playback = m_session.value(QStringLiteral("playback"), QStringLiteral("Idle")).toString();
+    const bool hasText = !m_session.value(QStringLiteral("activeText")).toString().isEmpty();
+    const bool hasSecondary = !m_settings.value(QStringLiteral("secondaryLanguage")).toString().trimmed().isEmpty();
+    return std::all_of(effects.cbegin(), effects.cend(), [&](const QVariant& value) {
+        const QString kind = value.toMap().value(QStringLiteral("kind")).toString();
+        if (kind == QLatin1String("Unsupported")) return false;
+        if (kind == QLatin1String("Pause")) return playback == QLatin1String("Playing") || playback == QLatin1String("Preparing");
+        if (kind == QLatin1String("Resume")) return playback == QLatin1String("Paused");
+        if (kind == QLatin1String("Stop")) return playback != QLatin1String("Idle");
+        if (kind == QLatin1String("SecondaryLanguage")) return hasSecondary && hasText;
+        return true;
+    });
+}
+
+void WingmateController::runTypingAction(const QVariantMap& action, int start, int end) {
+    if (!typingActionEnabled(action)) return;
+    runTypingEffects(action.value(QStringLiteral("effects")).toList(), 0, start, end, nullptr);
+}
+
+// Text edits wait for the core's reply so the next effect starts at the new cursor.
+// Speaks share one audio request, as on Screen Buttons.
+void WingmateController::runTypingEffects(const QVariantList& effects, int index, int start, int end, std::shared_ptr<MessageSpeech> speech) {
+    for (; index < effects.size(); ++index) {
+        const QVariantMap effect = effects.at(index).toMap();
+        const QString kind = effect.value(QStringLiteral("kind")).toString();
+        if (isTextEffect(kind)) {
+            clearPartnerOverrideText();
+            invalidatePredictions();
+            const quint64 rev = ++m_sessionRev;
+            runAsync(QStringLiteral("session.typingEdit"), {
+                {QStringLiteral("kind"), kind},
+                {QStringLiteral("start"), start},
+                {QStringLiteral("end"), end},
+                {QStringLiteral("prefix"), effect.value(QStringLiteral("prefix")).toString()},
+                {QStringLiteral("suffix"), effect.value(QStringLiteral("suffix")).toString()}
+            }, [this, rev, effects, index, speech](const CoreReply& r) {
+                if (rev != m_sessionRev) return; // A newer edit owns the Message now.
+                if (!r.ok) {
+                    showBanner(i18n("Could not change the message."), true);
+                    return;
+                }
+                const QJsonObject reply = r.data.toObject();
+                applySession(reply.value(QStringLiteral("session")));
+                const int cursor = reply.value(QStringLiteral("cursor")).toInt();
+                emit composerFocusRequested(cursor);
+                requestPredictions(m_session.value(QStringLiteral("activeText")).toString());
+                runTypingEffects(effects, index + 1, cursor, cursor, speech);
+            });
+            return;
+        }
+        if (kind == QLatin1String("Speak")) queueMessageSpeech(speech);
+        else if (kind == QLatin1String("Pause")) pauseSpeech();
+        else if (kind == QLatin1String("Resume")) resumeSpeech();
+        else if (kind == QLatin1String("Stop")) {
+            stopSpeech();
+            speech.reset();
+        } else if (kind == QLatin1String("Keyboard")) emit composerFocusRequested(-1);
+        else if (kind == QLatin1String("SecondaryLanguage")) {
+            if (end > start) toggleSecondaryLanguage(start, end);
+            else toggleSecondaryLanguage(0, m_session.value(QStringLiteral("activeText")).toString().size());
+        } else if (kind == QLatin1String("Clear") || kind == QLatin1String("HoldMessage")) {
+            invalidatePredictions();
+            if (kind == QLatin1String("Clear")) clearMessage();
+            else holdOrSwapMessage();
+            // The core clamps this to the end of whichever Message is active next.
+            start = end = std::numeric_limits<int>::max();
+        }
+        // Ignored effects (Home, Predictions) do nothing in the Typing Screen.
+    }
 }
 
 QVariantList WingmateController::buildScreenScanGroups(const QVariantList& fields, const QVariantList& cells, const QVariantMap& snapSettings, int pageCount) const {
@@ -422,6 +587,7 @@ void WingmateController::acknowledgeCorruptStorage() {
 }
 
 WingmateController::~WingmateController() {
+    cancelAudioExport();
     m_audio.stop();
     m_core.cancelNetwork();
     m_speechPool.clear();
@@ -1179,11 +1345,108 @@ void WingmateController::clearPartnerOverrideText() {
     emit partnerOverrideTextChanged();
 }
 
+void WingmateController::prepareAudioExport() {
+    if (exportingAudio()) return;
+    m_exportParts = {};
+    // FIFO with edits, before the file chooser or any cloud access.
+    runAsync("session.prepareAudioExport", {}, [this](const CoreReply& reply) {
+        if (!reply.ok) return;
+        const auto parts = reply.data.toArray();
+        if (parts.isEmpty()) {
+            showBanner(i18n("There is no audio to save."), true);
+            return;
+        }
+        QString provider;
+        for (const auto& value : parts) {
+            const auto part = value.toObject();
+            if (part.value("type") != "speech") continue;
+            const auto engine = part.value("engine").toString();
+            if (engine == "SYSTEM") break;
+            if (engine == "AZURE_USER_RESOURCE") provider = QStringLiteral("Azure Speech");
+            else if (engine == "GOOGLE_CLOUD") provider = QStringLiteral("Google Cloud");
+            else if (engine == "ELEVENLABS") provider = QStringLiteral("ElevenLabs");
+            else {
+                showBanner(i18n("This speech engine does not support audio export."), true);
+                return;
+            }
+            if (part.value("voice").toObject().value("name").toString().isEmpty()) {
+                showBanner(i18n("Select a voice before exporting audio."), true);
+                return;
+            }
+            break;
+        }
+        m_exportParts = parts;
+        emit audioExportReady(provider);
+    });
+}
+
+void WingmateController::cancelAudioExport() {
+    m_exportParts = {};
+    if (m_exportCancelled) *m_exportCancelled = true;
+}
+
+void WingmateController::saveAudio(const QUrl& destination) {
+    if (exportingAudio() || m_exportParts.isEmpty()) return;
+    const auto parts = std::exchange(m_exportParts, QJsonArray{});
+    if (!destination.isLocalFile() || !destination.toLocalFile().endsWith(".wav", Qt::CaseInsensitive)) {
+        showBanner(i18n("Choose a local file ending in .wav."), true);
+        return;
+    }
+    auto espeak = QStandardPaths::findExecutable("espeak-ng");
+    if (espeak.isEmpty()) espeak = QStandardPaths::findExecutable("espeak");
+    if (espeak.isEmpty()) {
+        for (const auto& part : parts) {
+            if (part.toObject().value("engine") == "SYSTEM") {
+                showBanner(i18n("Install eSpeak NG to export system speech."), true);
+                return;
+            }
+        }
+    }
+    m_exportCancelled = std::make_shared<std::atomic_bool>(false);
+    emit exportingAudioChanged();
+    m_networkPool.start([this, destination, parts, espeak, cancelled = m_exportCancelled] {
+        auto synthesize = [&](const QJsonObject& part) -> QByteArray {
+            if (part.value("engine") != "SYSTEM") {
+                const auto reply = m_core.call("session.synthesizeExport", part);
+                return reply.ok ? QByteArray::fromBase64(reply.data.toString().toLatin1()) : QByteArray{};
+            }
+            const auto voice = part.value("voice").toObject();
+            const auto name = m_audio.resolveEspeakVoiceArg(voice.value("name").toString(), voice.value("selectedLanguage").toString());
+            const int speed = qBound(80, int(170 * voice.value("rate").toDouble(1)), 360);
+            const int pitch = qBound(0, int(50 * voice.value("pitch").toDouble(1)), 99);
+            QProcess process;
+            process.setStandardErrorFile(QProcess::nullDevice());
+            QTemporaryFile wav;
+            if (!wav.open()) return {};
+            process.start(espeak, {"-v", name, "-s", QString::number(speed), "-p", QString::number(pitch), "-w", wav.fileName(), "--stdin"});
+            if (!process.waitForStarted()) return {};
+            process.write(part.value("text").toString().toUtf8());
+            process.closeWriteChannel();
+            if (!process.waitForFinished(60000) || process.exitStatus() != QProcess::NormalExit || process.exitCode()) return {};
+            return wav.readAll();
+        };
+        const auto result = AudioExport::save(destination.toLocalFile(), parts, synthesize, *cancelled);
+        QMetaObject::invokeMethod(this, [this, destination, result] {
+            m_exportCancelled.reset();
+            emit exportingAudioChanged();
+            using enum AudioExport::Result;
+            switch (result) {
+            case Saved: emit audioSaved(destination); break;
+            case Cancelled: showBanner(i18n("Audio export cancelled.")); break;
+            case Unsupported: showBanner(i18n("Install FFmpeg to export audio."), true); break;
+            case SynthesisFailed: showBanner(i18n("Speech synthesis failed. Check your voice and speech settings."), true); break;
+            case DecodeFailed: showBanner(i18n("Could not decode a recording or synthesized audio."), true); break;
+            case WriteFailed: showBanner(i18n("Could not write the WAV file. Check permissions and available space."), true); break;
+            }
+        }, Qt::QueuedConnection);
+    });
+}
+
 void WingmateController::speakActiveMessage() {
     if (!speechAvailable()) return;
     const QString curText = m_session.value(QStringLiteral("activeText")).toString();
-    if (curText.trimmed().isEmpty()) return;
     if (!m_core.isValid()) {
+        if (curText.trimmed().isEmpty()) return;
         // Emergency fallback: communication is never blocked even if local storage failed to open
         const quint64 reqId = m_audio.nextSpeechRequestId();
         m_lastSpeechRequestId = reqId;
@@ -1194,68 +1457,83 @@ void WingmateController::speakActiveMessage() {
         }));
         return;
     }
-    const quint64 gen = ++m_speakGen;
-    const quint64 reqId = m_audio.nextSpeechRequestId();
-    m_lastSpeechRequestId = reqId;
-    m_session[QStringLiteral("playback")] = QStringLiteral("Preparing");
-    emit sessionChanged();
+    std::shared_ptr<MessageSpeech> speech;
+    queueMessageSpeech(speech);
+}
 
-    // Barrier on Pool::Core so all prior queued edits/appends/predictions have landed before reading the Message,
-    // then hand the exact snapshotted segments to Pool::Speech so network synthesis never blocks typing.
-    runAsync(QStringLiteral("session.prepareSpeak"), {}, [this, gen, reqId](const CoreReply& prep) {
-        if (gen != m_speakGen) return;
-        if (!prep.ok) {
-            m_session[QStringLiteral("playback")] = QStringLiteral("Idle");
-            emit sessionChanged();
-            return;
-        }
-        const QJsonObject prepObj = prep.data.toObject();
-        noteUsageLogWrite(prepObj.value(QStringLiteral("usageLog")));
-        const QString textToSpeak = prepObj.value(QStringLiteral("activeText")).toString();
-        if (textToSpeak.trimmed().isEmpty()) {
-            m_session[QStringLiteral("playback")] = QStringLiteral("Idle");
-            emit sessionChanged();
-            return;
-        }
-        const quint64 rev = m_sessionRev;
-        runAsync(QStringLiteral("session.speakPrepared"), {
-            {QStringLiteral("activeText"), textToSpeak},
-            {QStringLiteral("segments"), prepObj.value(QStringLiteral("segments")).toArray()},
-            {QStringLiteral("cacheAudio"), true},
-            // History visibility is decided when speech is requested, not when playback finishes.
-            {QStringLiteral("visibleInHistory"), prepObj.value(QStringLiteral("visibleInHistory")).toBool(false)}
-        }, [this, gen, rev](const CoreReply& r) {
-            if (gen != m_speakGen) return;
-            if (r.ok) {
-                if (rev == m_sessionRev) applySession(r.data);
-                else mergePlaybackAndNotice(r.data);
-                runAsync(QStringLiteral("typing.state"), {}, [this](const CoreReply& tr) {
-                    if (tr.ok) applyTyping(tr.data);
-                });
-            } else {
+// Each Speak snapshots the Message at its own position in the FIFO edit queue.
+// Speaks on one Button share an audio request so they cannot cancel each other.
+void WingmateController::queueMessageSpeech(std::shared_ptr<MessageSpeech>& speech) {
+    if (!speech) {
+        m_lastSpeechRequestId = m_audio.nextSpeechRequestId();
+        speech = std::make_shared<MessageSpeech>(++m_speakGen, m_lastSpeechRequestId);
+        m_session[QStringLiteral("playback")] = QStringLiteral("Preparing");
+        emit sessionChanged();
+    }
+    const quint64 rev = m_sessionRev;
+    // Barrier on Pool::Core so queued edits land before the Message is read. Repeated Speaks
+    // share one audio request so they cannot cancel each other.
+    runAsync(QStringLiteral("session.prepareSpeak"), {}, [this, speech, rev](const CoreReply& prep) {
+        if (speech->generation != m_speakGen) return;
+        const auto snapshot = prep.data.toObject();
+        noteUsageLogWrite(snapshot.value(QStringLiteral("usageLog")));
+        if (!prep.ok || snapshot.value(QStringLiteral("activeText")).toString().trimmed().isEmpty()) {
+            if (speech->pending.isEmpty()) {
                 m_session[QStringLiteral("playback")] = QStringLiteral("Idle");
-                m_session[QStringLiteral("notice")] = QStringLiteral("PlaybackFailed");
                 emit sessionChanged();
             }
-        }, false, Pool::Speech, reqId);
+            return;
+        }
+        QJsonObject queued = snapshot;
+        queued.insert(QStringLiteral("_sessionRev"), static_cast<qint64>(rev));
+        speech->pending.append(queued);
+        if (speech->pending.size() == 1) speakNextPrepared(speech);
     }, false, Pool::Core);
 }
 
-void WingmateController::speakDirectText(const QString& text, bool recordHistory, const QString& recordingPath) {
+void WingmateController::speakNextPrepared(const std::shared_ptr<MessageSpeech>& speech) {
+    const QJsonObject snapshot = speech->pending.first();
+    const quint64 rev = static_cast<quint64>(snapshot.value(QStringLiteral("_sessionRev")).toInteger());
+    runAsync(QStringLiteral("session.speakPrepared"), {
+        {QStringLiteral("activeText"), snapshot.value(QStringLiteral("activeText"))},
+        {QStringLiteral("segments"), snapshot.value(QStringLiteral("segments")).toArray()},
+        {QStringLiteral("cacheAudio"), true},
+        // History visibility is decided when speech is requested, not when playback finishes.
+        {QStringLiteral("visibleInHistory"), snapshot.value(QStringLiteral("visibleInHistory")).toBool(false)}
+    }, [this, speech, rev](const CoreReply& r) {
+        if (speech->generation != m_speakGen) return;
+        speech->pending.removeFirst();
+        if (r.ok) {
+            // A newer Message edit wins; playback state still updates.
+            if (rev == m_sessionRev) applySession(r.data);
+            else mergePlaybackAndNotice(r.data);
+            runAsync(QStringLiteral("typing.state"), {}, [this](const CoreReply& tr) {
+                if (tr.ok) applyTyping(tr.data);
+            });
+        } else {
+            m_session[QStringLiteral("playback")] = QStringLiteral("Idle");
+            m_session[QStringLiteral("notice")] = QStringLiteral("PlaybackFailed");
+            emit sessionChanged();
+        }
+        if (!speech->pending.isEmpty()) speakNextPrepared(speech);
+    }, false, Pool::Speech, speech->requestId);
+}
+
+void WingmateController::speakDirectText(const QString& text, bool recordHistory, const QString& recordingPath, const QString& languageTag) {
     if (!recordHistory || !m_core.isValid()) {
-        requestDirectSpeech(text, recordHistory, recordingPath, false);
+        requestDirectSpeech(text, recordHistory, recordingPath, false, languageTag);
         return;
     }
     // Read behind any queued settings edit, before a later toggle or slow speech worker can race it.
     const auto gen = ++m_speakGen;
-    runAsync(QStringLiteral("settings.get"), {}, [this, gen, text, recordingPath](const CoreReply& r) {
+    runAsync(QStringLiteral("settings.get"), {}, [this, gen, text, recordingPath, languageTag](const CoreReply& r) {
         if (gen != m_speakGen) return;
         const bool visible = r.ok && r.data.toObject().value(QStringLiteral("historyVisible")).toBool();
-        requestDirectSpeech(text, true, recordingPath, visible);
+        requestDirectSpeech(text, true, recordingPath, visible, languageTag);
     });
 }
 
-void WingmateController::requestDirectSpeech(const QString& text, bool recordHistory, const QString& recordingPath, bool visibleInHistory) {
+void WingmateController::requestDirectSpeech(const QString& text, bool recordHistory, const QString& recordingPath, bool visibleInHistory, const QString& languageTag) {
     if (!speechAvailable()) return;
     if (text.trimmed().isEmpty() && recordingPath.isEmpty()) return;
     const quint64 rev = m_sessionRev;
@@ -1278,6 +1556,7 @@ void WingmateController::requestDirectSpeech(const QString& text, bool recordHis
         {QStringLiteral("recordHistory"), recordHistory},
         {QStringLiteral("visibleInHistory"), visibleInHistory}
     };
+    if (!languageTag.isEmpty()) params[QStringLiteral("languageTag")] = languageTag;
     if (!recordingPath.isEmpty()) params[QStringLiteral("recordingPath")] = recordingPath;
     runAsync(QStringLiteral("session.speakText"), params, [this, gen, rev, recordHistory](const CoreReply& r) {
         if (gen != m_speakGen) return;
@@ -1531,6 +1810,15 @@ void WingmateController::clearHistory() {
     });
 }
 
+void WingmateController::invalidatePredictions() {
+    ++m_predictionRev;
+    m_predictionTimer.stop();
+    if (!m_predictions.isEmpty()) {
+        m_predictions.clear();
+        emit predictionsChanged();
+    }
+}
+
 void WingmateController::refreshUsageLog() {
     runAsync(QStringLiteral("usageLog.status"), {}, [this](const CoreReply& r) {
         if (!r.ok) return;
@@ -1586,23 +1874,24 @@ void WingmateController::noteUsageLogWrite(const QJsonValue& result) {
 }
 
 void WingmateController::requestPredictions(const QString& context) {
+    if (context != m_pendingPredictionContext) invalidatePredictions();
     m_pendingPredictionContext = context;
-    m_predictionTimer.start();
+    m_predictionTimer.start(45);
 }
 
 void WingmateController::applyPrediction(const QString& word) {
+    if (word.trimmed().isEmpty()) return;
+    applyButtonEdit({{QStringLiteral("kind"), QStringLiteral("prediction")}, {QStringLiteral("word"), word}});
+}
+
+void WingmateController::applyButtonEdit(const QJsonObject& edit) {
     clearPartnerOverrideText();
+    invalidatePredictions();
     const quint64 rev = ++m_sessionRev;
-    const QString text = m_session.value(QStringLiteral("activeText")).toString();
-    runAsync(QStringLiteral("predictions.apply"), {
-        {QStringLiteral("text"), text},
-        {QStringLiteral("word"), word}
-    }, [this, rev](const CoreReply& rep) {
+    runAsync(QStringLiteral("session.buttonEdit"), edit, [this, rev](const CoreReply& rep) {
         if (rev != m_sessionRev) return;
-        if (rep.ok) {
-            applySession(rep.data.toObject().value(QStringLiteral("session")));
-            requestPredictions(rep.data.toObject().value(QStringLiteral("text")).toString());
-        }
+        if (rep.ok) applySession(rep.data);
+        requestPredictions(m_session.value(QStringLiteral("activeText")).toString());
     });
 }
 
@@ -1705,6 +1994,17 @@ void WingmateController::createKeyboardScreen(const QString& name, const QString
     });
 }
 
+void WingmateController::createCalculatorScreen(const QString& name) {
+    runAsync(QStringLiteral("screens.createCalculator"), {{QStringLiteral("name"), name}}, [this](const CoreReply& r) {
+        if (r.ok) {
+            const QJsonObject obj = r.data.toObject();
+            applyScreens(obj.value(QStringLiteral("screens")));
+            const QJsonObject bs = obj.value(QStringLiteral("boardSet")).toObject();
+            emit screenCreated(bs.value(QStringLiteral("id")).toString(), bs.value(QStringLiteral("rootBoardId")).toString());
+        }
+    });
+}
+
 void WingmateController::renameScreen(const QString& screenId, const QString& name) {
     runAsync(QStringLiteral("screens.rename"), {{QStringLiteral("boardSetId"), screenId}, {QStringLiteral("name"), name}}, [this](const CoreReply& r) {
         if (r.ok) applyScreens(r.data);
@@ -1771,6 +2071,18 @@ void WingmateController::resizePage(const QString& screenId, const QString& boar
         if (r.ok) {
             applyBoardSnapshotIfCurrent(r.data.toObject(), boardId);
         }
+    });
+}
+
+void WingmateController::setButtonProperty(const QString& boardId, const QString& buttonId, const QString& field, const QString& value) {
+    if (boardId.isEmpty() || boardId != m_activeBoardId || buttonId.isEmpty()) return;
+    runAsync(QStringLiteral("screens.setButtonProperty"), {
+        {QStringLiteral("boardId"), boardId},
+        {QStringLiteral("buttonId"), buttonId},
+        {QStringLiteral("field"), field},
+        {QStringLiteral("value"), value}
+    }, [this, boardId](const CoreReply& r) {
+        if (r.ok) applyBoardSnapshotIfCurrent(r.data.toObject(), boardId);
     });
 }
 
@@ -1851,28 +2163,44 @@ bool WingmateController::canShrinkPageWithoutDataLoss(int newRows, int newCols) 
     return true;
 }
 
-void WingmateController::activateScreenButton(const QVariantMap& cell) {
+void WingmateController::activateScreenButton(const QVariantMap& cell, int start, int end) {
     m_previews.cancel();
-    if (cell.isEmpty()) return;
-    const QStringList actions = cell.value(QStringLiteral("actions")).toStringList();
-    for (const QString& a : actions) {
-        if (a == QLatin1String(":speak")) { speakActiveMessage(); return; }
-        if (a == QLatin1String(":clear")) { clearMessage(); return; }
-        if (a == QLatin1String(":backspace")) { removeLastPart(false); return; }
-        if (a == QLatin1String(":home")) { navigateHomeBoard(); return; }
-        if (a == QLatin1String(":space")) {
-            clearPartnerOverrideText();
-            const quint64 rev = ++m_sessionRev;
-            runAsync(QStringLiteral("session.appendSpace"), {}, [this, rev](const CoreReply& rep) {
-                if (rev != m_sessionRev) return;
-                if (rep.ok) {
-                    applySession(rep.data);
-                    requestPredictions(m_session.value(QStringLiteral("activeText")).toString());
-                }
-            });
-            return;
+    if (cell.isEmpty() || cell.value(QStringLiteral("hidden")).toBool()) return;
+    const QVariantList effects = cell.value(QStringLiteral("effects")).toList();
+    const int index = cell.value(QStringLiteral("predictionIndex"), -1).toInt();
+    const QString word = m_predictions.value(QStringLiteral("words")).toList().value(index).toString();
+    if (index >= 0 && word.trimmed().isEmpty()) return;
+
+    std::shared_ptr<MessageSpeech> speech;
+    for (const auto& value : effects) {
+        auto edit = QJsonObject::fromVariantMap(value.toMap());
+        const QString kind = edit.value(QStringLiteral("kind")).toString();
+        if (kind == QLatin1String("speak")) queueMessageSpeech(speech);
+        else if (kind == QLatin1String("pause")) pauseSpeech();
+        else if (kind == QLatin1String("resume")) resumeSpeech();
+        else if (kind == QLatin1String("stop")) {
+            stopSpeech();
+            speech.reset();
+        } else if (kind == QLatin1String("home")) navigateHomeBoard();
+        else if (kind == QLatin1String("typing")) emit typingWorkspaceRequested();
+        else if (kind == QLatin1String("unsupported")) showBanner(i18n("This Button action is unsupported."));
+        else if (kind == QLatin1String("clear") || kind == QLatin1String("swap")) {
+            invalidatePredictions();
+            if (kind == QLatin1String("clear")) clearMessage();
+            else holdOrSwapMessage();
+            start = end = 0;
+        } else {
+            edit.insert(QStringLiteral("start"), start);
+            edit.insert(QStringLiteral("end"), end);
+            edit.insert(QStringLiteral("word"), word);
+            edit.insert(QStringLiteral("language"), QJsonValue::fromVariant(cell.value(QStringLiteral("language"))));
+            edit.insert(QStringLiteral("mathMode"), cell.value(QStringLiteral("mathMode")).toBool());
+            applyButtonEdit(edit);
+            if (kind != QLatin1String("language")) start = end = 0;
         }
     }
+    if (!effects.isEmpty()) return;
+
     const QString linked = cell.value(QStringLiteral("linkedBoardId")).toString();
     if (!linked.isEmpty()) {
         navigateToBoard(linked, true);
@@ -1915,7 +2243,7 @@ void WingmateController::activateScreenButton(const QVariantMap& cell) {
         );
     }
     if (shouldSpeak) {
-        speakDirectText(spoken, behavior == QLatin1String("SpeakOnly"), cell.value(QStringLiteral("soundPath")).toString());
+        speakDirectText(spoken, behavior == QLatin1String("SpeakOnly"), cell.value(QStringLiteral("soundPath")).toString(), cell.value(QStringLiteral("language")).toString());
     }
 
     returnAfterSelection();

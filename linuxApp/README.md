@@ -7,6 +7,7 @@ Native **C++20 / Qt 6 / QML / Kirigami 6** Linux desktop client for Wingmate, st
 - **Breeze Studio adaptive KDE UI**: Uses Qt Quick Controls `org.kde.desktop` (Breeze), Kirigami 6, and Kirigami Addons `FormCard` so it inherits your Plasma theme, color scheme, icons, and accessibility preferences.
 - **Simple by default, powerful when needed**:
   - Clean Message bar, live local Predictions, Held message & swap, and Typing Screen (All Phrases, Categories, History, experimental Likely next).
+  - The Typing **Action strip** below the Phrases inserts timed pauses and offers the current voice's controls: Azure emphasis and read-as wrapping, or ElevenLabs expression tags. Insertions go at the cursor or before the selection, wrapping applies to the selection, and the offline voice never reads markup aloud. Hold and Language stay in the Message bar.
   - In **Typing → Edit**, select a Category and use the arrows to reorder it. Open a Phrase's context menu to move it earlier or later in All Phrases or within the selected Category. Both views share one saved order.
   - **Undo a deleted Phrase** from the bar above the Phrase grid. It stays until Undo, Dismiss or the next deletion and restores the latest deleted Phrase with its id, place, hidden state, vocalization, photo and recording. If its Category was deleted meanwhile, it returns uncategorized. A failed restore offers Retry. Undo lasts until Wingmate quits, needs Editing access like any other edit, and never changes the active or Held message.
   - In **Screens → Edit**, the Button inspector lists the Button's actions in run order. Add insertion text (spaces kept), space, backspace, clear, speak, starting page or prediction actions, and move or remove them with buttons. Unrecognized imported actions stay in place and are marked instead of run.
@@ -14,7 +15,8 @@ Native **C++20 / Qt 6 / QML / Kirigami 6** Linux desktop client for Wingmate, st
   - **Personal recordings** in the Phrase editor and Button inspector use the default microphone for up to 60 seconds. Stop and preview locally, then Save the Phrase or choose Save recording for a Button. Closing the editor discards unsaved takes. A saved recording travels with its Message part, complete backup and (for Buttons) OBZ export. Removing a recording detaches it from the item. Existing copies stay private on disk so other items, Messages and History can still play them.
   - **Choose Photo** in the Phrase editor or Button inspector accepts local JPEG, PNG, and WebP images up to 32 MB and 64 megapixels. Wingmate saves a private PNG up to 512 pixels on its longest side, strips photo metadata and includes the copy in complete backups.
   - Single-header workspace switcher (Typing / Screens) + Focus Mode (`F11` or `Ctrl+Shift+F`, `Esc` to exit).
-  - Full Screens workspace with spanning OBF grids, Starter Vocabularies (preview & install), OBF/OBZ/Gridset import & export, Prepared Speech import, Word Finder (`Ctrl+F`), printable PDF export, and a right-hand Kirigami Button & Page Inspector (with non-drag Move & Span controls) revealed only in Edit Mode.
+  - Full Screens workspace with spanning OBF grids, Blank, QWERTY, Alphabetical and Calculator Screen templates, Starter Vocabularies (preview & install), OBF/OBZ/Gridset import & export, Prepared Speech import, Word Finder (`Ctrl+F`), printable PDF export, and a right-hand Kirigami Button & Page Inspector (with non-drag Move & Span controls) revealed only in Edit Mode.
+  - In **Screens → Edit**, choose a Button’s shape, border color and optional speech language (for example, `da-DK`). Select Rounded or reset the color or language independently. The whole Cell or span stays selectable. Immediate speech and Message parts prefer a matching voice from the current engine, then a voice for the same base language, then the active voice.
   - Partner Display pop-out window (`Ctrl+Shift+D`) with full-screen and 180° flip.
   - **Hold to Select** for direct presses on Phrases and Screen Buttons (with progress; releasing early or sliding off cancels) and **Ignore Repeated Selections** for rapid repeats of the same target, both in Settings → Accessibility and shared with mobile.
   - Full Dwell-to-Select (with tremor rearm latch and dwell-accessible dialogs) and 2-level Row/Group → Item switch scanning (`Space`/`Return`/`F8` to select, `F9` to step, optional local-speaker-only auditory scanning).
@@ -31,6 +33,10 @@ Native **C++20 / Qt 6 / QML / Kirigami 6** Linux desktop client for Wingmate, st
   - All communication data lives in `~/.local/share/wingmate/state.json` (active draft in lightweight `session.json`), with atomic crash-safe writes, corrupt-file quarantine, and atomic Complete Backup & Restore (`.wingmate-backup`).
   - **Usage record** (Settings → Privacy) is off by default and independent of Spoken History. Before it turns on, Wingmate explains what it stores. Once on, it appends one OBL-style JSON line per selected Phrase, Screen Button that composes or speaks, and spoken Message (time and exact words) to `~/.local/share/wingmate/usage-log/usage_log.obl`. Previews, Message part replays, voice tests, speech started from KRunner or D-Bus, and navigation or action Buttons are not recorded. Turning it off stops recording at once. The record is never sent and stays out of backups, OBZ exports and synced folders, and restoring a backup keeps this computer's choice. Settings shows the event count, opens the folder and deletes the record after confirmation. If a write fails, communication continues and a content-free error appears.
   - **Known security note**: Cloud speech API keys and the PBKDF2 Editing Access PIN hash are stored locally in an owner-only (`0600`) `secrets.json` file (excluded from backups); KWallet / Freedesktop Secret Service integration via QtKeychain is planned for a future release.
+
+## Save Audio
+
+Choose **Save Audio…** in the application menu to save the active Message as a mono 24 kHz WAV. Available recordings replace synthesis for their parts. Cloud voices require confirmation before sending unrecorded text. You can continue composing or choose **Cancel Audio Export** in the menu. Cancellation discards the output, but a provider request already sent may still complete. On desktops with KDE Purpose, choose **Share…** in the confirmation to share the saved file.
 
 ## Linked folder sync
 
@@ -77,7 +83,8 @@ QT_QPA_PLATFORM=offscreen ctest --test-dir linuxApp/build/portable
 - `pactl` (PipeWire-Pulse) — for microphone selection, the optional **Wingmate Virtual Mic** call audio bridge, and Button Previews
 - `pw-record` and `pw-play` (PipeWire) — for personal recording and local preview
 - Button Previews also require a PipeWire session manager that honors explicit targets and disables fallback and reconnection (tested with WirePlumber). Choose an independent ALSA or Bluetooth output. Shared speaker/headphone ports are excluded because unplugging can redirect audio within the same device. If the selected device disappears, reconnect it or choose another output in Accessibility. Interrupted cues never replay.
-- `ffmpeg` — optional, for playing MP3 cloud audio into PipeWire when `ffplay` is not preferred
+- `ffmpeg` — required for Save Audio, and for playing MP3 cloud audio into PipeWire when `ffplay` is not preferred
+- KDE Purpose QML module (`org.kde.purpose`) — optional desktop sharing after Save Audio
 
 ## Build & Verify
 
