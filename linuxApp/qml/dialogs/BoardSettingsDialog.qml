@@ -129,6 +129,16 @@ FormCard.FormCardDialog {
         return [{ value: "inherit", text: defaultOff ? i18n("Default (Off)") : inheritText }].concat(row.options)
     }
 
+    // The closed combo shows this. indexOfValue() does not re-run when the model arrives,
+    // so a currentIndex bound to it stays -1 and the box looks empty.
+    function choiceLabel(row, chosen) {
+        const items = comboModel(row)
+        for (let i = 0; i < items.length; i++) {
+            if (items[i].value === chosen) return items[i].text
+        }
+        return items.length ? items[0].text : ""
+    }
+
     function isSpacingSet(key) {
         const v = draft[key]
         return v !== undefined && v !== null
@@ -187,7 +197,9 @@ FormCard.FormCardDialog {
     Connections {
         target: wingmate
         function onBoardSettingsLoaded(loaded) {
-            if (!dlg.opened || dlg.phase !== "loading") return
+            // A warm core answers before the popup finishes opening. Dropping
+            // that reply left the dialog on "Loading settings…" forever.
+            if (dlg.phase !== "loading") return
             if (loaded.boardId !== dlg.boardId || loaded.forPage !== dlg.forPage) return
             dlg.editor = loaded
             dlg.draft = Object.assign({}, loaded.choices || {})
@@ -289,10 +301,25 @@ FormCard.FormCardDialog {
                 model: dlg.comboModel(rowItem.modelData)
                 textRole: "text"
                 valueRole: "value"
-                currentIndex: indexOfValue(rowItem.chosen)
+                displayText: dlg.choiceLabel(rowItem.modelData, rowItem.chosen)
+                // indexOfValue() does not subscribe to the model, so it stays -1
+                // and the closed combo draws no choice.
+                currentIndex: {
+                    const wanted = rowItem.chosen
+                    for (let i = 0; i < count; i++) {
+                        if (valueAt(i) === wanted) return i
+                    }
+                    return 0
+                }
                 onActivated: index => {
                     dlg.setChoice(rowItem.modelData.key, model[index].value)
-                    currentIndex = Qt.binding(() => indexOfValue(rowItem.chosen))
+                    currentIndex = Qt.binding(() => {
+                        const wanted = rowItem.chosen
+                        for (let i = 0; i < count; i++) {
+                            if (valueAt(i) === wanted) return i
+                        }
+                        return 0
+                    })
                 }
             }
         }
@@ -427,10 +454,23 @@ FormCard.FormCardDialog {
             model: [{ value: "Fill", text: i18n("Fill the Page") }, { value: "Fit", text: i18n("Fit the whole photo") }]
             textRole: "text"
             valueRole: "value"
-            currentIndex: indexOfValue(dlg.backgroundDraft.fit || "Fill")
+            displayText: (dlg.backgroundDraft.fit || "Fill") === "Fit" ? i18n("Fit the whole photo") : i18n("Fill the Page")
+            currentIndex: {
+                const wanted = dlg.backgroundDraft.fit || "Fill"
+                for (let i = 0; i < count; i++) {
+                    if (valueAt(i) === wanted) return i
+                }
+                return 0
+            }
             onActivated: index => {
                 dlg.setBackgroundFit(model[index].value)
-                currentIndex = Qt.binding(() => indexOfValue(dlg.backgroundDraft.fit || "Fill"))
+                currentIndex = Qt.binding(() => {
+                    const wanted = dlg.backgroundDraft.fit || "Fill"
+                    for (let i = 0; i < count; i++) {
+                        if (valueAt(i) === wanted) return i
+                    }
+                    return 0
+                })
             }
         }
     }
