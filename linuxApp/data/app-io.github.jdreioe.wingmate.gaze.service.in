@@ -1,0 +1,16 @@
+# The app-<id> unit name lets the desktop portal recognise Wingmate Gaze, so the pointer
+# permission granted once is restored on later starts.
+[Unit]
+Description=Wingmate Gaze: control the pointer with your eyes
+Documentation=https://github.com/Jdreioe/Wingmate/issues/129
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=@CMAKE_INSTALL_FULL_BINDIR@/wingmate-gaze
+Restart=on-failure
+RestartSec=2
+Slice=app.slice
+
+[Install]
+WantedBy=graphical-session.target

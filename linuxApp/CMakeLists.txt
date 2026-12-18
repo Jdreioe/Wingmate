@@ -154,6 +154,7 @@ qt_add_qml_module(wingmate-kde
         qml/Main.qml
         qml/components/AacTileButton.qml
         qml/components/DwellArea.qml
+        qml/components/GazeSettingsSection.qml
         qml/components/RestAction.qml
         qml/components/MessageBar.qml
         qml/components/PhotoPicker.qml
@@ -207,6 +208,54 @@ endif()
 
 ki18n_install(po)
 
+if(WINGMATE_LINUX_INTEGRATIONS)
+    # OS-level gaze for Plasma through a running tobiifreed daemon (#129). It needs no Kotlin
+    # core, so its tests build and run on their own.
+    find_package(Qt6 REQUIRED COMPONENTS Network)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(LIBEI REQUIRED IMPORTED_TARGET libei-1.0)
+    add_library(wingmate_gaze STATIC
+        src/EiPointer.cpp
+        src/EiPointer.h
+        src/GazeControl.cpp
+        src/GazeControl.h
+        src/GazeDwell.cpp
+        src/GazeDwell.h
+        src/GazeEngine.cpp
+        src/GazeEngine.h
+        src/GazeProtocol.cpp
+        src/GazeProtocol.h
+        src/GazeSettings.cpp
+        src/GazeSettings.h
+        src/PortalInputSession.cpp
+        src/PortalInputSession.h
+        src/TobiifreeClient.cpp
+        src/TobiifreeClient.h
+    )
+    target_include_directories(wingmate_gaze PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
+    target_link_libraries(wingmate_gaze PUBLIC Qt6::Core Qt6::DBus Qt6::Network PRIVATE PkgConfig::LIBEI)
+
+    find_package(LayerShellQt REQUIRED)
+    add_executable(wingmate-gaze
+        src/gaze_main.cpp
+        src/GazeOverlay.cpp
+        src/GazeOverlay.h
+        src/GazeService.cpp
+        src/GazeService.h
+    )
+    target_link_libraries(wingmate-gaze PRIVATE wingmate_gaze Qt6::Gui KF6::I18n LayerShellQt::Interface)
+    target_link_libraries(wingmate-kde PRIVATE wingmate_gaze)
+    configure_file(
+        ${CMAKE_CURRENT_SOURCE_DIR}/data/app-io.github.jdreioe.wingmate.gaze.service.in
+        ${CMAKE_CURRENT_BINARY_DIR}/app-io.github.jdreioe.wingmate.gaze.service
+        @ONLY
+    )
+    install(TARGETS wingmate-gaze ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
+    install(FILES data/io.github.jdreioe.wingmate.gaze.desktop DESTINATION ${KDE_INSTALL_APPDIR})
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/app-io.github.jdreioe.wingmate.gaze.service
+            DESTINATION ${KDE_INSTALL_SYSTEMDUSERUNITDIR})
+endif()
+
 if(BUILD_TESTING)
     find_package(Qt6 REQUIRED COMPONENTS Test)
     add_executable(wingmate-desktop-tests tests/DesktopTest.cpp)
@@ -214,8 +263,16 @@ if(BUILD_TESTING)
     add_test(NAME wingmate-desktop-tests COMMAND wingmate-desktop-tests)
 
     if(WINGMATE_LINUX_INTEGRATIONS)
+        add_executable(wingmate-gaze-tests tests/GazeTest.cpp)
+        # libeis stands in for the compositor so pointer output is tested without a desktop.
+        pkg_check_modules(LIBEIS REQUIRED IMPORTED_TARGET libeis-1.0)
+        target_link_libraries(wingmate-gaze-tests PRIVATE wingmate_gaze Qt6::Test PkgConfig::LIBEIS)
+        add_test(NAME wingmate-gaze-tests COMMAND wingmate-gaze-tests)
+    endif()
+
+    if(WINGMATE_LINUX_INTEGRATIONS)
         add_executable(wingmate-kde-tests tests/WingmateKdeTest.cpp)
-        target_link_libraries(wingmate-kde-tests PRIVATE wingmate_kde_lib Qt6::Test)
+        target_link_libraries(wingmate-kde-tests PRIVATE wingmate_kde_lib wingmate_gaze Qt6::Test)
         add_test(NAME wingmate-kde-tests COMMAND wingmate-kde-tests)
     endif()
 endif()

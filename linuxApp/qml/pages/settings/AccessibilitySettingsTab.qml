@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.kirigamiaddons.formcard as FormCard
 
+import "../../components"
 import "../../dialogs"
 
 FormCard.FormCardPage {
@@ -267,6 +268,12 @@ FormCard.FormCardPage {
             checked: wingmate.auditoryScanningEnabled
             onToggled: wingmate.setAuditoryScanningEnabled(checked)
         }
+    }
+
+    Loader {
+        Layout.fillWidth: true
+        active: gaze !== null
+        sourceComponent: GazeSettingsSection { s: accessTab.s }
     }
 
     FormCard.FormHeader { title: i18n("Editing Access Protection") }
