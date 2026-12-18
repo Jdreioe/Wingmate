@@ -222,6 +222,8 @@ if(WINGMATE_LINUX_INTEGRATIONS)
         src/GazeEngine.h
         src/GazeProtocol.cpp
         src/GazeProtocol.h
+        src/GazeSettings.cpp
+        src/GazeSettings.h
         src/PortalInputSession.cpp
         src/PortalInputSession.h
         src/TobiifreeClient.cpp
@@ -229,6 +231,25 @@ if(WINGMATE_LINUX_INTEGRATIONS)
     )
     target_include_directories(wingmate_gaze PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
     target_link_libraries(wingmate_gaze PUBLIC Qt6::Core Qt6::DBus Qt6::Network PRIVATE PkgConfig::LIBEI)
+
+    find_package(LayerShellQt REQUIRED)
+    add_executable(wingmate-gaze
+        src/gaze_main.cpp
+        src/GazeOverlay.cpp
+        src/GazeOverlay.h
+        src/GazeService.cpp
+        src/GazeService.h
+    )
+    target_link_libraries(wingmate-gaze PRIVATE wingmate_gaze Qt6::Gui KF6::I18n LayerShellQt::Interface)
+    configure_file(
+        ${CMAKE_CURRENT_SOURCE_DIR}/data/app-io.github.jdreioe.wingmate.gaze.service.in
+        ${CMAKE_CURRENT_BINARY_DIR}/app-io.github.jdreioe.wingmate.gaze.service
+        @ONLY
+    )
+    install(TARGETS wingmate-gaze ${KDE_INSTALL_TARGETS_DEFAULT_ARGS})
+    install(FILES data/io.github.jdreioe.wingmate.gaze.desktop DESTINATION ${KDE_INSTALL_APPDIR})
+    install(FILES ${CMAKE_CURRENT_BINARY_DIR}/app-io.github.jdreioe.wingmate.gaze.service
+            DESTINATION ${KDE_INSTALL_SYSTEMDUSERUNITDIR})
 endif()
 
 if(BUILD_TESTING)

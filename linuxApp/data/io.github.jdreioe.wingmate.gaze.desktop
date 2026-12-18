@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Wingmate Gaze
+Comment=Control the pointer with your eyes
+Exec=wingmate-gaze
+Icon=io.github.jdreioe.wingmate
+NoDisplay=true

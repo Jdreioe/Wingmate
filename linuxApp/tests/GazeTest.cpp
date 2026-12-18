@@ -2,6 +2,7 @@
 #include "GazeDwell.h"
 #include "GazeEngine.h"
 #include "GazeProtocol.h"
+#include "GazeSettings.h"
 #include "PortalInputSession.h"
 #include "TobiifreeClient.h"
 
@@ -11,6 +12,7 @@
 #include <QDBusUnixFileDescriptor>
 #include <QLocalServer>
 #include <QProcess>
+#include <QSettings>
 #include <QSocketNotifier>
 #include <QLocalSocket>
 #include <QSignalSpy>
@@ -631,6 +633,40 @@ private slots:
         QVERIFY(!engine.resting());
         look(0.5, 0.5, 450);
         QTRY_COMPARE(desktop.buttons.size(), 2);
+    }
+
+    void settingsFallBackToSafeDefaults() {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("gaze.conf"));
+        const GazeSettings defaults = readGazeSettings(path, {1280, 800}, 0);
+        QVERIFY(!defaults.enabled);
+        QVERIFY(!defaults.indicator);
+        QCOMPARE(defaults.config.dwellMillis, 1000);
+        QCOMPARE(defaults.config.toleranceMm, 7.0);
+        QCOMPARE(defaults.config.blinkToleranceMillis, 300);
+        QCOMPARE(defaults.config.corners[0], GazeCornerAction::None);
+        QCOMPARE(defaults.config.displaySize, QSizeF(1280, 800));
+
+        {
+            QSettings s(path, QSettings::IniFormat);
+            s.setValue(QStringLiteral("enabled"), true);
+            s.setValue(QStringLiteral("dwellMillis"), 50);
+            s.setValue(QStringLiteral("tolerance"), QStringLiteral("large"));
+            s.setValue(QStringLiteral("blinkToleranceMillis"), 0);
+            s.setValue(QStringLiteral("corners/topLeft"), QStringLiteral("rest"));
+            s.setValue(QStringLiteral("corners/bottomRight"), QStringLiteral("showWingmate"));
+            s.setValue(QStringLiteral("corners/topRight"), QStringLiteral("format disk"));
+        }
+        const GazeSettings saved = readGazeSettings(path, {1280, 800}, 256);
+        QVERIFY(saved.enabled);
+        // Too short to be safe, so clamped up.
+        QCOMPARE(saved.config.dwellMillis, 300);
+        QCOMPARE(saved.config.toleranceMm, 12.0);
+        QCOMPARE(saved.config.blinkToleranceMillis, 0);
+        QCOMPARE(saved.config.corners[0], GazeCornerAction::ToggleRest);
+        QCOMPARE(saved.config.corners[1], GazeCornerAction::None);
+        QCOMPARE(saved.config.corners[3], GazeCornerAction::ShowWingmate);
+        QCOMPARE(saved.config.pixelsPerMm, 5.0);
     }
 
     void clientStreamsGazeFromDaemon() {
