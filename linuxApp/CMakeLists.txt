@@ -220,11 +220,13 @@ if(WINGMATE_LINUX_INTEGRATIONS)
         src/GazeDwell.h
         src/GazeProtocol.cpp
         src/GazeProtocol.h
+        src/PortalInputSession.cpp
+        src/PortalInputSession.h
         src/TobiifreeClient.cpp
         src/TobiifreeClient.h
     )
     target_include_directories(wingmate_gaze PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-    target_link_libraries(wingmate_gaze PUBLIC Qt6::Core Qt6::Network PRIVATE PkgConfig::LIBEI)
+    target_link_libraries(wingmate_gaze PUBLIC Qt6::Core Qt6::DBus Qt6::Network PRIVATE PkgConfig::LIBEI)
 endif()
 
 if(BUILD_TESTING)

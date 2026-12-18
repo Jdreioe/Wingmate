@@ -1,9 +1,15 @@
 #include "EiPointer.h"
 #include "GazeDwell.h"
 #include "GazeProtocol.h"
+#include "PortalInputSession.h"
 #include "TobiifreeClient.h"
 
+#include <QDBusConnection>
+#include <QDBusMessage>
+#include <QDBusObjectPath>
+#include <QDBusUnixFileDescriptor>
 #include <QLocalServer>
+#include <QProcess>
 #include <QSocketNotifier>
 #include <QLocalSocket>
 #include <QSignalSpy>
@@ -13,6 +19,9 @@
 
 #include <libeis.h>
 #include <linux/input-event-codes.h>
+
+#include <sys/socket.h>
+#include <unistd.h>
 
 #include <bit>
 #include <limits>
@@ -154,6 +163,87 @@ private:
     QRectF m_region;
     bool m_split = false;
 };
+
+// A private session bus, so portal tests never reach the real desktop portal.
+class PrivateBus {
+public:
+    PrivateBus() {
+        m_daemon.start(QStringLiteral("dbus-daemon"), {QStringLiteral("--session"), QStringLiteral("--nofork"),
+                                                        QStringLiteral("--print-address")});
+        if (m_daemon.waitForReadyRead(5000)) address = QString::fromUtf8(m_daemon.readLine()).trimmed();
+    }
+    ~PrivateBus() {
+        for (const QString& name : m_names) QDBusConnection::disconnectFromBus(name);
+        m_daemon.kill();
+        m_daemon.waitForFinished();
+    }
+    // Qt reuses connections by name, so each bus gets its own names.
+    QDBusConnection connect(const QString& name) {
+        m_names.append(name + QLatin1Char('@') + address);
+        return QDBusConnection::connectToBus(address, m_names.last());
+    }
+    QString address;
+
+private:
+    QProcess m_daemon;
+    QStringList m_names;
+};
+
+} // namespace
+
+// Stands in for xdg-desktop-portal's RemoteDesktop interface.
+class FakePortal : public QObject {
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.freedesktop.portal.RemoteDesktop")
+public:
+    explicit FakePortal(QDBusConnection bus) : m_bus(bus) {}
+    uint startResponse = 0;
+    QString issuedToken = QStringLiteral("grant-1");
+    QVariantMap selectOptions;
+    QString sessionPath = QStringLiteral("/org/freedesktop/portal/desktop/session/test/1");
+
+    void closeSession() {
+        m_bus.send(QDBusMessage::createSignal(sessionPath, QStringLiteral("org.freedesktop.portal.Session"),
+                                              QStringLiteral("Closed")) << QVariantMap());
+    }
+
+public slots:
+    QDBusObjectPath CreateSession(const QVariantMap& options, const QDBusMessage& message) {
+        return respond(message, options, 0, {{QStringLiteral("session_handle"), sessionPath}});
+    }
+    QDBusObjectPath SelectDevices(const QDBusObjectPath&, const QVariantMap& options, const QDBusMessage& message) {
+        selectOptions = options;
+        return respond(message, options, 0, {});
+    }
+    QDBusObjectPath Start(const QDBusObjectPath&, const QString&, const QVariantMap& options, const QDBusMessage& message) {
+        return respond(message, options, startResponse, {{QStringLiteral("devices"), 2u},
+                                                          {QStringLiteral("restore_token"), issuedToken}});
+    }
+    QDBusUnixFileDescriptor ConnectToEIS(const QDBusObjectPath&, const QVariantMap&) {
+        int fds[2];
+        ::socketpair(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0, fds);
+        QDBusUnixFileDescriptor handed(fds[0]);
+        ::close(fds[0]);
+        ::close(fds[1]);
+        return handed;
+    }
+
+private:
+    QDBusObjectPath respond(const QDBusMessage& message, const QVariantMap& options, uint response, const QVariantMap& results) {
+        QString sender = message.service().mid(1);
+        sender.replace(QLatin1Char('.'), QLatin1Char('_'));
+        const QString path = QStringLiteral("/org/freedesktop/portal/desktop/request/%1/%2")
+                                 .arg(sender, options.value(QStringLiteral("handle_token")).toString());
+        QTimer::singleShot(0, this, [this, path, response, results] {
+            m_bus.send(QDBusMessage::createSignal(path, QStringLiteral("org.freedesktop.portal.Request"),
+                                                  QStringLiteral("Response")) << response << results);
+        });
+        return QDBusObjectPath(path);
+    }
+    QDBusConnection m_bus;
+};
+
+namespace {
 
 QList<GazeSample> decodeAll(const QByteArray& bytes, GazeFrameDecoder::Status expected = GazeFrameDecoder::Status::Ok) {
     GazeFrameDecoder decoder;
@@ -387,6 +477,72 @@ private slots:
         QTest::qWait(100);
         QVERIFY(server.moves.isEmpty());
         QVERIFY(server.buttons.isEmpty());
+    }
+
+    void portalGrantIsAskedOnceAndRestored() {
+        PrivateBus bus;
+        QVERIFY(!bus.address.isEmpty());
+        QDBusConnection portalBus = bus.connect(QStringLiteral("portal"));
+        FakePortal portal(portalBus);
+        QVERIFY(portalBus.registerService(QStringLiteral("org.freedesktop.portal.Desktop")));
+        QVERIFY(portalBus.registerObject(QStringLiteral("/org/freedesktop/portal/desktop"), &portal,
+                                         QDBusConnection::ExportAllSlots));
+
+        PortalInputSession session(bus.connect(QStringLiteral("client")));
+        QSignalSpy ready(&session, &PortalInputSession::eisReady);
+        QSignalSpy token(&session, &PortalInputSession::restoreTokenChanged);
+        session.start(QString());
+        QTRY_COMPARE(ready.size(), 1);
+        const int fd = ready[0][0].toInt();
+        QVERIFY(fd >= 0);
+        ::close(fd);
+        QCOMPARE(portal.selectOptions.value(QStringLiteral("types")).toUInt(), 2u);
+        QCOMPARE(portal.selectOptions.value(QStringLiteral("persist_mode")).toUInt(), 2u);
+        QVERIFY(!portal.selectOptions.contains(QStringLiteral("restore_token")));
+        QCOMPARE(token.size(), 1);
+        QCOMPARE(token[0][0].toString(), QStringLiteral("grant-1"));
+
+        session.start(QStringLiteral("grant-1"));
+        QTRY_COMPARE(ready.size(), 2);
+        ::close(ready[1][0].toInt());
+        QCOMPARE(portal.selectOptions.value(QStringLiteral("restore_token")).toString(), QStringLiteral("grant-1"));
+        // The same token comes back, so there is nothing new to save.
+        QCOMPARE(token.size(), 1);
+    }
+
+    void portalRefusalAndClosingAreReported() {
+        PrivateBus bus;
+        QDBusConnection portalBus = bus.connect(QStringLiteral("portal"));
+        FakePortal portal(portalBus);
+        QVERIFY(portalBus.registerService(QStringLiteral("org.freedesktop.portal.Desktop")));
+        QVERIFY(portalBus.registerObject(QStringLiteral("/org/freedesktop/portal/desktop"), &portal,
+                                         QDBusConnection::ExportAllSlots));
+        PortalInputSession session(bus.connect(QStringLiteral("client")));
+        QSignalSpy ready(&session, &PortalInputSession::eisReady);
+        QSignalSpy failed(&session, &PortalInputSession::failed);
+        QSignalSpy closed(&session, &PortalInputSession::closed);
+
+        portal.startResponse = 1;
+        session.start(QString());
+        QTRY_COMPARE(failed.size(), 1);
+        QCOMPARE(failed[0][0].value<PortalInputSession::Failure>(), PortalInputSession::Failure::Refused);
+        QVERIFY(ready.isEmpty());
+
+        portal.startResponse = 0;
+        session.start(QString());
+        QTRY_COMPARE(ready.size(), 1);
+        ::close(ready[0][0].toInt());
+        portal.closeSession();
+        QTRY_COMPARE(closed.size(), 1);
+    }
+
+    void portalMissingIsUnavailable() {
+        PrivateBus bus;
+        PortalInputSession session(bus.connect(QStringLiteral("client")));
+        QSignalSpy failed(&session, &PortalInputSession::failed);
+        session.start(QString());
+        QTRY_COMPARE(failed.size(), 1);
+        QCOMPARE(failed[0][0].value<PortalInputSession::Failure>(), PortalInputSession::Failure::Unavailable);
     }
 
     void clientStreamsGazeFromDaemon() {
