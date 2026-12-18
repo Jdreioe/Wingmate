@@ -1,6 +1,7 @@
 #include "GazeSettings.h"
 
 #include <QSettings>
+#include <QStandardPaths>
 
 #include <algorithm>
 
@@ -37,4 +38,9 @@ GazeSettings readGazeSettings(const QString& path, QSizeF displaySize, qreal dis
     if (!displaySize.isEmpty()) c.displaySize = displaySize;
     if (displayWidthMm > 0) c.pixelsPerMm = c.displaySize.width() / displayWidthMm;
     return out;
+}
+
+QString gazeConfigPath() {
+    return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
+        + QStringLiteral("/wingmate/gaze.conf");
 }

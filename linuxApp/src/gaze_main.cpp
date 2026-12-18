@@ -1,4 +1,5 @@
 #include "GazeService.h"
+#include "GazeSettings.h"
 
 #include <KLocalizedString>
 #include <QDBusConnection>
@@ -21,8 +22,7 @@ int main(int argc, char* argv[]) {
         return 1;
     }
 
-    const QString config = QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation)
-        + QStringLiteral("/wingmate/gaze.conf");
+    const QString config = gazeConfigPath();
     const QString state = QStandardPaths::writableLocation(QStandardPaths::GenericStateLocation)
         + QStringLiteral("/wingmate/gaze-portal.state");
     // Developers can point the service at a simulated daemon.

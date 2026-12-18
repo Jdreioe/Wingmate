@@ -18,3 +18,6 @@ struct GazeSettings {
 // clamping timings to usable ranges. The display size is in logical pixels; a width of 0 mm
 // keeps the default density.
 GazeSettings readGazeSettings(const QString& path, QSizeF displaySize, qreal displayWidthMm);
+
+// ~/.config/wingmate/gaze.conf, shared by Wingmate and the service.
+QString gazeConfigPath();

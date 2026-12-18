@@ -154,6 +154,7 @@ qt_add_qml_module(wingmate-kde
         qml/Main.qml
         qml/components/AacTileButton.qml
         qml/components/DwellArea.qml
+        qml/components/GazeSettingsSection.qml
         qml/components/RestAction.qml
         qml/components/MessageBar.qml
         qml/components/PhotoPicker.qml
@@ -243,6 +244,7 @@ if(WINGMATE_LINUX_INTEGRATIONS)
         src/GazeService.h
     )
     target_link_libraries(wingmate-gaze PRIVATE wingmate_gaze Qt6::Gui KF6::I18n LayerShellQt::Interface)
+    target_link_libraries(wingmate-kde PRIVATE wingmate_gaze)
     configure_file(
         ${CMAKE_CURRENT_SOURCE_DIR}/data/app-io.github.jdreioe.wingmate.gaze.service.in
         ${CMAKE_CURRENT_BINARY_DIR}/app-io.github.jdreioe.wingmate.gaze.service
@@ -270,7 +272,7 @@ if(BUILD_TESTING)
 
     if(WINGMATE_LINUX_INTEGRATIONS)
         add_executable(wingmate-kde-tests tests/WingmateKdeTest.cpp)
-        target_link_libraries(wingmate-kde-tests PRIVATE wingmate_kde_lib Qt6::Test)
+        target_link_libraries(wingmate-kde-tests PRIVATE wingmate_kde_lib wingmate_gaze Qt6::Test)
         add_test(NAME wingmate-kde-tests COMMAND wingmate-kde-tests)
     endif()
 endif()

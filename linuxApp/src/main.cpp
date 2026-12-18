@@ -1,5 +1,9 @@
 #include "DesktopStartup.h"
 #include "WingmateController.h"
+#ifdef WINGMATE_LINUX_INTEGRATIONS
+#include "GazeControl.h"
+#include "GazeSettings.h"
+#endif
 
 #include <KLocalizedQmlContext>
 #include <KLocalizedString>
@@ -137,12 +141,22 @@ int main(int argc, char* argv[]) {
 }
 
 int runUi(QApplication& app, WingmateController& controller, bool startHidden, bool hasSystemTray) {
+#ifdef WINGMATE_LINUX_INTEGRATIONS
+    // Settings for the wingmate-gaze service; declared before the engine so it outlives QML.
+    GazeControl gaze(gazeConfigPath(), QDBusConnection::sessionBus());
+#endif
     QQmlApplicationEngine engine;
     KLocalization::setupLocalizedContext(&engine);
     engine.rootContext()->setContextProperty(QStringLiteral("wingmate"), &controller);
     engine.rootContext()->setContextProperty(QStringLiteral("wingmateAboutData"), buildAboutData());
     engine.rootContext()->setContextProperty(QStringLiteral("startHidden"), startHidden);
     engine.rootContext()->setContextProperty(QStringLiteral("hasSystemTray"), hasSystemTray);
+    // null where the gaze service isn't built.
+#ifdef WINGMATE_LINUX_INTEGRATIONS
+    engine.rootContext()->setContextProperty(QStringLiteral("gaze"), &gaze);
+#else
+    engine.rootContext()->setContextProperty(QStringLiteral("gaze"), QVariant::fromValue<QObject*>(nullptr));
+#endif
 
     const QUrl url(QStringLiteral("qrc:/qt/qml/Wingmate/qml/Main.qml"));
     QObject::connect(&engine, &QQmlApplicationEngine::objectCreationFailed, &app, []() {
