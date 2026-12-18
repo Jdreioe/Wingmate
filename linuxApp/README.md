@@ -57,7 +57,7 @@ Both targets share the same controller, Kotlin C API, Typing, Screens and Messag
 
 - Qt 6 Core, Gui, Qml, Quick, QuickControls2, Widgets, Svg and PrintSupport. Deploy Qt Quick Controls, Layouts and Dialogs. Qt Test is only required with `BUILD_TESTING=ON`.
 - KF6 I18n and I18nQml, gettext tools for translations, Kirigami 6 and Kirigami Addons (formcard, settings, components and delegates). Deploy the QML plugins and an icon theme such as Breeze on both systems.
-- Linux additionally uses ECM, Qt DBus and the `org.kde.desktop` controls style for Plasma. The Linux Kotlin/Native archive links curl, zlib, threads, resolv, dl and m.
+- Linux additionally uses ECM, Qt DBus and the `org.kde.desktop` controls style for Plasma. The gaze service (#129) needs Qt Network and libei (`libei-devel` or `libei-dev`, which includes libeis for its tests). The Linux Kotlin/Native archive links curl, zlib, threads, resolv, dl and m.
 - Windows uses Qt's default controls style. CMake excludes the Plasma launcher, tray, D-Bus, KRunner, Wayland activation and Linux audio backend. No Linux system libraries or KDE desktop session are required. Windows speech is tracked in #492. Until a playback backend is present, selections compose text and speech and call controls stay hidden.
 
 ### Windows core verification

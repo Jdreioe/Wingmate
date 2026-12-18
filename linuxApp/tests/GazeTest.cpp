@@ -1,13 +1,18 @@
+#include "EiPointer.h"
 #include "GazeDwell.h"
 #include "GazeProtocol.h"
 #include "TobiifreeClient.h"
 
 #include <QLocalServer>
+#include <QSocketNotifier>
 #include <QLocalSocket>
 #include <QSignalSpy>
 #include <QTemporaryDir>
 #include <QtEndian>
 #include <QtTest/QtTest>
+
+#include <libeis.h>
+#include <linux/input-event-codes.h>
 
 #include <bit>
 #include <limits>
@@ -68,6 +73,87 @@ bool isCorner(const GazeDwell::Event& e, int id) {
     const auto* corner = std::get_if<GazeDwell::CornerFired>(&e);
     return corner && corner->id == id;
 }
+
+// A minimal EIS server standing in for the compositor, so pointer output can be checked
+// without a desktop. It offers one absolute pointer with buttons, or two split devices.
+class FakeEis : public QObject {
+public:
+    struct Button { uint32_t code; bool press; };
+    QList<QPointF> moves;
+    QList<Button> buttons;
+
+    explicit FakeEis(QRectF region, bool splitDevices = false) : m_region(region), m_split(splitDevices) {
+        m_eis = eis_new(nullptr);
+        eis_setup_backend_fd(m_eis);
+        m_notifier = new QSocketNotifier(eis_get_fd(m_eis), QSocketNotifier::Read, this);
+        connect(m_notifier, &QSocketNotifier::activated, this, &FakeEis::dispatch);
+    }
+    ~FakeEis() override {
+        for (eis_device* d : m_devices) eis_device_unref(d);
+        if (m_seat) eis_seat_unref(m_seat);
+        eis_unref(m_eis);
+    }
+    int addClient() { return eis_backend_fd_add_client(m_eis); }
+    void pauseAll() { for (eis_device* d : m_devices) eis_device_pause(d); dispatch(); }
+
+private:
+    void addDevice(uint32_t caps) {
+        eis_device* device = eis_seat_new_device(m_seat);
+        eis_device_configure_name(device, "fake pointer");
+        eis_device_configure_type(device, EIS_DEVICE_TYPE_VIRTUAL);
+        if (caps & EIS_DEVICE_CAP_POINTER_ABSOLUTE) {
+            eis_device_configure_capability(device, EIS_DEVICE_CAP_POINTER_ABSOLUTE);
+            eis_region* region = eis_device_new_region(device);
+            eis_region_set_offset(region, m_region.x(), m_region.y());
+            eis_region_set_size(region, m_region.width(), m_region.height());
+            eis_region_add(region);
+            eis_region_unref(region);
+        }
+        if (caps & EIS_DEVICE_CAP_BUTTON) eis_device_configure_capability(device, EIS_DEVICE_CAP_BUTTON);
+        eis_device_add(device);
+        eis_device_resume(device);
+        m_devices.append(device);
+    }
+    void dispatch() {
+        eis_dispatch(m_eis);
+        while (eis_event* e = eis_get_event(m_eis)) {
+            switch (eis_event_get_type(e)) {
+            case EIS_EVENT_CLIENT_CONNECT:
+                eis_client_connect(eis_event_get_client(e));
+                m_seat = eis_client_new_seat(eis_event_get_client(e), "seat");
+                eis_seat_configure_capability(m_seat, EIS_DEVICE_CAP_POINTER_ABSOLUTE);
+                eis_seat_configure_capability(m_seat, EIS_DEVICE_CAP_BUTTON);
+                eis_seat_add(m_seat);
+                break;
+            case EIS_EVENT_SEAT_BIND:
+                if (!m_devices.isEmpty()) break;
+                if (m_split) {
+                    addDevice(EIS_DEVICE_CAP_POINTER_ABSOLUTE);
+                    addDevice(EIS_DEVICE_CAP_BUTTON);
+                } else {
+                    addDevice(EIS_DEVICE_CAP_POINTER_ABSOLUTE | EIS_DEVICE_CAP_BUTTON);
+                }
+                break;
+            case EIS_EVENT_POINTER_MOTION_ABSOLUTE:
+                moves.append({eis_event_pointer_get_absolute_x(e), eis_event_pointer_get_absolute_y(e)});
+                break;
+            case EIS_EVENT_BUTTON_BUTTON:
+                buttons.append({eis_event_button_get_button(e), eis_event_button_get_is_press(e)});
+                break;
+            default:
+                break;
+            }
+            eis_event_unref(e);
+        }
+    }
+
+    eis* m_eis = nullptr;
+    eis_seat* m_seat = nullptr;
+    QList<eis_device*> m_devices;
+    QSocketNotifier* m_notifier = nullptr;
+    QRectF m_region;
+    bool m_split = false;
+};
 
 QList<GazeSample> decodeAll(const QByteArray& bytes, GazeFrameDecoder::Status expected = GazeFrameDecoder::Status::Ok) {
     GazeFrameDecoder decoder;
@@ -251,6 +337,56 @@ private slots:
         dwell.setResting(false);
         QVERIFY(stare(dwell, {500, 300}, 930, 1900).isEmpty());
         QCOMPARE(stare(dwell, {500, 300}, 1930, 1960).size(), 1);
+    }
+
+    void pointerMovesAndClicksOnTheDisplayRegion_data() {
+        QTest::addColumn<bool>("split");
+        QTest::newRow("one device") << false;
+        QTest::newRow("split devices") << true;
+    }
+
+    void pointerMovesAndClicksOnTheDisplayRegion() {
+        QFETCH(bool, split);
+        FakeEis server({1920, 0, 1280, 800}, split);
+        EiPointer pointer;
+        QVERIFY(pointer.connectTo(server.addClient()));
+        QTRY_VERIFY(pointer.ready());
+
+        pointer.moveTo({0.5, 0.25});
+        QTRY_COMPARE(server.moves.size(), 1);
+        QCOMPARE(server.moves[0], QPointF(2560, 200));
+
+        pointer.click({0.0, 1.0});
+        QTRY_COMPARE(server.buttons.size(), 2);
+        // The far edge maps to the last pixel inside the region.
+        QCOMPARE(server.moves.last(), QPointF(1920, 799));
+        QCOMPARE(server.buttons[0].code, uint32_t(BTN_LEFT));
+        QVERIFY(server.buttons[0].press);
+        QVERIFY(!server.buttons[1].press);
+    }
+
+    void pointerUsesTheConfiguredDisplay() {
+        FakeEis server({0, 0, 3200, 800});
+        EiPointer pointer;
+        pointer.setDisplay({1920, 0, 1280, 800});
+        QVERIFY(pointer.connectTo(server.addClient()));
+        QTRY_VERIFY(pointer.ready());
+        pointer.moveTo({0.5, 0.5});
+        QTRY_COMPARE(server.moves.size(), 1);
+        QCOMPARE(server.moves[0], QPointF(2560, 400));
+    }
+
+    void pausedPointerSendsNothing() {
+        FakeEis server({0, 0, 1280, 800});
+        EiPointer pointer;
+        QVERIFY(pointer.connectTo(server.addClient()));
+        QTRY_VERIFY(pointer.ready());
+        server.pauseAll();
+        QTRY_VERIFY(!pointer.ready());
+        pointer.click({0.5, 0.5});
+        QTest::qWait(100);
+        QVERIFY(server.moves.isEmpty());
+        QVERIFY(server.buttons.isEmpty());
     }
 
     void clientStreamsGazeFromDaemon() {

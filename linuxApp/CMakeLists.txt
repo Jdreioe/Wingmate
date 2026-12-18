@@ -207,11 +207,15 @@ endif()
 
 ki18n_install(po)
 
-if(NOT WIN32)
-    # OS-level gaze through a running tobiifreed daemon (#129). It needs no Kotlin core, so its
-    # tests build and run on their own.
+if(WINGMATE_LINUX_INTEGRATIONS)
+    # OS-level gaze for Plasma through a running tobiifreed daemon (#129). It needs no Kotlin
+    # core, so its tests build and run on their own.
     find_package(Qt6 REQUIRED COMPONENTS Network)
+    find_package(PkgConfig REQUIRED)
+    pkg_check_modules(LIBEI REQUIRED IMPORTED_TARGET libei-1.0)
     add_library(wingmate_gaze STATIC
+        src/EiPointer.cpp
+        src/EiPointer.h
         src/GazeDwell.cpp
         src/GazeDwell.h
         src/GazeProtocol.cpp
@@ -220,7 +224,7 @@ if(NOT WIN32)
         src/TobiifreeClient.h
     )
     target_include_directories(wingmate_gaze PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
-    target_link_libraries(wingmate_gaze PUBLIC Qt6::Core Qt6::Network)
+    target_link_libraries(wingmate_gaze PUBLIC Qt6::Core Qt6::Network PRIVATE PkgConfig::LIBEI)
 endif()
 
 if(BUILD_TESTING)
@@ -229,9 +233,11 @@ if(BUILD_TESTING)
     target_link_libraries(wingmate-desktop-tests PRIVATE wingmate_kde_lib Qt6::Test)
     add_test(NAME wingmate-desktop-tests COMMAND wingmate-desktop-tests)
 
-    if(NOT WIN32)
+    if(WINGMATE_LINUX_INTEGRATIONS)
         add_executable(wingmate-gaze-tests tests/GazeTest.cpp)
-        target_link_libraries(wingmate-gaze-tests PRIVATE wingmate_gaze Qt6::Test)
+        # libeis stands in for the compositor so pointer output is tested without a desktop.
+        pkg_check_modules(LIBEIS REQUIRED IMPORTED_TARGET libeis-1.0)
+        target_link_libraries(wingmate-gaze-tests PRIVATE wingmate_gaze Qt6::Test PkgConfig::LIBEIS)
         add_test(NAME wingmate-gaze-tests COMMAND wingmate-gaze-tests)
     endif()
 
