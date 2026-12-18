@@ -208,10 +208,12 @@ endif()
 ki18n_install(po)
 
 if(NOT WIN32)
-    # Native gaze through a running tobiifreed daemon (#129). It needs no Kotlin core, so its
+    # OS-level gaze through a running tobiifreed daemon (#129). It needs no Kotlin core, so its
     # tests build and run on their own.
     find_package(Qt6 REQUIRED COMPONENTS Network)
     add_library(wingmate_gaze STATIC
+        src/GazeDwell.cpp
+        src/GazeDwell.h
         src/GazeProtocol.cpp
         src/GazeProtocol.h
         src/TobiifreeClient.cpp

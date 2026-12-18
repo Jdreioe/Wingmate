@@ -1,3 +1,4 @@
+#include "GazeDwell.h"
 #include "GazeProtocol.h"
 #include "TobiifreeClient.h"
 
@@ -38,6 +39,34 @@ QByteArray message(quint8 type, const QByteArray& payload) {
     m[0] = static_cast<char>(type);
     qToLittleEndian<quint32>(payload.size(), m.data() + 1);
     return m + payload;
+}
+
+// Feeds valid samples at `point` every 30 ms from `from` until `to` and returns what fired.
+QList<GazeDwell::Event> stare(GazeDwell& dwell, QPointF point, qint64 from, qint64 to, qreal wobble = 0) {
+    QList<GazeDwell::Event> fired;
+    int i = 0;
+    for (qint64 t = from; t <= to; t += 30, ++i) {
+        const qreal dx = (i % 2 ? wobble : -wobble);
+        const auto event = dwell.update(point + QPointF(dx, 0), t);
+        if (!std::holds_alternative<std::monostate>(event)) fired.append(event);
+    }
+    return fired;
+}
+
+GazeDwell dwellWith(int dwellMillis, qreal tolerance, int blinkMillis = 300) {
+    GazeDwell dwell;
+    dwell.setOptions({dwellMillis, tolerance, blinkMillis});
+    return dwell;
+}
+
+bool isClickAt(const GazeDwell::Event& e, QPointF at) {
+    const auto* click = std::get_if<GazeDwell::Click>(&e);
+    return click && QLineF(click->at, at).length() < 1.0;
+}
+
+bool isCorner(const GazeDwell::Event& e, int id) {
+    const auto* corner = std::get_if<GazeDwell::CornerFired>(&e);
+    return corner && corner->id == id;
 }
 
 QList<GazeSample> decodeAll(const QByteArray& bytes, GazeFrameDecoder::Status expected = GazeFrameDecoder::Status::Ok) {
@@ -129,6 +158,99 @@ private slots:
         const auto out = decodeAll(frame);
         QCOMPARE(out.size(), 1);
         QCOMPARE(out[0].valid, valid);
+    }
+
+    void dwellClicksOnceAtTheFixation() {
+        auto dwell = dwellWith(1000, 20);
+        const auto fired = stare(dwell, {500, 300}, 0, 3000, 8);
+        // Staring on after the click never repeats it.
+        QCOMPARE(fired.size(), 1);
+        QVERIFY(isClickAt(fired[0], {500, 300}));
+    }
+
+    void dwellClicksOnlyAfterTheFullDwell() {
+        auto dwell = dwellWith(1000, 20);
+        QVERIFY(stare(dwell, {500, 300}, 0, 990).isEmpty());
+        QVERIFY(dwell.progress() > 0.9);
+        QCOMPARE(stare(dwell, {500, 300}, 1020, 1020).size(), 1);
+    }
+
+    void leavingTheToleranceRearmsAndRestarts() {
+        auto dwell = dwellWith(1000, 20);
+        QCOMPARE(stare(dwell, {500, 300}, 0, 1200).size(), 1);
+        // Moving beyond the radius starts a fresh, armed dwell at the new point.
+        QVERIFY(stare(dwell, {560, 300}, 1230, 2200).isEmpty());
+        const auto fired = stare(dwell, {560, 300}, 2230, 2300);
+        QCOMPARE(fired.size(), 1);
+        QVERIFY(isClickAt(fired[0], {560, 300}));
+    }
+
+    void wanderingNeverClicks() {
+        auto dwell = dwellWith(1000, 20);
+        int fired = 0;
+        for (qint64 t = 0; t < 5000; t += 30) {
+            const auto e = dwell.update(QPointF(100 + (t / 30) * 25 % 800, 300), t);
+            fired += !std::holds_alternative<std::monostate>(e);
+        }
+        QCOMPARE(fired, 0);
+    }
+
+    void blinkHoldsDwellWithoutAdvancingIt() {
+        auto dwell = dwellWith(1000, 20, 300);
+        QVERIFY(stare(dwell, {500, 300}, 0, 600).isEmpty());
+        QVERIFY(std::holds_alternative<std::monostate>(dwell.update(std::nullopt, 700)));
+        QVERIFY(dwell.held());
+        QVERIFY(std::holds_alternative<std::monostate>(dwell.update(std::nullopt, 880)));
+        // 600 ms counted before the blink; the 300 ms gap does not count.
+        QVERIFY(stare(dwell, {500, 300}, 900, 1290).isEmpty());
+        QVERIFY(!dwell.held());
+        QCOMPARE(stare(dwell, {500, 300}, 1320, 1320).size(), 1);
+    }
+
+    void longGazeLossCancelsDwell() {
+        auto dwell = dwellWith(1000, 20, 300);
+        QVERIFY(stare(dwell, {500, 300}, 0, 900).isEmpty());
+        dwell.update(std::nullopt, 950);
+        dwell.update(std::nullopt, 1201);
+        QVERIFY(std::holds_alternative<GazeDwell::NoTarget>(dwell.target()));
+        QVERIFY(stare(dwell, {500, 300}, 1230, 2200).isEmpty());
+        QCOMPARE(stare(dwell, {500, 300}, 2230, 2260).size(), 1);
+    }
+
+    void invalidGazeNeverClicks() {
+        auto dwell = dwellWith(1000, 20);
+        for (qint64 t = 0; t < 5000; t += 30) QVERIFY(std::holds_alternative<std::monostate>(dwell.update(std::nullopt, t)));
+        QCOMPARE(dwell.progress(), 0.0);
+    }
+
+    void hotCornersWinOverClicksAndFireOnce() {
+        auto dwell = dwellWith(1000, 20);
+        dwell.setCorners({{1, {0, 0, 60, 60}}});
+        const auto fired = stare(dwell, {20, 20}, 0, 3000, 5);
+        QCOMPARE(fired.size(), 1);
+        QVERIFY(isCorner(fired[0], 1));
+    }
+
+    void restStopsClicksButNotTheRestCorner() {
+        auto dwell = dwellWith(1000, 20);
+        dwell.setCorners({{1, {0, 0, 60, 60}, true}, {2, {940, 0, 60, 60}, false}});
+        dwell.setResting(true);
+        QVERIFY(stare(dwell, {500, 300}, 0, 2000).isEmpty());
+        QCOMPARE(dwell.progress(), 0.0);
+        QVERIFY(stare(dwell, {970, 20}, 2030, 4000).isEmpty());
+        const auto fired = stare(dwell, {20, 20}, 4030, 6000);
+        QCOMPARE(fired.size(), 1);
+        QVERIFY(isCorner(fired[0], 1));
+    }
+
+    void resumingRequiresAFreshDwell() {
+        auto dwell = dwellWith(1000, 20);
+        QVERIFY(stare(dwell, {500, 300}, 0, 600).isEmpty());
+        dwell.setResting(true);
+        QVERIFY(stare(dwell, {500, 300}, 630, 900).isEmpty());
+        dwell.setResting(false);
+        QVERIFY(stare(dwell, {500, 300}, 930, 1900).isEmpty());
+        QCOMPARE(stare(dwell, {500, 300}, 1930, 1960).size(), 1);
     }
 
     void clientStreamsGazeFromDaemon() {
