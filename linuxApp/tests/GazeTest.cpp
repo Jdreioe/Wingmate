@@ -1,4 +1,5 @@
 #include "EiPointer.h"
+#include "GazeControl.h"
 #include "GazeDwell.h"
 #include "GazeEngine.h"
 #include "GazeProtocol.h"
@@ -272,6 +273,38 @@ private:
         return QDBusObjectPath(path);
     }
     QDBusConnection m_bus;
+};
+
+// Records unit requests the way systemd's user manager would receive them.
+class FakeSystemd : public QObject {
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "org.freedesktop.systemd1.Manager")
+public:
+    QStringList calls;
+public slots:
+    QDBusObjectPath StartUnit(const QString& unit, const QString&) { calls << QStringLiteral("start ") + unit; return {}; }
+    QDBusObjectPath StopUnit(const QString& unit, const QString&) { calls << QStringLiteral("stop ") + unit; return {}; }
+    void EnableUnitFiles(const QStringList& units, bool, bool) { calls << QStringLiteral("enable ") + units.join(u','); }
+    void DisableUnitFiles(const QStringList& units, bool) { calls << QStringLiteral("disable ") + units.join(u','); }
+};
+
+// Publishes service state the way wingmate-gaze does.
+class FakeGazeService : public QObject {
+    Q_OBJECT
+    Q_CLASSINFO("D-Bus Interface", "io.github.jdreioe.wingmate.Gaze")
+    Q_PROPERTY(QString Tracker MEMBER tracker NOTIFY Changed)
+    Q_PROPERTY(QString Input MEMBER input NOTIFY Changed)
+    Q_PROPERTY(bool Resting MEMBER resting NOTIFY Changed)
+public:
+    QString tracker = QStringLiteral("gazeLost");
+    QString input = QStringLiteral("refused");
+    bool resting = false;
+    int inputRequests = 0;
+public slots:
+    void SetResting(bool r) { resting = r; emit Changed(); }
+    void RequestInput() { ++inputRequests; }
+signals:
+    void Changed();
 };
 
 namespace {
@@ -667,6 +700,74 @@ private slots:
         QCOMPARE(saved.config.corners[1], GazeCornerAction::None);
         QCOMPARE(saved.config.corners[3], GazeCornerAction::ShowWingmate);
         QCOMPARE(saved.config.pixelsPerMm, 5.0);
+    }
+
+    void settingsWingmateWritesAreWhatTheServiceReads() {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("gaze.conf"));
+        PrivateBus bus;
+        GazeControl control(path, bus.connect(QStringLiteral("wingmate")));
+        control.setDwellMillis(1500);
+        control.setTolerance(QStringLiteral("small"));
+        control.setBlinkToleranceMillis(500);
+        control.setIndicator(true);
+        control.setCorner(0, QStringLiteral("rest"));
+        control.setCorner(3, QStringLiteral("showWingmate"));
+        const GazeSettings read = readGazeSettings(path, {1280, 800}, 0);
+        QCOMPARE(read.config.dwellMillis, 1500);
+        QCOMPARE(read.config.toleranceMm, 4.0);
+        QCOMPARE(read.config.blinkToleranceMillis, 500);
+        QVERIFY(read.indicator);
+        QCOMPARE(read.config.corners[0], GazeCornerAction::ToggleRest);
+        QCOMPARE(read.config.corners[3], GazeCornerAction::ShowWingmate);
+        QCOMPARE(control.corners(), QStringList({QStringLiteral("rest"), QStringLiteral("none"), QStringLiteral("none"),
+                                                 QStringLiteral("showWingmate")}));
+    }
+
+    void enablingGazeStartsTheServiceAndDisablingStopsIt() {
+        QTemporaryDir dir;
+        const QString path = dir.filePath(QStringLiteral("gaze.conf"));
+        PrivateBus bus;
+        QDBusConnection systemdBus = bus.connect(QStringLiteral("systemd"));
+        FakeSystemd systemd;
+        QVERIFY(systemdBus.registerService(QStringLiteral("org.freedesktop.systemd1")));
+        QVERIFY(systemdBus.registerObject(QStringLiteral("/org/freedesktop/systemd1"), &systemd, QDBusConnection::ExportAllSlots));
+        GazeControl control(path, bus.connect(QStringLiteral("wingmate")));
+
+        control.setEnabled(true);
+        QVERIFY(readGazeSettings(path, {}, 0).enabled);
+        const QString unit = GazeControl::UnitName;
+        QTRY_COMPARE(systemd.calls, QStringList({QStringLiteral("enable ") + unit, QStringLiteral("start ") + unit}));
+        control.setEnabled(false);
+        QVERIFY(!readGazeSettings(path, {}, 0).enabled);
+        QTRY_COMPARE(systemd.calls.size(), 4);
+        QCOMPARE(systemd.calls.mid(2), QStringList({QStringLiteral("stop ") + unit, QStringLiteral("disable ") + unit}));
+    }
+
+    void serviceStateIsMirroredForSettings() {
+        QTemporaryDir dir;
+        PrivateBus bus;
+        GazeControl control(dir.filePath(QStringLiteral("gaze.conf")), bus.connect(QStringLiteral("wingmate")));
+        QVERIFY(!control.running());
+
+        QDBusConnection serviceBus = bus.connect(QStringLiteral("gaze"));
+        FakeGazeService service;
+        QVERIFY(serviceBus.registerObject(QStringLiteral("/Gaze"), &service,
+                                          QDBusConnection::ExportAllProperties | QDBusConnection::ExportAllSlots
+                                              | QDBusConnection::ExportAllSignals));
+        QVERIFY(serviceBus.registerService(QStringLiteral("io.github.jdreioe.wingmate.Gaze")));
+        QTRY_VERIFY(control.running());
+        QCOMPARE(control.tracker(), QStringLiteral("gazeLost"));
+        QCOMPARE(control.input(), QStringLiteral("refused"));
+
+        control.requestInput();
+        QTRY_COMPARE(service.inputRequests, 1);
+        control.setResting(true);
+        QTRY_VERIFY(control.resting());
+
+        serviceBus.unregisterService(QStringLiteral("io.github.jdreioe.wingmate.Gaze"));
+        QTRY_VERIFY(!control.running());
+        QVERIFY(control.tracker().isEmpty());
     }
 
     void clientStreamsGazeFromDaemon() {

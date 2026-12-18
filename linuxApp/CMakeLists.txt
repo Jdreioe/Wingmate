@@ -216,6 +216,8 @@ if(WINGMATE_LINUX_INTEGRATIONS)
     add_library(wingmate_gaze STATIC
         src/EiPointer.cpp
         src/EiPointer.h
+        src/GazeControl.cpp
+        src/GazeControl.h
         src/GazeDwell.cpp
         src/GazeDwell.h
         src/GazeEngine.cpp
