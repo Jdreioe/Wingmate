@@ -1,5 +1,6 @@
 #include "EiPointer.h"
 #include "GazeDwell.h"
+#include "GazeEngine.h"
 #include "GazeProtocol.h"
 #include "PortalInputSession.h"
 #include "TobiifreeClient.h"
@@ -162,6 +163,34 @@ private:
     QSocketNotifier* m_notifier = nullptr;
     QRectF m_region;
     bool m_split = false;
+};
+
+// A fake tobiifreed that streams a script of samples at roughly the tracker's 33 Hz.
+class ScriptedDaemon : public QObject {
+public:
+    explicit ScriptedDaemon(const QString& path) {
+        m_server.listen(path);
+        QObject::connect(&m_server, &QLocalServer::newConnection, this, [this] { m_peer = m_server.nextPendingConnection(); });
+        m_timer.setInterval(30);
+        QObject::connect(&m_timer, &QTimer::timeout, this, [this] {
+            if (m_peer && !m_script.isEmpty()) m_peer->write(m_script.takeFirst());
+        });
+        m_timer.start();
+    }
+    // Queue `millis` of samples at `point` (normalized), or invalid samples when empty.
+    void play(std::optional<QPointF> point, int millis) {
+        for (int t = 0; t < millis; t += 30) {
+            m_script.append(point ? gazeMessage(point->x(), point->y())
+                                  : gazeMessage(0.5, 0.5, NotDetected, NotDetected));
+        }
+    }
+    bool finished() const { return m_script.isEmpty(); }
+
+private:
+    QLocalServer m_server;
+    QLocalSocket* m_peer = nullptr;
+    QTimer m_timer;
+    QList<QByteArray> m_script;
 };
 
 // A private session bus, so portal tests never reach the real desktop portal.
@@ -543,6 +572,65 @@ private slots:
         session.start(QString());
         QTRY_COMPARE(failed.size(), 1);
         QCOMPARE(failed[0][0].value<PortalInputSession::Failure>(), PortalInputSession::Failure::Unavailable);
+    }
+
+    void simulatedGazeClicksOnceThroughTheWholePipeline() {
+        QTemporaryDir dir;
+        const QString socket = dir.filePath(QStringLiteral("gaze.sock"));
+        ScriptedDaemon daemon(socket);
+        FakeEis desktop({0, 0, 1280, 800});
+        EiPointer pointer;
+        QVERIFY(pointer.connectTo(desktop.addClient()));
+        QTRY_VERIFY(pointer.ready());
+
+        GazeEngine engine(pointer);
+        GazeConfig config;
+        config.dwellMillis = 300;
+        config.toleranceMm = 5;
+        config.displaySize = {1280, 800};
+        engine.setConfig(config);
+        TobiifreeClient client(socket);
+        QObject::connect(&client, &TobiifreeClient::sampleReceived, &engine, &GazeEngine::handleSample);
+        client.setEnabled(true);
+
+        // Looking away, then a fixation long enough for one click, then more staring.
+        daemon.play(std::nullopt, 600);
+        daemon.play(QPointF(0.5, 0.5), 1200);
+        QTRY_VERIFY_WITH_TIMEOUT(daemon.finished(), 5000);
+        QTest::qWait(100);
+        QCOMPARE(desktop.buttons.size(), 2);
+        QVERIFY(desktop.buttons[0].press);
+        QCOMPARE(desktop.moves.last(), QPointF(640, 400));
+    }
+
+    void restCornerPausesAndResumesClicks() {
+        FakeEis desktop({0, 0, 1280, 800});
+        EiPointer pointer;
+        QVERIFY(pointer.connectTo(desktop.addClient()));
+        QTRY_VERIFY(pointer.ready());
+        GazeEngine engine(pointer);
+        GazeConfig config;
+        config.dwellMillis = 300;
+        config.toleranceMm = 5;
+        config.displaySize = {1280, 800};
+        config.corners[0] = GazeCornerAction::ToggleRest;
+        engine.setConfig(config);
+
+        qint64 t = 0;
+        const auto look = [&](double x, double y, int millis) {
+            for (int i = 0; i < millis; i += 30) engine.handleSample({true, x, y}, t += 30);
+        };
+        look(0.01, 0.01, 450);
+        QVERIFY(engine.resting());
+        look(0.5, 0.5, 1200);
+        QTest::qWait(50);
+        QVERIFY(desktop.buttons.isEmpty());
+        // The pointer still followed gaze during Rest.
+        QVERIFY(!desktop.moves.isEmpty());
+        look(0.01, 0.01, 450);
+        QVERIFY(!engine.resting());
+        look(0.5, 0.5, 450);
+        QTRY_COMPARE(desktop.buttons.size(), 2);
     }
 
     void clientStreamsGazeFromDaemon() {

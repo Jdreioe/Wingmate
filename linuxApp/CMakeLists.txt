@@ -218,6 +218,8 @@ if(WINGMATE_LINUX_INTEGRATIONS)
         src/EiPointer.h
         src/GazeDwell.cpp
         src/GazeDwell.h
+        src/GazeEngine.cpp
+        src/GazeEngine.h
         src/GazeProtocol.cpp
         src/GazeProtocol.h
         src/PortalInputSession.cpp
