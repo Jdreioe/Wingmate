@@ -93,6 +93,7 @@ QT_QPA_PLATFORM=offscreen ctest --test-dir linuxApp/build/portable
 - `pw-record` and `pw-play` (PipeWire) — for personal recording and local preview
 - Button Previews also require a PipeWire session manager that honors explicit targets and disables fallback and reconnection (tested with WirePlumber). Choose an independent ALSA or Bluetooth output. Shared speaker/headphone ports are excluded because unplugging can redirect audio within the same device. If the selected device disappears, reconnect it or choose another output in Accessibility. Interrupted cues never replay.
 - `ffmpeg` — required for Save Audio, and for playing MP3 cloud audio into PipeWire when `ffplay` is not preferred
+- [tobiifreed](https://github.com/Aetherall/tobiifree), installed and started separately — optional, for Gaze Control with a supported Tobii tracker (see `docs/HEAD_EYE_TRACKING.md`)
 - KDE Purpose QML module (`org.kde.purpose`) — optional desktop sharing after Save Audio
 
 ## Build & Verify
