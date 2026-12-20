@@ -15,9 +15,11 @@ permissions:
   contents: read
 
 env:
-  # KDE Frameworks 6.33 needs Qt 6.10. aqtinstall 3.3 cannot read the Windows
-  # repository layout Qt 6.11 introduced (miurahr/aqtinstall#959).
-  QT_VERSION: '6.10.3'
+  # KDE Frameworks 6.33 says it needs Qt 6.10 but calls Qt 6.11 API.
+  QT_VERSION: '6.11.3'
+  # aqtinstall 3.3 cannot read the Windows repository layout Qt 6.11
+  # introduced. The fix (miurahr/aqtinstall#1000) is on master, unreleased.
+  AQT_SOURCE: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
   INNO_SETUP_VERSION: '6.7.1'
 
 jobs:
@@ -43,6 +45,7 @@ jobs:
           version: ${{ env.QT_VERSION }}
           arch: win64_msvc2022_64
           modules: qtmultimedia qtshadertools
+          aqtsource: ${{ env.AQT_SOURCE }}
           cache: true
       - uses: ilammy/msvc-dev-cmd@v1
         with:
