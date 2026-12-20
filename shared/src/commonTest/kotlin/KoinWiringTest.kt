@@ -35,6 +35,7 @@ import io.github.jdreioe.wingmate.domain.Settings
 import io.github.jdreioe.wingmate.domain.SpeechAudioRouter
 import io.github.jdreioe.wingmate.domain.TextPredictionService
 import io.github.jdreioe.wingmate.domain.UserDataManager
+import io.github.jdreioe.wingmate.domain.obf.SpeechDocumentSource
 import io.github.jdreioe.wingmate.infrastructure.BoardImportService
 import io.github.jdreioe.wingmate.platform.ArchiveReader
 import io.github.jdreioe.wingmate.platform.FilePicker
@@ -126,6 +127,7 @@ class KoinWiringTest {
             assertNotNull(koin.get<BoardSpeechCache>())
             assertNotNull(koin.get<BoardSetSpeechCacheUseCase>())
             assertNotNull(koin.get<BoardImportService>())
+            assertNotNull(koin.get<SpeechDocumentSource>())
             assertNotNull(koin.get<CompleteBackupManager>())
             assertNotNull(koin.get<BackupManager>())
             assertNotNull(koin.get<AacLogger>())

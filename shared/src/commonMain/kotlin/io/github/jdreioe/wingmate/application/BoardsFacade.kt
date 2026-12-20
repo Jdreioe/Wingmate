@@ -28,6 +28,8 @@ import io.github.jdreioe.wingmate.domain.obf.ObfLoadBoard
 import io.github.jdreioe.wingmate.domain.obf.ObfMediaUrlLoader
 import io.github.jdreioe.wingmate.infrastructure.BoardImportErrorCode
 import io.github.jdreioe.wingmate.domain.obf.ObfSound
+import io.github.jdreioe.wingmate.domain.obf.SpeechDocumentResult
+import io.github.jdreioe.wingmate.domain.obf.SpeechDocumentSource
 import io.github.jdreioe.wingmate.domain.obf.WordFinderMatch
 import io.github.jdreioe.wingmate.domain.obf.WordFinderStep
 import io.github.jdreioe.wingmate.domain.obf.WordType
@@ -222,6 +224,7 @@ class BoardsFacade(
     private val settingsUseCase: SettingsUseCase,
     private val boardSetSpeechCache: BoardSetSpeechCacheUseCase,
     private val shareService: ShareService,
+    private val speechDocuments: SpeechDocumentSource,
     private val mediaUrlLoader: ObfMediaUrlLoader? = null,
     private val starterScreenInstaller: StarterScreenInstaller? = null,
 ) {
@@ -279,6 +282,19 @@ class BoardsFacade(
         }
         boardSetUseCase.importSpeech(name, text, paragraphsPerPage, previousLabel, nextLabel)
     }
+
+    /**
+     * Speech text from the .docx at [path], to fill the speech import fields for preview.
+     * Failures come back as [SpeechDocumentResult.Failed] rather than thrown.
+     */
+    @Throws(CancellationException::class)
+    suspend fun speechFromDocxFile(path: String, fileName: String?): SpeechDocumentResult =
+        speechDocuments.fromDocxFile(path, fileName)
+
+    /** Speech text from a Google Docs link shared as "Anyone with the link"; failures are returned, not thrown. */
+    @Throws(CancellationException::class)
+    suspend fun speechFromLink(link: String): SpeechDocumentResult =
+        speechDocuments.fromLink(link)
 
     @Throws(NativeFailure::class, CancellationException::class)
     suspend fun createKeyboardBoardSet(name: String, preset: String): ObfBoardSet = nativeCall {
