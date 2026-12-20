@@ -4,6 +4,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -12,7 +13,12 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hojmoseit.wingmate.R
+import io.github.jdreioe.wingmate.domain.Message
+import io.github.jdreioe.wingmate.domain.MessagePart
+import io.github.jdreioe.wingmate.domain.MessagePartSource
+import io.github.jdreioe.wingmate.domain.ScreenWord
 import io.github.jdreioe.wingmate.domain.obf.MessageBarAction
+import io.github.jdreioe.wingmate.domain.obf.WordType
 import io.github.jdreioe.wingmate.domain.obf.ObfBoard
 import io.github.jdreioe.wingmate.domain.obf.ObfButton
 import io.github.jdreioe.wingmate.domain.obf.ObfGrid
@@ -26,6 +32,25 @@ class ScreensMessageBarAndChromeTest {
     val composeRule = createComposeRule()
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @Test
+    fun choosingATenseReplacesTheSelectedWordAndKeepsTheOriginalAvailable() {
+        val word = ScreenWord("gå", WordType.Verb, "da")
+        val source = MessagePartSource.ScreenButton("screen", "page", "walk", word)
+        var message by mutableStateOf(Message(listOf(MessagePart("Jeg"), MessagePart(" går", source = source))))
+        composeRule.setContent {
+            AppTheme {
+                val last = message.parts.last()
+                ScreenWordForms(word.forms, last.displayText.trim()) { message = message.selectWordForm(last, it) }
+            }
+        }
+
+        composeRule.onNodeWithText("går").assertIsSelected()
+        composeRule.onNodeWithText("gik").performClick().assertIsSelected()
+        composeRule.runOnIdle { assertEquals("Jeg gik", message.spokenText) }
+        composeRule.onNodeWithText("gå").performClick()
+        composeRule.runOnIdle { assertEquals("Jeg gå", message.spokenText) }
+    }
 
     @Test
     fun tappingMessageChipRepeatsPartAndRemoveButtonDeletesIt() {

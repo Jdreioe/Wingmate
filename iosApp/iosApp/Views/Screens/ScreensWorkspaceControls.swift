@@ -182,6 +182,28 @@ extension SymbolBoardWorkspaceView {
                                 messageControls(boardSetId: boardSetId, editing: false)
                             }
                             .padding(.horizontal)
+                            if model.settings.smartGrammarEnabled,
+                               let part = model.communication.messageParts.last, let word = part.screenWord {
+                                ScrollView(.horizontal, showsIndicators: false) {
+                                    HStack(spacing: 8) {
+                                        ForEach(word.forms, id: \.self) { form in
+                                            let selected = form == part.displayText.trimmingCharacters(in: .whitespacesAndNewlines)
+                                            Button {
+                                                model.communication.selectWordForm(form, for: part)
+                                            } label: {
+                                                HStack {
+                                                    if selected { Image(systemName: "checkmark").accessibilityHidden(true) }
+                                                    Text(verbatim: form)
+                                                }
+                                                .frame(minWidth: 44, minHeight: 44)
+                                            }
+                                            .buttonStyle(.bordered)
+                                            .accessibilityAddTraits(selected ? .isSelected : [])
+                                        }
+                                    }
+                                    .padding(.horizontal)
+                                }
+                            }
                         }
                     } else if model.screens.boardMessageBarVisible {
                         HStack(alignment: .center, spacing: 8) {

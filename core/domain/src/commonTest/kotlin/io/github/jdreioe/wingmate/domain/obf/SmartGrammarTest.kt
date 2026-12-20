@@ -1,0 +1,97 @@
+package io.github.jdreioe.wingmate.domain.obf
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+class SmartGrammarTest {
+    @Test
+    fun verbAlternativesKeepSelectionOrderWithoutRepeatingIdenticalForms() {
+        assertEquals(listOf("eats", "ate", "eating", "eaten"), inflectedForms("eat", WordType.Verb, "en-US"))
+        assertEquals(listOf("plays", "played", "playing"), inflectedForms("play", WordType.Verb, "en"))
+        assertEquals(listOf("stops", "stopped", "stopping"), inflectedForms("stop", WordType.Verb, "en"))
+        assertEquals(listOf("tries", "tried", "trying"), inflectedForms("try", WordType.Verb, "en"))
+        assertEquals(listOf("makes", "made", "making"), inflectedForms("make", WordType.Verb, "en"))
+        assertEquals(listOf("puts", "putting"), inflectedForms("put", WordType.Verb, "en"))
+    }
+
+    @Test
+    fun danishCoreVerbsIncludeBothWeakClassesAndIrregulars() {
+        assertEquals(listOf("går", "gik", "gået"), inflectedForms("gå", WordType.Verb, "da-DK"))
+        assertEquals(listOf("spiser", "spiste", "spist"), inflectedForms("spise", WordType.Verb, "da"))
+        assertEquals(listOf("leger", "legede", "leget"), inflectedForms("lege", WordType.Verb, "da"))
+        assertEquals(listOf("ser", "så", "set"), inflectedForms("se", WordType.Verb, "da"))
+        assertEquals(listOf("har", "havde", "haft"), inflectedForms("have", WordType.Verb, "da"))
+    }
+
+    @Test
+    fun agreementUsesOnlyAnImmediateSubjectAndRespectsModals() {
+        assertEquals("goes", agreeVerb("go", "he", "en"))
+        assertEquals("go", agreeVerb("go", "they", "en"))
+        assertEquals("has", agreeVerb("have", "She", "en"))
+        assertEquals("am", agreeVerb("be", "I", "en"))
+        assertEquals("are", agreeVerb("is", "we", "en"))
+        assertEquals("can", agreeVerb("can", "he", "en"))
+        assertEquals("går", agreeVerb("gå", "Jeg", "DA_dk"))
+        assertEquals("ser", agreeVerb("se", "vi", "da"))
+        assertEquals("har", agreeVerb("have", "du", "da"))
+        for (previous in listOf("vil", "kan", "skal", "må", "at", "mig", null)) {
+            assertEquals("gå", agreeVerb("gå", previous, "da"))
+        }
+        assertEquals("eat", agreeVerb("eat", "can", "en"))
+        assertEquals("went", agreeVerb("went", "he", "en"))
+        assertEquals("running", agreeVerb("running", "he", "en"))
+    }
+
+    @Test
+    fun nounFormsRespectPluralSpellingAndDanishDefiniteGender() {
+        assertEquals(listOf("children", "child's"), inflectedForms("child", WordType.Noun, "en"))
+        assertEquals(listOf("babies", "baby's"), inflectedForms("baby", WordType.Noun, "en"))
+        assertEquals(listOf("buses", "bus's"), inflectedForms("bus", WordType.Noun, "en"))
+        assertEquals(listOf("bogen", "bøger", "bogs"), inflectedForms("bog", WordType.Noun, "da"))
+        assertEquals(listOf("pigen", "piger", "piges"), inflectedForms("pige", WordType.Noun, "da"))
+        assertEquals(listOf("huset", "huse", "hus'"), inflectedForms("hus", WordType.Noun, "da"))
+        assertEquals(listOf("æblet", "æbler", "æbles"), inflectedForms("æble", WordType.Noun, "da"))
+        assertEquals(listOf("katten", "katte", "kats"), inflectedForms("kat", WordType.Noun, "da"))
+        assertEquals(listOf("stolen", "stole", "stols"), inflectedForms("stol", WordType.Noun, "da"))
+        assertEquals(listOf("glasset", "glas'"), inflectedForms("glas", WordType.Noun, "da"))
+        assertEquals(listOf("barnet", "børn", "barns"), inflectedForms("barn", WordType.Noun, "da"))
+    }
+
+    @Test
+    fun descriptorIsBroaderThanAdjectiveOnStarterScreens() {
+        assertEquals(listOf("bigger", "biggest"), inflectedForms("big", WordType.Descriptor, "en"))
+        assertEquals(listOf("happier", "happiest"), inflectedForms("happy", WordType.Descriptor, "en"))
+        assertEquals(listOf("better", "best"), inflectedForms("good", WordType.Descriptor, "en"))
+        assertEquals(listOf("hurtigere", "hurtigst"), inflectedForms("hurtig", WordType.Descriptor, "da"))
+        assertEquals(listOf("gladere", "gladest"), inflectedForms("glad", WordType.Descriptor, "da"))
+        assertEquals(listOf("større", "størst"), inflectedForms("stor", WordType.Descriptor, "da"))
+        assertEquals(listOf("bedre", "bedst"), inflectedForms("godt", WordType.Descriptor, "da"))
+        assertTrue(inflectedForms("again", WordType.Descriptor, "en").isEmpty())
+        assertTrue(inflectedForms("nu", WordType.Descriptor, "da").isEmpty())
+    }
+
+    @Test
+    fun preservesCaseAndUsesTheSelectedWordType() {
+        assertEquals(listOf("Går", "Gik", "Gået"), inflectedForms("Gå", WordType.Verb, "da"))
+        assertEquals("GOES", agreeVerb("GO", "HE", "en"))
+        assertEquals(listOf("drinks", "drink's"), inflectedForms("drink", WordType.Noun, "en"))
+        assertEquals(listOf("drinks", "drank", "drinking", "drunk"), inflectedForms("drink", WordType.Verb, "en"))
+    }
+
+    @Test
+    fun leavesUnsupportedSelectionsAlone() {
+        for (word in listOf("", " go", "go home", "go!", "123", "iOS")) {
+            assertTrue(inflectedForms(word, WordType.Verb, "en").isEmpty())
+            assertEquals(word, agreeVerb(word, "she", "en"))
+        }
+        for (locale in listOf(null, "de-DE", "")) {
+            assertTrue(inflectedForms("go", WordType.Verb, locale).isEmpty())
+            assertEquals("go", agreeVerb("go", "he", locale))
+        }
+        assertTrue(inflectedForms("go", null, "en").isEmpty())
+        assertTrue(inflectedForms("hej", WordType.Social, "da").isEmpty())
+        assertTrue(inflectedForms("ukendtord", WordType.Noun, "da").isEmpty())
+        assertEquals("kan lide", agreeVerb("kan lide", "jeg", "da"))
+    }
+}

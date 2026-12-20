@@ -245,6 +245,7 @@ private final class FakeAppSettingsService: AppSettingsService {
     func updateLabelAtTop(_ enabled: Bool) async throws { try await record("labelAtTop:\(enabled)") }
     func updateGridColumns(_ columns: Int32) async throws { try await record("gridColumns:\(columns)") }
     func updateHighContrastMode(_ enabled: Bool) async throws { try await record("highContrast:\(enabled)") }
+    func updateSmartGrammarEnabled(_ enabled: Bool) async throws { try await record("grammar:\(enabled)") }
     func updateWordTypeColorScheme(_ scheme: String) async throws { try await record("wordType:\(scheme)") }
     func updateHoldToSelectMillis(_ millis: Int64) async throws { try await record("holdToSelectMillis:\(millis)") }
     func updateDwellToSelectMillis(_ millis: Int64) async throws { try await record("dwellToSelectMillis:\(millis)") }

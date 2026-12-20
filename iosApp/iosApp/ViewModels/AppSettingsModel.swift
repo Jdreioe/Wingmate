@@ -26,6 +26,7 @@ struct AppSettingsSnapshot: Equatable {
     var labelAtTop: Bool = false
     var preferredGridColumns: Int = 3
     var highContrastMode: Bool = false
+    var smartGrammarEnabled: Bool = false
     var wordTypeColorScheme: String = "None"
     var boardShowMessageBar: Bool = true
     var boardShowSpeakButton: Bool = true
@@ -78,6 +79,7 @@ protocol AppSettingsService {
     func updateLabelAtTop(_ enabled: Bool) async throws
     func updateGridColumns(_ columns: Int32) async throws
     func updateHighContrastMode(_ enabled: Bool) async throws
+    func updateSmartGrammarEnabled(_ enabled: Bool) async throws
     func updateWordTypeColorScheme(_ scheme: String) async throws
     func updateHoldToSelectMillis(_ millis: Int64) async throws
     func updateDwellToSelectMillis(_ millis: Int64) async throws
@@ -132,6 +134,7 @@ struct SharedAppSettingsService: AppSettingsService {
             labelAtTop: settings.labelAtTop,
             preferredGridColumns: min(max(Int(settings.gridColumns), 1), 6),
             highContrastMode: settings.highContrastMode,
+            smartGrammarEnabled: settings.smartGrammarEnabled,
             wordTypeColorScheme: settings.wordTypeColorScheme.name,
             boardShowMessageBar: settings.boardShowMessageBar,
             boardShowSpeakButton: settings.boardShowSpeakButton,
@@ -177,6 +180,7 @@ struct SharedAppSettingsService: AppSettingsService {
     func updateLabelAtTop(_ enabled: Bool) async throws { try await resolveFacade().updateLabelAtTop(enabled: enabled) }
     func updateGridColumns(_ columns: Int32) async throws { try await resolveFacade().updateGridColumns(columns: columns) }
     func updateHighContrastMode(_ enabled: Bool) async throws { try await resolveFacade().updateHighContrastMode(enabled: enabled) }
+    func updateSmartGrammarEnabled(_ enabled: Bool) async throws { try await resolveFacade().updateSmartGrammarEnabled(enabled: enabled) }
     func updateWordTypeColorScheme(_ scheme: String) async throws { try await resolveFacade().updateWordTypeColorScheme(scheme: scheme) }
     func updateHoldToSelectMillis(_ millis: Int64) async throws { try await resolveFacade().updateHoldToSelectMillis(millis: millis) }
     func updateDwellToSelectMillis(_ millis: Int64) async throws { try await resolveFacade().updateDwellToSelectMillis(millis: millis) }
@@ -225,6 +229,7 @@ final class AppSettingsModel: ObservableObject {
     @Published private(set) var labelAtTop: Bool = false
     @Published private(set) var preferredGridColumns: Int = 3
     @Published private(set) var highContrastMode: Bool = false
+    @Published private(set) var smartGrammarEnabled = false
     @Published private(set) var wordTypeColorScheme: String = "None"
     @Published private(set) var boardShowMessageBar: Bool = true
     @Published private(set) var boardShowSpeakButton: Bool = true
@@ -360,6 +365,7 @@ final class AppSettingsModel: ObservableObject {
         labelAtTop = snapshot.labelAtTop
         preferredGridColumns = min(max(snapshot.preferredGridColumns, 1), 6)
         highContrastMode = snapshot.highContrastMode
+        smartGrammarEnabled = snapshot.smartGrammarEnabled
         wordTypeColorScheme = snapshot.wordTypeColorScheme
         holdToSelectMillis = snapshot.holdToSelectMillis
         dwellToSelectMillis = snapshot.dwellToSelectMillis
@@ -568,6 +574,15 @@ final class AppSettingsModel: ObservableObject {
         highContrastMode = enabled
         return persistSetting(key: "highContrastMode", rollback: { self.highContrastMode = previous }) {
             try await $0.updateHighContrastMode(enabled)
+        }
+    }
+
+    @discardableResult
+    func setSmartGrammarEnabled(_ enabled: Bool) -> Task<Bool, Never> {
+        let previous = smartGrammarEnabled
+        smartGrammarEnabled = enabled
+        return persistSetting(key: "smartGrammarEnabled", rollback: { self.smartGrammarEnabled = previous }) {
+            try await $0.updateSmartGrammarEnabled(enabled)
         }
     }
 

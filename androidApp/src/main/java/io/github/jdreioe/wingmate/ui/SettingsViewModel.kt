@@ -142,6 +142,7 @@ internal sealed interface SettingsAction {
     data class GridColumnsChanged(val columns: Int) : SettingsAction
     data object GridColumnsChangeFinished : SettingsAction
     data class HighContrastModeChanged(val checked: Boolean) : SettingsAction
+    data class SmartGrammarChanged(val enabled: Boolean) : SettingsAction
     data class WordTypeColorsChanged(val enabled: Boolean) : SettingsAction
 
     data class HoldToSelectChanged(val millis: Long) : SettingsAction
@@ -495,6 +496,7 @@ internal class SettingsViewModel(
             is SettingsAction.HighContrastModeChanged -> persist {
                 it.copy(highContrastMode = action.checked)
             }
+            is SettingsAction.SmartGrammarChanged -> persist { it.copy(smartGrammarEnabled = action.enabled) }
             is SettingsAction.WordTypeColorsChanged -> persist {
                 it.copy(
                     wordTypeColorScheme = if (action.enabled) {
