@@ -18,3 +18,5 @@ internal expect fun canWrite(path: String): Boolean
 
 /** Publish without clobbering a new file, or exchange and leave the displaced file at staged. */
 internal expect fun publishPackage(staged: String, target: String, replace: Boolean)
+
+internal expect fun withStateLock(path: String, action: () -> Unit)

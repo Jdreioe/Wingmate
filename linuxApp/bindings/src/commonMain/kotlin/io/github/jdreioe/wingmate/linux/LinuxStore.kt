@@ -26,10 +26,12 @@ import io.github.jdreioe.wingmate.domain.SpeechServiceConfig
 import io.github.jdreioe.wingmate.domain.Voice
 import io.github.jdreioe.wingmate.domain.VoiceRepository
 import io.github.jdreioe.wingmate.domain.legacyCategoryFolders
+import io.github.jdreioe.wingmate.domain.obf.BoardSetGraph
 import io.github.jdreioe.wingmate.domain.obf.ObfBoard
 import io.github.jdreioe.wingmate.domain.obf.ObfSound
 import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
 import io.github.jdreioe.wingmate.domain.obf.SyncConnection
+import io.github.jdreioe.wingmate.domain.obf.requireValid
 import io.github.jdreioe.wingmate.platform.ShareService
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -42,6 +44,8 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import okio.ByteString
+import okio.ByteString.Companion.encodeUtf8
 import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
@@ -129,6 +133,7 @@ internal class LinuxStore(
     private var statePersistenceBlocked: Boolean = false
     @Volatile
     private var secretsPersistenceBlocked: Boolean = false
+    private var diskRevision: ByteString? = null
     @Volatile
     private var state: LinuxStateSnapshot = loadState()
     @Volatile
@@ -167,10 +172,14 @@ internal class LinuxStore(
     }
 
     private fun loadState(): LinuxStateSnapshot {
-        if (!fileSystem.exists(stateFile)) return LinuxStateSnapshot()
+        if (!fileSystem.exists(stateFile)) {
+            diskRevision = null
+            return LinuxStateSnapshot()
+        }
         return try {
             val text = fileSystem.read(stateFile) { readUtf8() }
             val loaded = json.decodeFromString<LinuxStateSnapshot>(text)
+            diskRevision = text.encodeUtf8().sha256()
             val legacyCats = json.decodeFromString<LegacyCategoriesPayload>(text).categories
             if (legacyCats.isEmpty()) loaded
             else loaded.copy(
@@ -181,6 +190,7 @@ internal class LinuxStore(
                 ),
             )
         } catch (_: Throwable) {
+            diskRevision = null
             stateCorruptBackupPath = quarantineCorruptFile(stateFile, "state.json")
             statePersistenceBlocked = true
             LinuxStateSnapshot()
@@ -342,10 +352,17 @@ internal class LinuxStore(
         // Merge the independent currentSession snapshot only for serialization without overwriting currentSession
         val toSerialize = updated.copy(communicationSession = currentSession)
         try {
-            fileSystem.write(tmp) { writeUtf8(json.encodeToString(toSerialize)) }
+            val bytes = json.encodeToString(toSerialize).encodeUtf8()
+            fileSystem.write(tmp) { write(bytes) }
             restrictFileToOwner(tmp.toString())
             fsyncFile(tmp.toString())
-            fileSystem.atomicMove(tmp, stateFile)
+            // All state writers share the same file. A stale writer must never replace a newer profile.
+            withStateLock((root / "state.lock").toString()) {
+                val revision = if (fileSystem.exists(stateFile)) fileSystem.read(stateFile) { readByteString().sha256() } else null
+                require(revision == diskRevision) { "screen_conflict" }
+                fileSystem.atomicMove(tmp, stateFile)
+                diskRevision = bytes.sha256()
+            }
             restrictFileToOwner(stateFile.toString())
             fsyncDirectory(root.toString())
         } catch (t: Throwable) {
@@ -446,6 +463,23 @@ internal class LinuxStore(
         return status
     }
 
+    /** Replace just this Screen in one durable write, retaining concurrent changes elsewhere. */
+    suspend fun commitScreen(original: BoardSetGraph, draft: BoardSetGraph) = writeMutex.withLock {
+        val set = original.boardSet
+        val ids = set.boardIds.toSet()
+        val saved = state.boardSets.firstOrNull { it.id == set.id }
+        val pages = state.boards.associateBy { it.id }
+        require(saved == set && !set.isLocked && set.boardIds.map { pages[it] } == original.boards) { "screen_conflict" }
+        require(draft.boardSet.boardIds.none { it !in ids && it in pages }) { "screen_conflict" }
+        val graph = draft.canonicalizeBoardLinks()
+        graph.requireValid()
+        val updated = graph.boardSet.copy(updatedAt = Clock.System.now().toEpochMilliseconds())
+        commitStateLocked(state.copy(
+            boards = state.boards.filterNot { it.id in ids } + graph.boards.map(::withLocalImagePaths),
+            boardSets = state.boardSets.map { if (it.id == set.id) updated else it },
+        ))
+    }
+
     // --- BoardRepository ---
     override suspend fun getBoard(id: String): ObfBoard? = listBoards().firstOrNull { it.id == id }
 
@@ -457,14 +491,18 @@ internal class LinuxStore(
         },
     )
 
-    // Save only the selected sound and Screen timestamp in one state write. Imported Buttons may share a sound.
-    suspend fun setButtonRecording(set: ObfBoardSet, boardId: String, buttonId: String, path: String?) = writeMutex.withLock {
-        val board = state.boards.first { it.id == boardId }
+    internal fun applyButtonRecording(board: ObfBoard, buttonId: String, path: String?): ObfBoard {
         val old = board.buttons.first { it.id == buttonId }
         val sound = path?.let { ObfSound(id = "sound-${Random.nextLong()}", contentType = "audio/wav", path = it) }
         val buttons = board.buttons.map { if (it.id == buttonId) it.copy(soundId = sound?.id) else it }
         val sounds = board.sounds.filterNot { it.id == old.soundId && buttons.none { b -> b.soundId == it.id } }
-        val updated = board.copy(buttons = buttons, sounds = sounds + listOfNotNull(sound))
+        return board.copy(buttons = buttons, sounds = sounds + listOfNotNull(sound))
+    }
+
+    // Save only the selected sound and Screen timestamp in one state write. Imported Buttons may share a sound.
+    suspend fun setButtonRecording(set: ObfBoardSet, boardId: String, buttonId: String, path: String?) = writeMutex.withLock {
+        val board = state.boards.first { it.id == boardId }
+        val updated = applyButtonRecording(board, buttonId, path)
         commitStateLocked(state.copy(
             boards = state.boards.map { if (it.id == boardId) updated else it },
             boardSets = state.boardSets.map { if (it.id == set.id) it.copy(updatedAt = Clock.System.now().toEpochMilliseconds()) else it },
