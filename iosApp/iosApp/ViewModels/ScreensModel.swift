@@ -837,7 +837,16 @@ final class ScreensModel: ObservableObject {
                 soundPath: cell.soundPath,
                 shape: cell.shape,
                 language: cell.language,
-                mathMode: cell.mathMode
+                mathMode: cell.mathMode,
+                alternateActions: cell.alternateActions.map { alt in
+                    AlternateButtonActionInfo(
+                        trigger: alt.trigger,
+                        label: alt.label,
+                        vocalization: alt.vocalization,
+                        linkedBoardId: alt.linkedBoardId,
+                        actions: alt.actions
+                    )
+                }
             )
         }
         boardFieldItems = snapshot.fieldItems.map { field in

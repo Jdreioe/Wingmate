@@ -263,49 +263,112 @@ extension SymbolBoardWorkspaceView {
             selectOnTouchDown: model.settings.selectOnTouchDown,
             selectOnTouchExit: model.settings.selectOnTouchExit
         )
+        let alternateActions = cell?.alternateActions ?? []
+        let gesturePolicy = resolveIosButtonGesturePolicy(
+            alternateActions: alternateActions,
+            isEditMode: isEditMode,
+            holdToSelectMillis: model.settings.holdToSelectMillis,
+            selectOnTouchDown: model.settings.selectOnTouchDown,
+            touchExitActive: touchExitActive,
+            isVoiceOverRunning: isVoiceOverRunning,
+            hasSecondaryPointerInput: true
+        )
+        let alternateAccessibilityEntries: [(trigger: Shared.ButtonActionTrigger, title: String)] = isEditMode
+            ? []
+            : gesturePolicy.accessibilityActionTriggers.compactMap { trigger in
+                guard let action = alternateActions.first(where: { $0.trigger == trigger.wireValue }) else { return nil }
+                return (trigger: trigger, title: alternateAccessibilityActionTitle(action))
+            }
+        let useArbitratedTouch = !isEditMode &&
+            cell != nil &&
+            !touchExitActive &&
+            model.settings.holdToSelectMillis <= 0 &&
+            !model.settings.selectOnTouchDown &&
+            (gesturePolicy.needsMultiTapDelay || gesturePolicy.recognizesDirectHold)
         return ZStack(alignment: .topTrailing) {
-            Button {
-                if suppressNextCellTap {
-                    suppressNextCellTap = false
-                    return
-                }
-                if isEditMode && model.screens.canEditSelectedBoardSet {
-                    if isMaskMode {
-                        if let cell {
-                            Task { await model.screens.toggleButtonHidden(buttonId: cell.buttonId) }
+            Group {
+                if useArbitratedTouch, let activeCell = cell {
+                    ArbitratedBoardCellButton(
+                        buttonId: activeCell.buttonId,
+                        policy: gesturePolicy,
+                        onPrimary: {
+                            activateBoardCell(cell, pageId: pageId, row: row, col: col, sourceCellId: sourceCellId)
+                        },
+                        onAlternate: { trigger in
+                            activateBoardCellAlternate(
+                                cell,
+                                trigger: trigger,
+                                pageId: pageId,
+                                row: row,
+                                col: col,
+                                sourceCellId: sourceCellId
+                            )
                         }
-                        return
-                    }
-                    if let cell, isGuided, let guidance = model.screens.wordFinderGuidance {
-                        if !guidance.isOnFinalStep, let nextBoardId = guidance.currentStep?.targetBoardId ?? trimmed(cell.linkedBoardId) {
-                            model.screens.advanceWordFinderGuidanceIfMatching(boardId: pageId, buttonId: cell.buttonId)
-                            selectedFieldAnchor = nil
-                            Task { await model.screens.selectBoard(id: nextBoardId, resetStack: true) }
-                            return
-                        }
-                        model.screens.advanceWordFinderGuidanceIfMatching(boardId: pageId, buttonId: cell.buttonId)
-                    }
-                    if cell == nil {
-                        openCellEditor(row: row, col: col, existing: nil)
-                    } else if selectedFieldAnchor == anchor {
-                        openCellEditor(row: row, col: col, existing: cell)
-                    } else {
-                        selectField(anchor)
+                    ) {
+                        let flyingTokenId = activeSentenceAnimation.flatMap { $0.sourceCellId == sourceCellId ? $0.tokenId : nil }
+                        boardCellContent(row: row, col: col, cell: cell, isLinked: isLinked, isEditMode: isEditMode, isGuided: isGuided, width: width, height: height, rowSpan: rowSpan, columnSpan: columnSpan)
+                            .matchedGeometryEffect(id: flyingTokenId ?? "cell-\(sourceCellId)", in: sentenceAnimationNamespace, isSource: true)
+                            .zIndex(flyingTokenId == nil ? 0 : 3)
                     }
                 } else {
-                    guard model.settings.holdToSelectMillis <= 0, !touchExitActive else { return }
-                    activateBoardCell(cell, pageId: pageId, row: row, col: col, sourceCellId: sourceCellId)
+                    Button {
+                        if suppressNextCellTap {
+                            suppressNextCellTap = false
+                            return
+                        }
+                        if isEditMode && model.screens.canEditSelectedBoardSet {
+                            if isMaskMode {
+                                if let cell {
+                                    Task { await model.screens.toggleButtonHidden(buttonId: cell.buttonId) }
+                                }
+                                return
+                            }
+                            if let cell, isGuided, let guidance = model.screens.wordFinderGuidance {
+                                if !guidance.isOnFinalStep, let nextBoardId = guidance.currentStep?.targetBoardId ?? trimmed(cell.linkedBoardId) {
+                                    model.screens.advanceWordFinderGuidanceIfMatching(boardId: pageId, buttonId: cell.buttonId)
+                                    selectedFieldAnchor = nil
+                                    Task { await model.screens.selectBoard(id: nextBoardId, resetStack: true) }
+                                    return
+                                }
+                                model.screens.advanceWordFinderGuidanceIfMatching(boardId: pageId, buttonId: cell.buttonId)
+                            }
+                            if cell == nil {
+                                openCellEditor(row: row, col: col, existing: nil)
+                            } else if selectedFieldAnchor == anchor {
+                                openCellEditor(row: row, col: col, existing: cell)
+                            } else {
+                                selectField(anchor)
+                            }
+                        } else {
+                            guard model.settings.holdToSelectMillis <= 0, !touchExitActive else { return }
+                            activateBoardCell(cell, pageId: pageId, row: row, col: col, sourceCellId: sourceCellId)
+                        }
+                    } label: {
+                        // One view in both states, so starting the fly-in does not rebuild
+                        // the cell (and reload its symbol image).
+                        let flyingTokenId = activeSentenceAnimation.flatMap { $0.sourceCellId == sourceCellId ? $0.tokenId : nil }
+                        boardCellContent(row: row, col: col, cell: cell, isLinked: isLinked, isEditMode: isEditMode, isGuided: isGuided, width: width, height: height, rowSpan: rowSpan, columnSpan: columnSpan)
+                            .matchedGeometryEffect(id: flyingTokenId ?? "cell-\(sourceCellId)", in: sentenceAnimationNamespace, isSource: true)
+                            .zIndex(flyingTokenId == nil ? 0 : 3)
+                    }
+                    .buttonStyle(CommunicationButtonStyle(touchDown: model.settings.selectOnTouchDown && model.settings.holdToSelectMillis <= 0 && !isEditMode))
                 }
-            } label: {
-                // One view in both states, so starting the fly-in does not rebuild
-                // the cell (and reload its symbol image).
-                let flyingTokenId = activeSentenceAnimation.flatMap { $0.sourceCellId == sourceCellId ? $0.tokenId : nil }
-                boardCellContent(row: row, col: col, cell: cell, isLinked: isLinked, isEditMode: isEditMode, isGuided: isGuided, width: width, height: height, rowSpan: rowSpan, columnSpan: columnSpan)
-                    .matchedGeometryEffect(id: flyingTokenId ?? "cell-\(sourceCellId)", in: sentenceAnimationNamespace, isSource: true)
-                    .zIndex(flyingTokenId == nil ? 0 : 3)
             }
-            .buttonStyle(CommunicationButtonStyle(touchDown: model.settings.selectOnTouchDown && model.settings.holdToSelectMillis <= 0 && !isEditMode))
             .frame(width: width, height: height)
+            .overlay {
+                if !isEditMode && gesturePolicy.recognizesSecondaryClick {
+                    SecondaryClickOverlay {
+                        activateBoardCellAlternate(
+                            cell,
+                            trigger: .secondaryclick,
+                            pageId: pageId,
+                            row: row,
+                            col: col,
+                            sourceCellId: sourceCellId
+                        )
+                    }
+                }
+            }
             .simultaneousGesture(
                 LongPressGesture(minimumDuration: max(0.01, model.settings.holdToSelectMillis / 1_000))
                     .onEnded { _ in
@@ -430,6 +493,19 @@ extension SymbolBoardWorkspaceView {
                     activateBoardCell(cell, pageId: pageId, row: row, col: col, sourceCellId: sourceCellId)
                 }
             }
+            .modifier(AlternateButtonAccessibilityActions(
+                entries: alternateAccessibilityEntries,
+                onAlternate: { trigger in
+                    activateBoardCellAlternate(
+                        cell,
+                        trigger: trigger,
+                        pageId: pageId,
+                        row: row,
+                        col: col,
+                        sourceCellId: sourceCellId
+                    )
+                }
+            ))
             .modifier(FieldEditActions(
                 enabled: isEditMode && !isMaskMode && cell != nil && model.screens.canEditSelectedBoardSet,
                 moveUp: { Task { await moveField(from: anchor, directionRow: -1, directionColumn: 0) } },
@@ -457,6 +533,17 @@ extension SymbolBoardWorkspaceView {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("boardset.cell.clear"))
+            }
+            if isEditMode, !isSelected, !isMaskMode, let cell, !cell.alternateActions.isEmpty {
+                Image(systemName: "hand.tap.fill")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .padding(5)
+                    .background(.regularMaterial, in: Circle())
+                    .padding(4)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
             }
             if isEditMode, !isSelected, let cell, (cell.hidden || isMaskMode) {
                 Image(systemName: cell.hidden ? "eye.slash.fill" : "eye")

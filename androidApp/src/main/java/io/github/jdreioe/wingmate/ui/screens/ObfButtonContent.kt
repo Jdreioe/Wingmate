@@ -1,5 +1,18 @@
 package io.github.jdreioe.wingmate.ui
 
+import android.content.Context
+import android.view.accessibility.AccessibilityManager
+import androidx.compose.material.icons.filled.TouchApp
+import androidx.compose.ui.platform.LocalContext
+import io.github.jdreioe.wingmate.application.ButtonGestureArbitrator
+import io.github.jdreioe.wingmate.application.ButtonGestureDecision
+import io.github.jdreioe.wingmate.application.DEFAULT_ALTERNATE_HOLD_MILLIS
+import io.github.jdreioe.wingmate.application.resolveButtonGesturePolicy
+import io.github.jdreioe.wingmate.domain.obf.ButtonActionSlot
+import io.github.jdreioe.wingmate.domain.obf.ButtonActionTrigger
+import io.github.jdreioe.wingmate.domain.obf.alternateActions
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilledTonalButton
@@ -151,12 +164,46 @@ import kotlinx.coroutines.delay
 import androidx.compose.ui.res.stringResource
 
 import com.hojmoseit.wingmate.R
+private enum class PointerGestureOutcome {
+    Tapped,
+    Cancelled,
+}
+
+/**
+ * Observes Android's Touch Exploration state (e.g. TalkBack) so direct touch multi-tap/hold
+ * alternate gestures yield to screen-reader activation while remaining reachable via custom
+ * accessibility actions (#115).
+ */
+@Composable
+internal fun rememberIsTouchExplorationEnabled(): Boolean {
+    val context = LocalContext.current
+    val accessibilityManager = remember(context) {
+        context.getSystemService(Context.ACCESSIBILITY_SERVICE) as? AccessibilityManager
+    }
+    var enabled by remember(accessibilityManager) {
+        mutableStateOf(accessibilityManager?.isTouchExplorationEnabled == true)
+    }
+    DisposableEffect(accessibilityManager) {
+        if (accessibilityManager == null) return@DisposableEffect onDispose {}
+        val listener = AccessibilityManager.TouchExplorationStateChangeListener { active ->
+            enabled = active
+        }
+        accessibilityManager.addTouchExplorationStateChangeListener(listener)
+        enabled = accessibilityManager.isTouchExplorationEnabled
+        onDispose {
+            accessibilityManager.removeTouchExplorationStateChangeListener(listener)
+        }
+    }
+    return enabled
+}
+
 @Composable
 internal fun ObfButtonContent(
     button: ObfButton,
     image: ObfImage? = null,
     extractedImageBytes: ByteArray? = null,
     onClick: () -> Unit,
+    onAlternateAction: ((ButtonActionTrigger) -> Unit)? = null,
     isEditMode: Boolean = false,
     isMaskMode: Boolean = false,
     isTemporarilyRevealed: Boolean = false,
@@ -176,6 +223,9 @@ internal fun ObfButtonContent(
     settings: Settings,
     feedback: BoardFeedback = remember { BoardFeedback() },
     debouncer: SelectionDebouncer? = null,
+    isTouchExitActive: Boolean = false,
+    isTouchExplorationEnabled: Boolean = false,
+    availableBoards: List<ObfBoard> = emptyList(),
 ) {
     // #118 / #405: per-target activation debounce. When the board supplies a shared
     // SelectionDebouncer, Touch Exit, tap, dwell, switch, and accessibility actions
@@ -217,7 +267,33 @@ internal fun ObfButtonContent(
     val displayVocalization = resolveObfLocalizedString(boardStrings, locale, button.vocalization)
     val temporarilyRevealedDescription = stringResource(R.string.board_workspace_temporarily_revealed)
     val hiddenDescription = stringResource(R.string.board_dialog_hidden)
+    val alternateBadgeDescription = stringResource(R.string.board_alternate_badge_description)
     val cellActions = LocalBoardCellActions.current
+    val resources = LocalContext.current.resources
+    val haptics = LocalHapticFeedback.current
+    val configuredAlternates = remember(button.extensions) { button.alternateActions }
+    val configuredTriggers = remember(configuredAlternates, onAlternateAction) {
+        if (onAlternateAction == null) emptySet()
+        else configuredAlternates.mapTo(LinkedHashSet()) { it.trigger }
+    }
+    val gesturePolicy = remember(
+        configuredTriggers,
+        isEditMode,
+        settings.holdToSelectMillis,
+        settings.selectOnTouchDown,
+        isTouchExitActive,
+        isTouchExplorationEnabled,
+    ) {
+        resolveButtonGesturePolicy(
+            configuredTriggers = configuredTriggers,
+            isEditMode = isEditMode,
+            holdToSelectMillis = settings.holdToSelectMillis,
+            selectOnTouchDown = settings.selectOnTouchDown,
+            touchExitActive = isTouchExitActive,
+            isTouchExplorationEnabled = isTouchExplorationEnabled,
+            hasSecondaryPointerInput = true,
+        )
+    }
     val boundedFontScale = fieldFontScale.coerceIn(1f, 2f)
     val scaledLabelMedium = MaterialTheme.typography.labelMedium.copy(
         fontSize = MaterialTheme.typography.labelMedium.fontSize * boundedFontScale,
@@ -269,6 +345,79 @@ internal fun ObfButtonContent(
             onClick()
         }
     }
+    val arbitrator = remember(button.id) { ButtonGestureArbitrator() }
+    val gestureScope = rememberCoroutineScope()
+    var pendingTapJob by remember(button.id) { mutableStateOf<Job?>(null) }
+    val currentPrimaryAction by rememberUpdatedState(primaryAction)
+    val currentOnAlternateAction by rememberUpdatedState(onAlternateAction)
+    DisposableEffect(button.id, gesturePolicy, isEditMode) {
+        onDispose {
+            pendingTapJob?.cancel()
+            pendingTapJob = null
+            arbitrator.cancel()
+        }
+    }
+    fun dispatchDecision(decision: ButtonGestureDecision) {
+        when (decision) {
+            is ButtonGestureDecision.Dispatch -> {
+                pendingTapJob?.cancel()
+                pendingTapJob = null
+                when (val slot = decision.slot) {
+                    ButtonActionSlot.Primary -> currentPrimaryAction()
+                    is ButtonActionSlot.Alternate -> {
+                        if (tryActivate()) {
+                            if (animateSelection) isSelected = true
+                            currentOnAlternateAction?.invoke(slot.trigger)
+                        }
+                    }
+                }
+            }
+            is ButtonGestureDecision.WaitForMultiTap -> {
+                pendingTapJob?.cancel()
+                pendingTapJob = gestureScope.launch {
+                    delay(decision.delayMillis)
+                    val timeoutDecision = arbitrator.onMultiTapTimeout(
+                        policy = gesturePolicy,
+                        nowMillis = Clock.System.now().toEpochMilliseconds(),
+                    )
+                    dispatchDecision(timeoutDecision)
+                }
+            }
+            ButtonGestureDecision.None -> Unit
+        }
+    }
+    val alternateAccessibilityActions = remember(
+        configuredAlternates,
+        gesturePolicy.accessibilityActionTriggers,
+        availableBoards,
+        isEditMode,
+        configuredTriggers,
+    ) {
+        if (isEditMode || gesturePolicy.accessibilityActionTriggers.isEmpty()) {
+            emptyList()
+        } else {
+            gesturePolicy.accessibilityActionTriggers.mapNotNull { trigger ->
+                val alt = configuredAlternates.firstOrNull { it.trigger == trigger } ?: return@mapNotNull null
+                val actionLabel = formatAlternateAccessibilityActionLabel(alt, resources, availableBoards)
+                CustomAccessibilityAction(actionLabel) {
+                    pendingTapJob?.cancel()
+                    pendingTapJob = null
+                    val decision = arbitrator.onAccessibilityAction(
+                        slot = ButtonActionSlot.Alternate(trigger),
+                        configuredTriggers = configuredTriggers,
+                        isEditMode = isEditMode,
+                    )
+                    if (decision is ButtonGestureDecision.Dispatch) {
+                        dispatchDecision(decision)
+                        true
+                    } else {
+                        false
+                    }
+                }
+            }
+        }
+    }
+    val combinedCustomActions = cellActions + alternateAccessibilityActions
     if (!isEditMode && enabled) RegisterAccessTarget(accessTargetId, primaryAction)
     val dwellProgress = if (accessHost?.state?.currentTargetId == accessTargetId) accessHost.state.dwellProgress else 0f
 
@@ -395,13 +544,23 @@ internal fun ObfButtonContent(
                 val stateParts = buildList {
                     if (isTemporarilyRevealed) add(temporarilyRevealedDescription)
                     else if (button.hidden && isEditMode) add(hiddenDescription)
+                    if (isEditMode && !isMaskMode && configuredAlternates.isNotEmpty()) add(alternateBadgeDescription)
                     if (isGuidedHighlighted && !guidedDescription.isNullOrBlank()) add(guidedDescription)
                 }
                 if (stateParts.isNotEmpty()) stateDescription = stateParts.joinToString(", ")
-                if (cellActions.isNotEmpty()) customActions = cellActions
+                if (combinedCustomActions.isNotEmpty()) customActions = combinedCustomActions
             }
-            // Right click does what a long press does, before hold or touch-down selection sees it.
-            .onSecondaryClick(enabled && onLongClick != null) { onLongClick?.invoke() }
+            // Right click dispatches a configured SecondaryClick alternate action (or falls back to onLongClick)
+            // before hold-to-select, touch-down, or Touch Exit sees the press.
+            .onSecondaryClick(enabled && (gesturePolicy.recognizesSecondaryClick || onLongClick != null)) {
+                if (gesturePolicy.recognizesSecondaryClick) {
+                    pendingTapJob?.cancel()
+                    pendingTapJob = null
+                    dispatchDecision(arbitrator.onSecondaryClick(gesturePolicy))
+                } else {
+                    onLongClick?.invoke()
+                }
+            }
             .let { baseModifier ->
                 if (!enabled) baseModifier else baseModifier.pointerInput(Unit) {
                 awaitPointerEventScope {
@@ -443,6 +602,88 @@ internal fun ObfButtonContent(
                     baseModifier.semantics(mergeDescendants = true) {
                         onClick { primaryAction(); true }
                     }.selectOnTouchDown(enabled = true) { primaryAction() }
+                } else if (!isEditMode && !isTouchExitActive && (gesturePolicy.needsMultiTapDelay || gesturePolicy.recognizesDirectHold)) {
+                    // Configured direct alternate gestures: arbitrate multi-tap and hold cleanly so
+                    // exactly one intended action fires. Screen readers and Switch Access still
+                    // activate Primary via semantics onClick and alternates via customActions.
+                    baseModifier.semantics(mergeDescendants = true) {
+                        onClick {
+                            pendingTapJob?.cancel()
+                            pendingTapJob = null
+                            arbitrator.cancel()
+                            currentPrimaryAction()
+                            true
+                        }
+                    }.pointerInput(button.id, gesturePolicy) {
+                        val slop = viewConfiguration.touchSlop
+                        val holdTimeoutMs = viewConfiguration.longPressTimeoutMillis
+                            .coerceAtLeast(DEFAULT_ALTERNATE_HOLD_MILLIS)
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = true)
+                            if (isSecondaryPress()) return@awaitEachGesture
+                            pendingTapJob?.cancel()
+                            pendingTapJob = null
+                            arbitrator.onPressDown(Clock.System.now().toEpochMilliseconds())
+                            if (gesturePolicy.recognizesDirectHold) {
+                                val outcome = withTimeoutOrNull(holdTimeoutMs) {
+                                    while (true) {
+                                        val event = awaitPointerEvent()
+                                        val change = event.changes.firstOrNull { it.id == down.id }
+                                            ?: return@withTimeoutOrNull PointerGestureOutcome.Cancelled
+                                        if (change.isConsumed) {
+                                            return@withTimeoutOrNull PointerGestureOutcome.Cancelled
+                                        }
+                                        if (!change.pressed) {
+                                            change.consume()
+                                            return@withTimeoutOrNull PointerGestureOutcome.Tapped
+                                        }
+                                        if ((change.position - down.position).getDistance() > slop) {
+                                            return@withTimeoutOrNull PointerGestureOutcome.Cancelled
+                                        }
+                                    }
+                                    @Suppress("UNREACHABLE_CODE")
+                                    PointerGestureOutcome.Cancelled
+                                }
+                                when (outcome) {
+                                    null -> {
+                                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                        dispatchDecision(arbitrator.onHoldTriggered(gesturePolicy))
+                                        do {
+                                            val event = awaitPointerEvent()
+                                            event.changes.forEach { it.consume() }
+                                        } while (event.changes.any { it.pressed })
+                                        arbitrator.onTapUp(gesturePolicy, Clock.System.now().toEpochMilliseconds())
+                                    }
+                                    PointerGestureOutcome.Tapped -> {
+                                        dispatchDecision(
+                                            arbitrator.onTapUp(gesturePolicy, Clock.System.now().toEpochMilliseconds())
+                                        )
+                                    }
+                                    PointerGestureOutcome.Cancelled -> arbitrator.cancel()
+                                }
+                            } else {
+                                var tapped = false
+                                while (true) {
+                                    val event = awaitPointerEvent()
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (change.isConsumed) break
+                                    if (!change.pressed) {
+                                        change.consume()
+                                        tapped = true
+                                        break
+                                    }
+                                    if ((change.position - down.position).getDistance() > slop) break
+                                }
+                                if (tapped) {
+                                    dispatchDecision(
+                                        arbitrator.onTapUp(gesturePolicy, Clock.System.now().toEpochMilliseconds())
+                                    )
+                                } else {
+                                    arbitrator.cancel()
+                                }
+                            }
+                        }
+                    }
                 } else {
                     baseModifier.combinedClickable(
                         onClick = { primaryAction() },
@@ -693,6 +934,22 @@ internal fun ObfButtonContent(
                     }
                 }
             }
+            if (isEditMode && !isMaskMode && configuredAlternates.isNotEmpty()) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.92f),
+                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.align(Alignment.BottomEnd).size(22.dp),
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Default.TouchApp,
+                            contentDescription = null,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                }
+            }
             if (isGuidedHighlighted) {
                 val guidedPulse = rememberInfiniteTransition(label = "word-finder-guidance")
                 val pulseAlpha by guidedPulse.animateFloat(
@@ -777,6 +1034,9 @@ internal fun BoxWithConstraintsScope.RenderAbsoluteButtons(
     guidedButtonId: String? = null,
     guidedButtonDescription: String? = null,
     onButtonLongClick: ((ObfButton) -> Unit)? = null,
+    onButtonAlternateAction: ((ObfButton, ButtonActionTrigger) -> Unit)? = null,
+    availableBoards: List<ObfBoard> = emptyList(),
+    isTouchExplorationEnabled: Boolean = false,
     settings: Settings,
     feedback: BoardFeedback,
 ) {
@@ -803,7 +1063,10 @@ internal fun BoxWithConstraintsScope.RenderAbsoluteButtons(
                         image?.path?.let { path -> extractedImages[path] }
                     },
                     onClick = { onButtonClick(button) },
+                    onAlternateAction = onButtonAlternateAction?.let { cb -> { trigger -> cb(button, trigger) } },
                     onLongClick = onButtonLongClick?.let { cb -> ({ cb(button) }) },
+                    isTouchExplorationEnabled = isTouchExplorationEnabled,
+                    availableBoards = availableBoards,
                     isEditMode = isEditMode,
                     isMaskMode = isMaskMode,
                     isTemporarilyRevealed = button.hidden && !isEditMode && showHiddenButtons,

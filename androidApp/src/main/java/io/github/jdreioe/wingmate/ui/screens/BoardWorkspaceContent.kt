@@ -135,6 +135,7 @@ import io.github.jdreioe.wingmate.domain.obf.ObfButton
 import io.github.jdreioe.wingmate.domain.obf.ObfButtonActionEffect
 import io.github.jdreioe.wingmate.domain.obf.ObfButtonType
 import io.github.jdreioe.wingmate.domain.obf.ObfButtonShape
+import io.github.jdreioe.wingmate.domain.obf.withoutAlternateLinksTo
 import io.github.jdreioe.wingmate.domain.obf.wordType
 import io.github.jdreioe.wingmate.domain.obf.ObfGrid
 import io.github.jdreioe.wingmate.domain.obf.ObfImage
@@ -345,7 +346,8 @@ internal fun deleteDraftBoard(graph: BoardSetGraph, boardId: String): BoardSetGr
     val remainingBoards = graph.boards.filterNot { it.id == boardId }.map { board ->
         board.copy(
             buttons = board.buttons.map { button ->
-                if (button.loadBoard?.id == boardId) button.copy(loadBoard = null) else button
+                val withoutPrimary = if (button.loadBoard?.id == boardId) button.copy(loadBoard = null) else button
+                withoutPrimary.withoutAlternateLinksTo(boardId)
             }
         )
     }

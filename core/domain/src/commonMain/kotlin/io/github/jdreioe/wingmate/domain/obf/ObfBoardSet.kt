@@ -73,9 +73,25 @@ data class BoardSetGraph(
         boards = boards.map { board ->
             board.copy(
                 buttons = board.buttons.map buttonMap@{ button ->
-                    val link = button.loadBoard ?: return@buttonMap button
-                    val target = resolveLinkedBoard(link) ?: return@buttonMap button
-                    button.copy(loadBoard = link.copy(id = target.id, name = target.name ?: link.name))
+                    val withPrimaryLink = button.loadBoard?.let { link ->
+                        val target = resolveLinkedBoard(link)
+                        if (target != null) {
+                            button.copy(loadBoard = link.copy(id = target.id, name = target.name ?: link.name))
+                        } else {
+                            button
+                        }
+                    } ?: button
+                    val alternates = withPrimaryLink.alternateActions
+                    if (alternates.none { it.loadBoard != null }) return@buttonMap withPrimaryLink
+                    var changed = false
+                    val canonicalAlternates = alternates.map { alt ->
+                        val link = alt.loadBoard ?: return@map alt
+                        val target = resolveLinkedBoard(link) ?: return@map alt
+                        val canonical = link.copy(id = target.id, name = target.name ?: link.name)
+                        if (canonical != link) changed = true
+                        alt.copy(loadBoard = canonical)
+                    }
+                    if (changed) withPrimaryLink.withAlternateActions(canonicalAlternates) else withPrimaryLink
                 }
             )
         }

@@ -81,6 +81,9 @@ struct SymbolBoardWorkspaceView: View {
     @State var editingVocalization: String = ""
     @State var editingInsertedText: String = ""
     @State var editingActions: [String] = []
+    @State var editingAlternateActions: [AlternateButtonActionInfo] = []
+    @State var editingAlternateTrigger: AlternateButtonTriggerOption? = nil
+    @State var isVoiceOverRunning: Bool = UIAccessibility.isVoiceOverRunning
     @State var editingInsertedTextFollowsLabel = false
     @State var editingBackgroundPickerColor: Color = Color(.tertiarySystemBackground)
     @State var editingWordType: String = ""
@@ -226,6 +229,9 @@ struct SymbolBoardWorkspaceView: View {
         }
         .onDisappear {
             isEditingScreen = false
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIAccessibility.voiceOverStatusDidChangeNotification)) { _ in
+            isVoiceOverRunning = UIAccessibility.isVoiceOverRunning
         }
         .task {
             await model.screens.loadBoardSets()

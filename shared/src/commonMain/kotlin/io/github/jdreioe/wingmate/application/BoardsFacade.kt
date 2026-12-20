@@ -3,6 +3,10 @@ package io.github.jdreioe.wingmate.application
 import io.github.jdreioe.wingmate.domain.BoardRepository
 import io.github.jdreioe.wingmate.domain.OperationalLogger
 import io.github.jdreioe.wingmate.domain.Settings
+import io.github.jdreioe.wingmate.domain.obf.AlternateButtonAction
+import io.github.jdreioe.wingmate.domain.obf.ButtonActionTrigger
+import io.github.jdreioe.wingmate.domain.obf.alternateActions
+import io.github.jdreioe.wingmate.domain.obf.withAlternateActions
 import io.github.jdreioe.wingmate.domain.obf.backgroundImage
 import io.github.jdreioe.wingmate.domain.obf.withBackgroundImage
 import io.github.jdreioe.wingmate.domain.obf.PageBackgroundFit
@@ -86,6 +90,14 @@ data class IosResolvedBoardSettings(
     val outerMarginDp: Int? = null,
 )
 
+data class IosAlternateButtonAction(
+    val trigger: String,
+    val label: String? = null,
+    val vocalization: String? = null,
+    val linkedBoardId: String? = null,
+    val actions: List<String> = emptyList(),
+)
+
 data class IosBoardCell(
     val row: Int,
     val col: Int,
@@ -107,6 +119,7 @@ data class IosBoardCell(
     val shape: String = "square",
     val language: String? = null,
     val mathMode: Boolean = false,
+    val alternateActions: List<IosAlternateButtonAction> = emptyList(),
 )
 
 /** A starter vocabulary's Home Page for the iOS create sheet, mapped like a stored Page. */
@@ -566,6 +579,15 @@ class BoardsFacade(
                     button.shape.wireValue,
                     button.locale,
                     button.mathMode,
+                    button.alternateActions.map { alt ->
+                        IosAlternateButtonAction(
+                            trigger = alt.trigger.wireValue,
+                            label = resolveObfLocalizedString(board.strings, locale, alt.label),
+                            vocalization = resolveObfLocalizedString(board.strings, locale, alt.vocalization),
+                            linkedBoardId = alt.loadBoard?.id,
+                            actions = alt.resolvedActions(),
+                        )
+                    },
                 )
             }
         }
@@ -687,6 +709,8 @@ class BoardsFacade(
         mathMode: Boolean = false,
         recordingPath: String? = null,
         clearRecording: Boolean = false,
+        applyAlternateActions: Boolean = false,
+        alternateActions: List<IosAlternateButtonAction> = emptyList(),
     ): ObfBoard = nativeCall {
         val board = requireBoard(boardId)
         val grid = board.cellGrid(row, col)
@@ -732,6 +756,26 @@ class BoardsFacade(
                 .withShape(ObfButtonShape.entries.firstOrNull { it.wireValue == shape } ?: ObfButtonShape.Rounded)
         }
         button = button.withWordType(wordType?.let { value -> WordType.entries.firstOrNull { it.wireValue == value } })
+        if (applyAlternateActions) {
+            val mappedAlternates = alternateActions.mapNotNull { entry ->
+                val trigger = ButtonActionTrigger.fromWireValue(entry.trigger) ?: return@mapNotNull null
+                val cleanActions = entry.actions
+                    .mapNotNull { raw ->
+                        if (raw.startsWith("+")) raw.takeIf { it.length > 1 }
+                        else raw.trim().takeIf { it.isNotEmpty() }
+                    }
+                    .distinct()
+                AlternateButtonAction(
+                    trigger = trigger,
+                    label = entry.label,
+                    vocalization = entry.vocalization,
+                    loadBoard = entry.linkedBoardId?.trim()?.takeIf(String::isNotEmpty)?.let { ObfLoadBoard(id = it) },
+                    action = cleanActions.singleOrNull(),
+                    actions = if (cleanActions.size > 1) cleanActions else emptyList(),
+                )
+            }
+            button = button.withAlternateActions(mappedAlternates)
+        }
         val buttons = board.buttons.filterNot { it.id == buttonId } + button
         val order = grid.order.mapIndexed { r, columns ->
             columns.mapIndexed { c, id -> if (r == row && c == col) buttonId else id }

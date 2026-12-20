@@ -587,4 +587,192 @@ final class TouchAccessParityTests: XCTestCase {
 
         try? await boardsFacade.deleteBoardSet(id: createdSet.id)
     }
+
+    func testAlternateActionArbitratorZeroLatencyAndSingleDispatch() {
+        // Unconfigured Button keeps zero multi-tap delay.
+        let unconfiguredPolicy = resolveIosButtonGesturePolicy(
+            alternateActions: [],
+            isEditMode: false,
+            holdToSelectMillis: 0,
+            selectOnTouchDown: false,
+            touchExitActive: false,
+            isVoiceOverRunning: false
+        )
+        XCTAssertFalse(unconfiguredPolicy.needsMultiTapDelay)
+        XCTAssertFalse(unconfiguredPolicy.recognizesDirectHold)
+        XCTAssertFalse(unconfiguredPolicy.recognizesSecondaryClick)
+        XCTAssertTrue(unconfiguredPolicy.accessibilityActionTriggers.isEmpty())
+
+        let arbitrator = ButtonGestureArbitrator(multiTapWindowMillis: 300)
+        arbitrator.onPressDown(nowMillis: 0)
+        let primaryDecision = arbitrator.onTapUp(policy: unconfiguredPolicy, nowMillis: 40)
+        XCTAssertTrue((primaryDecision as? ButtonGestureDecisionDispatch)?.slot is ButtonActionSlotPrimary)
+
+        // Configured DoubleTap + Hold + SecondaryClick dispatches exactly one action per gesture.
+        let configured = [
+            AlternateButtonActionInfo(trigger: "double_tap", vocalization: "More"),
+            AlternateButtonActionInfo(trigger: "hold", linkedBoardId: "food"),
+            AlternateButtonActionInfo(trigger: "secondary_click", actions: [":clear"]),
+        ]
+        let policy = resolveIosButtonGesturePolicy(
+            alternateActions: configured,
+            isEditMode: false,
+            holdToSelectMillis: 0,
+            selectOnTouchDown: false,
+            touchExitActive: false,
+            isVoiceOverRunning: false
+        )
+        XCTAssertTrue(policy.needsMultiTapDelay)
+        XCTAssertTrue(policy.recognizesDirectHold)
+        XCTAssertTrue(policy.recognizesSecondaryClick)
+        XCTAssertEqual(policy.accessibilityActionTriggers.count, 3)
+
+        // Double tap fires DoubleTap immediately once; stale timeout does nothing.
+        arbitrator.onPressDown(nowMillis: 1_000)
+        XCTAssertTrue(arbitrator.onTapUp(policy: policy, nowMillis: 1_030) is ButtonGestureDecisionWaitForMultiTap)
+        arbitrator.onPressDown(nowMillis: 1_100)
+        let doubleTap = arbitrator.onTapUp(policy: policy, nowMillis: 1_130) as? ButtonGestureDecisionDispatch
+        XCTAssertEqual((doubleTap?.slot as? ButtonActionSlotAlternate)?.trigger, .doubletap)
+        XCTAssertTrue(arbitrator.onMultiTapTimeout(policy: policy, nowMillis: 1_500) is ButtonGestureDecisionNone)
+
+        // Hold cancels tap release so Primary never fires after Hold.
+        arbitrator.onPressDown(nowMillis: 2_000)
+        let hold = arbitrator.onHoldTriggered(policy: policy) as? ButtonGestureDecisionDispatch
+        XCTAssertEqual((hold?.slot as? ButtonActionSlotAlternate)?.trigger, .hold)
+        XCTAssertTrue(arbitrator.onTapUp(policy: policy, nowMillis: 2_600) is ButtonGestureDecisionNone)
+
+        // VoiceOver, hold-to-select, touch-down, Touch Exit, and touch-only fallback preserve accessibility actions.
+        let voiceOverPolicy = resolveIosButtonGesturePolicy(
+            alternateActions: configured,
+            isEditMode: false,
+            holdToSelectMillis: 0,
+            selectOnTouchDown: false,
+            touchExitActive: false,
+            isVoiceOverRunning: true,
+            hasSecondaryPointerInput: false
+        )
+        XCTAssertFalse(voiceOverPolicy.needsMultiTapDelay)
+        XCTAssertFalse(voiceOverPolicy.recognizesDirectHold)
+        XCTAssertFalse(voiceOverPolicy.recognizesSecondaryClick)
+        XCTAssertEqual(voiceOverPolicy.accessibilityActionTriggers.count, 3)
+
+        let holdConflictPolicy = resolveIosButtonGesturePolicy(
+            alternateActions: configured,
+            isEditMode: false,
+            holdToSelectMillis: 400,
+            selectOnTouchDown: false,
+            touchExitActive: false,
+            isVoiceOverRunning: false
+        )
+        XCTAssertFalse(holdConflictPolicy.recognizesDirectHold)
+        XCTAssertFalse(holdConflictPolicy.needsMultiTapDelay)
+        XCTAssertTrue(holdConflictPolicy.recognizesSecondaryClick)
+        XCTAssertEqual(holdConflictPolicy.accessibilityActionTriggers.count, 3)
+
+        let editPolicy = resolveIosButtonGesturePolicy(
+            alternateActions: configured,
+            isEditMode: true,
+            holdToSelectMillis: 0,
+            selectOnTouchDown: false,
+            touchExitActive: false,
+            isVoiceOverRunning: false
+        )
+        XCTAssertTrue(editPolicy.directTriggers.isEmpty)
+        XCTAssertTrue(editPolicy.accessibilityActionTriggers.isEmpty)
+    }
+
+    @MainActor
+    func testIosBoardsFacadePersistsAndRemovesAlternateActionsWithoutChangingPrimary() async throws {
+        let facade = IosDiBridge().boardsFacade()
+        let createdSet = try await facade.createBoardSet(
+            name: "Synthetic Alternate Actions",
+            rows: 1,
+            columns: 2,
+            rootBoardName: "Home"
+        )
+        defer {
+            Task { try? await facade.deleteBoardSet(id: createdSet.id) }
+        }
+        let targetPage = try await facade.createBoard(
+            boardSetId: createdSet.id,
+            name: "Food",
+            rows: 1,
+            columns: 1
+        )
+        _ = try await facade.upsertBoardCellButton(
+            boardId: createdSet.rootBoardId,
+            row: 0,
+            col: 0,
+            label: "Eat",
+            vocalization: "eat",
+            backgroundColor: nil,
+            borderColor: nil,
+            linkedBoardId: nil,
+            imageUrl: nil,
+            clearImage: false,
+            actions: [],
+            wordType: nil,
+            applyAppearance: true,
+            hidden: false,
+            shape: "rounded",
+            language: nil,
+            mathMode: false,
+            recordingPath: nil,
+            clearRecording: false,
+            applyAlternateActions: true,
+            alternateActions: [
+                Shared.IosAlternateButtonAction(
+                    trigger: "double_tap",
+                    label: "More",
+                    vocalization: "More food",
+                    linkedBoardId: nil,
+                    actions: []
+                ),
+                Shared.IosAlternateButtonAction(
+                    trigger: "hold",
+                    label: nil,
+                    vocalization: nil,
+                    linkedBoardId: targetPage.id,
+                    actions: []
+                ),
+            ]
+        )
+
+        let snapshot = try await facade.loadBoardSnapshot(boardId: createdSet.rootBoardId)
+        let cell = try XCTUnwrap(snapshot?.cells.first)
+        XCTAssertEqual(cell.label, "Eat")
+        XCTAssertEqual(cell.vocalization, "eat")
+        XCTAssertEqual(cell.alternateActions.count, 2)
+        XCTAssertEqual(cell.alternateActions[0].trigger, "double_tap")
+        XCTAssertEqual(cell.alternateActions[0].vocalization, "More food")
+        XCTAssertEqual(cell.alternateActions[1].linkedBoardId, targetPage.id)
+
+        // Removing alternate actions preserves primary Button fields.
+        _ = try await facade.upsertBoardCellButton(
+            boardId: createdSet.rootBoardId,
+            row: 0,
+            col: 0,
+            label: "Eat",
+            vocalization: "eat",
+            backgroundColor: nil,
+            borderColor: nil,
+            linkedBoardId: nil,
+            imageUrl: nil,
+            clearImage: false,
+            actions: [],
+            wordType: nil,
+            applyAppearance: true,
+            hidden: false,
+            shape: "rounded",
+            language: nil,
+            mathMode: false,
+            recordingPath: nil,
+            clearRecording: false,
+            applyAlternateActions: true,
+            alternateActions: []
+        )
+        let cleared = try await facade.listBoardCells(boardId: createdSet.rootBoardId)
+        XCTAssertEqual(cleared.first?.label, "Eat")
+        XCTAssertTrue(cleared.first?.alternateActions.isEmpty == true)
+    }
 }

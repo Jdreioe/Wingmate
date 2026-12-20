@@ -397,7 +397,8 @@ fun updateDraftCell(
     action: String? = null,
     actions: List<String> = emptyList(),
     shape: ObfButtonShape = ObfButtonShape.Rounded,
-    wordType: WordType? = null
+    wordType: WordType? = null,
+    alternateActions: List<AlternateButtonAction>? = null,
 ): BoardSetGraph {
     val board = graph.boardsById[boardId] ?: return graph
     val grid = board.grid ?: return graph
@@ -440,7 +441,20 @@ fun updateDraftCell(
             )
         }
     }
-    val button = (existingButton ?: ObfButton(id = buttonId)).copy(
+    val resolvedAlternates = alternateActions?.map { alt ->
+        val linkId = alt.loadBoard?.id?.trim()?.ifBlank { null }
+        if (linkId != null) {
+            alt.copy(
+                loadBoard = alt.loadBoard.copy(
+                    id = linkId,
+                    name = graph.boardsById[linkId]?.name ?: alt.loadBoard.name,
+                )
+            )
+        } else {
+            alt
+        }
+    }
+    var button = (existingButton ?: ObfButton(id = buttonId)).copy(
         label = label.trim(),
         vocalization = vocalization?.trim()?.ifBlank { null },
         backgroundColor = backgroundColor?.trim()?.ifBlank { null },
@@ -454,6 +468,9 @@ fun updateDraftCell(
         action = action?.trim()?.ifBlank { null },
         actions = actions
     ).withMathMode(mathMode).withShape(shape).withWordType(wordType)
+    if (resolvedAlternates != null) {
+        button = button.withAlternateActions(resolvedAlternates)
+    }
     val buttons = if (existingButton == null) board.buttons + button else board.buttons.map {
         if (it.id == button.id) button else it
     }

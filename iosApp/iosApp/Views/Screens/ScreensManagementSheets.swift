@@ -686,6 +686,37 @@ extension SymbolBoardWorkspaceView {
                     Text("boardset.cell.special_actions_footer")
                 }
 
+                Section {
+                    ForEach(AlternateButtonTriggerOption.allCases) { triggerOption in
+                        let current = editingAlternateActions.first(where: { $0.trigger == triggerOption.rawValue })
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(triggerOption.localizationKey)
+                                    .font(.body)
+                                Text(current.map(alternateActionSummary) ?? NSLocalizedString("boardset.cell.alternate.not_set", comment: ""))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(2)
+                            }
+                            Spacer()
+                            Button(LocalizedStringKey(current == nil ? "boardset.cell.alternate.add" : "boardset.cell.alternate.edit")) {
+                                editingAlternateTrigger = triggerOption
+                            }
+                            .buttonStyle(.borderless)
+                            if current != nil {
+                                Button("boardset.cell.alternate.remove", role: .destructive) {
+                                    editingAlternateActions.removeAll { $0.trigger == triggerOption.rawValue }
+                                }
+                                .buttonStyle(.borderless)
+                            }
+                        }
+                    }
+                } header: {
+                    Text("boardset.cell.alternate_actions")
+                } footer: {
+                    Text("boardset.cell.alternate_actions_footer")
+                }
+
                 Section("phrase.symbol.section") {
                     Picker("phrase.symbol.source", selection: $editingSymbolSource) {
                         Text("phrase.symbol.source.opensymbols").tag(CellSymbolSource.openSymbols)
@@ -949,7 +980,8 @@ extension SymbolBoardWorkspaceView {
                                 language: editingLanguage,
                                 mathMode: editingMathMode,
                                 recordingPath: editingClearsRecording ? nil : editingRecordingPath,
-                                clearRecording: editingClearsRecording
+                                clearRecording: editingClearsRecording,
+                                alternateActions: editingAlternateActions
                             )
                             if case .custom(let span) = editingSpan, editingCellHasButton {
                                 await model.screens.resizeSelectedBoardField(
@@ -964,6 +996,29 @@ extension SymbolBoardWorkspaceView {
                     }
                     .disabled(!model.screens.canEditSelectedBoardSet || trimmed(editingLabel) == nil || (editingOpensPage && trimmed(editingLinkedBoardId) == nil))
                 }
+            }
+            .sheet(item: $editingAlternateTrigger) { triggerOption in
+                AlternateActionEditorSheet(
+                    trigger: triggerOption,
+                    initial: editingAlternateActions.first(where: { $0.trigger == triggerOption.rawValue }),
+                    linkableBoards: linkableBoardIds.map { id in
+                        (id: id, name: model.screens.boardDisplayName(id: id))
+                    },
+                    onSave: { updated in
+                        editingAlternateActions.removeAll { $0.trigger == triggerOption.rawValue }
+                        if let updated {
+                            editingAlternateActions.append(updated)
+                        }
+                        editingAlternateTrigger = nil
+                    },
+                    onRemove: {
+                        editingAlternateActions.removeAll { $0.trigger == triggerOption.rawValue }
+                        editingAlternateTrigger = nil
+                    },
+                    onCancel: {
+                        editingAlternateTrigger = nil
+                    }
+                )
             }
         }
     }

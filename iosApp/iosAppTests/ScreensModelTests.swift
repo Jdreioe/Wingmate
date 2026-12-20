@@ -586,6 +586,7 @@ private final class FakeScreensService: ScreensService {
     var exportResult = Shared.BoardSetExportResult(status: .success, fileName: "Screen.obz")
 
     var upsertCalls = 0
+    var lastUpsertedAlternateActions: [Shared.IosAlternateButtonAction]? = nil
     var clearCalls = 0
     var toggleHiddenCalls = 0
     var setPageHiddenCalls = 0
@@ -660,7 +661,8 @@ private final class FakeScreensService: ScreensService {
         col: Int32,
         buttonId: String,
         label: String?,
-        actions: [String] = []
+        actions: [String] = [],
+        alternateActions: [Shared.IosAlternateButtonAction] = []
     ) -> Shared.IosBoardCell {
         Shared.IosBoardCell(
             row: row,
@@ -682,7 +684,8 @@ private final class FakeScreensService: ScreensService {
             soundPath: nil,
             shape: "rounded",
             language: nil,
-            mathMode: false
+            mathMode: false,
+            alternateActions: alternateActions
         )
     }
 
@@ -789,9 +792,12 @@ private final class FakeScreensService: ScreensService {
         language: String?,
         mathMode: Bool,
         recordingPath: String?,
-        clearRecording: Bool
+        clearRecording: Bool,
+        applyAlternateActions: Bool,
+        alternateActions: [Shared.IosAlternateButtonAction]
     ) async throws -> Shared.ObfBoard {
         upsertCalls += 1
+        lastUpsertedAlternateActions = applyAlternateActions ? alternateActions : nil
         return boardsById[boardId] ?? Self.makeBoard(id: boardId, name: "Page")
     }
     func clearBoardCellButton(boardId: String, row: Int32, col: Int32) async throws -> Shared.ObfBoard {

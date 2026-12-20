@@ -7,6 +7,8 @@ import io.github.jdreioe.wingmate.domain.Settings
 import io.github.jdreioe.wingmate.domain.obf.usedImageIds
 import io.github.jdreioe.wingmate.domain.obf.ObfBoard
 import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
+import io.github.jdreioe.wingmate.domain.obf.remapAlternateBoardLinks
+import io.github.jdreioe.wingmate.domain.obf.withoutAlternateLinksTo
 import io.github.jdreioe.wingmate.domain.obf.BoardSetGraph
 import io.github.jdreioe.wingmate.domain.obf.ObfGrid
 import io.github.jdreioe.wingmate.domain.obf.ObfKeyboardLayout
@@ -163,7 +165,7 @@ class BoardSetUseCase(
                     loadBoard = button.loadBoard?.copy(
                         id = targetId?.let(idMap::get) ?: targetId
                     )
-                )
+                ).remapAlternateBoardLinks(idMap)
             }
             board.copy(
                 id = idMap.getValue(board.id),
@@ -437,7 +439,8 @@ class BoardSetUseCase(
         if (boardId !in graph.boardSet.boardIds) return null
         val remainingBoards = graph.boards.filterNot { it.id == boardId }.map { board ->
             board.copy(buttons = board.buttons.map { button ->
-                if (button.loadBoard?.id == boardId) button.copy(loadBoard = null) else button
+                val withoutPrimary = if (button.loadBoard?.id == boardId) button.copy(loadBoard = null) else button
+                withoutPrimary.withoutAlternateLinksTo(boardId)
             })
         }
         val updatedSet = graph.boardSet.copy(

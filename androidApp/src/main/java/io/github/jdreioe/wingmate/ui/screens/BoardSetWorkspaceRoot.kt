@@ -47,7 +47,9 @@ import io.github.jdreioe.wingmate.domain.fromTextDiff
 import io.github.jdreioe.wingmate.domain.legacyScreenMessage
 import io.github.jdreioe.wingmate.domain.toScreenButtons
 import io.github.jdreioe.wingmate.domain.obf.BoardSettingsOverrides
+import io.github.jdreioe.wingmate.domain.obf.ButtonActionSlot
 import io.github.jdreioe.wingmate.domain.obf.CellTapResult
+import io.github.jdreioe.wingmate.domain.obf.alternateActions
 import io.github.jdreioe.wingmate.domain.obf.ObfButton
 import io.github.jdreioe.wingmate.domain.obf.ObfButtonShape
 import io.github.jdreioe.wingmate.domain.obf.ObfImage
@@ -759,6 +761,7 @@ internal fun BoardSetWorkspaceRoot(
                 ) {
                     ObfBoardView(
                         board = activeBoard,
+                        availableBoards = activeGraph.boards,
                         extractedImages = pageImageBytes,
                         isEditMode = mode == BoardWorkspaceMode.Edit,
                         isMaskMode = mode == BoardWorkspaceMode.Edit && isMaskMode,
@@ -772,6 +775,31 @@ internal fun BoardSetWorkspaceRoot(
                         guidedButtonDescription = guidedButtonDescription,
                         backgroundImage = backgroundBitmap,
                         predictionLabels = predictionsById,
+                        onButtonAlternateAction = if (mode == BoardWorkspaceMode.Run) {
+                            { button, trigger ->
+                                handleWorkspaceButtonAction(
+                                    button = button,
+                                    slot = ButtonActionSlot.Alternate(trigger),
+                                    activeGraph = activeGraph,
+                                    activeBoard = activeBoard,
+                                    workspace = workspace,
+                                    settings = settings,
+                                    resolvedBoardSettings = resolvedBoardSettings,
+                                    selectedVoice = selectedVoice,
+                                    predictionButtonIds = predictionButtonIds,
+                                    predictionsById = predictionsById,
+                                    communicationSession = communicationSession,
+                                    workspaceViewModel = workspaceViewModel,
+                                    fileStorage = fileStorage,
+                                    soundPlayer = soundPlayer,
+                                    mediaUrlLoader = mediaUrlLoader,
+                                    scope = scope,
+                                    unsupportedActionTemplate = unsupportedActionTemplate,
+                                    onMarkButtonSelected = selectionHighlight::select,
+                                    onOpenNativeKeyboardDraft = { nativeKeyboardDraft = it },
+                                )
+                            }
+                        } else null,
                         onButtonClick = { button ->
                             if (mode == BoardWorkspaceMode.Edit && isMaskMode) {
                                 val session = editSession ?: return@ObfBoardView
@@ -1060,10 +1088,11 @@ internal fun BoardSetWorkspaceRoot(
             initialLinkedBoardId = activeGraph.resolveLinkedBoard(target.button?.loadBoard)?.id,
             initialAction = target.button?.action,
             initialActions = target.button?.actions.orEmpty(),
+            initialAlternateActions = target.button?.alternateActions.orEmpty(),
             hasExistingValue = target.button != null,
             onDismiss = { editingCell = null },
             onSave = { label, vocalization, imageUrl, recordingPath, backgroundColor, language, mathMode, hidden, linkedBoardId,
-                       action, actions, shape, wordType ->
+                       action, actions, shape, wordType, alternateActions ->
                 val session = editSession ?: return@EditBoardCellDialog
                 workspaceViewModel.onAction(
                     BoardWorkspaceAction.ApplyEdit(
@@ -1084,7 +1113,8 @@ internal fun BoardSetWorkspaceRoot(
                             action = action,
                             actions = actions,
                             shape = shape,
-                            wordType = wordType
+                            wordType = wordType,
+                            alternateActions = alternateActions,
                         )
                     )
                 )
