@@ -88,9 +88,15 @@ ctest --test-dir build/windows -C Release --output-on-failure
 .\gradlew.bat --max-workers=2 :linuxApp:bindings:jvmTest
 ```
 
-MSVC links the C adapter statically and imports HotSpot through the JDK's `jvm.lib`. One process-wide VM hosts the same Kotlin core as the binding tests. Each profile owns one JNI global reference until `wm_destroy`. Finish worker calls before destruction. Replies are owned UTF-8 copies released with `wm_string_free`. The development classpath points into this checkout and the Gradle cache. Regenerate it after dependency or build changes. Distribution of the runtime and jars belongs to packaging.
+MSVC links the C adapter statically and imports HotSpot through the JDK's `jvm.lib`. One process-wide VM hosts the same Kotlin core as the binding tests. Each profile owns one JNI global reference until `wm_destroy`. Finish worker calls before destruction. Replies are owned UTF-8 copies released with `wm_string_free`. The development classpath points into this checkout and the Gradle cache. Regenerate it after dependency or build changes. Installers use `-DWINGMATE_BUNDLED_JVM=ON` instead, which loads a bundled runtime and jars beside the executable.
 
 The JVM uses OkHttp with Java TLS trust, SecureRandom, and Windows ACLs for the profile and credential files. Existing JSON and OBZ formats are unchanged. The Qt test uses temporary Unicode paths and the synthetic starter OBZ, restarts profiles, checks a draft and editing code, and exercises failed initialization, worker calls and reply ownership. The Windows test links the playback backend and exercises cancellation without a sound device. Omit `WINGMATE_CORE_ONLY` for the desktop build with KF6 and QML dependencies. The regular Linux build continues to link Kotlin/Native.
+
+### Windows installer
+
+The Windows installer workflow builds an unsigned x64 Inno Setup installer with Qt, KDE Frameworks, a trimmed Java runtime and the core. It installs, launches, upgrades and uninstalls it on a Windows runner. See [Windows installer](../docs/WINDOWS_INSTALLER.md) for supported systems, the package layout, local builds, signing and the manual checks on a clean machine.
+
+### Portable UI on Linux
 
 To exercise the shared UI without Plasma or audio on a Linux host, first build the Linux core as below, then use a separate build directory.
 
