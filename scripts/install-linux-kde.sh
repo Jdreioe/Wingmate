@@ -49,8 +49,11 @@ Exec="$INSTALLED_BIN" --background
 EOF
 
 # Gaze Control (#129): Wingmate starts this user service when gaze is turned on in Accessibility.
-cp "$ROOT_DIR/linuxApp/data/io.github.jdreioe.wingmate.gaze.desktop" \
-  "$DATA_HOME/applications/io.github.jdreioe.wingmate.gaze.desktop"
+# Rewrite Exec to the full installed path so xdg-desktop-portal resolves the desktop file even
+# when ~/.local/bin is not on the portal service's PATH.
+sed "s|^Exec=.*|Exec=\"$INSTALLED_GAZE\"|" \
+  "$ROOT_DIR/linuxApp/data/io.github.jdreioe.wingmate.gaze.desktop" \
+  > "$DATA_HOME/applications/io.github.jdreioe.wingmate.gaze.desktop"
 sed "s|^ExecStart=.*|ExecStart=\"$INSTALLED_GAZE\"|" \
   "$ROOT_DIR/linuxApp/data/app-io.github.jdreioe.wingmate.gaze.service.in" \
   > "$DATA_HOME/systemd/user/app-io.github.jdreioe.wingmate.gaze.service"
