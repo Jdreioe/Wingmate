@@ -61,6 +61,23 @@ PACKAGES = [
      "71e5c4dcadfb73547450bae0f8bfe3688832045aa7a84e5b9027fe9d810a9673", []),
 ]
 
+# Source fixes applied on every host after extraction, as (file, old text, new text).
+PATCHES = {
+    # The dark-icon generator copies symlinked icons with QFile::link, which on Windows writes a
+    # shell shortcut under the .svg name; qrcAlias then fails to parse it as SVG. Make a real
+    # symlink, as on Linux. Runners extract the tarball's symlinks as real links already.
+    "breeze-icons": [
+        ("tools/generate-symbolic-dark.cpp", "#include <QFile>\n",
+         "#include <QFile>\n#include <filesystem>\n"),
+        ("tools/generate-symbolic-dark.cpp",
+         "QFile::link(inputFileInfo.absoluteDir().relativeFilePath(inputFileInfo.symLinkTarget()), outputFilePath);",
+         "std::error_code error;\n"
+         "                std::filesystem::create_symlink(\n"
+         "                    QDir::toNativeSeparators(inputFileInfo.absoluteDir().relativeFilePath(inputFileInfo.symLinkTarget())).toStdU16String(),\n"
+         "                    QDir::toNativeSeparators(outputFilePath).toStdU16String(), error);"),
+    ],
+}
+
 COMMON = [
     "-DCMAKE_BUILD_TYPE=Release",
     "-DBUILD_TESTING=OFF",
@@ -117,8 +134,12 @@ def deps(args):
         shutil.rmtree(source, ignore_errors=True)
         with tarfile.open(archive) as tar:
             tar.extractall(source.parent, filter="data")
-        if os.name == "nt":
-            copy_file_links(source)
+        for file, old, new in PATCHES.get(name, []):
+            path = source / file
+            text = path.read_text(encoding="utf-8")
+            if old not in text:
+                sys.exit(f"{name}: patch for {file} no longer applies")
+            path.write_text(text.replace(old, new), encoding="utf-8")
         build = work / "build" / name
         shutil.rmtree(build, ignore_errors=True)
         run("cmake", "-S", source, "-B", build, "-G", "Ninja", f"-DCMAKE_INSTALL_PREFIX={prefix}",
@@ -127,23 +148,6 @@ def deps(args):
         run("cmake", "--install", build)
         stamp.parent.mkdir(exist_ok=True)
         stamp.touch()
-
-
-def copy_file_links(root):
-    """Replaces file symlinks under `root` with copies of their targets.
-
-    Breeze's dark-icon generator recreates symlinks with QFile::link, which on Windows writes a
-    shell shortcut under the `.svg` name, and the resource step then fails to parse it as XML.
-    Directory symlinks stay: both tools skip them.
-    """
-    # Resolve every chain to its real file before unlinking anything.
-    links = {Path(folder, name): Path(os.path.realpath(os.path.join(folder, name)))
-             for folder, _, files in os.walk(root) for name in files
-             if os.path.islink(os.path.join(folder, name))}
-    for link, target in links.items():
-        if target.is_file():
-            link.unlink()
-            shutil.copyfile(target, link)
 
 
 def copy_tree(source, target):
