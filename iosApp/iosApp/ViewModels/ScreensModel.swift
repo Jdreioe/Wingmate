@@ -413,6 +413,38 @@ final class ScreensModel: ObservableObject {
         }
     }
 
+    /// Reads speech text from a .docx picked with `.fileImporter`, holding its security scope while reading.
+    func speechDocument(fromFile url: URL) async -> SpeechDocumentOutcome {
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+        return await speechDocumentOutcome(otherwise: .unreadable) {
+            try await self.service.speechFromDocxFile(path: url.path, fileName: url.lastPathComponent)
+        }
+    }
+
+    /// Downloads a Google Doc shared as "Anyone with the link" and reads its speech text.
+    func speechDocument(fromLink link: String) async -> SpeechDocumentOutcome {
+        await speechDocumentOutcome(otherwise: .network) { try await self.service.speechFromLink(link: link) }
+    }
+
+    private func speechDocumentOutcome(
+        otherwise failure: SpeechDocumentFailure,
+        _ load: () async throws -> any SpeechDocumentResult
+    ) async -> SpeechDocumentOutcome {
+        do {
+            let result = try await load()
+            if Task.isCancelled { return .cancelled }
+            if let imported = result as? SpeechDocumentResultImported {
+                return .imported(title: imported.title, text: imported.text)
+            }
+            return .failed((result as? SpeechDocumentResultFailed)?.failure ?? failure)
+        } catch {
+            // The facade returns failures instead of throwing; only cancellation is expected here.
+            if error.isNativeCancellation || Task.isCancelled { return .cancelled }
+            return .failed(failure)
+        }
+    }
+
     func importSpeech(name: String, text: String, paragraphsPerPage: Int) async -> String? {
         guard !isCreatingBoardSet else { return nil }
         isCreatingBoardSet = true

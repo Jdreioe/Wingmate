@@ -82,84 +82,377 @@ extension SymbolBoardWorkspaceView {
         }
     }
 
-    var speechImportSheet: some View {
-        let pages = model.screens.previewSpeech(name: speechName, text: speechText, paragraphsPerPage: speechParagraphsPerPage)
-        return NavigationStack {
-            Form {
-                Section {
-                    Text("speech_import.help")
-                    TextField(NSLocalizedString("speech_import.name", comment: ""), text: $speechName)
-                    TextEditor(text: $speechText)
-                        .frame(minHeight: 180)
-                        .accessibilityLabel(Text("speech_import.text"))
-                    Stepper(value: $speechParagraphsPerPage, in: 1...8) {
-                        Text(String(format: NSLocalizedString("speech_import.count", comment: ""), speechParagraphsPerPage))
-                    }
+    /// Fills the speech text, and its name unless one was typed, so the preview shows before
+    /// the Screen is created. A failure keeps what was typed.
+    func loadSpeechDocument(_ load: @escaping @MainActor () async -> SpeechDocumentOutcome) {
+        guard speechDocumentStatus != .loading else { return }
+        speechDocumentStatus = .loading
+        speechDocumentTask = Task { @MainActor in
+            switch await load() {
+            case .imported(let title, let text):
+                if speechName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let title {
+                    speechName = title
                 }
-                Section {
-                    ForEach(Array(pages.enumerated()), id: \.offset) { index, page in
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("\(index + 1). \(page.name)").font(.headline)
-                            ForEach(Array(page.paragraphs.enumerated()), id: \.offset) { _, paragraph in
-                                Text(paragraph)
-                            }
-                        }
-                    }
-                } header: {
-                    Text(String(format: NSLocalizedString("speech_import.preview", comment: ""), pages.count))
+                speechText = text
+                speechShowLinkInput = false
+                speechShowTextEditor = false
+                speechDocumentStatus = .idle
+            case .failed(let failure):
+                speechDocumentStatus = .failed(failure)
+            case .cancelled:
+                speechDocumentStatus = .idle
+            }
+        }
+    }
+
+    var createBoardsetSheet: some View {
+        let speechPages = createBoardsetKind == .speech
+            ? model.screens.previewSpeech(name: speechName, text: speechText, paragraphsPerPage: speechParagraphsPerPage)
+            : []
+        let speechCannotCreate = speechName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || speechPages.isEmpty
+            || speechDocumentStatus == .loading
+        let detailTitleKey: LocalizedStringKey = {
+            switch createBoardsetKind {
+            case .speech: return "new_screen.speech.title"
+            case .starter: return "boardset.create_starter"
+            case .blank: return "boardset.create_blank"
+            case .qwerty, .alphabetical: return "boardset.create_keyboard"
+            }
+        }()
+        return NavigationStack {
+            Group {
+                if !createBoardsetInDetail {
+                    newScreenGalleryView
+                } else {
+                    newScreenDetailForm(speechPages: speechPages)
                 }
             }
             .disabled(model.screens.isCreatingBoardSet)
-            .navigationTitle(Text("speech_import.title"))
+            .navigationTitle(Text(createBoardsetInDetail ? detailTitleKey : LocalizedStringKey("boardset.create")))
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("common.cancel") { showSpeechImport = false }
+                    if createBoardsetInDetail {
+                        Button("common.back") {
+                            speechDocumentTask?.cancel()
+                            createBoardsetInDetail = false
+                        }
                         .disabled(model.screens.isCreatingBoardSet)
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    if model.screens.isCreatingBoardSet {
-                        ProgressView()
                     } else {
-                        Button("speech_import.create") {
-                            speechImportFailed = false
-                            Task {
-                                if let id = await model.screens.importSpeech(
-                                    name: speechName, text: speechText, paragraphsPerPage: speechParagraphsPerPage
-                                ) {
-                                    showSpeechImport = false
-                                    speechName = ""
-                                    speechText = ""
-                                    route = .workspace(boardSetId: id, mode: .run)
-                                } else {
-                                    speechImportFailed = true
+                        Button("common.cancel") {
+                            speechDocumentTask?.cancel()
+                            showCreateBoardsetSheet = false
+                        }
+                        .disabled(model.screens.isCreatingBoardSet)
+                    }
+                }
+                if createBoardsetInDetail {
+                    ToolbarItem(placement: .confirmationAction) {
+                        if model.screens.isCreatingBoardSet {
+                            ProgressView()
+                        } else if createBoardsetKind == .speech {
+                            Button("speech_import.create") {
+                                speechImportFailed = false
+                                Task {
+                                    if let id = await model.screens.importSpeech(
+                                        name: speechName, text: speechText, paragraphsPerPage: speechParagraphsPerPage
+                                    ) {
+                                        showCreateBoardsetSheet = false
+                                        createBoardsetInDetail = false
+                                        speechName = ""
+                                        speechText = ""
+                                        speechLink = ""
+                                        createBoardsetKind = .blank
+                                        route = .workspace(boardSetId: id, mode: .run)
+                                    } else {
+                                        speechImportFailed = true
+                                    }
+                                }
+                            }
+                            .disabled(speechCannotCreate)
+                        } else {
+                            Button(LocalizedStringKey(createBoardsetKind == .starter ? "boardset.starter.download" : "common.save")) {
+                                showCreateBoardsetSheet = false
+                                createBoardsetInDetail = false
+                                Task {
+                                    if createBoardsetKind == .starter {
+                                        await model.screens.installStarterScreen(cells: createStarterSize, languageCode: createStarterLanguage)
+                                    } else if createBoardsetKind == .blank {
+                                        await model.screens.createBoardSet(name: createBoardsetName, rows: createBoardsetRows, columns: createBoardsetColumns)
+                                    } else {
+                                        await model.screens.createKeyboardBoardSet(name: createBoardsetName, preset: createBoardsetKind.rawValue)
+                                    }
+                                    createBoardsetName = ""
+                                    createBoardsetRows = 4
+                                    createBoardsetColumns = 4
+                                    createBoardsetKind = .blank
                                 }
                             }
                         }
-                        .disabled(speechName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || pages.isEmpty)
                     }
                 }
             }
             .alert("speech_import.error", isPresented: $speechImportFailed) {
                 Button("common.ok", role: .cancel) { }
             }
+            .fileImporter(
+                isPresented: $isPickingSpeechDocument,
+                allowedContentTypes: [.wordDocument],
+                allowsMultipleSelection: false
+            ) { result in
+                switch result {
+                case .success(let urls):
+                    guard let url = urls.first else { return }
+                    loadSpeechDocument { await model.screens.speechDocument(fromFile: url) }
+                case .failure:
+                    speechDocumentStatus = .failed(.unreadable)
+                }
+            }
             .interactiveDismissDisabled(model.screens.isCreatingBoardSet)
+            .onDisappear {
+                speechDocumentTask?.cancel()
+                speechDocumentStatus = .idle
+                createBoardsetInDetail = false
+            }
         }
     }
 
-    var createBoardsetSheet: some View {
-        NavigationStack {
-            Form {
+    private var newScreenGalleryView: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("new_screen.section.speech")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+
+                VStack(alignment: .leading, spacing: 14) {
+                    HStack(spacing: 12) {
+                        Image(systemName: "mic.fill")
+                            .font(.title3)
+                            .foregroundStyle(Color.accentColor)
+                            .frame(width: 44, height: 44)
+                            .background(Color.accentColor.opacity(0.15))
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("new_screen.speech.title")
+                                .font(.headline)
+                            Text("new_screen.speech.subtitle")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+                    HStack(spacing: 8) {
+                        Button {
+                            createBoardsetKind = .speech
+                            speechShowLinkInput = false
+                            speechShowTextEditor = false
+                            createBoardsetInDetail = true
+                            isPickingSpeechDocument = true
+                        } label: {
+                            Label("new_screen.speech.action.word", systemImage: "doc.text")
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .buttonStyle(.bordered)
+                        Button {
+                            createBoardsetKind = .speech
+                            speechShowLinkInput = true
+                            speechShowTextEditor = false
+                            createBoardsetInDetail = true
+                        } label: {
+                            Label("new_screen.speech.action.link", systemImage: "link")
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .buttonStyle(.bordered)
+                        Button {
+                            createBoardsetKind = .speech
+                            speechShowLinkInput = false
+                            speechShowTextEditor = true
+                            createBoardsetInDetail = true
+                        } label: {
+                            Label("new_screen.speech.action.paste", systemImage: "doc.on.clipboard")
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                                .frame(maxWidth: .infinity, minHeight: 44)
+                        }
+                        .buttonStyle(.bordered)
+                    }
+                }
+                .padding(16)
+                .background(Color.accentColor.opacity(0.08))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 18)
+                        .stroke(Color.accentColor.opacity(0.28), lineWidth: 1)
+                )
+                .clipShape(RoundedRectangle(cornerRadius: 18))
+
+                Text("new_screen.section.templates")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                    .padding(.top, 4)
+
+                LazyVGrid(
+                    columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
+                    spacing: 12
+                ) {
+                    newScreenTemplateCard(
+                        title: "boardset.create_starter",
+                        subtitle: "new_screen.starter.subtitle",
+                        rows: 2,
+                        columns: 3,
+                        tinted: true
+                    ) {
+                        createBoardsetKind = .starter
+                        createBoardsetInDetail = true
+                    }
+                    newScreenTemplateCard(
+                        title: "boardset.create_blank",
+                        subtitle: "new_screen.blank.subtitle",
+                        rows: 2,
+                        columns: 2,
+                        tinted: false
+                    ) {
+                        createBoardsetKind = .blank
+                        createBoardsetInDetail = true
+                    }
+                    newScreenTemplateCard(
+                        title: "boardset.create_keyboard",
+                        subtitle: "new_screen.keyboard.subtitle",
+                        rows: 2,
+                        columns: 4,
+                        tinted: false
+                    ) {
+                        createBoardsetKind = .qwerty
+                        createBoardsetInDetail = true
+                    }
+                }
+            }
+            .padding(16)
+            .frame(maxWidth: 640)
+            .frame(maxWidth: .infinity)
+        }
+        .background(Color(.systemGroupedBackground))
+    }
+
+    private func newScreenTemplateCard(
+        title: LocalizedStringKey,
+        subtitle: LocalizedStringKey,
+        rows: Int,
+        columns: Int,
+        tinted: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 10) {
+                VStack(spacing: 4) {
+                    ForEach(0..<rows, id: \.self) { row in
+                        HStack(spacing: 4) {
+                            ForEach(0..<columns, id: \.self) { col in
+                                let tintColors: [Color] = [.blue, .green, .orange, .purple]
+                                let fill: Color = tinted
+                                    ? tintColors[(row * columns + col) % tintColors.count].opacity(0.25)
+                                    : Color(.secondarySystemGroupedBackground)
+                                RoundedRectangle(cornerRadius: 5)
+                                    .fill(fill)
+                                    .overlay(
+                                        RoundedRectangle(cornerRadius: 5)
+                                            .stroke(Color(.separator).opacity(0.5), lineWidth: 0.5)
+                                    )
+                            }
+                        }
+                    }
+                }
+                .padding(6)
+                .frame(height: 68)
+                .background(Color(.tertiarySystemGroupedBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
+                        .lineLimit(1)
+                    Text(subtitle)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color(.secondarySystemGroupedBackground))
+            .clipShape(RoundedRectangle(cornerRadius: 16))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func newScreenDetailForm(speechPages: [SpeechImportPage]) -> some View {
+        let showSpeechText = speechShowTextEditor || speechPages.isEmpty
+        return Form {
+            if createBoardsetKind == .speech {
+                SpeechDocumentSection(
+                    link: $speechLink,
+                    showLinkInput: $speechShowLinkInput,
+                    status: speechDocumentStatus,
+                    onOpenDocument: { isPickingSpeechDocument = true },
+                    onSubmitLink: {
+                        let link = speechLink
+                        loadSpeechDocument { await model.screens.speechDocument(fromLink: link) }
+                    }
+                )
+                Section {
+                    TextField(NSLocalizedString("speech_import.name", comment: ""), text: $speechName)
+                    if showSpeechText {
+                        TextEditor(text: $speechText)
+                            .frame(minHeight: 140)
+                            .accessibilityLabel(Text("speech_import.text"))
+                    }
+                    Stepper(value: $speechParagraphsPerPage, in: 1...8) {
+                        Text(String(format: NSLocalizedString("speech_import.count", comment: ""), speechParagraphsPerPage))
+                    }
+                    if !speechPages.isEmpty {
+                        Button(LocalizedStringKey(showSpeechText ? "new_screen.speech.hide_text" : "new_screen.speech.edit_text")) {
+                            speechShowTextEditor.toggle()
+                        }
+                    }
+                } footer: {
+                    if showSpeechText {
+                        Text("speech_import.help")
+                    }
+                }
+                // A document fills these fields, so typing waits until it has.
+                .disabled(speechDocumentStatus == .loading)
+                if !speechPages.isEmpty {
+                    Section {
+                        ForEach(Array(speechPages.enumerated()), id: \.offset) { index, page in
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("\(index + 1). \(page.name)").font(.headline)
+                                ForEach(Array(page.paragraphs.enumerated()), id: \.offset) { _, paragraph in
+                                    Text(paragraph)
+                                        .lineLimit(3)
+                                }
+                            }
+                        }
+                    } header: {
+                        Text(String(format: NSLocalizedString("speech_import.preview", comment: ""), speechPages.count))
+                    }
+                }
+            } else {
                 if createBoardsetKind != .starter {
                     Section("boardset.name") {
                         TextField(NSLocalizedString("boardset.name_placeholder", comment: ""), text: $createBoardsetName)
                     }
                 }
-                Section("boardset.create_kind") {
-                    Picker("boardset.create_kind", selection: $createBoardsetKind) {
-                        Text("boardset.create_blank").tag(BoardSetCreationKind.blank)
-                        Text("boardset.create_keyboard_qwerty").tag(BoardSetCreationKind.qwerty)
-                        Text("boardset.create_keyboard_alphabetical").tag(BoardSetCreationKind.alphabetical)
-                        Text("boardset.create_starter").tag(BoardSetCreationKind.starter)
+                if createBoardsetKind == .qwerty || createBoardsetKind == .alphabetical {
+                    Section("boardset.keyboard_layout") {
+                        Picker("boardset.keyboard_layout", selection: $createBoardsetKind) {
+                            Text("boardset.create_keyboard_qwerty").tag(BoardSetCreationKind.qwerty)
+                            Text("boardset.create_keyboard_alphabetical").tag(BoardSetCreationKind.alphabetical)
+                        }
+                        .pickerStyle(.segmented)
                     }
                 }
                 if createBoardsetKind == .starter {
@@ -194,32 +487,6 @@ extension SymbolBoardWorkspaceView {
                         }
                         Stepper(value: $createBoardsetColumns, in: 1...12) {
                             Text(String(format: NSLocalizedString("boardset.columns", comment: ""), createBoardsetColumns))
-                        }
-                    }
-                }
-            }
-            .navigationTitle(Text("boardset.create"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("common.cancel") {
-                        showCreateBoardsetSheet = false
-                    }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(LocalizedStringKey(createBoardsetKind == .starter ? "boardset.starter.download" : "common.save")) {
-                        showCreateBoardsetSheet = false
-                        Task {
-                            if createBoardsetKind == .starter {
-                                await model.screens.installStarterScreen(cells: createStarterSize, languageCode: createStarterLanguage)
-                            } else if createBoardsetKind == .blank {
-                                await model.screens.createBoardSet(name: createBoardsetName, rows: createBoardsetRows, columns: createBoardsetColumns)
-                            } else {
-                                await model.screens.createKeyboardBoardSet(name: createBoardsetName, preset: createBoardsetKind.rawValue)
-                            }
-                            createBoardsetName = ""
-                            createBoardsetRows = 4
-                            createBoardsetColumns = 4
-                            createBoardsetKind = .blank
                         }
                     }
                 }

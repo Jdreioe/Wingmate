@@ -20,12 +20,6 @@ extension SymbolBoardWorkspaceView {
                             .frame(minWidth: 44, minHeight: 44)
                     }
                     .buttonStyle(.bordered)
-                    Button(action: { showSpeechImport = true }) {
-                        Label("speech_import.title", systemImage: "text.badge.plus")
-                            .font(.subheadline.weight(.semibold))
-                            .frame(minHeight: 44)
-                    }
-                    .buttonStyle(.bordered)
                     Button(action: { showCreateBoardsetSheet = true }) {
                         Label("boardset.create", systemImage: "plus")
                             .font(.subheadline.weight(.semibold))
@@ -119,10 +113,6 @@ extension SymbolBoardWorkspaceView {
                         .padding(.horizontal, 24)
                 }
                 .buttonStyle(.borderedProminent)
-                Button("speech_import.title") { showSpeechImport = true }
-                    .font(.headline)
-                    .frame(minHeight: 48)
-                    .buttonStyle(.bordered)
                 Button(action: { manageRemoteScreen(id: nil) }) {
                     Label("remote_screen.open", systemImage: "icloud.and.arrow.down")
                         .font(.headline)

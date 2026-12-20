@@ -9,8 +9,11 @@ import io.github.jdreioe.wingmate.application.StarterScreenLanguage
 import io.github.jdreioe.wingmate.application.StarterScreenSize
 import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
 import io.github.jdreioe.wingmate.domain.obf.ScreenKind
+import io.github.jdreioe.wingmate.domain.obf.SpeechDocumentFailure
+import io.github.jdreioe.wingmate.domain.obf.SpeechDocumentResult
 import io.github.jdreioe.wingmate.infrastructure.BoardImportErrorCode
 import io.github.jdreioe.wingmate.infrastructure.BoardImportResult
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -30,6 +33,7 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class BoardSetManagerViewModelTest {
     private val dispatcher = UnconfinedTestDispatcher()
+    private val googleDocsLink = "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOp/edit?usp=sharing"
 
     @Before
     fun setUp() {
@@ -245,6 +249,64 @@ class BoardSetManagerViewModelTest {
         assertEquals(BoardSetManagerRoute.Workspace("speech-1", BoardWorkspaceMode.Run), viewModel.state.value.route)
     }
 
+    @Test
+    fun `a Word document fills the speech for preview and keeps a typed name`() = runTest {
+        val operations = FakeBoardSetManagerOperations()
+        val handle = SavedStateHandle()
+        val viewModel = BoardSetManagerViewModel(handle, operations)
+        viewModel.onAction(BoardSetManagerAction.SpeechImportClicked)
+
+        operations.documentResult = SpeechDocumentResult.Imported("Min tale", "# Velkommen\n\nHej alle.\n\nTak.")
+        viewModel.onAction(BoardSetManagerAction.SpeechDocumentPicked("content://docs/1"))
+
+        val filled = viewModel.state.value.speechDraft
+        assertEquals("Min tale", filled.name)
+        assertEquals(listOf("Velkommen"), filled.pages.map { it.name })
+        assertEquals(SpeechDocumentStatus.Idle, viewModel.state.value.speechDocument)
+        assertTrue(viewModel.state.value.showSpeechImport)
+        assertEquals(filled, BoardSetManagerViewModel(handle, operations).state.value.speechDraft)
+
+        viewModel.onAction(BoardSetManagerAction.SpeechNameChanged("Bryllupstale"))
+        operations.documentResult = SpeechDocumentResult.Imported("Udkast 2", "Nyt afsnit.")
+        viewModel.onAction(BoardSetManagerAction.SpeechDocumentPicked("content://docs/2"))
+
+        assertEquals("Bryllupstale", viewModel.state.value.speechDraft.name)
+        assertEquals("Nyt afsnit.", viewModel.state.value.speechDraft.text)
+    }
+
+    @Test
+    fun `a failed Google Docs link keeps the draft and a network failure retries the link`() = runTest {
+        val operations = FakeBoardSetManagerOperations()
+        val viewModel = BoardSetManagerViewModel(SavedStateHandle(), operations)
+        viewModel.onAction(BoardSetManagerAction.SpeechImportClicked)
+        viewModel.onAction(BoardSetManagerAction.SpeechNameChanged("My speech"))
+        viewModel.onAction(BoardSetManagerAction.SpeechTextChanged("Typed paragraph."))
+        viewModel.onAction(BoardSetManagerAction.SpeechLinkChanged(googleDocsLink))
+        val typed = viewModel.state.value.speechDraft
+
+        operations.linkResults += SpeechDocumentResult.Failed(SpeechDocumentFailure.NotSharedPublicly)
+        viewModel.onAction(BoardSetManagerAction.SpeechLinkSubmitted)
+        assertEquals(SpeechDocumentStatus.Failed(SpeechDocumentFailure.NotSharedPublicly), viewModel.state.value.speechDocument)
+        assertEquals(typed, viewModel.state.value.speechDraft)
+
+        val download = CompletableDeferred<SpeechDocumentResult>()
+        operations.linkResults += SpeechDocumentResult.Failed(SpeechDocumentFailure.Network)
+        operations.pendingLink = download
+        viewModel.onAction(BoardSetManagerAction.SpeechLinkSubmitted)
+        assertEquals(SpeechDocumentStatus.Failed(SpeechDocumentFailure.Network), viewModel.state.value.speechDocument)
+        assertEquals(typed, viewModel.state.value.speechDraft)
+
+        viewModel.onAction(BoardSetManagerAction.SpeechLinkSubmitted)
+        assertEquals(SpeechDocumentStatus.Loading, viewModel.state.value.speechDocument)
+        viewModel.onAction(BoardSetManagerAction.SpeechTextChanged("Ignored while the document loads"))
+        download.complete(SpeechDocumentResult.Imported("Shared speech", "Downloaded paragraph."))
+
+        assertEquals(listOf(googleDocsLink, googleDocsLink, googleDocsLink), operations.requestedLinks)
+        assertEquals(SpeechDocumentStatus.Idle, viewModel.state.value.speechDocument)
+        assertEquals("My speech", viewModel.state.value.speechDraft.name)
+        assertEquals("Downloaded paragraph.", viewModel.state.value.speechDraft.text)
+    }
+
     private fun boardSet(id: String, name: String) = ObfBoardSet(
         id = id,
         name = name,
@@ -259,6 +321,12 @@ class BoardSetManagerViewModelTest {
         val deletedIds = mutableListOf<String>()
         val createdNames = mutableListOf<String>()
         var speechImportFails = false
+        var documentResult: SpeechDocumentResult = SpeechDocumentResult.Failed(SpeechDocumentFailure.Unreadable)
+        val linkResults = ArrayDeque<SpeechDocumentResult>()
+
+        /** Answers the next link request once [linkResults] is used up, to observe loading. */
+        var pendingLink: CompletableDeferred<SpeechDocumentResult>? = null
+        val requestedLinks = mutableListOf<String>()
         var deleteRequiresUnlock = false
         var cacheAllCalls = 0
 
@@ -280,6 +348,11 @@ class BoardSetManagerViewModelTest {
         override suspend fun importSpeech(draft: SpeechImportDraft, previousLabel: String, nextLabel: String, columns: Int): ObfBoardSet {
             if (speechImportFails) error("Storage unavailable")
             return boardSet("speech-1", draft.name).also(boardSets::add)
+        }
+        override suspend fun speechFromDocument(uri: String) = documentResult
+        override suspend fun speechFromLink(link: String): SpeechDocumentResult {
+            requestedLinks += link
+            return linkResults.removeFirstOrNull() ?: checkNotNull(pendingLink).await()
         }
         var importResult: BoardImportResult = BoardImportResult.Cancelled
         override suspend fun importBoardSet(): BoardImportResult = importResult

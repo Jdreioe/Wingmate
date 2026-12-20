@@ -85,6 +85,7 @@ struct FieldDragState: Equatable {
 
 enum BoardSetCreationKind: String, CaseIterable, Identifiable {
     case blank
+    case speech
     case qwerty
     case alphabetical
     /// A downloadable core vocabulary (see `starter-screens/` in the repository).
