@@ -217,6 +217,7 @@ class LinuxCore @JvmOverloads constructor(
                         saidTextRepository = get(),
                         speechCacheDir = store.speechCacheDir,
                         fileSystem = fileSystem,
+                        speechCacheLimit = store::speechCacheLimit,
                         systemVoicesProvider = { systemVoices },
                     )
                 }
@@ -761,7 +762,7 @@ class LinuxCore @JvmOverloads constructor(
         }
         "history.clear" -> stateMutex.withLock {
             saidTextRepository.deleteAll()
-            store.clearSpeechAudioCache()
+            linuxSpeech.cache.clear()
             predictionService.refresh()
             json.encodeToJsonElement(buildTypingState())
         }
@@ -1487,6 +1488,7 @@ class LinuxCore @JvmOverloads constructor(
 
         else -> when {
             method.startsWith("speech.") -> dispatchSpeech(method, p)
+            method.startsWith("speechCache.") -> dispatchSpeechCache(method, p)
             method.startsWith("usageLog.") -> dispatchUsageLog(method, p)
             else -> dispatchSettings(method, p)
         }
@@ -1649,6 +1651,20 @@ class LinuxCore @JvmOverloads constructor(
                 json.encodeToJsonElement(buildBootstrap())
             }
         }
+        else -> throw IllegalArgumentException("Unknown method '$method'")
+    }
+
+    /** Generated speech only. History, recordings, symbols, credentials and Messages live elsewhere. */
+    private suspend fun dispatchSpeechCache(method: String, p: JsonObject): JsonElement = when (method) {
+        "speechCache.status" -> json.encodeToJsonElement(linuxSpeech.cache.usage())
+        "speechCache.setLimit" -> {
+            val limit = runCatching { json.decodeFromJsonElement(SpeechCacheLimit.serializer(), p.getValue("limit")) }
+                .getOrElse { throw IllegalArgumentException("Unknown speech cache limit") }
+            store.setSpeechCacheLimit(limit)
+            linuxSpeech.cache.prune()
+            json.encodeToJsonElement(linuxSpeech.cache.usage())
+        }
+        "speechCache.clear" -> json.encodeToJsonElement(linuxSpeech.cache.clear())
         else -> throw IllegalArgumentException("Unknown method '$method'")
     }
 

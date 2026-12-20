@@ -64,6 +64,7 @@ internal data class LinuxStateSnapshot(
     val hideToTrayOnClose: Boolean = false,
     val auditoryScanningEnabled: Boolean = false,
     val dbusExternalControlEnabled: Boolean = true,
+    val speechCacheLimit: SpeechCacheLimit = SpeechCacheLimit.Mb100,
 )
 
 @Serializable
@@ -391,16 +392,11 @@ internal class LinuxStore(
         commitStateLocked(state.copy(dbusExternalControlEnabled = enabled))
     }
 
-    fun clearSpeechAudioCache() {
-        runCatching {
-            if (!fileSystem.exists(speechCacheDir)) return
-            fileSystem.list(speechCacheDir).forEach { p ->
-                // Preserve any active ephemeral playback file; purge all persistent cached speech recordings
-                if (!p.name.startsWith("ephemeral-")) {
-                    runCatching { fileSystem.delete(p) }
-                }
-            }
-        }
+    fun speechCacheLimit(): SpeechCacheLimit = state.speechCacheLimit
+
+    suspend fun setSpeechCacheLimit(limit: SpeechCacheLimit) = writeMutex.withLock {
+        if (state.speechCacheLimit == limit) return@withLock
+        commitStateLocked(state.copy(speechCacheLimit = limit))
     }
 
     suspend fun rememberRecentFile(path: String) = writeMutex.withLock {
