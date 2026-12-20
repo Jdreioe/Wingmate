@@ -9,7 +9,7 @@ import "../components"
 // Chooses and orders the controls beside the Message on one Screen.
 // The draft is either null (use the defaults) or an ordered list, where an empty list means
 // no controls. Nothing is saved until Save succeeds, so Cancel and failed saves change nothing.
-FormCard.FormCardDialog {
+FormDialog {
     id: dlg
     objectName: "messageBarActionsDialog"
     title: i18n("Message Bar Controls")

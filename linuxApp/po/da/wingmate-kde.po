@@ -2372,6 +2372,17 @@ msgid ""
 "keyring (KWallet / Secret Service) integration is planned for a future "
 "release."
 msgstr ""
+
+#, kde-format
+msgid ""
+"Cloud speech API keys and the PBKDF2 editing PIN hash are stored in a "
+"secrets.json file in your Windows user profile and excluded from backups. "
+"Windows Credential Manager integration is planned for a future release."
+msgstr ""
+"API-nøgler til cloudstemmer og PBKDF2-hashen af redigerings-PIN'en gemmes i "
+"en secrets.json-fil i din Windows-brugerprofil og udelades fra "
+"sikkerhedskopier. Integration med Windows Legitimationsstyring er planlagt i "
+"en fremtidig version."
 "API-nøgler til skystemmer og PBKDF2-hashet til redigerings-PIN gemmes lokalt "
 "i en ejereksklusiv (0600) secrets.json-fil og udelades fra sikkerhedskopier. "
 "Integration med systemnøglering (KWallet / Secret Service) er planlagt til "
@@ -2686,8 +2697,12 @@ msgstr "Eksporter sikkerhedskopi…"
 
 #: linuxApp/qml/pages/settings/SyncBackupSettingsTab.qml:120
 #, kde-format
-msgid "Save a portable .wingmate-backup archive for Android, iOS, or Linux"
-msgstr "Gem et bærbart .wingmate-backup-arkiv til Android, iOS eller Linux"
+msgid ""
+"Save a portable .wingmate-backup archive for Wingmate on Android, iOS, Linux, "
+"or Windows"
+msgstr ""
+"Gem et bærbart .wingmate-backup-arkiv til Wingmate på Android, iOS, Linux "
+"eller Windows"
 
 #: linuxApp/qml/pages/settings/SyncBackupSettingsTab.qml:131
 #, kde-format

@@ -71,7 +71,7 @@ Kirigami.Page {
     readonly property string currentScannedActionId: (activeScanItem && activeScanItem.kind === "action") ? activeScanItem.action.id : ""
     readonly property bool isNavGroupScanned: !!(scanningActive && !scanInGroup && activeScanGroup && activeScanGroup.key === "nav")
     readonly property int scannedRowGroupIndex: (scanningActive && !scanInGroup && activeScanGroup && activeScanGroup.rowIndex !== undefined) ? activeScanGroup.rowIndex : -1
-    readonly property var messageBarActions: messageBar.actions
+    readonly property var messageBarActions: messageBar.shownActions
     readonly property string currentScannedBarAction: (activeScanItem && activeScanItem.kind === "bar") ? activeScanItem.action : ""
     readonly property string currentScannedNavId: (activeScanItem && activeScanItem.kind === "nav") ? activeScanItem.id : ""
     readonly property int currentScannedPhraseIndex: (activeScanItem && activeScanItem.kind === "phrase") ? activeScanItem.phraseIndex : -1
@@ -513,7 +513,7 @@ Kirigami.Page {
         symbolSearchDialog: typingRoot.symbolSearchDialog
     }
 
-    FormCard.FormCardDialog {
+    FormDialog {
         id: addCategoryDialog
         title: i18n("New Category")
         standardButtons: Controls.Dialog.Ok | Controls.Dialog.Cancel
@@ -537,7 +537,7 @@ Kirigami.Page {
         }
     }
 
-    FormCard.FormCardDialog {
+    FormDialog {
         id: renameCategoryDialog
         title: i18n("Rename Category")
         standardButtons: Controls.Dialog.Ok | Controls.Dialog.Cancel

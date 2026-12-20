@@ -5,9 +5,11 @@ AudioSpeechEngine::AudioSpeechEngine(QObject* parent, bool) : QObject(parent) {}
 AudioSpeechEngine::~AudioSpeechEngine() = default;
 bool AudioSpeechEngine::playbackAvailable() const { return false; }
 bool AudioSpeechEngine::callRoutingAvailable() const { return false; }
+bool AudioSpeechEngine::isRealPhysicalMicSource(const QString&, const QString&) { return false; }
 bool AudioSpeechEngine::hasSystemSpeechBackend() const { return false; }
 bool AudioSpeechEngine::hasAudioFilePlayerFor(const QString&) const { return false; }
 QJsonArray AudioSpeechEngine::discoverSystemVoices() const { return {}; }
+QString AudioSpeechEngine::resolveEspeakVoiceArg(const QString&, const QString&) const { return {}; }
 quint64 AudioSpeechEngine::nextSpeechRequestId() { return ++m_nextReqId; }
 void AudioSpeechEngine::setThreadSpeechRequestId(quint64) {}
 void AudioSpeechEngine::cancelSpeechUpTo(quint64) {}
