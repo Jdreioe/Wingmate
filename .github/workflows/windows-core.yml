@@ -28,6 +28,7 @@ jobs:
         with:
           version: '6.8.3'
           arch: win64_msvc2022_64
+          modules: qtmultimedia
       - name: Build the Kotlin core
         run: .\gradlew.bat --max-workers=2 :linuxApp:bindings:desktopJvmClasspath
       - name: Configure Qt MSVC x64
