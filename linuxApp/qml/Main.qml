@@ -29,8 +29,10 @@ Kirigami.ApplicationWindow {
     property bool startupDestinationApplied: false
     property bool startupScreenMissing: false
     property bool startupMissingNoticeShown: false
+    property var afterScreenEdit: null
 
-    readonly property bool anyModalOpen: welcomeDialog.opened
+    readonly property bool anyModalOpen: editDecision.visible
+                                         || welcomeDialog.opened
                                          || editingAccessDialog.opened
                                          || symbolSearchDialog.opened
                                          || wordFinderDialog.opened
@@ -59,8 +61,8 @@ Kirigami.ApplicationWindow {
     Binding {
         target: wingmate
         property: "folderPaused"
-        value: root.currentWorkspace === "screens" && !!(root.activePage &&
-               (root.activePage.editMode === true || root.activePage.hasOpenDialog === true))
+        value: wingmate.editingScreen || (root.currentWorkspace === "screens" && !!(root.activePage &&
+               (root.activePage.editMode === true || root.activePage.hasOpenDialog === true)))
     }
 
     Timer {
@@ -141,7 +143,24 @@ Kirigami.ApplicationWindow {
 
     Component.onCompleted: Qt.callLater(function() { root.applyStartupDestination() })
 
+    // Every way out of the editor resumes its original navigation only on success.
+    function deferScreenExit(resume) {
+        if (!wingmate.editingScreen) return false
+        if (!afterScreenEdit && !wingmate.changingScreenEdit) {
+            afterScreenEdit = resume
+            if (activePage && typeof activePage.flushScreenEdit === "function") {
+                activePage.flushScreenEdit()
+            }
+            wingmate.finishScreenEdit("check")
+        }
+        return true
+    }
+
     onClosing: function(close) {
+        if (deferScreenExit(function() { root.close() })) {
+            close.accepted = false
+            return
+        }
         if (!wingmate.quitting && hasSystemTray && wingmate.hideToTrayOnClose) {
             close.accepted = false
             root.hide()
@@ -170,6 +189,7 @@ Kirigami.ApplicationWindow {
             editingAccessDialog: editingAccessDialog,
             appHost: root
         })
+        columnView.interactive: !wingmate.editingScreen
         columnView.columnResizeMode: Kirigami.ColumnView.SingleColumn
         globalToolBar {
             style: root.focusMode
@@ -198,6 +218,7 @@ Kirigami.ApplicationWindow {
     }
 
     function openTypingWorkspace() {
+        if (deferScreenExit(function() { root.openTypingWorkspace() })) return
         currentWorkspace = "typing"
         const page = workspacePool.loadPageWithProperties(Qt.resolvedUrl("pages/TypingPage.qml"), {
             symbolSearchDialog: symbolSearchDialog,
@@ -211,6 +232,7 @@ Kirigami.ApplicationWindow {
     }
 
     function openScreensWorkspace() {
+        if (deferScreenExit(function() { root.openScreensWorkspace() })) return
         currentWorkspace = "screens"
         const page = workspacePool.loadPageWithProperties(Qt.resolvedUrl("pages/ScreensLibraryPage.qml"), {
             starterScreensDialog: starterScreensDialog,
@@ -225,6 +247,7 @@ Kirigami.ApplicationWindow {
     }
 
     function openScreenPage(screenId, rootBoardId) {
+        if (deferScreenExit(function() { root.openScreenPage(screenId, rootBoardId) })) return
         wingmate.openScreen(screenId, rootBoardId)
         if (currentWorkspace !== "screens") {
             openScreensWorkspace()
@@ -278,6 +301,50 @@ Kirigami.ApplicationWindow {
             callMicMenu.popup(anchorItem, 0, anchorItem.height)
         } else {
             callMicMenu.popup()
+        }
+    }
+
+    Controls.Dialog {
+        id: editDecision
+        objectName: "screenEditDecision"
+        width: Math.min(360, root.width - 40)
+        anchors.centerIn: parent
+        modal: true
+        title: i18n("Save changes to this Screen?")
+        onRejected: root.afterScreenEdit = null
+        contentItem: ColumnLayout {
+            Controls.Button {
+                objectName: "saveScreenChangesBtn"
+                enabled: (!wingmate.editingAccess || !wingmate.editingAccess.enabled || wingmate.editingAccess.unlocked)
+                         && !(root.activePage && root.activePage.activeScreenLocked === true)
+                text: i18n("Save changes")
+                icon.name: "document-save"
+                Layout.fillWidth: true
+                onClicked: {
+                    editDecision.close()
+                    wingmate.finishScreenEdit("save")
+                }
+                DwellArea {}
+            }
+            Controls.Button {
+                objectName: "discardScreenChangesBtn"
+                text: i18n("Discard")
+                icon.name: "edit-delete"
+                Layout.fillWidth: true
+                onClicked: {
+                    editDecision.close()
+                    wingmate.finishScreenEdit("discard")
+                }
+                DwellArea {}
+            }
+            Controls.Button {
+                objectName: "continueScreenEditingBtn"
+                text: i18n("Continue editing")
+                icon.name: "document-edit"
+                Layout.fillWidth: true
+                onClicked: editDecision.reject()
+                DwellArea {}
+            }
         }
     }
 
@@ -565,6 +632,17 @@ Kirigami.ApplicationWindow {
 
     Connections {
         target: wingmate
+        function onQuitRequested() {
+            root.show()
+            root.raise()
+            root.deferScreenExit(function() { wingmate.requestQuit() })
+        }
+        function onScreenEditDecisionNeeded() { editDecision.open() }
+        function onScreenEditFinished(success) {
+            const resume = root.afterScreenEdit
+            root.afterScreenEdit = null
+            if (success && resume) resume()
+        }
         function onAudioExportReady(provider) {
             audioFile.selectedFile = wingmate.defaultExportFileUrl("Wingmate", "wav")
             if (provider.length) {
@@ -690,7 +768,7 @@ Kirigami.ApplicationWindow {
                     visible: root.pageStack.depth > 1
                     icon.name: "go-previous-symbolic"
                     text: i18n("Screens")
-                    onClicked: root.pageStack.pop()
+                    onClicked: root.pageStack.goBack()
                     DwellArea { target: focusBackBtn }
                 }
 

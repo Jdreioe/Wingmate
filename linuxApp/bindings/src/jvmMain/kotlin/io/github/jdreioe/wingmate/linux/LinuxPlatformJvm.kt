@@ -16,6 +16,11 @@ import java.nio.file.attribute.AclEntryType
 import java.nio.file.attribute.AclFileAttributeView
 import java.nio.file.attribute.PosixFilePermissions
 import java.security.SecureRandom
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
+
+private val stateLocks = ConcurrentHashMap<String, ReentrantLock>()
 
 private val secureRandom = SecureRandom()
 
@@ -89,4 +94,14 @@ internal actual fun publishPackage(staged: String, target: String, replace: Bool
     java.nio.file.Files.createLink(previous, destination)
     java.nio.file.Files.move(source, destination, java.nio.file.StandardCopyOption.ATOMIC_MOVE)
     java.nio.file.Files.move(previous, source)
+}
+
+internal actual fun withStateLock(path: String, action: () -> Unit) {
+    val canonical = File(path).canonicalPath
+    val inProcess = stateLocks.computeIfAbsent(canonical) { ReentrantLock() }
+    inProcess.withLock {
+        RandomAccessFile(path, "rw").use { file ->
+            file.channel.lock().use { action() }
+        }
+    }
 }

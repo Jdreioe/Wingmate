@@ -25,10 +25,26 @@ Kirigami.Page {
     readonly property bool focusMode: appHost ? appHost.focusMode : false
     readonly property int navButtonHeight: Math.round(Kirigami.Units.gridUnit * 2.5)
 
-    property bool editMode: false
+    readonly property bool editMode: wingmate.editingScreen && ownedScreenId === wingmate.activeScreenId
+    readonly property bool accessLocked: !!(wingmate.editingAccess && wingmate.editingAccess.enabled && !wingmate.editingAccess.unlocked)
+    readonly property bool canDirectEdit: editMode && !accessLocked && !activeScreenLocked && !wingmate.changingScreenEdit
+    enabled: !wingmate.changingScreenEdit
+    onBackRequested: function(event) {
+        if (appHost && appHost.deferScreenExit(function() { appHost.openScreensWorkspace() })) event.accepted = true
+    }
+    function flushScreenEdit() {
+        gridEditor.cancelDrag()
+        inspectorPanel.flushPendingEdits()
+    }
+    onEditModeChanged: {
+        gridEditor.cancelDrag()
+        inspectorVisible = editMode
+        if (!editMode) clearSelection()
+    }
     property bool inspectorVisible: false
     property int selectedRow: -1
     property int selectedCol: -1
+    property string selectedButtonId: ""
     property int focusedFieldIndex: 0
     property string scanGroupKey: ""
     property string scanItemKey: ""
@@ -338,6 +354,7 @@ Kirigami.Page {
     function clearSelection() {
         selectedRow = -1
         selectedCol = -1
+        selectedButtonId = ""
         selectionBoardId = ""
         pendingSelectCell = null
     }
@@ -370,12 +387,31 @@ Kirigami.Page {
     function selectCellForEdit(r, c) {
         inspectorPanel.flushPendingEdits()
         const boardId = wingmate.activeBoardId
+        const cell = findCellAt(r, c)
         inspectorPanel.loadingCell = true
         selectedRow = r
         selectedCol = c
+        selectedButtonId = cell && cell.buttonId ? cell.buttonId : ""
         selectionBoardId = boardId
-        inspectorPanel.loadCell(boardId, r, c, findCellAt(r, c), findFieldAt(r, c))
+        inspectorPanel.loadCell(boardId, r, c, cell, findFieldAt(r, c))
         inspectorVisible = true
+    }
+
+    function selectButtonById(buttonId) {
+        if (!buttonId || buttonId.length === 0) return false
+        for (let i = 0; i < snapCells.length; i++) {
+            if (snapCells[i].buttonId === buttonId) {
+                const c = snapCells[i]
+                selectedRow = c.row
+                selectedCol = c.col
+                selectedButtonId = buttonId
+                selectionBoardId = wingmate.activeBoardId
+                inspectorPanel.loadingCell = true
+                inspectorPanel.loadCell(wingmate.activeBoardId, c.row, c.col, c, findFieldAt(c.row, c.col))
+                return true
+            }
+        }
+        return false
     }
 
     function canEditNow(onUnlocked) {
@@ -439,11 +475,27 @@ Kirigami.Page {
         target: wingmate
         function onActiveBoardChanged() {
             screenPointer.cancelGesture()
+            gridEditor.cancelDrag()
             activeScreenPage.syncPageSelector()
             activeScreenPage.resetScanToTop()
             if (activeScreenPage.navigableFieldIndices.indexOf(activeScreenPage.focusedFieldIndex) < 0) {
                 activeScreenPage.focusedFieldIndex = activeScreenPage.navigableFieldIndices.length > 0
                                                      ? activeScreenPage.navigableFieldIndices[0] : -1
+            }
+            // Clear stale inspector selection whenever navigating to a different Page
+            if (activeScreenPage.selectionBoardId.length > 0 && activeScreenPage.selectionBoardId !== wingmate.activeBoardId) {
+                activeScreenPage.pendingSelectCell = null
+                activeScreenPage.clearSelection()
+                return
+            }
+            // Preserve selection by Button identity across moves, swaps, resizes, and undos
+            if (activeScreenPage.selectedButtonId.length > 0) {
+                activeScreenPage.pendingSelectCell = null
+                if (activeScreenPage.selectButtonById(activeScreenPage.selectedButtonId)) {
+                    return
+                }
+                activeScreenPage.clearSelection()
+                return
             }
             // Apply deferred moveCell selection only when the reply matches the same Page
             if (activeScreenPage.pendingSelectCell) {
@@ -454,14 +506,17 @@ Kirigami.Page {
                     return
                 }
             }
-            // Clear stale inspector selection whenever navigating to a different Page
-            if (activeScreenPage.selectionBoardId.length > 0 && activeScreenPage.selectionBoardId !== wingmate.activeBoardId) {
-                activeScreenPage.clearSelection()
+            // If a new Button was created in a selected empty cell, bind its Button identity
+            if (activeScreenPage.editMode && activeScreenPage.selectedRow >= 0 && activeScreenPage.selectedCol >= 0) {
+                const created = activeScreenPage.findCellAt(activeScreenPage.selectedRow, activeScreenPage.selectedCol)
+                if (created && created.buttonId) {
+                    activeScreenPage.selectButtonById(created.buttonId)
+                }
             }
         }
         function onEditingAccessChanged() {
             if (wingmate.editingAccess && wingmate.editingAccess.enabled && !wingmate.editingAccess.unlocked) {
-                activeScreenPage.editMode = false
+                gridEditor.cancelDrag()
                 activeScreenPage.inspectorVisible = false
                 activeScreenPage.clearSelection()
             }
@@ -481,23 +536,40 @@ Kirigami.Page {
             text: activeScreenPage.editMode ? i18n("Done Editing") : i18n("Edit")
             icon.name: activeScreenPage.editMode ? "dialog-ok-apply" : "document-edit-symbolic"
             visible: !activeScreenPage.focusMode
-            enabled: !activeScreenPage.activeScreenLocked
+            enabled: activeScreenPage.editMode || !activeScreenPage.activeScreenLocked
             tooltip: activeScreenPage.activeScreenLocked
                      ? i18n("This Screen is locked. Unlock it from the Screens library to edit.")
                      : i18n("Edit buttons and pages in this Screen")
             displayHint: Kirigami.DisplayHint.KeepVisible
             onTriggered: {
                 if (activeScreenPage.editMode) {
-                    inspectorPanel.flushPendingEdits()
-                    activeScreenPage.editMode = false
-                    activeScreenPage.inspectorVisible = false
-                    activeScreenPage.clearSelection()
+                    if (activeScreenPage.appHost) activeScreenPage.appHost.deferScreenExit(function() {})
+                    else {
+                        activeScreenPage.flushScreenEdit()
+                        wingmate.finishScreenEdit("check")
+                    }
                 } else {
-                    activeScreenPage.canEditNow(function() {
-                        activeScreenPage.editMode = true
-                        activeScreenPage.inspectorVisible = true
-                    })
+                    activeScreenPage.canEditNow(function() { wingmate.beginScreenEdit() })
                 }
+            }
+        },
+        Kirigami.Action {
+            text: i18n("Unlock editing")
+            icon.name: "object-unlocked"
+            visible: activeScreenPage.editMode && activeScreenPage.accessLocked
+            displayHint: Kirigami.DisplayHint.KeepVisible
+            onTriggered: activeScreenPage.canEditNow(function() { activeScreenPage.inspectorVisible = true })
+        },
+        Kirigami.Action {
+            objectName: "undoScreenEditAction"
+            text: i18n("Undo Screen edit")
+            icon.name: "edit-undo"
+            visible: activeScreenPage.editMode
+            enabled: wingmate.canUndoScreenEdit && !wingmate.changingScreenEdit && !activeScreenPage.accessLocked && !activeScreenPage.activeScreenLocked
+            displayHint: Kirigami.DisplayHint.KeepVisible
+            onTriggered: {
+                activeScreenPage.flushScreenEdit()
+                wingmate.undoScreenEdit()
             }
         },
         Kirigami.Action {
@@ -517,7 +589,7 @@ Kirigami.Page {
         Kirigami.Action {
             text: i18n("Add Page…")
             icon.name: "list-add-symbolic"
-            visible: activeScreenPage.editMode
+            visible: activeScreenPage.editMode && !activeScreenPage.accessLocked
             displayHint: Kirigami.DisplayHint.AlwaysHide
             onTriggered: {
                 newPageName.text = ""
@@ -527,7 +599,7 @@ Kirigami.Page {
         Kirigami.Action {
             text: i18n("Rename Page…")
             icon.name: "edit-rename"
-            visible: activeScreenPage.editMode
+            visible: activeScreenPage.editMode && !activeScreenPage.accessLocked
             displayHint: Kirigami.DisplayHint.AlwaysHide
             onTriggered: {
                 renamePageField.text = activeScreenPage.activePageName
@@ -538,7 +610,7 @@ Kirigami.Page {
             text: i18n("Page Settings…")
             icon.name: "document-properties-symbolic"
             tooltip: i18n("Change settings for this Page only")
-            visible: activeScreenPage.editMode
+            visible: activeScreenPage.editMode && !activeScreenPage.accessLocked
             displayHint: Kirigami.DisplayHint.AlwaysHide
             onTriggered: activeScreenPage.openBoardSettings(true)
         },
@@ -546,7 +618,7 @@ Kirigami.Page {
             text: i18n("Screen Settings…")
             icon.name: "configure-symbolic"
             tooltip: i18n("Change the defaults for every Page in this Screen")
-            visible: activeScreenPage.editMode
+            visible: activeScreenPage.editMode && !activeScreenPage.accessLocked
             displayHint: Kirigami.DisplayHint.AlwaysHide
             onTriggered: activeScreenPage.openBoardSettings(false)
         },
@@ -554,7 +626,7 @@ Kirigami.Page {
             text: i18n("Hide or Show All on This Page…")
             icon.name: "view-hidden-symbolic"
             tooltip: i18n("Hide or show every Button on this Page only")
-            visible: activeScreenPage.editMode
+            visible: activeScreenPage.editMode && !activeScreenPage.accessLocked
             displayHint: Kirigami.DisplayHint.AlwaysHide
             onTriggered: activeScreenPage.openButtonVisibility("page")
         },
@@ -562,21 +634,21 @@ Kirigami.Page {
             text: i18n("Hide or Show All on This Screen…")
             icon.name: "view-hidden-symbolic"
             tooltip: i18n("Hide or show every Button on every Page of this Screen")
-            visible: activeScreenPage.editMode
+            visible: activeScreenPage.editMode && !activeScreenPage.accessLocked
             displayHint: Kirigami.DisplayHint.AlwaysHide
             onTriggered: activeScreenPage.openButtonVisibility("screen")
         },
         Kirigami.Action {
             text: i18n("Set as Starting Page")
             icon.name: "go-home-symbolic"
-            visible: activeScreenPage.editMode
+            visible: activeScreenPage.editMode && !activeScreenPage.accessLocked
             displayHint: Kirigami.DisplayHint.AlwaysHide
             onTriggered: wingmate.setStartPage(wingmate.activeScreenId, wingmate.activeBoardId)
         },
         Kirigami.Action {
             text: i18n("Delete Page…")
             icon.name: "edit-delete-symbolic"
-            visible: activeScreenPage.editMode && activeScreenPage.screenPages.length > 1
+            visible: activeScreenPage.editMode && !activeScreenPage.accessLocked && activeScreenPage.screenPages.length > 1
             displayHint: Kirigami.DisplayHint.AlwaysHide
             onTriggered: deletePageConfirm.open()
         },
@@ -584,7 +656,7 @@ Kirigami.Page {
             text: i18n("Message Bar Controls…")
             icon.name: "configure-toolbars-symbolic"
             tooltip: i18n("Choose and order the controls beside the Message on this Screen")
-            visible: activeScreenPage.editMode
+            visible: activeScreenPage.editMode && !activeScreenPage.accessLocked
             displayHint: Kirigami.DisplayHint.AlwaysHide
             onTriggered: {
                 inspectorPanel.flushPendingEdits()
@@ -596,7 +668,7 @@ Kirigami.Page {
         Kirigami.Action {
             text: activeScreenPage.inspectorVisible ? i18n("Hide Inspector") : i18n("Show Inspector")
             icon.name: "view-right-new-symbolic"
-            visible: activeScreenPage.editMode
+            visible: activeScreenPage.editMode && !activeScreenPage.accessLocked
             displayHint: Kirigami.DisplayHint.AlwaysHide
             onTriggered: activeScreenPage.inspectorVisible = !activeScreenPage.inspectorVisible
         }
@@ -906,12 +978,27 @@ Kirigami.Page {
                 visible: !isEmpty
             }
 
+            Flickable {
+                id: gridFlickable
+                objectName: "screenGridFlickable"
+                anchors.fill: parent
+                clip: true
+                boundsBehavior: Flickable.StopAtBounds
+                interactive: !gridEditor.dragActive && !screenPointer.tracking && !screenPointer.pressed && contentHeight > height + 1
+                contentWidth: width
+                // Only scroll tall grids so keyguard spacing can still compress gaps in small windows.
+                contentHeight: Math.max(height, activeScreenPage.gridRows * 52)
+                Controls.ScrollBar.vertical: Controls.ScrollBar {
+                    policy: gridFlickable.contentHeight > gridFlickable.height + 1 ? Controls.ScrollBar.AsNeeded : Controls.ScrollBar.AlwaysOff
+                }
+
             // FocusScope: single Tab stop + real active focus on the current button so Orca announces
             // every Screen button and arrow navigation skips hidden, empty, and span-covered cells.
             FocusScope {
                 id: gridHost
                 objectName: "screenGrid"
-                anchors.fill: parent
+                width: gridFlickable.width
+                height: gridFlickable.contentHeight
                 visible: activeScreenPage.editMode || activeScreenPage.hasVisibleButtons
                 activeFocusOnTab: true
                 focus: true
@@ -988,6 +1075,12 @@ Kirigami.Page {
                 Keys.onRightPressed: function(event) { moveFocusDirection(0, 1); event.accepted = true }
                 Keys.onUpPressed: function(event) { moveFocusDirection(-1, 0); event.accepted = true }
                 Keys.onDownPressed: function(event) { moveFocusDirection(1, 0); event.accepted = true }
+                Keys.onEscapePressed: function(event) {
+                    if (gridEditor.dragActive) {
+                        gridEditor.cancelDrag()
+                        event.accepted = true
+                    }
+                }
 
                 ScreenPointer {
                     id: screenPointer
@@ -995,6 +1088,53 @@ Kirigami.Page {
                     z: 1
                     tiles: tileRepeater
                     editing: activeScreenPage.editMode
+                }
+
+                ScreenGridEditor {
+                    id: gridEditor
+                    anchors.fill: parent
+                    z: 20
+                    canDirectEdit: activeScreenPage.canDirectEdit
+                    gridRows: activeScreenPage.gridRows
+                    gridCols: activeScreenPage.gridCols
+                    outerMargin: gridHost.outerMargin
+                    columnGap: gridHost.columnGap
+                    rowGap: gridHost.rowGap
+                    cellW: gridHost.cellW
+                    cellH: gridHost.cellH
+                    snapFields: activeScreenPage.snapFields
+                    snapCells: activeScreenPage.snapCells
+                    selectedRow: activeScreenPage.selectedRow
+                    selectedCol: activeScreenPage.selectedCol
+                    selectedButtonId: activeScreenPage.selectedButtonId
+                    onCellClicked: function(row, col) {
+                        if (activeScreenPage.accessLocked) return
+                        for (let i = 0; i < activeScreenPage.snapFields.length; i++) {
+                            const f = activeScreenPage.snapFields[i]
+                            if (f.row === row && f.column === col) {
+                                activeScreenPage.focusedFieldIndex = i
+                                break
+                            }
+                        }
+                        activeScreenPage.selectCellForEdit(row, col)
+                    }
+                    onDragStarted: function(row, col) {
+                        wingmate.previews.cancel()
+                        wingmate.clearDwellLatch()
+                        activeScreenPage.selectCellForEdit(row, col)
+                    }
+                    onMoveCommitted: function(fromRow, fromCol, toRow, toCol) {
+                        wingmate.moveCell(wingmate.activeBoardId, fromRow, fromCol, toRow, toCol)
+                    }
+                    onResizeCommitted: function(row, col, rowSpan, columnSpan) {
+                        wingmate.resizeCell(wingmate.activeBoardId, row, col, rowSpan, columnSpan)
+                    }
+                    onPlacementRejected: function(reason) {
+                        const msg = reason === "bounds"
+                                    ? i18n("Cannot place button outside the grid.")
+                                    : i18n("Cannot place button here: space is occupied.")
+                        activeScreenPage.Accessible.announce(msg, Accessible.Polite)
+                    }
                 }
 
                 Repeater {
@@ -1058,6 +1198,7 @@ Kirigami.Page {
                         onSelectionAccepted: {
                             activeScreenPage.focusedFieldIndex = index
                             if (activeScreenPage.editMode) {
+                                if (activeScreenPage.accessLocked) return
                                 activeScreenPage.selectCellForEdit(modelData.row, modelData.column)
                             } else if (cellData) {
                                 activeScreenPage.highlightedButtonId = ""
@@ -1066,6 +1207,7 @@ Kirigami.Page {
                         }
                     }
                 }
+            }
             }
 
             // Keeps the empty-Page message readable over a background photo.
@@ -1103,8 +1245,7 @@ Kirigami.Page {
                             return
                         }
                         activeScreenPage.canEditNow(function() {
-                            activeScreenPage.editMode = true
-                            activeScreenPage.inspectorVisible = true
+                            wingmate.beginScreenEdit()
                         })
                     }
                 }
@@ -1113,12 +1254,12 @@ Kirigami.Page {
 
         Kirigami.Separator {
             Layout.fillHeight: true
-            visible: activeScreenPage.editMode && activeScreenPage.inspectorVisible
+            visible: activeScreenPage.editMode && !activeScreenPage.accessLocked && activeScreenPage.inspectorVisible
         }
 
         ScreenInspectorPanel {
             id: inspectorPanel
-            visible: activeScreenPage.editMode && activeScreenPage.inspectorVisible
+            visible: activeScreenPage.editMode && !activeScreenPage.accessLocked && activeScreenPage.inspectorVisible
             Layout.preferredWidth: Math.min(Kirigami.Units.gridUnit * 20, Math.round(activeScreenPage.width * 0.42))
             Layout.fillHeight: true
             recordingCell: activeScreenPage.findCellAt(selectedRow, selectedCol)

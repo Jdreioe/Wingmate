@@ -72,6 +72,7 @@ import io.github.jdreioe.wingmate.domain.obf.ObfBoard
 import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
 import io.github.jdreioe.wingmate.domain.obf.ObfButtonActionEffect
 import io.github.jdreioe.wingmate.domain.obf.ObfButtonShape
+import io.github.jdreioe.wingmate.domain.obf.ObfGrid
 import io.github.jdreioe.wingmate.domain.obf.PageBackgroundFit
 import io.github.jdreioe.wingmate.domain.obf.RemoteConflictResolution
 import io.github.jdreioe.wingmate.domain.obf.RemoteScreenStorage
@@ -81,11 +82,14 @@ import io.github.jdreioe.wingmate.domain.obf.ResolvedBoardSettings
 import io.github.jdreioe.wingmate.domain.obf.ScreenKind
 import io.github.jdreioe.wingmate.domain.obf.backgroundImage
 import io.github.jdreioe.wingmate.domain.obf.effectiveKeyguardSpacing
+import io.github.jdreioe.wingmate.domain.obf.fieldItems
+import io.github.jdreioe.wingmate.domain.obf.moveOrSwapField
 import io.github.jdreioe.wingmate.domain.obf.orderedPredictionButtonIds
 import io.github.jdreioe.wingmate.domain.obf.pageSettingsOverrides
 import io.github.jdreioe.wingmate.domain.obf.parseObfButtonAction
 import io.github.jdreioe.wingmate.domain.obf.resolveBoardSettings
 import io.github.jdreioe.wingmate.domain.obf.withBackgroundImage
+import io.github.jdreioe.wingmate.domain.obf.withFieldSpan
 import io.github.jdreioe.wingmate.infrastructure.AzureTtsClient
 import io.github.jdreioe.wingmate.application.BoardSetSpeechCacheUseCase
 import io.github.jdreioe.wingmate.domain.withLanguageOverride
@@ -178,6 +182,7 @@ class LinuxCore @JvmOverloads constructor(
     private val selectionDebouncer = SelectionDebouncer()
     private val selectionMutex = Mutex()
     private val stateMutex = Mutex()
+    private var screenEdit: ScreenEditSession? = null
     private val folderSync = LinuxFolderSync(store, fileSystem)
     private val cloud = browser?.let { LinuxCloudSync(httpClient, cloudConfigs, it, credentials, folderSync, store) }
     private val providers = if (remoteStorage != null) RemoteStorageKind.entries.filter { it.isCloudDrive }
@@ -284,6 +289,8 @@ class LinuxCore @JvmOverloads constructor(
             settingsStateManager.applyLoadedSettings(store.get())
             koin.get<RemoteScreenSyncUseCase>() // Register local-only deletion tracking.
             editingAccess.refresh()
+            // Bootstrap and close both read the session synchronously, including after a Screen-only edit.
+            communicationSession.state.first { it.isInitialized }
             val current = settingsStateManager.getCurrentSettings()
             accessController.rearmDelayMillis = current.dwellRearmDelayMillis
         }
@@ -320,6 +327,11 @@ class LinuxCore @JvmOverloads constructor(
         runBlocking { preloadJob.cancelAndJoin() }
         pictograms.close()
         runCatching {
+            // Drain the writer before persisting the final active and Held messages.
+            runBlocking {
+                val scope = koin.get<kotlinx.coroutines.CoroutineScope>(named("communicationSessionScope"))
+                scope.coroutineContext[kotlinx.coroutines.Job]?.cancelAndJoin()
+            }
             val s = sessionFacade.state()
             val snap = io.github.jdreioe.wingmate.domain.CommunicationSessionSnapshot(
                 activeMessage = s.activeMessage,
@@ -346,7 +358,12 @@ class LinuxCore @JvmOverloads constructor(
                 return@runBlocking buildJsonObject {}
             }
             // Keep navigation and communication responsive while the sync worker checks storage.
-            val screenWrite = action.startsWith("screens.") && action != "screens.snapshot" && action != "screens.wordFinder"
+            val screenWrite = action.startsWith("screens.") &&
+                action != "screens.snapshot" &&
+                action != "screens.wordFinder" &&
+                action != "screens.gridLayout" &&
+                action != "screens.previewMove" &&
+                action != "screens.previewResize"
             if (screenWrite || action.startsWith("sync.") || action.startsWith("backup.")) {
                 screenMutex.withLock { dispatch(action, params) }
             } else dispatch(action, params)
@@ -863,7 +880,7 @@ class LinuxCore @JvmOverloads constructor(
             if (method != "sync.refresh") stateMutex.withLock { requireEditingUnlocked() }
             val before = store.listBoardSets()
             val sync = koin.get<RemoteScreenSyncUseCase>()
-            val active = p.str("activeId")
+            val active = p.str("activeId").ifBlank { stateMutex.withLock { screenEdit?.original?.boardSet?.id.orEmpty() } }
             cloud?.activeId = active
             cloud?.deferred = false
             val status = try {
@@ -945,8 +962,63 @@ class LinuxCore @JvmOverloads constructor(
     private suspend fun dispatchScreens(method: String, p: JsonObject): JsonElement = when (method) {
         // --- Screens workspace & Editor ---
         "screens.list" -> stateMutex.withLock { json.encodeToJsonElement(listScreenSummaries()) }
+        "screens.beginEdit" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            require(screenEdit == null) { "screen_edit_active" }
+            val graph = boardSetUseCase.loadBoardSetGraph(p.str("boardSetId"))
+                ?: throw NativeFailure(NativeFailureKind.NotFound)
+            require(!graph.boardSet.isLocked) { "screen_locked" }
+            screenEdit = ScreenEditSession(graph, koin)
+            buildJsonObject {
+                put("canUndo", false)
+            }
+        }
+        "screens.undoEdit", "screens.finishEdit" -> stateMutex.withLock {
+            val edit = requireNotNull(screenEdit)
+            require(p.str("boardSetId") == edit.original.boardSet.id)
+            var saved = false
+            if (method == "screens.undoEdit") {
+                requireScreenEditable(edit)
+                edit.undo()
+            } else {
+                when (p.str("decision")) {
+                    "check" -> if (edit.isDirty) return@withLock buildJsonObject { put("needsDecision", true) }
+                    "save" -> {
+                        requireScreenEditable(edit)
+                        try {
+                            val draft = edit.current
+                            val pages = draft.boards.map { page ->
+                                page.copy(images = page.images.map { image ->
+                                    if (image.url?.startsWith("data:image/png;base64,") == true) {
+                                        image.copy(url = savedImageUrl(image.url))
+                                    } else image
+                                })
+                            }
+                            store.commitScreen(edit.original, draft.copy(boards = pages))
+                            saved = true
+                        } catch (e: CancellationException) {
+                            throw e
+                        } catch (e: IllegalArgumentException) {
+                            throw e
+                        } catch (_: Exception) {
+                            throw NativeFailure(NativeFailureKind.Persistence)
+                        }
+                    }
+                    "discard" -> Unit
+                    else -> throw NativeFailure(NativeFailureKind.Validation)
+                }
+                screenEdit = null
+            }
+            buildJsonObject {
+                put("canUndo", screenEdit?.canUndo == true)
+                if (method == "screens.finishEdit") put("saved", saved)
+                put("screens", json.encodeToJsonElement(listScreenSummaries(screenEdit)))
+            }
+        }
         "screens.snapshot" -> stateMutex.withLock {
-            val snap = boardsFacade.loadBoardSnapshot(p.str("boardId"))
+            val boardId = p.str("boardId")
+            val editor = screenEdit?.takeIf { it.ownsBoard(boardId) }?.facade() ?: boardsFacade
+            val snap = editor.loadBoardSnapshot(boardId)
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
             json.encodeToJsonElement(snap.toDesktopSnapshot())
         }
@@ -957,11 +1029,14 @@ class LinuxCore @JvmOverloads constructor(
             // temporary Stay Here choice, which suppresses only this automatic return.
             val boardId = p.str("boardId")
             val boardStack = p.boardStack()
-            val result = boardsFacade.boardReturnBehavior(
-                behavior = boardsFacade.resolveBoardSettings(boardId).returnBehavior,
+            val edit = screenEdit?.takeIf { it.ownsBoard(boardId) }
+            val editor = edit?.facade() ?: boardsFacade
+            val rootId = edit?.boardSet()?.rootBoardId ?: rootBoardIdOwning(boardId)
+            val result = editor.boardReturnBehavior(
+                behavior = editor.resolveBoardSettings(boardId).returnBehavior,
                 currentBoardId = boardId,
                 boardStack = boardStack,
-                rootBoardId = rootBoardIdOwning(boardId),
+                rootBoardId = rootId,
                 stayOnCurrentPage = p.bool("stayOnCurrentPage", false),
             )
             buildJsonObject {
@@ -972,12 +1047,15 @@ class LinuxCore @JvmOverloads constructor(
         "screens.canStayOnCurrentPage" -> stateMutex.withLock {
             // Whether a selection here would navigate away, so Stay Here is worth offering.
             val boardId = p.str("boardId")
+            val edit = screenEdit?.takeIf { it.ownsBoard(boardId) }
+            val editor = edit?.facade() ?: boardsFacade
+            val rootId = edit?.boardSet()?.rootBoardId ?: rootBoardIdOwning(boardId)
             JsonPrimitive(
-                boardsFacade.canStayOnCurrentPage(
-                    behavior = boardsFacade.resolveBoardSettings(boardId).returnBehavior,
+                editor.canStayOnCurrentPage(
+                    behavior = editor.resolveBoardSettings(boardId).returnBehavior,
                     currentBoardId = boardId,
                     boardStack = p.boardStack(),
-                    rootBoardId = rootBoardIdOwning(boardId),
+                    rootBoardId = rootId,
                 )
             )
         }
@@ -1015,12 +1093,16 @@ class LinuxCore @JvmOverloads constructor(
         }
         "screens.rename" -> stateMutex.withLock {
             requireEditingUnlocked()
-            boardsFacade.renameBoardSet(p.str("boardSetId"), p.str("name"))
+            val boardSetId = p.str("boardSetId")
+            require(screenEdit?.ownsScreen(boardSetId) != true) { "screen_edit_active" }
+            boardsFacade.renameBoardSet(boardSetId, p.str("name"))
             json.encodeToJsonElement(listScreenSummaries())
         }
         "screens.delete" -> stateMutex.withLock {
             requireEditingUnlocked()
-            boardsFacade.deleteBoardSet(p.str("boardSetId"))
+            val boardSetId = p.str("boardSetId")
+            require(screenEdit?.ownsScreen(boardSetId) != true) { "screen_edit_active" }
+            boardsFacade.deleteBoardSet(boardSetId)
             json.encodeToJsonElement(listScreenSummaries())
         }
         "screens.duplicate" -> stateMutex.withLock {
@@ -1040,188 +1122,232 @@ class LinuxCore @JvmOverloads constructor(
             }
         }
         "screens.messageBarActions" -> stateMutex.withLock {
-            json.encodeToJsonElement(messageBarActionsEditor(p.str("boardSetId")))
+            val boardSetId = p.str("boardSetId")
+            val ctx = screenEdit?.takeIf { it.ownsScreen(boardSetId) }?.context()
+                ?: EditReadContext(store, store, boardsFacade)
+            json.encodeToJsonElement(messageBarActionsEditor(boardSetId, ctx.boardSets, ctx.boards))
         }
-        "screens.updateMessageBarActions" -> stateMutex.withLock {
-            requireEditingUnlocked()
+        "screens.updateMessageBarActions" -> {
             val boardSetId = p.str("boardSetId")
             val boardId = p.str("boardId")
-            val set = store.getBoardSet(boardSetId)?.takeIf { boardId in it.boardIds }
-                ?: throw NativeFailure(NativeFailureKind.NotFound)
-            if (set.isLocked) throw IllegalArgumentException("screen_locked")
-            boardsFacade.updateMessageBarActions(boardSetId, p.messageBarActionChoice())
-            val snap = boardsFacade.loadBoardSnapshot(boardId)
-                ?: throw NativeFailure(NativeFailureKind.NotFound)
-            buildJsonObject {
-                put("editor", json.encodeToJsonElement(messageBarActionsEditor(boardSetId)))
-                put("snapshot", json.encodeToJsonElement(snap.toDesktopSnapshot()))
-            }
-        }
-        "screens.addPage" -> stateMutex.withLock {
-            requireEditingUnlocked()
-            val page = boardsFacade.createBoard(
-                boardSetId = p.str("boardSetId"),
-                name = p.str("name").trim().ifEmpty { "New Page" },
-                rows = p.int("rows", 4).coerceIn(1, 12),
-                columns = p.int("columns", 4).coerceIn(1, 12),
-            )
-            buildJsonObject {
-                put("board", json.encodeToJsonElement(page))
-                put("screens", json.encodeToJsonElement(listScreenSummaries()))
-            }
-        }
-        "screens.renamePage" -> stateMutex.withLock {
-            requireEditingUnlocked()
-            boardsFacade.renameBoard(p.str("boardSetId"), p.str("boardId"), p.str("name"))
-            json.encodeToJsonElement(listScreenSummaries())
-        }
-        "screens.resizePage" -> stateMutex.withLock {
-            requireEditingUnlocked()
-            boardsFacade.resizeBoard(
-                p.str("boardSetId"),
-                p.str("boardId"),
-                p.int("rows").coerceIn(1, 12),
-                p.int("columns").coerceIn(1, 12),
-            )
-            val snap = boardsFacade.loadBoardSnapshot(p.str("boardId"))
-                ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDesktopSnapshot())
-        }
-        "screens.setStartPage" -> stateMutex.withLock {
-            requireEditingUnlocked()
-            boardsFacade.setRootBoard(p.str("boardSetId"), p.str("boardId"))
-            json.encodeToJsonElement(listScreenSummaries())
-        }
-        "screens.deletePage" -> stateMutex.withLock {
-            requireEditingUnlocked()
-            boardsFacade.deleteBoard(p.str("boardSetId"), p.str("boardId"))
-            json.encodeToJsonElement(listScreenSummaries())
-        }
-        "screens.setButtonProperty" -> stateMutex.withLock {
-            val boardId = p.str("boardId")
-            val screen = requireEditableScreen(boardId)
-            val board = store.getBoard(boardId) ?: throw NativeFailure(NativeFailureKind.NotFound)
-            val button = board.buttons.firstOrNull { it.id == p.str("buttonId") }
-                ?: throw NativeFailure(NativeFailureKind.NotFound)
-            // Edit the original OBF record. Snapshot labels, links and media are resolved for display.
-            val value = p.str("value").trim()
-            val updated = when (p.str("field")) {
-                "shape" -> button.withShape(ObfButtonShape.entries.firstOrNull { it.wireValue == value }
-                    ?: throw NativeFailure(NativeFailureKind.Validation))
-                "language" -> button.copy(locale = value.ifEmpty { null })
-                "borderColor" -> button.copy(borderColor = value.ifEmpty { null })
-                else -> throw NativeFailure(NativeFailureKind.Validation)
-            }
-            store.saveBoard(board.copy(buttons = board.buttons.map { if (it.id == button.id) updated else it }))
-            boardsFacade.touchBoardSet(screen.id)
-            val snap = boardsFacade.loadBoardSnapshot(boardId) ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDesktopSnapshot())
-        }
-        "screens.setRecording" -> stateMutex.withLock {
-            requireEditingUnlocked()
-            val boardId = p.str("boardId")
-            val buttonId = p.str("buttonId")
-            val set = store.listBoardSets().first { boardId in it.boardIds || it.rootBoardId == boardId }
-            require(!set.isLocked) { "editing_locked" }
-            require("recording" in p)
-            store.setButtonRecording(set, boardId, buttonId, savedRecording(p.str("recording")))
-            json.encodeToJsonElement(boardsFacade.loadBoardSnapshot(boardId)?.toDesktopSnapshot())
-        }
-        "screens.upsertButton" -> stateMutex.withLock {
-            requireEditingUnlocked()
-            val boardId = p.str("boardId")
-            if (boardsFacade.listBoardSets().any { it.isLocked && boardId in it.boardIds }) {
-                throw IllegalArgumentException("screen_locked")
-            }
-            val row = p.int("row")
-            val col = p.int("col")
-            val actions = p["actions"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: emptyList()
-            boardsFacade.upsertBoardCellButton(
-                boardId = boardId,
-                row = row,
-                col = col,
-                label = p.strOrNull("label"),
-                vocalization = p.strOrNull("vocalization")?.ifBlank { null },
-                backgroundColor = p.strOrNull("backgroundColor")?.ifBlank { null },
-                borderColor = p.strOrNull("borderColor")?.ifBlank { null },
-                linkedBoardId = p.strOrNull("linkedBoardId")?.ifBlank { null },
-                imageUrl = savedImageUrl(p.strOrNull("imageUrl")),
-                clearImage = p.bool("clearImage", false),
-                actions = actions,
-                wordType = p.strOrNull("wordType")?.ifBlank { null },
-                applyAppearance = p.bool("applyAppearance", true),
-                hidden = p.bool("hidden", false),
-                shape = p.strOrNull("shape")?.ifBlank { null },
-                language = p.strOrNull("language")?.ifBlank { null },
-                mathMode = p.bool("mathMode", false),
-            )
-            val reqRowSpan = p["rowSpan"]?.jsonPrimitive?.intOrNull
-            val reqColSpan = p["columnSpan"]?.jsonPrimitive?.intOrNull
-            if (reqRowSpan != null || reqColSpan != null) {
-                val curSnap = boardsFacade.loadBoardSnapshot(boardId)
-                val curField = curSnap?.fieldItems?.firstOrNull { it.row == row && it.column == col }
-                val targetRowSpan = (reqRowSpan ?: curField?.rowSpan ?: 1).coerceAtLeast(1)
-                val targetColSpan = (reqColSpan ?: curField?.columnSpan ?: 1).coerceAtLeast(1)
-                if (curField == null || curField.rowSpan != targetRowSpan || curField.columnSpan != targetColSpan) {
-                    boardsFacade.resizeBoardField(boardId, row, col, targetRowSpan, targetColSpan)
+            editScreenForSet(boardSetId) { ctx ->
+                val set = ctx.boardSets.getBoardSet(boardSetId)?.takeIf { boardId in it.boardIds }
+                    ?: throw NativeFailure(NativeFailureKind.NotFound)
+                if (set.isLocked) throw IllegalArgumentException("screen_locked")
+                ctx.facade.updateMessageBarActions(boardSetId, p.messageBarActionChoice())
+                val snap = ctx.facade.loadBoardSnapshot(boardId)
+                    ?: throw NativeFailure(NativeFailureKind.NotFound)
+                buildJsonObject {
+                    put("editor", json.encodeToJsonElement(messageBarActionsEditor(boardSetId, ctx.boardSets, ctx.boards)))
+                    put("snapshot", json.encodeToJsonElement(snap.toDesktopSnapshot()))
                 }
             }
-            val snap = boardsFacade.loadBoardSnapshot(boardId)
-                ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDesktopSnapshot())
         }
-        "screens.clearButton" -> stateMutex.withLock {
-            requireEditingUnlocked()
-            val boardId = p.str("boardId")
-            boardsFacade.clearBoardCellButton(boardId, p.int("row"), p.int("col"))
-            val snap = boardsFacade.loadBoardSnapshot(boardId)
-                ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDesktopSnapshot())
-        }
-        "screens.moveCell" -> stateMutex.withLock {
-            requireEditingUnlocked()
-            val boardId = p.str("boardId")
-            val moved = boardsFacade.moveBoardField(
-                boardId,
-                p.int("fromRow"),
-                p.int("fromCol"),
-                p.int("toRow"),
-                p.int("toCol"),
-            )
-            val snap = boardsFacade.loadBoardSnapshot(boardId)
-                ?: throw NativeFailure(NativeFailureKind.NotFound)
-            buildJsonObject {
-                put("moved", moved)
-                put("snapshot", json.encodeToJsonElement(snap.toDesktopSnapshot()))
+        "screens.addPage" -> {
+            val boardSetId = p.str("boardSetId")
+            editScreenForSet(boardSetId) { ctx ->
+                val page = ctx.facade.createBoard(
+                    boardSetId = boardSetId,
+                    name = p.str("name").trim().ifEmpty { "New Page" },
+                    rows = p.int("rows", 4).coerceIn(1, 12),
+                    columns = p.int("columns", 4).coerceIn(1, 12),
+                )
+                buildJsonObject {
+                    put("board", json.encodeToJsonElement(page))
+                    put("screens", json.encodeToJsonElement(listScreenSummaries(ctx)))
+                }
             }
         }
-        "screens.resizeCell" -> stateMutex.withLock {
-            requireEditingUnlocked()
-            val boardId = p.str("boardId")
-            boardsFacade.resizeBoardField(
-                boardId,
-                p.int("row"),
-                p.int("col"),
-                p.int("rowSpan").coerceAtLeast(1),
-                p.int("columnSpan").coerceAtLeast(1),
-            )
-            val snap = boardsFacade.loadBoardSnapshot(boardId)
-                ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDesktopSnapshot())
+        "screens.renamePage" -> {
+            val boardSetId = p.str("boardSetId")
+            editScreenForSet(boardSetId) { ctx ->
+                ctx.facade.renameBoard(boardSetId, p.str("boardId"), p.str("name"))
+                json.encodeToJsonElement(listScreenSummaries(ctx))
+            }
         }
-        "screens.toggleButtonHidden" -> stateMutex.withLock {
-            requireEditingUnlocked()
+        "screens.resizePage" -> {
+            val boardSetId = p.str("boardSetId")
             val boardId = p.str("boardId")
-            boardsFacade.toggleButtonHidden(p.str("boardSetId"), boardId, p.str("buttonId"))
-            val snap = boardsFacade.loadBoardSnapshot(boardId)
-                ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDesktopSnapshot())
+            editScreenForSet(boardSetId) { ctx ->
+                ctx.facade.resizeBoard(
+                    boardSetId,
+                    boardId,
+                    p.int("rows").coerceIn(1, 12),
+                    p.int("columns").coerceIn(1, 12),
+                )
+                val snap = ctx.facade.loadBoardSnapshot(boardId)
+                    ?: throw NativeFailure(NativeFailureKind.NotFound)
+                json.encodeToJsonElement(snap.toDesktopSnapshot())
+            }
         }
-        "screens.buttonVisibility" -> stateMutex.withLock { buttonVisibility(p) }
-        "screens.setButtonsHidden" -> stateMutex.withLock { setButtonsHidden(p) }
+        "screens.setStartPage" -> {
+            val boardSetId = p.str("boardSetId")
+            editScreenForSet(boardSetId) { ctx ->
+                ctx.facade.setRootBoard(boardSetId, p.str("boardId"))
+                json.encodeToJsonElement(listScreenSummaries(ctx))
+            }
+        }
+        "screens.deletePage" -> {
+            val boardSetId = p.str("boardSetId")
+            editScreenForSet(boardSetId) { ctx ->
+                ctx.facade.deleteBoard(boardSetId, p.str("boardId"))
+                json.encodeToJsonElement(listScreenSummaries(ctx))
+            }
+        }
+        "screens.setButtonProperty" -> {
+            val boardId = p.str("boardId")
+            editScreenForBoard(boardId) { ctx ->
+                val screen = ctx.boardSets.listBoardSets().firstOrNull { boardId in it.boardIds }
+                    ?: throw NativeFailure(NativeFailureKind.NotFound)
+                if (screen.isLocked) throw NativeFailure(NativeFailureKind.Validation)
+                val board = ctx.boards.getBoard(boardId) ?: throw NativeFailure(NativeFailureKind.NotFound)
+                val button = board.buttons.firstOrNull { it.id == p.str("buttonId") }
+                    ?: throw NativeFailure(NativeFailureKind.NotFound)
+                // Edit the original OBF record. Snapshot labels, links and media are resolved for display.
+                val value = p.str("value").trim()
+                val updated = when (p.str("field")) {
+                    "shape" -> button.withShape(ObfButtonShape.entries.firstOrNull { it.wireValue == value }
+                        ?: throw NativeFailure(NativeFailureKind.Validation))
+                    "language" -> button.copy(locale = value.ifEmpty { null })
+                    "borderColor" -> button.copy(borderColor = value.ifEmpty { null })
+                    else -> throw NativeFailure(NativeFailureKind.Validation)
+                }
+                ctx.boards.saveBoard(board.copy(buttons = board.buttons.map { if (it.id == button.id) updated else it }))
+                ctx.facade.touchBoardSet(screen.id)
+                val snap = ctx.facade.loadBoardSnapshot(boardId) ?: throw NativeFailure(NativeFailureKind.NotFound)
+                json.encodeToJsonElement(snap.toDesktopSnapshot())
+            }
+        }
+        "screens.setRecording" -> {
+            val boardId = p.str("boardId")
+            val buttonId = p.str("buttonId")
+            editScreenForBoard(boardId) { ctx ->
+                val set = ctx.boardSets.listBoardSets().first { boardId in it.boardIds || it.rootBoardId == boardId }
+                require(!set.isLocked) { "editing_locked" }
+                require("recording" in p)
+                val recordingPath = savedRecording(p.str("recording"))
+                if (screenEdit == null) {
+                    store.setButtonRecording(set, boardId, buttonId, recordingPath)
+                } else {
+                    val board = ctx.boards.getBoard(boardId) ?: throw NativeFailure(NativeFailureKind.NotFound)
+                    ctx.boards.saveBoard(store.applyButtonRecording(board, buttonId, recordingPath))
+                    ctx.facade.touchBoardSet(set.id)
+                }
+                json.encodeToJsonElement(ctx.facade.loadBoardSnapshot(boardId)?.toDesktopSnapshot())
+            }
+        }
+        "screens.upsertButton" -> {
+            val boardId = p.str("boardId")
+            editScreenForBoard(boardId) { ctx ->
+                if (ctx.boardSets.listBoardSets().any { it.isLocked && boardId in it.boardIds }) {
+                    throw IllegalArgumentException("screen_locked")
+                }
+                val row = p.int("row")
+                val col = p.int("col")
+                val actions = p["actions"]?.jsonArray?.mapNotNull { it.jsonPrimitive.contentOrNull } ?: emptyList()
+                ctx.facade.upsertBoardCellButton(
+                    boardId = boardId,
+                    row = row,
+                    col = col,
+                    label = p.strOrNull("label"),
+                    vocalization = p.strOrNull("vocalization")?.ifBlank { null },
+                    backgroundColor = p.strOrNull("backgroundColor")?.ifBlank { null },
+                    borderColor = p.strOrNull("borderColor")?.ifBlank { null },
+                    linkedBoardId = p.strOrNull("linkedBoardId")?.ifBlank { null },
+                    imageUrl = if (screenEdit == null) savedImageUrl(p.strOrNull("imageUrl")) else p.strOrNull("imageUrl"),
+                    clearImage = p.bool("clearImage", false),
+                    actions = actions,
+                    wordType = p.strOrNull("wordType")?.ifBlank { null },
+                    applyAppearance = p.bool("applyAppearance", true),
+                    hidden = p.bool("hidden", false),
+                    shape = p.strOrNull("shape")?.ifBlank { null },
+                    language = p.strOrNull("language")?.ifBlank { null },
+                    mathMode = p.bool("mathMode", false),
+                )
+                val reqRowSpan = p["rowSpan"]?.jsonPrimitive?.intOrNull
+                val reqColSpan = p["columnSpan"]?.jsonPrimitive?.intOrNull
+                if (reqRowSpan != null || reqColSpan != null) {
+                    val curSnap = ctx.facade.loadBoardSnapshot(boardId)
+                    val curField = curSnap?.fieldItems?.firstOrNull { it.row == row && it.column == col }
+                    val targetRowSpan = (reqRowSpan ?: curField?.rowSpan ?: 1).coerceAtLeast(1)
+                    val targetColSpan = (reqColSpan ?: curField?.columnSpan ?: 1).coerceAtLeast(1)
+                    if (curField == null || curField.rowSpan != targetRowSpan || curField.columnSpan != targetColSpan) {
+                        ctx.facade.resizeBoardField(boardId, row, col, targetRowSpan, targetColSpan)
+                    }
+                }
+                val snap = ctx.facade.loadBoardSnapshot(boardId)
+                    ?: throw NativeFailure(NativeFailureKind.NotFound)
+                json.encodeToJsonElement(snap.toDesktopSnapshot())
+            }
+        }
+        "screens.clearButton" -> {
+            val boardId = p.str("boardId")
+            editScreenForBoard(boardId) { ctx ->
+                ctx.facade.clearBoardCellButton(boardId, p.int("row"), p.int("col"))
+                val snap = ctx.facade.loadBoardSnapshot(boardId)
+                    ?: throw NativeFailure(NativeFailureKind.NotFound)
+                json.encodeToJsonElement(snap.toDesktopSnapshot())
+            }
+        }
+        "screens.moveCell" -> {
+            val boardId = p.str("boardId")
+            editScreenForBoard(boardId) { ctx ->
+                val moved = ctx.facade.moveBoardField(
+                    boardId,
+                    p.int("fromRow"),
+                    p.int("fromCol"),
+                    p.int("toRow"),
+                    p.int("toCol"),
+                )
+                val snap = ctx.facade.loadBoardSnapshot(boardId)
+                    ?: throw NativeFailure(NativeFailureKind.NotFound)
+                buildJsonObject {
+                    put("moved", moved)
+                    put("snapshot", json.encodeToJsonElement(snap.toDesktopSnapshot()))
+                }
+            }
+        }
+        "screens.resizeCell" -> {
+            val boardId = p.str("boardId")
+            editScreenForBoard(boardId) { ctx ->
+                ctx.facade.resizeBoardField(
+                    boardId,
+                    p.int("row"),
+                    p.int("col"),
+                    p.int("rowSpan").coerceAtLeast(1),
+                    p.int("columnSpan").coerceAtLeast(1),
+                )
+                val snap = ctx.facade.loadBoardSnapshot(boardId)
+                    ?: throw NativeFailure(NativeFailureKind.NotFound)
+                json.encodeToJsonElement(snap.toDesktopSnapshot())
+            }
+        }
+        "screens.toggleButtonHidden" -> {
+            val boardSetId = p.str("boardSetId")
+            val boardId = p.str("boardId")
+            editScreenForSet(boardSetId) { ctx ->
+                ctx.facade.toggleButtonHidden(boardSetId, boardId, p.str("buttonId"))
+                val snap = ctx.facade.loadBoardSnapshot(boardId)
+                    ?: throw NativeFailure(NativeFailureKind.NotFound)
+                json.encodeToJsonElement(snap.toDesktopSnapshot())
+            }
+        }
+        "screens.buttonVisibility" -> stateMutex.withLock {
+            val boardSetId = p.str("boardSetId")
+            val editor = screenEdit?.takeIf { it.ownsScreen(boardSetId) }?.facade() ?: boardsFacade
+            buttonVisibility(p, editor)
+        }
+        "screens.setButtonsHidden" -> {
+            val boardSetId = p.str("boardSetId")
+            editScreenForSet(boardSetId) { ctx -> setButtonsHidden(p, ctx) }
+        }
         "screens.wordFinder" -> {
-            val matches = boardsFacade.findWords(
-                boardSetId = p.str("boardSetId"),
+            val boardSetId = p.str("boardSetId")
+            val editor = stateMutex.withLock {
+                screenEdit?.takeIf { it.ownsScreen(boardSetId) }?.facade() ?: boardsFacade
+            }
+            val matches = editor.findWords(
+                boardSetId = boardSetId,
                 query = p.str("query"),
                 currentBoardId = p.strOrNull("currentBoardId"),
                 includeHidden = p.bool("includeHidden", false),
@@ -1398,7 +1524,7 @@ class LinuxCore @JvmOverloads constructor(
             }
             json.encodeToJsonElement(pages)
         }
-        // Pure layout maths, called on every resize, so it takes no lock.
+        // Pure layout and drag-placement maths, called while dragging or resizing, so they take no lock.
         "screens.gridLayout" -> json.encodeToJsonElement(
             linuxGridLayout(
                 viewportWidth = p.double("width"),
@@ -1409,49 +1535,55 @@ class LinuxCore @JvmOverloads constructor(
                 outerMarginDp = p["outerMarginDp"]?.jsonPrimitive?.intOrNull,
             ),
         )
+        "screens.previewMove" -> previewDragMove(p)
+        "screens.previewResize" -> previewDragResize(p)
         "screens.settingsEditor" -> stateMutex.withLock {
+            val boardSetId = p.str("boardSetId")
+            val ctx = screenEdit?.takeIf { it.ownsScreen(boardSetId) }?.context()
+                ?: EditReadContext(store, store, boardsFacade)
             json.encodeToJsonElement(
-                boardSettingsEditor(p.str("boardSetId"), p.str("boardId"), p.bool("forPage", false)),
+                boardSettingsEditor(boardSetId, p.str("boardId"), p.bool("forPage", false), ctx),
             )
         }
-        "screens.updateSettings" -> stateMutex.withLock {
-            requireEditingUnlocked()
+        "screens.updateSettings" -> {
             val boardSetId = p.str("boardSetId")
             val boardId = p.str("boardId")
             val forPage = p.bool("forPage", false)
-            val set = store.getBoardSet(boardSetId)?.takeIf { boardId in it.boardIds }
-                ?: throw NativeFailure(NativeFailureKind.NotFound)
-            if (set.isLocked) throw IllegalArgumentException("screen_locked")
-            val choices = p.boardSettingsChoices()
-            requireCommunicationCue(set, boardId, forPage, choices)
-            val background = p["background"]?.let { element ->
-                if (!forPage) throw IllegalArgumentException("invalid_page_background")
-                element.jsonObject.pageBackgroundEdit()
-            }
-            // Settings this editor does not own keep their saved override.
-            val kept = boardsFacade.boardSettingsDraft(boardSetId, boardId, forPage)
-            boardsFacade.updateBoardSettings(
-                boardSetId = boardSetId,
-                boardId = boardId,
-                forPage = forPage,
-                showLabels = choices.showLabels,
-                showSymbols = choices.showSymbols,
-                labelAtTop = choices.labelAtTop,
-                showMessageBar = choices.showMessageBar,
-                showSpeakButton = kept.showSpeakButton,
-                messageBarEditable = choices.messageBarEditable,
-                activationBehavior = choices.activationBehavior,
-                returnBehavior = choices.returnBehavior,
-                cacheSpeech = if ("cacheSpeech" in p) choices.cacheSpeech else kept.cacheSpeech,
-                cellGapDp = choices.cellGapDp,
-                outerMarginDp = choices.outerMarginDp,
-            )
-            background?.let { applyPageBackground(boardSetId, boardId, it) }
-            val snap = boardsFacade.loadBoardSnapshot(boardId)
-                ?: throw NativeFailure(NativeFailureKind.NotFound)
-            buildJsonObject {
-                put("editor", json.encodeToJsonElement(boardSettingsEditor(boardSetId, boardId, forPage)))
-                put("snapshot", json.encodeToJsonElement(snap.toDesktopSnapshot()))
+            editScreenForSet(boardSetId) { ctx ->
+                val set = ctx.boardSets.getBoardSet(boardSetId)?.takeIf { boardId in it.boardIds }
+                    ?: throw NativeFailure(NativeFailureKind.NotFound)
+                if (set.isLocked) throw IllegalArgumentException("screen_locked")
+                val choices = p.boardSettingsChoices()
+                requireCommunicationCue(set, boardId, forPage, choices, ctx.boards)
+                val background = p["background"]?.let { element ->
+                    if (!forPage) throw IllegalArgumentException("invalid_page_background")
+                    element.jsonObject.pageBackgroundEdit()
+                }
+                // Settings this editor does not own keep their saved override.
+                val kept = ctx.facade.boardSettingsDraft(boardSetId, boardId, forPage)
+                ctx.facade.updateBoardSettings(
+                    boardSetId = boardSetId,
+                    boardId = boardId,
+                    forPage = forPage,
+                    showLabels = choices.showLabels,
+                    showSymbols = choices.showSymbols,
+                    labelAtTop = choices.labelAtTop,
+                    showMessageBar = choices.showMessageBar,
+                    showSpeakButton = kept.showSpeakButton,
+                    messageBarEditable = choices.messageBarEditable,
+                    activationBehavior = choices.activationBehavior,
+                    returnBehavior = choices.returnBehavior,
+                    cacheSpeech = if ("cacheSpeech" in p) choices.cacheSpeech else kept.cacheSpeech,
+                    cellGapDp = choices.cellGapDp,
+                    outerMarginDp = choices.outerMarginDp,
+                )
+                background?.let { applyPageBackground(boardSetId, boardId, it, ctx) }
+                val snap = ctx.facade.loadBoardSnapshot(boardId)
+                    ?: throw NativeFailure(NativeFailureKind.NotFound)
+                buildJsonObject {
+                    put("editor", json.encodeToJsonElement(boardSettingsEditor(boardSetId, boardId, forPage, ctx)))
+                    put("snapshot", json.encodeToJsonElement(snap.toDesktopSnapshot()))
+                }
             }
         }
 
@@ -1741,7 +1873,10 @@ class LinuxCore @JvmOverloads constructor(
             }
         }
         "backup.restoreFromFile" -> exportMutex.withLock {
-            stateMutex.withLock { requireEditingUnlocked() }
+            stateMutex.withLock {
+                requireEditingUnlocked()
+                require(screenEdit == null) { "screen_edit_active" }
+            }
             val path = p.str("path")
             val archivePath = path.toPath()
             require(fileSystem.exists(archivePath)) { "Backup file does not exist" }
@@ -2162,11 +2297,78 @@ class LinuxCore @JvmOverloads constructor(
         return id
     }
 
-    private suspend fun listScreenSummaries(): List<LinuxScreenSummaryDto> {
-        val sets = boardsFacade.listBoardSets()
-        return sets.map { set ->
+    private suspend fun requireScreenEditable(edit: ScreenEditSession) {
+        requireEditingUnlocked()
+        require(store.getBoardSet(edit.original.boardSet.id)?.isLocked == false) { "screen_locked" }
+    }
+
+    private suspend fun editScreenForSet(
+        boardSetId: String,
+        command: suspend (EditReadContext) -> JsonElement,
+    ): JsonElement = stateMutex.withLock {
+        val edit = screenEdit
+        if (edit == null) {
+            requireEditingUnlocked()
+            return@withLock command(EditReadContext(store, store, boardsFacade))
+        }
+        require(edit.ownsScreen(boardSetId)) { "screen_edit_active" }
+        requireScreenEditable(edit)
+        val result = edit.edit(command)
+        buildJsonObject {
+            put("editResult", result)
+            put("canUndo", edit.canUndo)
+        }
+    }
+
+    private suspend fun editScreenForBoard(
+        boardId: String,
+        command: suspend (EditReadContext) -> JsonElement,
+    ): JsonElement = stateMutex.withLock {
+        val edit = screenEdit
+        if (edit == null) {
+            requireEditingUnlocked()
+            return@withLock command(EditReadContext(store, store, boardsFacade))
+        }
+        require(edit.ownsBoard(boardId)) { "screen_edit_active" }
+        requireScreenEditable(edit)
+        val result = edit.edit(command)
+        buildJsonObject {
+            put("editResult", result)
+            put("canUndo", edit.canUndo)
+        }
+    }
+
+    private suspend fun listScreenSummaries(edit: ScreenEditSession? = null): List<LinuxScreenSummaryDto> {
+        val draftSet = edit?.boardSet()
+        return boardsFacade.listBoardSets().map { saved ->
+            val set = draftSet?.takeIf { it.id == saved.id } ?: saved
             val pages = set.boardIds.mapNotNull { boardId ->
-                val board = store.getBoard(boardId) ?: return@mapNotNull null
+                val board = (if (set === draftSet) edit.board(boardId) else store.getBoard(boardId))
+                    ?: return@mapNotNull null
+                LinuxPageSummaryDto(
+                    id = board.id,
+                    name = board.name.orEmpty(),
+                    rows = board.grid?.rows ?: 0,
+                    columns = board.grid?.columns ?: 0,
+                    isRoot = board.id == set.rootBoardId,
+                )
+            }
+            LinuxScreenSummaryDto(
+                boardSet = set.copy(remoteLink = null),
+                syncConflict = set.remoteLink?.hasConflict == true,
+                pageCount = pages.size,
+                pages = pages,
+            )
+        }
+    }
+
+    private suspend fun listScreenSummaries(ctx: EditReadContext): List<LinuxScreenSummaryDto> {
+        val draftSet = if (ctx.boardSets === store) null else ctx.boardSets.listBoardSets().singleOrNull()
+        return boardsFacade.listBoardSets().map { saved ->
+            val set = draftSet?.takeIf { it.id == saved.id } ?: saved
+            val pages = set.boardIds.mapNotNull { boardId ->
+                val board = (if (set === draftSet) ctx.boards.getBoard(boardId) else store.getBoard(boardId))
+                    ?: return@mapNotNull null
                 LinuxPageSummaryDto(
                     id = board.id,
                     name = board.name.orEmpty(),
@@ -2272,11 +2474,16 @@ class LinuxCore @JvmOverloads constructor(
     }
 
     /** Reads one inheritance level and what `inherit` currently resolves to there. */
-    private suspend fun boardSettingsEditor(boardSetId: String, boardId: String, forPage: Boolean): LinuxBoardSettingsEditorDto {
-        val set = store.getBoardSet(boardSetId)?.takeIf { boardId in it.boardIds }
+    private suspend fun boardSettingsEditor(
+        boardSetId: String,
+        boardId: String,
+        forPage: Boolean,
+        ctx: EditReadContext = EditReadContext(store, store, boardsFacade),
+    ): LinuxBoardSettingsEditorDto {
+        val set = ctx.boardSets.getBoardSet(boardSetId)?.takeIf { boardId in it.boardIds }
             ?: throw NativeFailure(NativeFailureKind.NotFound)
-        val board = store.getBoard(boardId) ?: throw NativeFailure(NativeFailureKind.NotFound)
-        val draft = boardsFacade.boardSettingsDraft(boardSetId, boardId, forPage)
+        val board = ctx.boards.getBoard(boardId) ?: throw NativeFailure(NativeFailureKind.NotFound)
+        val draft = ctx.facade.boardSettingsDraft(boardSetId, boardId, forPage)
         val inherited = resolveWithAppDefaults(screen = if (forPage) set.screenSettings else BoardSettingsOverrides())
         return LinuxBoardSettingsEditorDto(
             forPage = forPage,
@@ -2334,26 +2541,34 @@ class LinuxCore @JvmOverloads constructor(
     }
 
     /** Writes a validated background edit through the shared `BoardsFacade` operations, skipping what did not change. */
-    private suspend fun applyPageBackground(boardSetId: String, boardId: String, edit: PageBackgroundEdit) {
-        val board = store.getBoard(boardId) ?: throw NativeFailure(NativeFailureKind.NotFound)
+    private suspend fun applyPageBackground(
+        boardSetId: String,
+        boardId: String,
+        edit: PageBackgroundEdit,
+        ctx: EditReadContext = EditReadContext(store, store, boardsFacade),
+    ) {
+        val board = ctx.boards.getBoard(boardId) ?: throw NativeFailure(NativeFailureKind.NotFound)
         val saved = board.backgroundImage
         when (val image = edit.image) {
             PageBackgroundImageEdit.Keep -> if (saved != null && saved.fit != edit.fit) {
                 // Re-attach the stored image entry so imported media keeps its archive path.
                 val entry = board.images.first { it.id == saved.imageId }
-                store.saveBoard(board.withBackgroundImage(entry, edit.fit))
-                boardsFacade.touchBoardSet(boardSetId)
+                ctx.boards.saveBoard(board.withBackgroundImage(entry, edit.fit))
+                ctx.facade.touchBoardSet(boardSetId)
             }
             PageBackgroundImageEdit.Remove -> if (saved != null) {
-                boardsFacade.setBoardBackgroundImage(boardSetId, boardId, null, edit.fit.name)
+                ctx.facade.setBoardBackgroundImage(boardSetId, boardId, null, edit.fit.name)
             }
-            is PageBackgroundImageEdit.Replace -> boardsFacade.setBoardBackgroundImage(
-                boardSetId, boardId, savedImageUrl(image.pngDataUrl), edit.fit.name,
+            is PageBackgroundImageEdit.Replace -> ctx.facade.setBoardBackgroundImage(
+                boardSetId,
+                boardId,
+                if (screenEdit == null) savedImageUrl(image.pngDataUrl) else image.pngDataUrl,
+                edit.fit.name,
             )
         }
         val color = edit.color
         if (color is PageBackgroundColorEdit.Set && color.hex != board.backgroundColor) {
-            boardsFacade.setBoardBackgroundColor(boardSetId, boardId, color.hex)
+            ctx.facade.setBoardBackgroundColor(boardSetId, boardId, color.hex)
         }
     }
 
@@ -2385,6 +2600,7 @@ class LinuxCore @JvmOverloads constructor(
         boardId: String,
         forPage: Boolean,
         choices: LinuxBoardSettingsChoicesDto,
+        boards: BoardRepository = store,
     ) {
         val app = settingsFacade.getSettings()
         val edited = BoardSettingsOverrides(
@@ -2396,7 +2612,7 @@ class LinuxCore @JvmOverloads constructor(
             val (screen, page) = if (forPage) {
                 set.screenSettings to edited
             } else {
-                edited to (store.getBoard(id)?.pageSettingsOverrides() ?: BoardSettingsOverrides())
+                edited to (boards.getBoard(id)?.pageSettingsOverrides() ?: BoardSettingsOverrides())
             }
             val showLabels = page.showLabels ?: screen.showLabels ?: app.showLabels
             val showSymbols = page.showSymbols ?: screen.showSymbols ?: app.showSymbols
@@ -2406,8 +2622,8 @@ class LinuxCore @JvmOverloads constructor(
     }
 
     /** Button and hidden-Button counts for the Page and its Screen, shown before a bulk visibility change. */
-    private suspend fun buttonVisibility(p: JsonObject): JsonElement {
-        val summary = boardsFacade.buttonVisibilitySummary(p.str("boardSetId"), p.str("boardId"))
+    private suspend fun buttonVisibility(p: JsonObject, editor: BoardsFacade = boardsFacade): JsonElement {
+        val summary = editor.buttonVisibilitySummary(p.str("boardSetId"), p.str("boardId"))
         return buildJsonObject {
             put("pageButtons", summary.pageButtons)
             put("pageHidden", summary.pageHidden)
@@ -2421,21 +2637,20 @@ class LinuxCore @JvmOverloads constructor(
      * Hides or reveals every Button on one Page (`scope` "page") or on every Page of the Screen
      * ("screen") through the shared operation, then returns the refreshed Page `boardId`.
      */
-    private suspend fun setButtonsHidden(p: JsonObject): JsonElement {
-        requireEditingUnlocked()
+    private suspend fun setButtonsHidden(p: JsonObject, ctx: EditReadContext = EditReadContext(store, store, boardsFacade)): JsonElement {
         val boardSetId = p.str("boardSetId")
         val boardId = p.str("boardId")
         val hidden = p["hidden"]?.jsonPrimitive?.booleanOrNull
             ?: throw IllegalArgumentException("Choose whether to hide or reveal Buttons")
-        val set = store.getBoardSet(boardSetId)?.takeIf { boardId in it.boardIds }
+        val set = ctx.boardSets.getBoardSet(boardSetId)?.takeIf { boardId in it.boardIds }
             ?: throw NativeFailure(NativeFailureKind.NotFound)
         if (set.isLocked) throw IllegalArgumentException("screen_locked")
         when (p.str("scope")) {
-            "page" -> boardsFacade.setPageButtonsHidden(boardSetId, boardId, hidden)
-            "screen" -> boardsFacade.setScreenButtonsHidden(boardSetId, hidden)
+            "page" -> ctx.facade.setPageButtonsHidden(boardSetId, boardId, hidden)
+            "screen" -> ctx.facade.setScreenButtonsHidden(boardSetId, hidden)
             else -> throw IllegalArgumentException("Choose a Page or Screen scope")
         }
-        val snap = boardsFacade.loadBoardSnapshot(boardId) ?: throw NativeFailure(NativeFailureKind.NotFound)
+        val snap = ctx.facade.loadBoardSnapshot(boardId) ?: throw NativeFailure(NativeFailureKind.NotFound)
         return json.encodeToJsonElement(snap.toDesktopSnapshot())
     }
 
@@ -2447,8 +2662,12 @@ class LinuxCore @JvmOverloads constructor(
     }
 
     /** Reads a Screen's saved Message bar actions and what its defaults resolve to. */
-    private suspend fun messageBarActionsEditor(boardSetId: String): LinuxMessageBarActionsEditorDto {
-        val set = store.getBoardSet(boardSetId) ?: throw NativeFailure(NativeFailureKind.NotFound)
+    private suspend fun messageBarActionsEditor(
+        boardSetId: String,
+        boardSets: BoardSetRepository = store,
+        boards: BoardRepository = store,
+    ): LinuxMessageBarActionsEditorDto {
+        val set = boardSets.getBoardSet(boardSetId) ?: throw NativeFailure(NativeFailureKind.NotFound)
         val app = settingsFacade.getSettings()
         // Defaults come from the speak setting, including a Screen's own legacy override.
         val defaults = resolveBoardSettings(
@@ -2465,10 +2684,116 @@ class LinuxCore @JvmOverloads constructor(
             actions = set.screenSettings.messageBarActions?.map { it.name },
             defaultActions = defaults.map { it.name },
             pagesWithOwnActions = set.boardIds
-                .mapNotNull { store.getBoard(it) }
+                .mapNotNull { boards.getBoard(it) }
                 .filter { it.pageSettingsOverrides().messageBarActions != null }
                 .map { it.name.orEmpty() },
         )
+    }
+
+    /** Pure grid construction from snapshot fields for lock-free drag-and-resize placement previews. */
+    private fun gridFromFields(p: JsonObject): ObfGrid {
+        val rows = p.int("rows", 1).coerceAtLeast(1)
+        val cols = p.int("columns", 1).coerceAtLeast(1)
+        val matrix = MutableList(rows) { MutableList<String?>(cols) { null } }
+        val fields = p["fields"]?.jsonArray.orEmpty()
+        for (item in fields) {
+            val obj = item.jsonObject
+            val buttonId = obj.strOrNull("buttonId")?.takeIf { it.isNotBlank() } ?: continue
+            val r = obj.int("row", -1)
+            val c = obj.int("column", -1)
+            val rSpan = obj.int("rowSpan", 1).coerceAtLeast(1)
+            val cSpan = obj.int("columnSpan", 1).coerceAtLeast(1)
+            for (rr in r until (r + rSpan)) {
+                if (rr !in 0 until rows) continue
+                for (cc in c until (c + cSpan)) {
+                    if (cc !in 0 until cols) continue
+                    matrix[rr][cc] = buttonId
+                }
+            }
+        }
+        return ObfGrid(rows = rows, columns = cols, order = matrix)
+    }
+
+    private fun previewDragMove(p: JsonObject): JsonObject {
+        val grid = gridFromFields(p)
+        val fromRow = p.int("fromRow", -1)
+        val fromCol = p.int("fromCol", -1)
+        val toRow = p.int("toRow", -1)
+        val toCol = p.int("toCol", -1)
+        val sourceField = grid.fieldItems().firstOrNull {
+            it.buttonId != null &&
+                fromRow in it.row until (it.row + it.rowSpan) &&
+                fromCol in it.column until (it.column + it.columnSpan)
+        }
+        if (sourceField == null || sourceField.buttonId == null) {
+            return buildJsonObject {
+                put("valid", false)
+                put("moved", false)
+                put("reason", "empty")
+            }
+        }
+        val sourceId = sourceField.buttonId!!
+        val outOfBounds = toRow < 0 || toCol < 0 ||
+            toRow + sourceField.rowSpan > grid.rows ||
+            toCol + sourceField.columnSpan > grid.columns
+        val next = grid.moveOrSwapField(sourceField.row, sourceField.column, toRow, toCol)
+        if (next == null) {
+            return buildJsonObject {
+                put("valid", false)
+                put("moved", false)
+                put("row", toRow.coerceIn(0, (grid.rows - 1).coerceAtLeast(0)))
+                put("column", toCol.coerceIn(0, (grid.columns - 1).coerceAtLeast(0)))
+                put("rowSpan", sourceField.rowSpan)
+                put("columnSpan", sourceField.columnSpan)
+                put("reason", if (outOfBounds) "bounds" else "occupied")
+            }
+        }
+        val placed = next.fieldItems().firstOrNull { it.buttonId == sourceId } ?: sourceField
+        val moved = placed.row != sourceField.row || placed.column != sourceField.column
+        val targetId = grid.order.getOrNull(toRow)?.getOrNull(toCol)
+        return buildJsonObject {
+            put("valid", true)
+            put("moved", moved)
+            put("swapped", moved && targetId != null && targetId != sourceId)
+            put("row", placed.row)
+            put("column", placed.column)
+            put("rowSpan", placed.rowSpan)
+            put("columnSpan", placed.columnSpan)
+            put("reason", "")
+        }
+    }
+
+    private fun previewDragResize(p: JsonObject): JsonObject {
+        val grid = gridFromFields(p)
+        val row = p.int("row", -1)
+        val col = p.int("col", -1)
+        val rowSpan = p.int("rowSpan", 1).coerceAtLeast(1)
+        val colSpan = p.int("columnSpan", 1).coerceAtLeast(1)
+        val sourceField = grid.fieldItems().firstOrNull {
+            it.buttonId != null && it.row == row && it.column == col
+        }
+        if (sourceField == null || sourceField.buttonId == null) {
+            return buildJsonObject {
+                put("valid", false)
+                put("changed", false)
+                put("reason", "empty")
+            }
+        }
+        val outOfBounds = row < 0 || col < 0 || row + rowSpan > grid.rows || col + colSpan > grid.columns
+        val next = grid.withFieldSpan(row, col, sourceField.buttonId!!, rowSpan, colSpan)
+        return buildJsonObject {
+            put("valid", next != null)
+            put("changed", next != null && (rowSpan != sourceField.rowSpan || colSpan != sourceField.columnSpan))
+            put("row", row)
+            put("column", col)
+            put("rowSpan", rowSpan)
+            put("columnSpan", colSpan)
+            put("reason", when {
+                next != null -> ""
+                outOfBounds -> "bounds"
+                else -> "occupied"
+            })
+        }
     }
 
     /** A deleted Phrase with the ids that preceded it, so Undo restores its order after later edits. */
