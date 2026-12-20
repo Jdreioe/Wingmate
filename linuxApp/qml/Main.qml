@@ -73,12 +73,12 @@ Kirigami.ApplicationWindow {
     }
 
     function checkFolder() {
-        if (wingmate.folderConnected && !pushChanges.running) wingmate.refreshFolder()
+        if (wingmate.syncConnected && !pushChanges.running) wingmate.refreshFolder()
     }
 
     Timer {
         interval: 45000
-        running: root.currentWorkspace === "screens" && wingmate.folderConnected
+        running: root.currentWorkspace === "screens" && wingmate.syncConnected
         repeat: true
         onTriggered: root.checkFolder()
     }
@@ -575,10 +575,10 @@ Kirigami.ApplicationWindow {
         function onAudioSaved(destination) { shareAudio.offer(destination) }
         function onTypingWorkspaceRequested() { root.openTypingWorkspace() }
         function onScreenEdited() {
-            if (wingmate.folderConnected || wingmate.folderSyncing) pushChanges.restart()
+            if (wingmate.syncConnected || wingmate.folderSyncing) pushChanges.restart()
         }
         function onFolderPausedChanged() {
-            if (!wingmate.folderPaused && wingmate.folderConnected) pushChanges.restart()
+            if (!wingmate.folderPaused && wingmate.syncConnected) pushChanges.restart()
         }
         function onActiveBoardChanged() {
             if (!wingmate.activeScreenId && wingmate.folderStatus === "Deferred") root.checkFolder()
