@@ -2,11 +2,13 @@
 #include <KLocalizedString>
 #include <QtTest/QtTest>
 #include <QDir>
+#include <algorithm>
 #include <QElapsedTimer>
 #include <functional>
 #include <QFileInfo>
 #include <QProcess>
 #include <QGuiApplication>
+#include <QStyleHints>
 #include <QKeyEvent>
 #include <QQmlApplicationEngine>
 #include <QQmlComponent>
@@ -426,6 +428,35 @@ private slots:
         QCOMPARE(arr.first().toObject().value(QStringLiteral("actionKind")).toString(), QStringLiteral("phrase"));
     }
 
+    void syncSettingsOfferOnlyConfiguredDrivesAndKeepFolderAvailable() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped() && !controller.folderSyncing());
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        QVERIFY(QMetaObject::invokeMethod(engine.rootObjects().first(), "openSettingsModule",
+                                          Q_ARG(QVariant, QStringLiteral("sync"))));
+        QTRY_VERIFY(findNamedAnywhere(QStringLiteral("syncConnectFolder")));
+        const QVariantMap drive{
+            {QStringLiteral("provider"), QStringLiteral("onedrive")},
+            {QStringLiteral("id"), QStringLiteral("opaque")},
+            {QStringLiteral("screens"), QStringLiteral("Shapes")},
+            {QStringLiteral("primary"), true},
+        };
+        QVERIFY(controller.setProperty("cloudDrives", QVariantList{drive}));
+        QTRY_VERIFY(findNamedAnywhere(QStringLiteral("drive-onedrive")));
+        QTRY_VERIFY(!findNamedAnywhere(QStringLiteral("drive-google_drive")));
+        QVERIFY(controller.syncConnected());
+        QVERIFY(!controller.folderConnected());
+        QVERIFY(controller.setProperty("cloudDrives", QVariantList{}));
+        QTRY_VERIFY(!findNamedAnywhere(QStringLiteral("drive-onedrive")));
+        QVERIFY(!controller.syncConnected());
+        QVERIFY(findNamedAnywhere(QStringLiteral("syncConnectFolder")));
+    }
+
     void folderSyncWaitsForEditingAndReportsReadOnlyStorage() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
@@ -558,6 +589,40 @@ private slots:
         QTRY_VERIFY(completed);
         QVERIFY(!matches.isEmpty());
         QVERIFY(matches.first().text.contains(QStringLiteral("hello plasma")));
+    }
+
+    void speechCacheReportsSizeAndClearsOnlyGeneratedSpeech() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        const QString speechDir = tmp.filePath(QStringLiteral("cache/speech"));
+        QVERIFY(QDir().mkpath(speechDir));
+        QFile generated(speechDir + QStringLiteral("/azure-synthetic.mp3"));
+        QVERIFY(generated.open(QIODevice::WriteOnly));
+        generated.write(QByteArray(2048, 'x'));
+        generated.close();
+        const QString recording = tmp.filePath(QStringLiteral("media/synthetic-recording.wav"));
+        QFile kept(recording);
+        QVERIFY(kept.open(QIODevice::WriteOnly));
+        kept.write("RIFF");
+        kept.close();
+
+        controller.refreshSpeechCache();
+        QTRY_COMPARE(controller.speechCache().value(QStringLiteral("fileCount")).toInt(), 1);
+        QCOMPARE(controller.speechCache().value(QStringLiteral("usedBytes")).toLongLong(), 2048);
+        QCOMPARE(controller.speechCache().value(QStringLiteral("limit")).toString(), QStringLiteral("100mb"));
+
+        controller.setSpeechCacheLimit(QStringLiteral("500mb"));
+        QTRY_COMPARE(controller.speechCache().value(QStringLiteral("limit")).toString(), QStringLiteral("500mb"));
+
+        controller.clearSpeechCache();
+        QTRY_COMPARE(controller.speechCache().value(QStringLiteral("fileCount")).toInt(), 0);
+        QVERIFY(controller.statusBanner().contains(QStringLiteral("Speech cache cleared")));
+        QVERIFY(!controller.statusIsError());
+        QVERIFY(!QFileInfo::exists(generated.fileName()));
+        QVERIFY(QFileInfo::exists(recording));
     }
 
     void recordingDraftOnlyCommitsOnSaveAndCaptureStopsOnClose() {
@@ -727,6 +792,131 @@ private slots:
         QCOMPARE(count(), 0);
         controller.updatePhrase(id, QStringLiteral("Example"), {}, {}, {}, {}, false);
         QTRY_COMPARE(count(), 1);
+    }
+
+    void bulkVisibilityShowsScopeAndCountAndKeepsAWayBackToEditing() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{QStringLiteral("welcomeFlowCompleted"), true}});
+        QSignalSpy created(&controller, &WingmateController::screenCreated);
+        controller.createScreen(QStringLiteral("Synthetic visibility"), 2, 2, QStringLiteral("Home"));
+        QTRY_COMPARE(created.size(), 1);
+        const QString screenId = created.first().at(0).toString();
+        const QString homeId = created.first().at(1).toString();
+        controller.addPage(screenId, QStringLiteral("Food"), 2, 2);
+        const auto foodId = [&] {
+            for (const QVariant& screen : controller.screens()) {
+                for (const QVariant& pageInfo : screen.toMap().value(QStringLiteral("pages")).toList()) {
+                    if (pageInfo.toMap().value(QStringLiteral("name")).toString() == QStringLiteral("Food")) {
+                        return pageInfo.toMap().value(QStringLiteral("id")).toString();
+                    }
+                }
+            }
+            return QString();
+        };
+        QTRY_VERIFY(!foodId().isEmpty());
+
+        // Counts straight from the core, independent of the dialog.
+        const auto screenCount = [&](const QString& key) {
+            QSignalSpy loaded(&controller, &WingmateController::buttonVisibilityLoaded);
+            controller.loadButtonVisibility(screenId, homeId);
+            if (!loaded.wait(5000)) return -1;
+            return loaded.first().at(0).toMap().value(key).toInt();
+        };
+        const auto screenHidden = [&] { return screenCount(QStringLiteral("screenHidden")); };
+        const auto addButton = [&](const QString& boardId, int col, const QString& label, const QString& link = {},
+                                   const QStringList& actions = {}) {
+            controller.upsertButtonMap({{QStringLiteral("boardId"), boardId}, {QStringLiteral("row"), 0}, {QStringLiteral("col"), col},
+                                        {QStringLiteral("label"), label}, {QStringLiteral("linkedBoardId"), link},
+                                        {QStringLiteral("actions"), actions}});
+        };
+        const auto activeText = [&] { return controller.session().value(QStringLiteral("activeText")).toString(); };
+
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        QObject* root = engine.rootObjects().first();
+        QVERIFY(QMetaObject::invokeMethod(root, "openScreenPage", Q_ARG(QVariant, screenId), Q_ARG(QVariant, homeId)));
+        QTRY_COMPARE(controller.activeBoardId(), homeId);
+        const auto homeCells = [&] { return controller.activeBoardSnapshot().value(QStringLiteral("cells")).toList(); };
+        addButton(homeId, 0, QStringLiteral("Food"), foodId());
+        QTRY_COMPARE(homeCells().size(), 1);
+        // An action Button, so hiding is checked against the Button action path too.
+        addButton(homeId, 1, QStringLiteral("Stop"), {}, {QStringLiteral("+synthetic stop")});
+        QTRY_COMPARE(homeCells().size(), 2);
+        addButton(foodId(), 0, QStringLiteral("Apple"));
+        QTRY_COMPARE(screenCount(QStringLiteral("screenButtons")), 3);
+        QCOMPARE(screenHidden(), 0);
+
+        auto* page = root->property("activePage").value<QObject*>();
+        QVERIFY(page);
+        auto* dialog = page->findChild<QObject*>(QStringLiteral("buttonVisibilityDialog"));
+        QVERIFY(dialog);
+        page->setProperty("editMode", true);
+        const auto openDialog = [&](const QString& scope) {
+            QVERIFY(QMetaObject::invokeMethod(page, "openButtonVisibility", Q_ARG(QVariant, scope)));
+            QTRY_COMPARE(dialog->property("phase").toString(), QStringLiteral("ready"));
+        };
+
+        // Screen scope counts every Page; Cancel changes nothing.
+        openDialog(QStringLiteral("screen"));
+        QCOMPARE(dialog->property("scope").toString(), QStringLiteral("screen"));
+        QCOMPARE(dialog->property("hideCount").toInt(), 3);
+        QCOMPARE(dialog->property("hiddenCount").toInt(), 0);
+        QVERIFY(!findNamed(dialog, QStringLiteral("buttonVisibilityShow"))->property("enabled").toBool());
+        QVERIFY(clickNamed(dialog, QStringLiteral("buttonVisibilityCancel")));
+        QTRY_VERIFY(!dialog->property("opened").toBool());
+        QCOMPARE(screenHidden(), 0);
+
+        openDialog(QStringLiteral("screen"));
+        QSignalSpy confirmed(dialog, SIGNAL(changeApplied(QString)));
+        QVERIFY(clickNamed(dialog, QStringLiteral("buttonVisibilityHide")));
+        QTRY_VERIFY(!dialog->property("opened").toBool());
+        QTRY_COMPARE(confirmed.size(), 1);
+        QCOMPARE(confirmed.first().at(0).toString(), QStringLiteral("3 Buttons hidden."));
+        QTRY_VERIFY(std::all_of(homeCells().cbegin(), homeCells().cend(), [](const QVariant& c) { return c.toMap().value(QStringLiteral("hidden")).toBool(); }));
+        QCOMPARE(screenHidden(), 3);
+        // The link survives hiding.
+        QCOMPARE(homeCells().first().toMap().value(QStringLiteral("linkedBoardId")).toString(), foodId());
+        // A hidden action Button never runs, even when activated directly.
+        const auto stopCell = [&] {
+            for (const QVariant& c : homeCells()) {
+                if (c.toMap().value(QStringLiteral("label")).toString() == QStringLiteral("Stop")) return c.toMap();
+            }
+            return QVariantMap();
+        };
+        controller.activateScreenButton(stopCell());
+        QTest::qWait(100);
+        QCOMPARE(activeText(), QString());
+
+        // Outside Edit a fully hidden Page explains itself and still offers Edit Page.
+        page->setProperty("editMode", false);
+        auto* empty = findNamed(page, QStringLiteral("emptyPageMessage"));
+        QVERIFY(empty);
+        QTRY_VERIFY(empty->property("visible").toBool());
+        QCOMPARE(empty->property("text").toString(), QStringLiteral("Every button on this page is hidden"));
+        auto* helpful = empty->property("helpfulAction").value<QObject*>();
+        QVERIFY(helpful);
+        QVERIFY(helpful->property("visible").toBool());
+        QCOMPARE(helpful->property("text").toString(), QStringLiteral("Edit Page"));
+        QVERIFY(QMetaObject::invokeMethod(helpful, "trigger"));
+        QTRY_VERIFY(page->property("editMode").toBool());
+
+        // Page scope reveals only this Page.
+        openDialog(QStringLiteral("page"));
+        QCOMPARE(dialog->property("hiddenCount").toInt(), 2);
+        QCOMPARE(dialog->property("hideCount").toInt(), 0);
+        QVERIFY(!findNamed(dialog, QStringLiteral("buttonVisibilityHide"))->property("enabled").toBool());
+        QVERIFY(clickNamed(dialog, QStringLiteral("buttonVisibilityShow")));
+        QTRY_VERIFY(!dialog->property("opened").toBool());
+        QTRY_VERIFY(std::none_of(homeCells().cbegin(), homeCells().cend(), [](const QVariant& c) { return c.toMap().value(QStringLiteral("hidden")).toBool(); }));
+        QCOMPARE(screenHidden(), 1);
+        // Revealed, the Button kept its action and runs it.
+        controller.activateScreenButton(stopCell());
+        QTRY_COMPARE(activeText(), QStringLiteral("synthetic stop"));
     }
 
     void usageRecordIsOptInCountsEachSelectionOnceAndReportsFailureWithoutContent() {
@@ -1157,6 +1347,170 @@ private slots:
     }
 
 
+
+    void screenPointerCommitsOnlyTheReleaseTarget() {
+        PreviewDevices fake;
+        WingmateController controller(fake.tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{QStringLiteral("welcomeFlowCompleted"), true},
+                                   {QStringLiteral("selectOnTouchExit"), true},
+                                   {QStringLiteral("pointerEmphasisStyle"), QStringLiteral("Ring")},
+                                   {QStringLiteral("pointerEmphasisScale"), 2}});
+        QTRY_VERIFY(controller.settings().value(QStringLiteral("selectOnTouchExit")).toBool());
+        QSignalSpy created(&controller, &WingmateController::screenCreated);
+        controller.createScreen(QStringLiteral("Slide"), 3, 3, QStringLiteral("Home"));
+        QTRY_COMPARE(created.size(), 1);
+        const QString screenId = created.first().at(0).toString();
+        const QString homeId = created.first().at(1).toString();
+
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        window->resize(1100, 900);
+        window->show();
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+        QVERIFY(QMetaObject::invokeMethod(window, "openScreenPage", Q_ARG(QVariant, screenId), Q_ARG(QVariant, homeId)));
+        QTRY_COMPARE(controller.activeBoardId(), homeId);
+        // The page row lays this Screen beside the library. Keep it in the viewport
+        // so presses are window coordinates on the Buttons, not on the page off to the side.
+        const auto showScreenPage = [&] {
+            auto* pageItem = window->property("activePage").value<QQuickItem*>();
+            if (!pageItem)
+                return;
+            for (QQuickItem* column = pageItem; column; column = column->parentItem()) {
+                if (column->metaObject()->indexOfProperty("contentX") < 0 || column->metaObject()->indexOfProperty("currentIndex") < 0)
+                    continue;
+                const int last = column->property("count").toInt() - 1;
+                if (last >= 0)
+                    column->setProperty("currentIndex", last);
+                column->setProperty("contentX", pageItem->x());
+                return;
+            }
+        };
+        showScreenPage();
+
+        // A 2x2 spanned Button with a visible neighbour and a hidden one.
+        const auto addButton = [&](int row, int col, const QString& label, int span, bool hidden = false) {
+            const auto saved = [&] {
+                for (const QVariant& c : controller.activeBoardSnapshot().value(QStringLiteral("cells")).toList()) {
+                    if (c.toMap().value(QStringLiteral("label")).toString() == label) return true;
+                }
+                return false;
+            };
+            controller.upsertButtonMap({{QStringLiteral("boardId"), homeId}, {QStringLiteral("row"), row}, {QStringLiteral("col"), col},
+                                        {QStringLiteral("hidden"), hidden}, {QStringLiteral("actions"), QStringList{QStringLiteral(":space")}},
+                                        {QStringLiteral("label"), label}, {QStringLiteral("rowSpan"), span}, {QStringLiteral("columnSpan"), span}});
+            QTRY_VERIFY(saved());
+        };
+        addButton(0, 0, QStringLiteral("Wide"), 2);
+        addButton(0, 2, QStringLiteral("Right"), 1);
+        addButton(2, 0, QStringLiteral("Hidden"), 1, true);
+
+        QSignalSpy spacing(&controller, &WingmateController::boardSettingsSaved);
+        controller.saveBoardSettings(screenId, homeId, false, {{QStringLiteral("cellGapDp"), 24}});
+        QTRY_COMPARE(spacing.size(), 1);
+
+        auto* page = window->property("activePage").value<QObject*>();
+        QVERIFY(page);
+        auto* grid = page->findChild<QQuickItem*>(QStringLiteral("screenGrid"));
+        QVERIFY(grid);
+        const auto tile = [&](const QString& label) -> QQuickItem* {
+            for (QQuickItem* child : grid->childItems()) {
+                if (child->property("labelText").toString() == label && child->isVisible()) return child;
+            }
+            return nullptr;
+        };
+        const auto wide = QStringLiteral("Wide");
+        const auto right = QStringLiteral("Right");
+        QTRY_VERIFY(tile(wide) && tile(right));
+        auto* marker = grid->findChild<QQuickItem*>(QStringLiteral("pointerEmphasis"));
+        QVERIFY(marker);
+        // QTest positions are window coordinates. mapToScene drifts outside the
+        // window after a touch sequence, so the press never lands on the Button.
+        const auto point = [&](const QString& name, double x, double y) {
+            auto* item = tile(name);
+            const QPointF local(item->width() * x, item->height() * y);
+            return window->mapFromGlobal(item->mapToGlobal(local)).toPoint();
+        };
+        const QPoint a = point(wide, .25, .25);
+        const QPoint b = point(right, .5, .5);
+        const QPoint hidden(a.x(), grid->mapToScene({0, grid->height() * .83}).toPoint().y());
+        const QPoint empty(b.x(), hidden.y());
+        showScreenPage();
+        QTest::mouseMove(window, a);
+        QTRY_VERIFY(marker->isVisible());
+        QTRY_VERIFY(tile(wide)->property("hovered").toBool());
+        QCOMPARE(marker->width(), 48.);
+        QVERIFY(QLineF(marker->mapToScene({24, 24}), a).length() < 1);
+
+        QSignalSpy first(tile(wide), SIGNAL(selectionAccepted()));
+        QSignalSpy second(tile(right), SIGNAL(selectionAccepted()));
+        const QPoint gap(point(right, 0, .5).x() - 12, b.y());
+        for (const QPoint& miss : {gap, hidden, empty, QPoint(10, 10)}) {
+            QTest::mousePress(window, Qt::LeftButton, {}, a);
+            QVERIFY(tile(wide)->property("slideTarget").toBool());
+            QTest::mouseMove(window, miss);
+            QTRY_VERIFY(!tile(wide)->property("slideTarget").toBool());
+            QTest::mouseRelease(window, Qt::LeftButton, {}, miss);
+        }
+        QTest::mousePress(window, Qt::LeftButton, {}, a);
+        QVERIFY(window->mouseGrabberItem());
+        window->mouseGrabberItem()->ungrabMouse();
+        QVERIFY(!tile(wide)->property("slideTarget").toBool());
+        QTest::mouseRelease(window, Qt::LeftButton, {}, b);
+        QCOMPARE(first.size(), 0);
+        QCOMPARE(second.size(), 0);
+
+        controller.previews()->refresh();
+        QTRY_COMPARE(controller.previews()->outputs().size(), 3);
+        controller.previews()->selectOutput(2);
+        showScreenPage();
+        auto* device = QTest::createTouchDevice();
+        QTest::touchEvent(window, device).press(0, a, window);
+        QTRY_VERIFY(tile(wide)->property("slideTarget").toBool());
+        // A lift can land outside without an intervening move. Never commit the last highlight.
+        QTest::touchEvent(window, device).release(0, QPoint(10, 10), window);
+        QTRY_VERIFY(!tile(wide)->property("slideTarget").toBool());
+        QCOMPARE(first.size(), 0);
+        QTest::touchEvent(window, device).press(0, a, window);
+        QTRY_VERIFY(tile(wide)->property("slideTarget").toBool());
+        QSignalSpy changes(tile(wide), SIGNAL(slideTargetChanged()));
+        QTest::touchEvent(window, device).move(0, point(wide, .75, .75), window);
+        QCOMPARE(changes.size(), 0);
+        QTest::touchEvent(window, device).move(0, b, window);
+        QTRY_VERIFY(tile(right)->property("slideTarget").toBool());
+        QCOMPARE(changes.size(), 1);
+        QTRY_VERIFY(fake.played().contains("Right"));
+        QVERIFY(!fake.played().contains("Wide"));
+        QCOMPARE(second.size(), 0);
+        // A slow correction outlasts the platform long-press time and must still commit.
+        QTest::qWait(QGuiApplication::styleHints()->mousePressAndHoldInterval() + 200);
+        QTest::touchEvent(window, device).release(0, b, window);
+        QTRY_COMPARE(second.size(), 1);
+        QCOMPARE(first.size(), 0);
+
+        controller.previews()->selectOutput(0);
+        controller.updateSettings({{QStringLiteral("selectOnTouchDown"), true}});
+        QTRY_VERIFY(controller.settings().value(QStringLiteral("selectOnTouchDown")).toBool());
+        showScreenPage();
+        QTRY_VERIFY(tile(wide));
+        QSignalSpy down(tile(wide), SIGNAL(selectionAccepted()));
+        const QPoint start = point(wide, .25, .25);
+        QTest::touchEvent(window, device).press(0, start, window);
+        QCOMPARE(down.size(), 1);
+        QTest::touchEvent(window, device).move(0, b, window);
+        QTest::touchEvent(window, device).release(0, b, window);
+        QCOMPARE(down.size(), 1);
+        QCOMPARE(second.size(), 1);
+
+        QTest::mousePress(window, Qt::LeftButton, {}, start);
+        QCOMPARE(down.size(), 2);
+        QTest::mouseRelease(window, Qt::LeftButton, {}, start);
+        QCOMPARE(down.size(), 2);
+    }
 
     void holdToSelectActivatesOnceAfterThresholdAndCancelsSafely() {
         QTemporaryDir tmp;

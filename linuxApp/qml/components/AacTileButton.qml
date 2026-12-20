@@ -17,7 +17,8 @@ Controls.AbstractButton {
     property string buttonShape: "rounded"
     readonly property bool bubble: buttonShape === "speech" || buttonShape === "thought"
     readonly property real tailHeight: bubble ? Math.min(height * 0.18, width * 0.18, 18) : 0
-    readonly property int outlineWidth: isScanned ? 4 : (isSelected || isHighlightedMatch || visualFocus || selectionFlashing)
+    readonly property int outlineWidth: slideTarget ? 5 : isScanned ? 4
+                                        : (isSelected || isHighlightedMatch || visualFocus || selectionFlashing)
                                         ? 3 : (highContrast ? 2 : 1)
     property bool isEmptyCell: false
     property bool isDimmed: false
@@ -25,6 +26,8 @@ Controls.AbstractButton {
     property bool isHighlightedMatch: false
     property bool isScanned: false
     property bool showFolderBadge: false
+    property bool sliding: false
+    property bool slideTarget: false
     property bool allowPreview: true
     property bool allowDwell: true
     // Over a Page background a see-through Button color would let the photo show behind the label.
@@ -71,7 +74,7 @@ Controls.AbstractButton {
                : "#eff0f1"
     }
     readonly property color effectiveBg: {
-        if (selectionFlashing) {
+        if (slideTarget || selectionFlashing) {
             return Kirigami.ColorUtils.tintWithAlpha(baseBg, Kirigami.Theme.highlightColor, 0.36)
         }
         if (isEmptyCell) {
@@ -88,7 +91,7 @@ Controls.AbstractButton {
         return baseBg
     }
     readonly property color effectiveBorder: {
-        if (selectionFlashing) return Kirigami.Theme.highlightColor
+        if (slideTarget || selectionFlashing) return Kirigami.Theme.highlightColor
         if (isScanned) return Kirigami.Theme.highlightColor
         if (isHighlightedMatch) return Kirigami.Theme.neutralTextColor
         if (customBorderColor.length > 0) return Qt.color(customBorderColor)
@@ -192,13 +195,18 @@ Controls.AbstractButton {
     }
 
     // Passive touch tracking leaves release, scrolling and selection to the control.
+    // While slide-to-correct or touch-down owns the grid, this handler must not take
+    // the touchpoint: losing it turns the lift into a cancel and nothing is selected.
+    readonly property bool pointerOverlayOwnsTouch: !!(wingmate.settings
+            && !(wingmate.settings.holdToSelectMillis > 0)
+            && (wingmate.settings.selectOnTouchDown || wingmate.settings.selectOnTouchExit))
     PointHandler {
         id: touch
         acceptedDevices: PointerDevice.TouchScreen
-        enabled: tile.canPreview
+        enabled: tile.canPreview && !tile.pointerOverlayOwnsTouch
     }
     readonly property bool canPreview: visible && enabled && wingmate.previews.selected > 0 && allowPreview && !isEmptyCell && !isDimmed
-    readonly property bool exploring: canPreview && (touch.active ? contains(touch.point.position) : hovered)
+    readonly property bool exploring: canPreview && (sliding ? slideTarget : touch.active ? contains(touch.point.position) : hovered)
     onExploringChanged: {
         if (exploring)
             wingmate.previews.explore(tile, spokenText, wingmate.settings.primaryLanguage || "en")

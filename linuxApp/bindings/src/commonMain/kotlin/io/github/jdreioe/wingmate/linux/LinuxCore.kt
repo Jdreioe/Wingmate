@@ -16,6 +16,10 @@ import io.github.jdreioe.wingmate.application.PronunciationFacade
 import io.github.jdreioe.wingmate.application.RemoteScreenSyncUseCase
 import io.github.jdreioe.wingmate.application.SecureEditingCredentialStorage
 import io.github.jdreioe.wingmate.application.SelectionDebouncer
+import io.github.jdreioe.wingmate.application.TouchExitController
+import io.github.jdreioe.wingmate.application.TouchExitEffect
+import io.github.jdreioe.wingmate.application.touchExitIsActive
+import io.github.jdreioe.wingmate.domain.PointerEmphasisStyle
 import io.github.jdreioe.wingmate.application.SettingsFacade
 import io.github.jdreioe.wingmate.application.SettingsStateManager
 import io.github.jdreioe.wingmate.application.SpeechFacade
@@ -81,6 +85,9 @@ import io.github.jdreioe.wingmate.domain.obf.withBackgroundImage
 import io.github.jdreioe.wingmate.infrastructure.AzureTtsClient
 import kotlinx.coroutines.Dispatchers
 import io.github.jdreioe.wingmate.domain.obf.RemoteConflictResolution
+import io.github.jdreioe.wingmate.domain.obf.RemoteScreenCredentialStorage
+import io.github.jdreioe.wingmate.infrastructure.OAuthBrowser
+import io.github.jdreioe.wingmate.infrastructure.OAuthClientConfig
 import io.github.jdreioe.wingmate.domain.obf.RemoteScreenStorage
 import io.github.jdreioe.wingmate.domain.obf.RemoteStorageKind
 import io.github.jdreioe.wingmate.domain.obf.RemoteSyncOutcome
@@ -140,7 +147,11 @@ class LinuxCore @JvmOverloads constructor(
     dataDirectory: String,
     private val speechHost: LinuxSpeechHost = NoopLinuxSpeechHost,
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
+    canDecodePng: (ByteArray) -> Boolean = { true },
     remoteStorage: RemoteScreenStorage? = null,
+    private val credentials: RemoteScreenCredentialStorage = UnsupportedRemoteScreenCredentialStorage,
+    cloudConfigs: List<OAuthClientConfig> = emptyList(),
+    private val browser: OAuthBrowser? = null,
     httpClientFactory: () -> HttpClient = ::createPlatformHttpClient,
 ) {
     private val json = Json {
@@ -151,12 +162,17 @@ class LinuxCore @JvmOverloads constructor(
     private val store = LinuxStore(dataDirectory, fileSystem = fileSystem)
     private val fileAccess = LinuxFileAccess(store.cacheDir / "zips", fileSystem = fileSystem)
     private val httpClient: HttpClient = httpClientFactory()
+    private val pictograms = OfflinePictograms(store, fileSystem, httpClient, canDecodePng)
     private val accessController = AccessInputController()
+    private val touchExit = TouchExitController()
     // Per-target repeat suppression shared by every input method (pointer, hold, dwell, keys, switch).
     private val selectionDebouncer = SelectionDebouncer()
     private val selectionMutex = Mutex()
     private val stateMutex = Mutex()
     private val folderSync = LinuxFolderSync(store, fileSystem)
+    private val cloud = browser?.let { LinuxCloudSync(httpClient, cloudConfigs, it, credentials, folderSync, store) }
+    private val providers = if (remoteStorage != null) RemoteStorageKind.entries.filter { it.isCloudDrive }
+        else cloud?.providers.orEmpty()
     private val screenMutex = Mutex()
     private val exportMutex = Mutex()
     @Volatile private var systemVoices: List<Voice> = emptyList()
@@ -181,9 +197,10 @@ class LinuxCore @JvmOverloads constructor(
                         boardSetUseCase = get(),
                         boardSetRepository = store,
                         importService = get(),
-                        storage = remoteStorage ?: folderSync,
+                        storage = remoteStorage ?: cloud ?: folderSync,
                         linkedFileStorage = folderSync,
-                        credentials = UnsupportedRemoteScreenCredentialStorage,
+                        credentials = credentials,
+                        cloudDriveFiles = cloud?.files,
                         settingsRepository = store.folderSettings,
                     )
                 }
@@ -215,6 +232,7 @@ class LinuxCore @JvmOverloads constructor(
                         saidTextRepository = get(),
                         speechCacheDir = store.speechCacheDir,
                         fileSystem = fileSystem,
+                        speechCacheLimit = store::speechCacheLimit,
                         systemVoicesProvider = { systemVoices },
                     )
                 }
@@ -259,10 +277,13 @@ class LinuxCore @JvmOverloads constructor(
     }
 
     fun cancelNetwork() {
+        cloud?.cancel()
+        runBlocking { pictograms.cancel() }
         runCatching { httpClient.close() }
     }
 
     fun close() {
+        pictograms.close()
         runCatching {
             val s = sessionFacade.state()
             val snap = io.github.jdreioe.wingmate.domain.CommunicationSessionSnapshot(
@@ -285,6 +306,10 @@ class LinuxCore @JvmOverloads constructor(
         else json.parseToJsonElement(paramsJson).jsonObject
         val payload: JsonElement = runBlocking {
             val action = method.trim()
+            if (action == "cloud.cancel") {
+                cloud?.cancel()
+                return@runBlocking buildJsonObject {}
+            }
             // Keep navigation and communication responsive while the sync worker checks storage.
             val screenWrite = action.startsWith("screens.") && action != "screens.snapshot" && action != "screens.wordFinder"
             if (screenWrite || action.startsWith("sync.") || action.startsWith("backup.")) {
@@ -757,7 +782,7 @@ class LinuxCore @JvmOverloads constructor(
         }
         "history.clear" -> stateMutex.withLock {
             saidTextRepository.deleteAll()
-            store.clearSpeechAudioCache()
+            linuxSpeech.cache.clear()
             predictionService.refresh()
             json.encodeToJsonElement(buildTypingState())
         }
@@ -785,18 +810,32 @@ class LinuxCore @JvmOverloads constructor(
             }
         }
 
-        "sync.connect", "sync.disconnect", "sync.refresh", "sync.resolve" -> {
+        "sync.authorize", "sync.remove", "sync.connect", "sync.disconnect", "sync.refresh", "sync.resolve" -> {
             if (method != "sync.refresh") stateMutex.withLock { requireEditingUnlocked() }
             val before = store.listBoardSets()
             val sync = koin.get<RemoteScreenSyncUseCase>()
             val active = p.str("activeId")
+            cloud?.activeId = active
+            cloud?.deferred = false
             val status = try {
+                var cancelled = false
                 when (method) {
+                    "sync.authorize" -> {
+                        val kind = requireNotNull(RemoteStorageKind.fromWireValue(p.str("provider")))
+                        cancelled = !checkNotNull(cloud).connect(sync, kind) {
+                            stateMutex.withLock { requireEditingUnlocked() }
+                        }
+                    }
+                    "sync.remove" -> {
+                        val drive = store.drives.single { it.id == p.str("id") }
+                        sync.removeConnection(drive.id)
+                    }
                     "sync.connect" -> folderSync.connect(p.str("path"))
                     "sync.disconnect" -> store.setFolder(store.folder?.copy(enabled = false))
                 }
-                if (method == "sync.resolve") resolveConflict(sync, p, active)
-                else folderSync.refresh(sync, active)
+                if (cancelled) FolderStatus.Cancelled
+                else if (method == "sync.resolve") resolveConflict(sync, p, active)
+                else folderSync.refresh(sync, active, providers)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -807,7 +846,7 @@ class LinuxCore @JvmOverloads constructor(
                 for (set in store.listBoardSets()) {
                     val link = set.remoteLink?.takeIf { it.hasConflict } ?: continue
                     val folder = link.kind == RemoteStorageKind.LINKED_FILE
-                    if (folder && !connected) continue
+                    if (folder && !connected || !folder && link.kind !in providers) continue
                     val review = try {
                         if (folder) folderSync.prepare(active)
                         sync.reviewConflict(set.id)
@@ -827,8 +866,25 @@ class LinuxCore @JvmOverloads constructor(
             }
             buildJsonObject {
                 put("connected", connected)
+                put("drives", kotlinx.serialization.json.buildJsonArray {
+                    for (kind in cloud?.providers.orEmpty()) {
+                        val drive = store.drives.singleOrNull { it.kind == kind }
+                        add(buildJsonObject {
+                            put("provider", kind.wireValue)
+                            put("id", drive?.id.orEmpty())
+                            put("primary", !connected && drive != null && drive == store.drives.firstOrNull { it.kind in providers })
+                            put("screens", store.listBoardSets().filter {
+                                it.remoteLink?.kind == kind
+                            }.joinToString { it.name })
+                        })
+                    }
+                })
                 put("conflicts", conflicts)
-                put("status", if (conflicts.isNotEmpty() && status == FolderStatus.Disconnected) "Conflict" else status.name)
+                put("status", when {
+                    conflicts.isNotEmpty() && status == FolderStatus.Disconnected -> FolderStatus.Conflict
+                    cloud?.deferred == true && status == FolderStatus.Synced -> FolderStatus.Deferred
+                    else -> status
+                }.name)
                 if (before != store.listBoardSets()) put("screens", json.encodeToJsonElement(listScreenSummaries()))
             }
         }
@@ -843,7 +899,7 @@ class LinuxCore @JvmOverloads constructor(
         "screens.snapshot" -> stateMutex.withLock {
             val snap = boardsFacade.loadBoardSnapshot(p.str("boardId"))
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
+            json.encodeToJsonElement(snap.toDesktopSnapshot())
         }
         "screens.returnAfterSelection" -> stateMutex.withLock {
             // Where a vocabulary Button selection lands, via the shared return rule. The
@@ -949,7 +1005,7 @@ class LinuxCore @JvmOverloads constructor(
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
             buildJsonObject {
                 put("editor", json.encodeToJsonElement(messageBarActionsEditor(boardSetId)))
-                put("snapshot", json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board))))
+                put("snapshot", json.encodeToJsonElement(snap.toDesktopSnapshot()))
             }
         }
         "screens.addPage" -> stateMutex.withLock {
@@ -980,7 +1036,7 @@ class LinuxCore @JvmOverloads constructor(
             )
             val snap = boardsFacade.loadBoardSnapshot(p.str("boardId"))
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
+            json.encodeToJsonElement(snap.toDesktopSnapshot())
         }
         "screens.setStartPage" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -1010,7 +1066,7 @@ class LinuxCore @JvmOverloads constructor(
             store.saveBoard(board.copy(buttons = board.buttons.map { if (it.id == button.id) updated else it }))
             boardsFacade.touchBoardSet(screen.id)
             val snap = boardsFacade.loadBoardSnapshot(boardId) ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
+            json.encodeToJsonElement(snap.toDesktopSnapshot())
         }
         "screens.setRecording" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -1020,7 +1076,7 @@ class LinuxCore @JvmOverloads constructor(
             require(!set.isLocked) { "editing_locked" }
             require("recording" in p)
             store.setButtonRecording(set, boardId, buttonId, savedRecording(p.str("recording")))
-            json.encodeToJsonElement(boardsFacade.loadBoardSnapshot(boardId)?.let { it.toDto(pageBackgroundOf(it.board)) })
+            json.encodeToJsonElement(boardsFacade.loadBoardSnapshot(boardId)?.toDesktopSnapshot())
         }
         "screens.upsertButton" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -1063,7 +1119,7 @@ class LinuxCore @JvmOverloads constructor(
             }
             val snap = boardsFacade.loadBoardSnapshot(boardId)
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
+            json.encodeToJsonElement(snap.toDesktopSnapshot())
         }
         "screens.clearButton" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -1071,7 +1127,7 @@ class LinuxCore @JvmOverloads constructor(
             boardsFacade.clearBoardCellButton(boardId, p.int("row"), p.int("col"))
             val snap = boardsFacade.loadBoardSnapshot(boardId)
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
+            json.encodeToJsonElement(snap.toDesktopSnapshot())
         }
         "screens.moveCell" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -1087,7 +1143,7 @@ class LinuxCore @JvmOverloads constructor(
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
             buildJsonObject {
                 put("moved", moved)
-                put("snapshot", json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board))))
+                put("snapshot", json.encodeToJsonElement(snap.toDesktopSnapshot()))
             }
         }
         "screens.resizeCell" -> stateMutex.withLock {
@@ -1102,7 +1158,7 @@ class LinuxCore @JvmOverloads constructor(
             )
             val snap = boardsFacade.loadBoardSnapshot(boardId)
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
+            json.encodeToJsonElement(snap.toDesktopSnapshot())
         }
         "screens.toggleButtonHidden" -> stateMutex.withLock {
             requireEditingUnlocked()
@@ -1110,8 +1166,10 @@ class LinuxCore @JvmOverloads constructor(
             boardsFacade.toggleButtonHidden(p.str("boardSetId"), boardId, p.str("buttonId"))
             val snap = boardsFacade.loadBoardSnapshot(boardId)
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
+            json.encodeToJsonElement(snap.toDesktopSnapshot())
         }
+        "screens.buttonVisibility" -> stateMutex.withLock { buttonVisibility(p) }
+        "screens.setButtonsHidden" -> stateMutex.withLock { setButtonsHidden(p) }
         "screens.wordFinder" -> {
             val matches = boardsFacade.findWords(
                 boardSetId = p.str("boardSetId"),
@@ -1234,7 +1292,7 @@ class LinuxCore @JvmOverloads constructor(
                     wordCount = preview.wordCount,
                     rows = preview.board.grid?.rows ?: 0,
                     columns = preview.board.grid?.columns ?: 0,
-                    cells = preview.cells.map { it.toDto() },
+                    cells = preview.cells.map { it.toDto(store) },
                     fieldItems = preview.fields.map {
                         LinuxBoardFieldDto(it.row, it.column, it.rowSpan, it.columnSpan, it.buttonId)
                     },
@@ -1268,7 +1326,7 @@ class LinuxCore @JvmOverloads constructor(
                 } ?: boardList.getOrNull(pageIdx)?.takeIf { it.id !in usedBoardIds }
                 if (matchedBoard != null) usedBoardIds += matchedBoard.id
                 val snap = matchedBoard?.let { snapsByBoardId[it.id] }
-                val cellImgByPos = snap?.cells?.associate { (it.row to it.col) to it.imageUrl }.orEmpty()
+                val cellImgByPos = snap?.cells?.associate { (it.row to it.col) to store.localImageUrl(it.imageUrl) }.orEmpty()
                 LinuxPrintedPageDto(
                     boardId = matchedBoard?.id ?: page.number.toString(),
                     title = page.title,
@@ -1344,7 +1402,7 @@ class LinuxCore @JvmOverloads constructor(
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
             buildJsonObject {
                 put("editor", json.encodeToJsonElement(boardSettingsEditor(boardSetId, boardId, forPage)))
-                put("snapshot", json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board))))
+                put("snapshot", json.encodeToJsonElement(snap.toDesktopSnapshot()))
             }
         }
 
@@ -1377,15 +1435,20 @@ class LinuxCore @JvmOverloads constructor(
                 put(
                     "symbols",
                     json.encodeToJsonElement(
-                        res.symbols.map { LinuxSymbolDto(it.id, it.name, it.imageUrl, it.source) },
+                        res.symbols.map { LinuxSymbolDto(it.id, it.name, store.localImageUrl(it.imageUrl) ?: it.imageUrl, it.source) },
                     ),
                 )
             }
         }
 
+        "symbols.download" -> pictograms.start(p.str("locale"))
+        "symbols.progress" -> pictograms.status()
+        "symbols.cancel" -> pictograms.cancel()
         "symbols.cacheImage" -> {
             val url = p.str("url").trim()
-            if (!url.startsWith("https://")) {
+            if (arasaacId(url) != null) {
+                buildJsonObject { put("localUrl", pictograms.getCachedImagePath(url)) }
+            } else if (!url.startsWith("https://")) {
                 buildJsonObject { put("localUrl", url) }
             } else {
                 val ext = when {
@@ -1415,6 +1478,20 @@ class LinuxCore @JvmOverloads constructor(
         }
 
         // --- Access Controller (dwell / switch / rest mode) ---
+        "selection.touchExit" -> selectionMutex.withLock {
+            val settings = settingsStateManager.getCurrentSettings()
+            val target = p.strOrNull("targetId")?.takeIf { it.isNotEmpty() }
+            // Only the run-mode grid sends gestures. Recheck timing at release as settings update asynchronously.
+            val effect = when {
+                !touchExitIsActive(false, settings.holdToSelectMillis, settings.selectOnTouchDown, settings.selectOnTouchExit) ->
+                    touchExit.cancel()
+                p.str("phase") == "begin" -> touchExit.begin(target)
+                p.str("phase") == "move" -> touchExit.move(target)
+                p.str("phase") == "release" -> touchExit.release(target)
+                else -> touchExit.cancel()
+            }
+            JsonPrimitive((effect as? TouchExitEffect.Activate)?.targetId ?: touchExit.state.activeTargetId.orEmpty())
+        }
         // Returns whether a communication target may activate now. Kept off stateMutex so the UI
         // thread can ask synchronously before giving selection feedback.
         "selection.tryActivate" -> selectionMutex.withLock {
@@ -1476,6 +1553,7 @@ class LinuxCore @JvmOverloads constructor(
 
         else -> when {
             method.startsWith("speech.") -> dispatchSpeech(method, p)
+            method.startsWith("speechCache.") -> dispatchSpeechCache(method, p)
             method.startsWith("usageLog.") -> dispatchUsageLog(method, p)
             else -> dispatchSettings(method, p)
         }
@@ -1509,6 +1587,14 @@ class LinuxCore @JvmOverloads constructor(
                 startupBoardSetId = resolveStartupBoardSetId(p, current.startupBoardSetId),
                 dwellToSelectMillis = p["dwellToSelectMillis"]?.jsonPrimitive?.longOrNull?.coerceIn(0, 5_000) ?: current.dwellToSelectMillis,
                 dwellRearmDelayMillis = p["dwellRearmDelayMillis"]?.jsonPrimitive?.longOrNull?.coerceIn(0, 500) ?: current.dwellRearmDelayMillis,
+                pointerEmphasisStyle = p.strOrNull("pointerEmphasisStyle")?.let { name ->
+                    PointerEmphasisStyle.entries.firstOrNull { it.name == name }
+                } ?: current.pointerEmphasisStyle,
+                pointerEmphasisScale = p["pointerEmphasisScale"]?.jsonPrimitive?.floatOrNull?.coerceIn(1f, 3f) ?: current.pointerEmphasisScale,
+                selectOnTouchDown = p["selectOnTouchDown"]?.jsonPrimitive?.booleanOrNull
+                    ?: if (p["selectOnTouchExit"]?.jsonPrimitive?.booleanOrNull == true) false else current.selectOnTouchDown,
+                selectOnTouchExit = if (p["selectOnTouchDown"]?.jsonPrimitive?.booleanOrNull == true) false
+                    else p["selectOnTouchExit"]?.jsonPrimitive?.booleanOrNull ?: current.selectOnTouchExit,
                 holdToSelectMillis = p["holdToSelectMillis"]?.jsonPrimitive?.longOrNull?.coerceIn(0, 2_000) ?: current.holdToSelectMillis,
                 selectionDebounceMillis = p["selectionDebounceMillis"]?.jsonPrimitive?.longOrNull?.coerceIn(0, 1_000) ?: current.selectionDebounceMillis,
                 scanningEnabled = p["scanningEnabled"]?.jsonPrimitive?.booleanOrNull ?: current.scanningEnabled,
@@ -1629,6 +1715,7 @@ class LinuxCore @JvmOverloads constructor(
                 store.restoreCorruptBlockIfFailed(prevStateCorrupt, prevSecretsCorrupt)
                 throw IllegalArgumentException(res.message ?: "Restore failed")
             }
+            store.drives.forEach { koin.get<RemoteScreenSyncUseCase>().removeConnection(it.id) }
             store.setFolder(null)
             store.clearSeparateSessionFile()
             keepUsageConsent(usageConsent)
@@ -1638,6 +1725,20 @@ class LinuxCore @JvmOverloads constructor(
                 json.encodeToJsonElement(buildBootstrap())
             }
         }
+        else -> throw IllegalArgumentException("Unknown method '$method'")
+    }
+
+    /** Generated speech only. History, recordings, symbols, credentials and Messages live elsewhere. */
+    private suspend fun dispatchSpeechCache(method: String, p: JsonObject): JsonElement = when (method) {
+        "speechCache.status" -> json.encodeToJsonElement(linuxSpeech.cache.usage())
+        "speechCache.setLimit" -> {
+            val limit = runCatching { json.decodeFromJsonElement(SpeechCacheLimit.serializer(), p.getValue("limit")) }
+                .getOrElse { throw IllegalArgumentException("Unknown speech cache limit") }
+            store.setSpeechCacheLimit(limit)
+            linuxSpeech.cache.prune()
+            json.encodeToJsonElement(linuxSpeech.cache.usage())
+        }
+        "speechCache.clear" -> json.encodeToJsonElement(linuxSpeech.cache.clear())
         else -> throw IllegalArgumentException("Unknown method '$method'")
     }
 
@@ -1982,7 +2083,7 @@ class LinuxCore @JvmOverloads constructor(
             readHistoryPhrases(likelyNext = true)
         } else emptyList()
         return LinuxTypingStateDto(
-            phrases = gridPhrases,
+            phrases = gridPhrases.map { it.copy(imageUrl = store.localImageUrl(it.imageUrl)) },
             categories = folders.map { folder ->
                 LinuxCategoryDto(
                     id = folder.id,
@@ -2166,6 +2267,9 @@ class LinuxCore @JvmOverloads constructor(
         )
     }
 
+    private fun io.github.jdreioe.wingmate.application.IosBoardSnapshot.toDesktopSnapshot() =
+        toDto(store, pageBackgroundOf(board))
+
     /** The Page's background with its image resolved to a URL Qt can draw, including media an OBZ import stored. */
     private fun pageBackgroundOf(board: ObfBoard): LinuxPageBackgroundDto {
         val background = board.backgroundImage
@@ -2248,6 +2352,40 @@ class LinuxCore @JvmOverloads constructor(
             !showLabels && !showSymbols
         }
         if (unusable) throw IllegalArgumentException("no_communication_cue")
+    }
+
+    /** Button and hidden-Button counts for the Page and its Screen, shown before a bulk visibility change. */
+    private suspend fun buttonVisibility(p: JsonObject): JsonElement {
+        val summary = boardsFacade.buttonVisibilitySummary(p.str("boardSetId"), p.str("boardId"))
+        return buildJsonObject {
+            put("pageButtons", summary.pageButtons)
+            put("pageHidden", summary.pageHidden)
+            put("screenPages", summary.screenPages)
+            put("screenButtons", summary.screenButtons)
+            put("screenHidden", summary.screenHidden)
+        }
+    }
+
+    /**
+     * Hides or reveals every Button on one Page (`scope` "page") or on every Page of the Screen
+     * ("screen") through the shared operation, then returns the refreshed Page `boardId`.
+     */
+    private suspend fun setButtonsHidden(p: JsonObject): JsonElement {
+        requireEditingUnlocked()
+        val boardSetId = p.str("boardSetId")
+        val boardId = p.str("boardId")
+        val hidden = p["hidden"]?.jsonPrimitive?.booleanOrNull
+            ?: throw IllegalArgumentException("Choose whether to hide or reveal Buttons")
+        val set = store.getBoardSet(boardSetId)?.takeIf { boardId in it.boardIds }
+            ?: throw NativeFailure(NativeFailureKind.NotFound)
+        if (set.isLocked) throw IllegalArgumentException("screen_locked")
+        when (p.str("scope")) {
+            "page" -> boardsFacade.setPageButtonsHidden(boardSetId, boardId, hidden)
+            "screen" -> boardsFacade.setScreenButtonsHidden(boardSetId, hidden)
+            else -> throw IllegalArgumentException("Choose a Page or Screen scope")
+        }
+        val snap = boardsFacade.loadBoardSnapshot(boardId) ?: throw NativeFailure(NativeFailureKind.NotFound)
+        return json.encodeToJsonElement(snap.toDesktopSnapshot())
     }
 
     private suspend fun requireEditingUnlocked() {
@@ -2600,7 +2738,10 @@ private fun ObfButtonActionEffect.toDto() = buildJsonObject {
     put("kind", kind)
 }
 
-private fun io.github.jdreioe.wingmate.application.IosBoardCell.toDto(predictionIndex: Int = -1) = LinuxBoardCellDto(
+private fun io.github.jdreioe.wingmate.application.IosBoardCell.toDto(
+    store: LinuxStore,
+    predictionIndex: Int = -1,
+) = LinuxBoardCellDto(
     row = row,
     col = col,
     buttonId = buttonId,
@@ -2612,7 +2753,7 @@ private fun io.github.jdreioe.wingmate.application.IosBoardCell.toDto(prediction
     borderColor = borderColor,
     linkedBoardId = linkedBoardId,
     imageId = imageId,
-    imageUrl = imageUrl,
+    imageUrl = store.localImageUrl(imageUrl),
     hidden = hidden,
     actions = actions,
     effects = actions.map { parseObfButtonAction(it).toDto() }.ifEmpty {
@@ -2626,7 +2767,7 @@ private fun io.github.jdreioe.wingmate.application.IosBoardCell.toDto(prediction
     mathMode = mathMode,
 )
 
-private fun io.github.jdreioe.wingmate.application.IosBoardSnapshot.toDto(background: LinuxPageBackgroundDto) = LinuxBoardSnapshotDto(
+private fun io.github.jdreioe.wingmate.application.IosBoardSnapshot.toDto(store: LinuxStore, background: LinuxPageBackgroundDto) = LinuxBoardSnapshotDto(
     board = board,
     settings = LinuxResolvedBoardSettingsDto(
         showLabels = settings.showLabels,
@@ -2643,7 +2784,7 @@ private fun io.github.jdreioe.wingmate.application.IosBoardSnapshot.toDto(backgr
         outerMarginDp = settings.outerMarginDp,
     ),
     cells = orderedPredictionButtonIds(board, showHiddenButtons = false).let { ids ->
-        cells.map { it.toDto(ids.indexOf(it.buttonId)) }
+        cells.map { it.toDto(store, ids.indexOf(it.buttonId)) }
     },
     fieldItems = fieldItems.map { LinuxBoardFieldDto(it.row, it.column, it.rowSpan, it.columnSpan, it.buttonId) },
     rows = board.grid?.rows ?: 0,
@@ -2659,7 +2800,7 @@ private fun NativeFailureKind.defaultMessage(): String = when (this) {
     NativeFailureKind.Network -> "Could not reach the network service."
 }
 
-private fun stableHexDigest128(input: String): String {
+internal fun stableHexDigest128(input: String): String {
     val bytes = input.encodeToByteArray()
     var h1 = -3750763034362895579L
     var h2 = 7319802636535982909L

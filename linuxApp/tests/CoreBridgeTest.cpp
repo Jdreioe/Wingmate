@@ -175,7 +175,7 @@ private slots:
 private:
     static void* create(const QString& path) {
         return wm_create(path.toUtf8().constData(), nullptr, nullptr, nullptr, nullptr, nullptr,
-                         nullptr, nullptr, nullptr, nullptr);
+                         nullptr, nullptr, nullptr, nullptr, nullptr);
     }
 };
 
