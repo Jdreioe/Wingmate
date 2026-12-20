@@ -157,6 +157,7 @@ qt_add_qml_module(wingmate-kde
     QML_FILES
         qml/Main.qml
         qml/components/AacTileButton.qml
+        qml/components/ScreenPointer.qml
         qml/components/DwellArea.qml
         qml/components/FittedMenu.qml
         qml/components/FormDialog.qml

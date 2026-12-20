@@ -201,6 +201,7 @@ public:
     // Per-target repeat suppression (shared SelectionDebouncer, `selectionDebounceMillis`).
     // Returns false for a repeat of the same communication target inside the window; callers
     // must then neither give selection feedback nor change the Message. Runs synchronously.
+    Q_INVOKABLE QString touchExit(const QString& phase, const QString& targetId);
     Q_INVOKABLE bool acceptSelection(const QString& targetId);
 
     // --- Rest mode and Select key (shared AccessInputController via the core) ---
