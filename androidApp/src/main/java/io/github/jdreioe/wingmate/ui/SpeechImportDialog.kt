@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Remove
@@ -52,16 +53,21 @@ import com.hojmoseit.wingmate.R
 import io.github.jdreioe.wingmate.domain.obf.SpeechDocumentFailure
 import io.github.jdreioe.wingmate.domain.obf.SpeechScreenImport
 
-/** Form items for the Speech template inside the New Screen page. */
+/** Form items for the Speech step inside the New Screen flow. */
 internal fun LazyListScope.speechImportFormItems(
     state: BoardSetManagerState,
     canEdit: Boolean,
     showLinkInput: Boolean,
+    showTextEditor: Boolean,
     onToggleLinkInput: () -> Unit,
+    onToggleTextEditor: () -> Unit,
     onOpenDocument: () -> Unit,
     onAction: (BoardSetManagerAction) -> Unit,
 ) {
     val draft = state.speechDraft
+    val hasPreview = draft.pages.isNotEmpty()
+    val textEditorVisible = showTextEditor || !hasPreview
+
     if (state.speechImportFailed) {
         item {
             SpeechErrorBanner(message = stringResource(R.string.speech_import_error))
@@ -89,17 +95,19 @@ internal fun LazyListScope.speechImportFormItems(
             modifier = Modifier.fillMaxWidth(),
         )
     }
-    item {
-        OutlinedTextField(
-            value = draft.text,
-            onValueChange = { onAction(BoardSetManagerAction.SpeechTextChanged(it)) },
-            label = { Text(stringResource(R.string.speech_import_text)) },
-            supportingText = { Text(stringResource(R.string.speech_import_help)) },
-            enabled = canEdit,
-            minLines = 4,
-            maxLines = 7,
-            modifier = Modifier.fillMaxWidth(),
-        )
+    if (textEditorVisible) {
+        item {
+            OutlinedTextField(
+                value = draft.text,
+                onValueChange = { onAction(BoardSetManagerAction.SpeechTextChanged(it)) },
+                label = { Text(stringResource(R.string.speech_import_text)) },
+                supportingText = { Text(stringResource(R.string.speech_import_help)) },
+                enabled = canEdit,
+                minLines = 4,
+                maxLines = 7,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
     }
     item {
         Row(
@@ -134,14 +142,33 @@ internal fun LazyListScope.speechImportFormItems(
             }
         }
     }
-    if (draft.pages.isNotEmpty()) {
+    if (hasPreview) {
         item {
-            Text(
-                text = stringResource(R.string.speech_import_preview, draft.pages.size),
-                style = MaterialTheme.typography.titleSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 4.dp),
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = stringResource(R.string.speech_import_preview, draft.pages.size),
+                    style = MaterialTheme.typography.titleSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                TextButton(
+                    onClick = onToggleTextEditor,
+                    enabled = canEdit,
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) {
+                    Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        stringResource(
+                            if (textEditorVisible) R.string.new_screen_speech_hide_text
+                            else R.string.new_screen_speech_edit_text
+                        )
+                    )
+                }
+            }
         }
         itemsIndexed(draft.pages) { index, page ->
             Surface(

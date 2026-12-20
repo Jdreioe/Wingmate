@@ -24,11 +24,11 @@ extension UTType {
 /// Quick actions for importing a Word file or a Google Docs link, with inline status.
 struct SpeechDocumentSection: View {
     @Binding var link: String
+    @Binding var showLinkInput: Bool
     let status: SpeechDocumentStatus
     let onOpenDocument: () -> Void
     let onSubmitLink: () -> Void
 
-    @State private var showLinkInput = false
     @State private var wasLoading = false
 
     private var canSubmitLink: Bool {
@@ -87,11 +87,6 @@ struct SpeechDocumentSection: View {
         } footer: {
             if showLinkInput {
                 Text("speech_import.link_hint")
-            }
-        }
-        .onAppear {
-            if !link.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                showLinkInput = true
             }
         }
         .onChange(of: status) { _, newStatus in

@@ -32,6 +32,9 @@ struct SymbolBoardWorkspaceView: View {
     @State var route: BoardSetRoute = .library
     @State var hasAppliedStartupDestination = false
     @State var showCreateBoardsetSheet = false
+    @State var createBoardsetInDetail = false
+    @State var speechShowLinkInput = false
+    @State var speechShowTextEditor = true
     @State var speechName = ""
     @State var speechText = ""
     @State var speechParagraphsPerPage = 4

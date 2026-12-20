@@ -6,11 +6,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -33,9 +35,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Mic
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,8 +56,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.jdreioe.wingmate.domain.obf.ObfBoard
 import io.github.jdreioe.wingmate.domain.obf.ObfButtonShape
@@ -141,13 +151,19 @@ internal fun CreateBoardSetDialog(
         uri?.let { onAction(BoardSetManagerAction.SpeechDocumentPicked(it.toString())) }
     }
 
+    var inDetailStep by rememberSaveable { mutableStateOf(state.showSpeechImport) }
+    var showLinkInput by rememberSaveable { mutableStateOf(speechDraft.link.isNotBlank()) }
+    var showTextEditor by rememberSaveable { mutableStateOf(true) }
+    var wasLoadingDocument by remember { mutableStateOf(false) }
+
     // Typing waits while a document fills the fields, so neither overwrites the other.
     val canEditSpeech = !state.isCreating && state.speechDocument != SpeechDocumentStatus.Loading
     // A tablet's width fits two paragraphs side by side, so a Page holds 8 (2 x 4) by default.
     // Chosen once here and saved with the Screen; the Page never reflows with the window.
     val speechColumns = if (currentWindowWidth().isLarge) 2 else 1
-    LaunchedEffect(speechColumns, draft.template) {
+    LaunchedEffect(speechColumns, draft.template, inDetailStep) {
         if (
+            inDetailStep &&
             draft.template == BoardSetTemplate.Speech &&
             speechColumns == 2 &&
             speechDraft.text.isEmpty() &&
@@ -156,24 +172,47 @@ internal fun CreateBoardSetDialog(
             onAction(BoardSetManagerAction.SpeechCountChanged(SpeechScreenImport.MAX_PARAGRAPHS_PER_PAGE))
         }
     }
-    var showLinkInput by rememberSaveable { mutableStateOf(speechDraft.link.isNotBlank()) }
-    var wasLoadingDocument by remember { mutableStateOf(false) }
     LaunchedEffect(state.speechDocument) {
         if (state.speechDocument == SpeechDocumentStatus.Loading) {
             wasLoadingDocument = true
         } else {
             if (wasLoadingDocument && state.speechDocument == SpeechDocumentStatus.Idle) {
                 showLinkInput = false
+                showTextEditor = false
             }
             wasLoadingDocument = false
         }
     }
 
-    val dismiss = { if (!state.isCreating) onAction(BoardSetManagerAction.CreateDismissed) }
-    BackHandler(enabled = true, onBack = dismiss)
+    fun selectTemplate(template: BoardSetTemplate, suggestedName: String? = null) {
+        onAction(BoardSetManagerAction.CreateTemplateSelected(template, suggestedName))
+        inDetailStep = true
+    }
+
+    val handleBack = {
+        if (!state.isCreating) {
+            if (inDetailStep && !state.showSpeechImport) {
+                inDetailStep = false
+            } else {
+                onAction(BoardSetManagerAction.CreateDismissed)
+            }
+        }
+    }
+    BackHandler(enabled = true, onBack = handleBack)
 
     val surfaceColor = MaterialTheme.colorScheme.surfaceContainerLowest
     val isSpeech = draft.template == BoardSetTemplate.Speech
+    val topBarTitle = stringResource(
+        if (!inDetailStep) {
+            R.string.board_dialog_new_set
+        } else when (draft.template) {
+            BoardSetTemplate.Speech -> R.string.new_screen_speech_title
+            BoardSetTemplate.Starter -> R.string.board_dialog_template_starter
+            BoardSetTemplate.Blank -> R.string.board_dialog_template_blank
+            BoardSetTemplate.Keyboard -> R.string.board_dialog_template_keyboard
+            BoardSetTemplate.Calculator -> R.string.board_dialog_template_calculator
+        }
+    )
     val primaryEnabled = if (isSpeech) {
         speechDraft.canImport && canEditSpeech
     } else {
@@ -192,58 +231,70 @@ internal fun CreateBoardSetDialog(
         containerColor = surfaceColor,
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text(stringResource(R.string.board_dialog_new_set)) },
+                title = { Text(topBarTitle) },
                 navigationIcon = {
-                    IconButton(onClick = dismiss, enabled = !state.isCreating) {
-                        Icon(Icons.Default.Close, contentDescription = stringResource(R.string.common_close))
+                    IconButton(onClick = handleBack, enabled = !state.isCreating) {
+                        if (inDetailStep && !state.showSpeechImport) {
+                            Icon(
+                                Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = stringResource(R.string.common_back),
+                            )
+                        } else {
+                            Icon(
+                                Icons.Default.Close,
+                                contentDescription = stringResource(R.string.common_close),
+                            )
+                        }
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = surfaceColor),
             )
         },
         bottomBar = {
-            Surface(color = surfaceColor, tonalElevation = 2.dp) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .navigationBarsPadding()
-                        .imePadding(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    Button(
-                        onClick = {
-                            if (isSpeech) {
-                                onAction(BoardSetManagerAction.SpeechImportSubmitted(previous, next, speechColumns))
-                            } else {
-                                onAction(
-                                    BoardSetManagerAction.CreateSubmitted(
-                                        name = draft.name,
-                                        rows = draft.rowsText.toIntOrNull() ?: 4,
-                                        columns = draft.columnsText.toIntOrNull() ?: 8,
-                                        template = draft.template,
-                                        keyboardPreset = draft.keyboardPreset,
-                                        defaultBoardName = defaultBoardName,
-                                        starterSize = draft.starterSize,
-                                        starterLanguage = draft.starterLanguage,
-                                    )
-                                )
-                            }
-                        },
-                        enabled = primaryEnabled,
+            if (inDetailStep) {
+                Surface(color = surfaceColor, tonalElevation = 2.dp) {
+                    Column(
                         modifier = Modifier
-                            .widthIn(max = 640.dp)
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 12.dp)
-                            .heightIn(min = 52.dp),
+                            .navigationBarsPadding()
+                            .imePadding(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        if (state.isCreating) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
-                                strokeWidth = 2.dp,
-                            )
-                        } else {
-                            Text(primaryLabel)
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                        Button(
+                            onClick = {
+                                if (isSpeech) {
+                                    onAction(BoardSetManagerAction.SpeechImportSubmitted(previous, next, speechColumns))
+                                } else {
+                                    onAction(
+                                        BoardSetManagerAction.CreateSubmitted(
+                                            name = draft.name,
+                                            rows = draft.rowsText.toIntOrNull() ?: 4,
+                                            columns = draft.columnsText.toIntOrNull() ?: 8,
+                                            template = draft.template,
+                                            keyboardPreset = draft.keyboardPreset,
+                                            defaultBoardName = defaultBoardName,
+                                            starterSize = draft.starterSize,
+                                            starterLanguage = draft.starterLanguage,
+                                        )
+                                    )
+                                }
+                            },
+                            enabled = primaryEnabled,
+                            modifier = Modifier
+                                .widthIn(max = 640.dp)
+                                .fillMaxWidth()
+                                .padding(horizontal = 16.dp, vertical = 12.dp)
+                                .heightIn(min = 52.dp),
+                        ) {
+                            if (state.isCreating) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(20.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                            } else {
+                                Text(primaryLabel)
+                            }
                         }
                     }
                 }
@@ -256,146 +307,404 @@ internal fun CreateBoardSetDialog(
                 .padding(contentPadding),
             contentAlignment = Alignment.TopCenter,
         ) {
-            LazyColumn(
-                modifier = Modifier
-                    .widthIn(max = 640.dp)
-                    .fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                item {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        FilterChip(
-                            selected = draft.template == BoardSetTemplate.Blank,
-                            onClick = { onAction(BoardSetManagerAction.CreateTemplateSelected(BoardSetTemplate.Blank, null)) },
-                            enabled = !state.isCreating,
-                            label = { Text(stringResource(R.string.board_dialog_template_blank)) }
+            if (!inDetailStep) {
+                NewScreenGallery(
+                    onSpeechWord = {
+                        showLinkInput = false
+                        showTextEditor = false
+                        selectTemplate(BoardSetTemplate.Speech)
+                        openDocument.launch(SPEECH_DOCUMENT_MIME_TYPES)
+                    },
+                    onSpeechLink = {
+                        showLinkInput = true
+                        showTextEditor = false
+                        selectTemplate(BoardSetTemplate.Speech)
+                    },
+                    onSpeechPaste = {
+                        showLinkInput = false
+                        showTextEditor = true
+                        selectTemplate(BoardSetTemplate.Speech)
+                    },
+                    onStarter = { selectTemplate(BoardSetTemplate.Starter) },
+                    onBlank = { selectTemplate(BoardSetTemplate.Blank) },
+                    onKeyboard = { selectTemplate(BoardSetTemplate.Keyboard, keyboardName) },
+                    onCalculator = { selectTemplate(BoardSetTemplate.Calculator, calculatorName) },
+                )
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .widthIn(max = 640.dp)
+                        .fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    when (draft.template) {
+                        BoardSetTemplate.Speech -> speechImportFormItems(
+                            state = state,
+                            canEdit = canEditSpeech,
+                            showLinkInput = showLinkInput,
+                            showTextEditor = showTextEditor,
+                            onToggleLinkInput = { showLinkInput = !showLinkInput },
+                            onToggleTextEditor = { showTextEditor = !showTextEditor },
+                            onOpenDocument = { openDocument.launch(SPEECH_DOCUMENT_MIME_TYPES) },
+                            onAction = onAction,
                         )
-                        FilterChip(
-                            selected = draft.template == BoardSetTemplate.Speech,
-                            onClick = { onAction(BoardSetManagerAction.CreateTemplateSelected(BoardSetTemplate.Speech, null)) },
-                            enabled = !state.isCreating,
-                            label = { Text(stringResource(R.string.board_dialog_template_speech)) }
-                        )
-                        FilterChip(
-                            selected = draft.template == BoardSetTemplate.Starter,
-                            onClick = { onAction(BoardSetManagerAction.CreateTemplateSelected(BoardSetTemplate.Starter, null)) },
-                            enabled = !state.isCreating,
-                            label = { Text(stringResource(R.string.board_dialog_template_starter)) }
-                        )
-                        FilterChip(
-                            selected = draft.template == BoardSetTemplate.Keyboard,
-                            onClick = { onAction(BoardSetManagerAction.CreateTemplateSelected(BoardSetTemplate.Keyboard, keyboardName)) },
-                            enabled = !state.isCreating,
-                            label = { Text(stringResource(R.string.board_dialog_template_keyboard)) }
-                        )
-                        FilterChip(
-                            selected = draft.template == BoardSetTemplate.Calculator,
-                            onClick = { onAction(BoardSetManagerAction.CreateTemplateSelected(BoardSetTemplate.Calculator, calculatorName)) },
-                            enabled = !state.isCreating,
-                            label = { Text(stringResource(R.string.board_dialog_template_calculator)) }
-                        )
+                        BoardSetTemplate.Starter -> item {
+                            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text(stringResource(R.string.board_dialog_starter_size), style = MaterialTheme.typography.labelLarge)
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    StarterScreenSize.entries.forEach { size ->
+                                        FilterChip(
+                                            selected = draft.starterSize == size,
+                                            onClick = { onAction(BoardSetManagerAction.CreateStarterSizeSelected(size)) },
+                                            label = { Text("${size.cells}×${size.cells}") }
+                                        )
+                                    }
+                                }
+                                Text(stringResource(R.string.board_dialog_starter_language), style = MaterialTheme.typography.labelLarge)
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    StarterScreenLanguage.entries.forEach { language ->
+                                        FilterChip(
+                                            selected = draft.starterLanguage == language,
+                                            onClick = { onAction(BoardSetManagerAction.CreateStarterLanguageSelected(language)) },
+                                            // Language names stay in their own language, as in language pickers.
+                                            label = { Text(Locale.forLanguageTag(language.code).let { it.getDisplayLanguage(it) }.replaceFirstChar(Char::uppercase)) }
+                                        )
+                                    }
+                                }
+                                StarterScreenPreviewCard(draft.starterSize, draft.starterLanguage, loadStarterPreview)
+                                Text(
+                                    stringResource(
+                                        if (draft.starterSize == StarterScreenSize.Grid4x4) R.string.board_dialog_starter_note_small
+                                        else R.string.board_dialog_starter_note_large
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                        BoardSetTemplate.Blank, BoardSetTemplate.Keyboard, BoardSetTemplate.Calculator -> {
+                            item {
+                                OutlinedTextField(
+                                    value = draft.name,
+                                    onValueChange = { onAction(BoardSetManagerAction.CreateNameChanged(it)) },
+                                    label = { Text(stringResource(R.string.board_dialog_set_name)) },
+                                    singleLine = true,
+                                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                            if (draft.template == BoardSetTemplate.Keyboard) {
+                                item {
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        FilterChip(
+                                            selected = draft.keyboardPreset == KeyboardPreset.Qwerty,
+                                            onClick = { onAction(BoardSetManagerAction.CreateKeyboardPresetSelected(KeyboardPreset.Qwerty)) },
+                                            label = { Text(stringResource(R.string.board_dialog_keyboard_preset_qwerty)) }
+                                        )
+                                        FilterChip(
+                                            selected = draft.keyboardPreset == KeyboardPreset.Alphabetical,
+                                            onClick = { onAction(BoardSetManagerAction.CreateKeyboardPresetSelected(KeyboardPreset.Alphabetical)) },
+                                            label = { Text(stringResource(R.string.board_dialog_keyboard_preset_alphabetical)) }
+                                        )
+                                    }
+                                }
+                            }
+                            if (draft.template == BoardSetTemplate.Blank) {
+                                item {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                        OutlinedTextField(
+                                            value = draft.rowsText,
+                                            onValueChange = { onAction(BoardSetManagerAction.CreateRowsChanged(it)) },
+                                            label = { Text(stringResource(R.string.board_dialog_rows)) },
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                            modifier = Modifier.weight(1f),
+                                            singleLine = true,
+                                        )
+                                        OutlinedTextField(
+                                            value = draft.columnsText,
+                                            onValueChange = { onAction(BoardSetManagerAction.CreateColumnsChanged(it)) },
+                                            label = { Text(stringResource(R.string.board_dialog_columns)) },
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                                            modifier = Modifier.weight(1f),
+                                            singleLine = true,
+                                        )
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
+            }
+        }
+    }
+}
 
-                when (draft.template) {
-                    BoardSetTemplate.Speech -> speechImportFormItems(
-                        state = state,
-                        canEdit = canEditSpeech,
-                        showLinkInput = showLinkInput,
-                        onToggleLinkInput = { showLinkInput = !showLinkInput },
-                        onOpenDocument = { openDocument.launch(SPEECH_DOCUMENT_MIME_TYPES) },
-                        onAction = onAction,
-                    )
-                    BoardSetTemplate.Starter -> item {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            Text(stringResource(R.string.board_dialog_starter_size), style = MaterialTheme.typography.labelLarge)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                StarterScreenSize.entries.forEach { size ->
-                                    FilterChip(
-                                        selected = draft.starterSize == size,
-                                        onClick = { onAction(BoardSetManagerAction.CreateStarterSizeSelected(size)) },
-                                        label = { Text("${size.cells}×${size.cells}") }
-                                    )
-                                }
+@Composable
+private fun NewScreenGallery(
+    onSpeechWord: () -> Unit,
+    onSpeechLink: () -> Unit,
+    onSpeechPaste: () -> Unit,
+    onStarter: () -> Unit,
+    onBlank: () -> Unit,
+    onKeyboard: () -> Unit,
+    onCalculator: () -> Unit,
+) {
+    LazyColumn(
+        modifier = Modifier
+            .widthIn(max = 640.dp)
+            .fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        item {
+            Text(
+                text = stringResource(R.string.new_screen_section_speech),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        item {
+            Surface(
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f),
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.3f)),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp),
+                ) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Surface(
+                            color = MaterialTheme.colorScheme.primaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.size(44.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Default.Mic, contentDescription = null)
                             }
-                            Text(stringResource(R.string.board_dialog_starter_language), style = MaterialTheme.typography.labelLarge)
-                            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                StarterScreenLanguage.entries.forEach { language ->
-                                    FilterChip(
-                                        selected = draft.starterLanguage == language,
-                                        onClick = { onAction(BoardSetManagerAction.CreateStarterLanguageSelected(language)) },
-                                        // Language names stay in their own language, as in language pickers.
-                                        label = { Text(Locale.forLanguageTag(language.code).let { it.getDisplayLanguage(it) }.replaceFirstChar(Char::uppercase)) }
-                                    )
-                                }
-                            }
-                            StarterScreenPreviewCard(draft.starterSize, draft.starterLanguage, loadStarterPreview)
+                        }
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text(
-                                stringResource(
-                                    if (draft.starterSize == StarterScreenSize.Grid4x4) R.string.board_dialog_starter_note_small
-                                    else R.string.board_dialog_starter_note_large
-                                ),
+                                text = stringResource(R.string.new_screen_speech_title),
+                                style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+                            )
+                            Text(
+                                text = stringResource(R.string.new_screen_speech_subtitle),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                     }
-                    BoardSetTemplate.Blank, BoardSetTemplate.Keyboard, BoardSetTemplate.Calculator -> {
-                        item {
-                            OutlinedTextField(
-                                value = draft.name,
-                                onValueChange = { onAction(BoardSetManagerAction.CreateNameChanged(it)) },
-                                label = { Text(stringResource(R.string.board_dialog_set_name)) },
-                                singleLine = true,
-                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-                        if (draft.template == BoardSetTemplate.Keyboard) {
-                            item {
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                                ) {
-                                    FilterChip(
-                                        selected = draft.keyboardPreset == KeyboardPreset.Qwerty,
-                                        onClick = { onAction(BoardSetManagerAction.CreateKeyboardPresetSelected(KeyboardPreset.Qwerty)) },
-                                        label = { Text(stringResource(R.string.board_dialog_keyboard_preset_qwerty)) }
-                                    )
-                                    FilterChip(
-                                        selected = draft.keyboardPreset == KeyboardPreset.Alphabetical,
-                                        onClick = { onAction(BoardSetManagerAction.CreateKeyboardPresetSelected(KeyboardPreset.Alphabetical)) },
-                                        label = { Text(stringResource(R.string.board_dialog_keyboard_preset_alphabetical)) }
-                                    )
-                                }
-                            }
-                        }
-                        if (draft.template == BoardSetTemplate.Blank) {
-                            item {
-                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                                    OutlinedTextField(
-                                        value = draft.rowsText,
-                                        onValueChange = { onAction(BoardSetManagerAction.CreateRowsChanged(it)) },
-                                        label = { Text(stringResource(R.string.board_dialog_rows)) },
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                        modifier = Modifier.weight(1f),
-                                        singleLine = true,
-                                    )
-                                    OutlinedTextField(
-                                        value = draft.columnsText,
-                                        onValueChange = { onAction(BoardSetManagerAction.CreateColumnsChanged(it)) },
-                                        label = { Text(stringResource(R.string.board_dialog_columns)) },
-                                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                        modifier = Modifier.weight(1f),
-                                        singleLine = true,
-                                    )
-                                }
-                            }
-                        }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        SpeechQuickActionChip(
+                            icon = Icons.Default.Description,
+                            label = stringResource(R.string.new_screen_speech_action_word),
+                            onClick = onSpeechWord,
+                            modifier = Modifier.weight(1f),
+                        )
+                        SpeechQuickActionChip(
+                            icon = Icons.Default.Link,
+                            label = stringResource(R.string.new_screen_speech_action_link),
+                            onClick = onSpeechLink,
+                            modifier = Modifier.weight(1f),
+                        )
+                        SpeechQuickActionChip(
+                            icon = Icons.Default.ContentPaste,
+                            label = stringResource(R.string.new_screen_speech_action_paste),
+                            onClick = onSpeechPaste,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
+        item {
+            Text(
+                text = stringResource(R.string.new_screen_section_templates),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TemplateGalleryCard(
+                    title = stringResource(R.string.board_dialog_template_starter),
+                    subtitle = stringResource(R.string.new_screen_starter_subtitle),
+                    onClick = onStarter,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    TemplateMiniGridThumbnail(
+                        rows = 2,
+                        columns = 3,
+                        cellColors = listOf(
+                            MaterialTheme.colorScheme.primaryContainer,
+                            MaterialTheme.colorScheme.secondaryContainer,
+                            MaterialTheme.colorScheme.tertiaryContainer,
+                            MaterialTheme.colorScheme.tertiaryContainer,
+                            MaterialTheme.colorScheme.primaryContainer,
+                            MaterialTheme.colorScheme.secondaryContainer,
+                        ),
+                    )
+                }
+                TemplateGalleryCard(
+                    title = stringResource(R.string.board_dialog_template_blank),
+                    subtitle = stringResource(R.string.new_screen_blank_subtitle),
+                    onClick = onBlank,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    TemplateMiniGridThumbnail(rows = 2, columns = 2)
+                }
+            }
+        }
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                TemplateGalleryCard(
+                    title = stringResource(R.string.board_dialog_template_keyboard),
+                    subtitle = stringResource(R.string.new_screen_keyboard_subtitle),
+                    onClick = onKeyboard,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    TemplateMiniGridThumbnail(rows = 2, columns = 4)
+                }
+                TemplateGalleryCard(
+                    title = stringResource(R.string.board_dialog_template_calculator),
+                    subtitle = stringResource(R.string.new_screen_calculator_subtitle),
+                    onClick = onCalculator,
+                    modifier = Modifier.weight(1f),
+                ) {
+                    val accent = MaterialTheme.colorScheme.primaryContainer
+                    val neutral = MaterialTheme.colorScheme.surface
+                    TemplateMiniGridThumbnail(
+                        rows = 2,
+                        columns = 3,
+                        cellColors = listOf(neutral, neutral, accent, neutral, neutral, accent),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SpeechQuickActionChip(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        onClick = onClick,
+        color = MaterialTheme.colorScheme.surface,
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier.heightIn(min = 48.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(icon, contentDescription = null, modifier = Modifier.size(16.dp))
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun TemplateGalleryCard(
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    thumbnail: @Composable () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier,
+    ) {
+        Column(
+            modifier = Modifier.padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            thumbnail()
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TemplateMiniGridThumbnail(
+    rows: Int,
+    columns: Int,
+    cellColors: List<Color> = emptyList(),
+) {
+    val defaultCell = MaterialTheme.colorScheme.surface
+    val cellBorder = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f)
+    Surface(
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier.fillMaxWidth().height(68.dp),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(6.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            for (r in 0 until rows) {
+                Row(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    for (c in 0 until columns) {
+                        val color = cellColors.getOrElse(r * columns + c) { defaultCell }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(color)
+                                .border(0.75.dp, cellBorder, RoundedCornerShape(5.dp)),
+                        )
                     }
                 }
             }
