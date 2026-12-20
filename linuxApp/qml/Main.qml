@@ -42,6 +42,17 @@ Kirigami.ApplicationWindow {
                                            || !!(settingsView.configViewItem)
                                            || !!(activePage && activePage.hasOpenDialog === true)
 
+    // Fluent WinUI 3 controls use a fixed font size. The Windows build sets the application
+    // font from the system text size, so give it to every window's controls too.
+    readonly property bool fluentStyle: Kirigami.Settings.style === "FluentWinUI3"
+    Binding { target: root; property: "font"; value: Application.font; when: root.fluentStyle }
+    Binding {
+        target: settingsView.configViewItem
+        property: "font"
+        value: Application.font
+        when: root.fluentStyle && !!settingsView.configViewItem
+    }
+
     readonly property bool activePageSearchOpen: !!(activePage && activePage.searchVisible === true)
     readonly property bool activePageInScanGroup: !!(activePage && activePage.scanningActive === true && activePage.scanInGroup === true)
 
@@ -62,12 +73,12 @@ Kirigami.ApplicationWindow {
     }
 
     function checkFolder() {
-        if (wingmate.folderConnected && !pushChanges.running) wingmate.refreshFolder()
+        if (wingmate.syncConnected && !pushChanges.running) wingmate.refreshFolder()
     }
 
     Timer {
         interval: 45000
-        running: root.currentWorkspace === "screens" && wingmate.folderConnected
+        running: root.currentWorkspace === "screens" && wingmate.syncConnected
         repeat: true
         onTriggered: root.checkFolder()
     }
@@ -309,7 +320,7 @@ Kirigami.ApplicationWindow {
         }
     }
 
-    Controls.Menu {
+    FittedMenu {
         id: callMicMenu
         Controls.MenuItem {
             text: i18n("Turn Off Call Virtual Mic")
@@ -388,9 +399,13 @@ Kirigami.ApplicationWindow {
 
     onPartnerWindowOpenChanged: partnerMenuItem.checked = partnerWindowOpen
 
-    Controls.Menu {
+    FittedMenu {
         id: appMenu
+        objectName: "appMenu"
         Controls.MenuItem {
+            objectName: "saveAudioMenuItem"
+            visible: wingmate.speechAvailable
+            height: visible ? implicitHeight : 0
             text: wingmate.exportingAudio ? i18n("Cancel Audio Export") : i18n("Save Audio…")
             icon.name: wingmate.exportingAudio ? "process-stop" : "document-save-as"
             enabled: wingmate.exportingAudio || (wingmate.session.activeText || "").trim().length > 0
@@ -406,6 +421,7 @@ Kirigami.ApplicationWindow {
         }
         Controls.MenuItem {
             visible: wingmate.callAudioAvailable
+            height: visible ? implicitHeight : 0
             text: wingmate.callAudioEnabled ? i18n("Disable Call Virtual Mic") : i18n("Enable Call Virtual Mic")
             icon.name: "audio-input-microphone-symbolic"
             enabled: !wingmate.callAudioBusy
@@ -450,6 +466,7 @@ Kirigami.ApplicationWindow {
     // Official KDE Plasma 6 Settings Window (KirigamiAddons ConfigurationView)
     KirigamiSettings.ConfigurationView {
         id: settingsView
+        objectName: "settingsView"
         window: root
         title: i18n("Configure Wingmate")
 
@@ -558,10 +575,10 @@ Kirigami.ApplicationWindow {
         function onAudioSaved(destination) { shareAudio.offer(destination) }
         function onTypingWorkspaceRequested() { root.openTypingWorkspace() }
         function onScreenEdited() {
-            if (wingmate.folderConnected || wingmate.folderSyncing) pushChanges.restart()
+            if (wingmate.syncConnected || wingmate.folderSyncing) pushChanges.restart()
         }
         function onFolderPausedChanged() {
-            if (!wingmate.folderPaused && wingmate.folderConnected) pushChanges.restart()
+            if (!wingmate.folderPaused && wingmate.syncConnected) pushChanges.restart()
         }
         function onActiveBoardChanged() {
             if (!wingmate.activeScreenId && wingmate.folderStatus === "Deferred") root.checkFolder()
@@ -835,6 +852,24 @@ Kirigami.ApplicationWindow {
         Kirigami.Separator {
             Layout.fillWidth: true
             visible: wingmate.corruptStoragePath.length > 0
+        }
+
+        RowLayout {
+            Layout.fillWidth: true
+            visible: wingmate.preloadFailed
+            Controls.Label {
+                Layout.fillWidth: true
+                Layout.leftMargin: Kirigami.Units.smallSpacing
+                text: i18n("Could not preload cloud speech. Check your connection and voice settings.")
+                wrapMode: Text.WordWrap
+                Accessible.role: Accessible.AlertMessage
+            }
+            Controls.Button {
+                id: retryPreloadButton
+                text: i18n("Retry preloading")
+                onClicked: wingmate.retryPreload()
+                DwellArea { target: retryPreloadButton }
+            }
         }
 
         // Dwell-accessible global error banner

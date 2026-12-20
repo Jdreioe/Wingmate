@@ -31,6 +31,8 @@ import io.github.jdreioe.wingmate.domain.obf.ObfSound
 import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
 import io.github.jdreioe.wingmate.domain.obf.SyncConnection
 import io.github.jdreioe.wingmate.platform.ShareService
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.AbstractCoroutineContextElement
@@ -53,6 +55,7 @@ internal data class LinuxStateSnapshot(
     val boardSets: List<ObfBoardSet> = emptyList(),
     val settings: Settings = Settings(),
     val folder: SyncConnection? = null,
+    val drives: List<SyncConnection> = emptyList(),
     val pronunciations: List<PronunciationEntry> = emptyList(),
     val phrases: List<Phrase> = emptyList(),
     val voices: List<Voice> = emptyList(),
@@ -64,6 +67,7 @@ internal data class LinuxStateSnapshot(
     val hideToTrayOnClose: Boolean = false,
     val auditoryScanningEnabled: Boolean = false,
     val dbusExternalControlEnabled: Boolean = true,
+    val speechCacheLimit: SpeechCacheLimit = SpeechCacheLimit.Mb100,
 )
 
 @Serializable
@@ -307,14 +311,24 @@ internal class LinuxStore(
         }
     }
 
+    // Notify only for changes that affect Button audio, never for typing or History writes.
+    val speechRevision = MutableStateFlow(0L)
+
     private fun commitStateLocked(updated: LinuxStateSnapshot) {
         persistState(updated)
+        val old = state
         state = updated
+        if (old.boards !== updated.boards || old.boardSets !== updated.boardSets ||
+            old.selectedVoice != updated.selectedVoice || old.pronunciations !== updated.pronunciations ||
+            old.settings.primaryLanguage != updated.settings.primaryLanguage ||
+            old.settings.speechRate != updated.settings.speechRate || old.settings.ttsEngine != updated.settings.ttsEngine
+        ) speechRevision.update { it + 1 }
     }
 
     private fun commitSecretsLocked(updated: LinuxSecretsSnapshot) {
         persistSecrets(updated)
         secrets = updated
+        speechRevision.update { it + 1 }
     }
 
     private fun persistState(updated: LinuxStateSnapshot = state) {
@@ -391,16 +405,11 @@ internal class LinuxStore(
         commitStateLocked(state.copy(dbusExternalControlEnabled = enabled))
     }
 
-    fun clearSpeechAudioCache() {
-        runCatching {
-            if (!fileSystem.exists(speechCacheDir)) return
-            fileSystem.list(speechCacheDir).forEach { p ->
-                // Preserve any active ephemeral playback file; purge all persistent cached speech recordings
-                if (!p.name.startsWith("ephemeral-")) {
-                    runCatching { fileSystem.delete(p) }
-                }
-            }
-        }
+    fun speechCacheLimit(): SpeechCacheLimit = state.speechCacheLimit
+
+    suspend fun setSpeechCacheLimit(limit: SpeechCacheLimit) = writeMutex.withLock {
+        if (state.speechCacheLimit == limit) return@withLock
+        commitStateLocked(state.copy(speechCacheLimit = limit))
     }
 
     suspend fun rememberRecentFile(path: String) = writeMutex.withLock {
@@ -510,10 +519,18 @@ internal class LinuxStore(
         commitStateLocked(state.copy(folder = connection, boardSets = sets))
     }
 
+    val drives get() = state.drives
+
     val folderSettings = object : SettingsRepository {
-        override suspend fun get() = Settings(syncConnections = listOfNotNull(folder))
+        override suspend fun get() = Settings(syncConnections = listOfNotNull(folder) + drives)
         override suspend fun update(settings: Settings): Settings {
-            setFolder(settings.syncConnections.singleOrNull())
+            writeMutex.withLock {
+                val connections = settings.syncConnections
+                commitStateLocked(state.copy(
+                    folder = connections.singleOrNull { !it.kind.isCloudDrive },
+                    drives = connections.filter { it.kind.isCloudDrive },
+                ))
+            }
             return settings
         }
     }

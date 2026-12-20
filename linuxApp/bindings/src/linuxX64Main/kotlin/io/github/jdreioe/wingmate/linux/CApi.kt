@@ -95,6 +95,7 @@ fun wmCreate(
     stopFn: WmSimpleAudioFn?,
     isPlayingFn: WmQueryAudioFn?,
     isPausedFn: WmQueryAudioFn?,
+    preloadFailureFn: CPointer<CFunction<(Int, COpaquePointer?) -> Unit>>?,
     decodePng: CPointer<CFunction<(CPointer<ByteVar>, Int) -> Int>>,
     userData: COpaquePointer?,
 ): COpaquePointer? = runCatching {
@@ -110,9 +111,20 @@ fun wmCreate(
         isPausedFn = isPausedFn,
         userData = userData,
     )
-    StableRef.create(LinuxCore(dataDirectory = dir, speechHost = host, canDecodePng = { bytes ->
-        bytes.usePinned { decodePng(it.addressOf(0), bytes.size) != 0 }
-    })).asCPointer()
+    val core = LinuxCore(
+        dataDirectory = dir,
+        speechHost = host,
+        preloadFailureChanged = { failed ->
+            preloadFailureFn?.invoke(if (failed) 1 else 0, userData)
+        },
+        canDecodePng = { bytes ->
+            bytes.usePinned { decodePng(it.addressOf(0), bytes.size) != 0 }
+        },
+        credentials = SecretService,
+        browser = LinuxOAuthBrowser(),
+        cloudConfigs = desktopClients(),
+    )
+    StableRef.create(core).asCPointer()
 }.getOrNull()
 
 @CName("wm_call_json")

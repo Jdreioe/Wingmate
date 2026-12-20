@@ -78,6 +78,36 @@ FormCard.FormCardPage {
         if (hasPending) wingmate.updateSettings(pending)
     }
 
+    FormCard.FormHeader { title: i18n("Screen Buttons") }
+    FormCard.FormCard {
+        FormCard.FormComboBoxDelegate {
+            text: i18n("Select a Button")
+            description: s.holdToSelectMillis > 0
+                ? i18n("Hold to Select takes priority. Set it to Off to use this choice.")
+                : i18n("Slide to correct highlights the Button under your finger. Lift outside a Button to cancel.")
+            model: [i18n("Click or tap"), i18n("On touch-down"), i18n("Slide to correct")]
+            currentIndex: s.selectOnTouchDown ? 1 : s.selectOnTouchExit ? 2 : 0
+            onActivated: index => wingmate.updateSettings({selectOnTouchDown: index === 1, selectOnTouchExit: index === 2})
+        }
+        FormCard.FormComboBoxDelegate {
+            text: i18n("Pointer emphasis")
+            readonly property var styles: ["System", "Ring", "Outline"]
+            model: [i18n("System pointer"), i18n("Ring"), i18n("Outline")]
+            currentIndex: styles.indexOf(s.pointerEmphasisStyle || "System")
+            onActivated: index => wingmate.updateSettings({pointerEmphasisStyle: styles[index]})
+        }
+        FormCard.FormSliderDelegate {
+            label: i18n("Pointer size")
+            enabled: !!s.pointerEmphasisStyle && s.pointerEmphasisStyle !== "System"
+            from: 1
+            to: 3
+            stepSize: 0.25
+            value: s.pointerEmphasisScale || 1.5
+            valueText: i18n("%1%", Math.round(value * 100))
+            onMoved: wingmate.updateSettings({pointerEmphasisScale: value})
+        }
+    }
+
     FormCard.FormHeader { title: i18n("Selection Timing & Feedback") }
     FormCard.FormCard {
         FormCard.FormSliderDelegate {

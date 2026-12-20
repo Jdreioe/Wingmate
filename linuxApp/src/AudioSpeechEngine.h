@@ -57,20 +57,35 @@ public:
     QString callRealMicSource() const;
     QVariantList discoverRealMicrophones() const;
     QString callAudioStatus() const;
+    static bool isRealPhysicalMicSource(const QString& sourceName, const QString& monitorOfSink);
 #ifdef WINGMATE_LINUX_INTEGRATIONS
     QString virtualMicName() const { return QStringLiteral("Wingmate Virtual Mic"); }
-
-    static bool isRealPhysicalMicSource(const QString& sourceName, const QString& monitorOfSink);
 #endif
 
 signals:
     void callAudioChanged(bool enabled, const QString& status);
+    void playbackFailed();
     void playbackStateChanged(bool playing, bool paused);
 
 private:
     std::atomic<quint64> m_nextReqId{0};
     std::atomic<bool> m_callAudioEnabled{false};
     std::atomic<bool> m_mixRealMic{true};
+#ifdef WINGMATE_WINDOWS_AUDIO
+    struct Segment {
+        QString text, voice, language, file;
+        double rate = 1, pitch = 1;
+        qint64 delay = 0;
+    };
+    bool enqueue(Segment segment, bool cue = false);
+    bool play(const Segment& segment, quint64 id);
+    QThreadPool m_pool;
+    QMutex m_lock;
+    std::atomic<quint64> m_active{0};
+    std::atomic<bool> m_paused{false};
+    std::atomic<int> m_pending{0};
+    quint64 m_cancelled = 0;
+#endif
 #ifdef WINGMATE_LINUX_INTEGRATIONS
     enum class SegmentKind { SystemText, AudioFile, Pause };
     struct PendingSegment {

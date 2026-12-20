@@ -1,4 +1,7 @@
 #include "WingmateController.h"
+#ifdef WINGMATE_WINDOWS_AUDIO
+#include "WindowsVoices.h"
+#endif
 #include "AudioExport.h"
 #ifdef WINGMATE_LINUX_INTEGRATIONS
 #include "DesktopIntegration.h"
@@ -24,12 +27,14 @@
 #include <QFileInfo>
 #include <QDir>
 #include <QGuiApplication>
+#include <QLocale>
 #include <QMetaObject>
 #include <QRegularExpression>
 #include <QRunnable>
 #include <QScreen>
 #include <QStandardPaths>
 #include <QThreadPool>
+#include <QNetworkInformation>
 #include <QTemporaryFile>
 #include <QUrl>
 #include <QWindow>
@@ -54,6 +59,11 @@ WingmateController::WingmateController(const QString& dataDir, QObject* parent, 
     m_krunnerInstalled = DesktopIntegration::isKRunnerInstalled();
 #endif
     // Separate pools so network HTTP calls and cloud TTS NEVER block local AAC composition/navigation
+    connect(&m_core, &CoreBridge::preloadFailureChanged, this, [this](bool failed) {
+        if (m_preloadFailed == failed) return;
+        m_preloadFailed = failed;
+        emit preloadFailedChanged();
+    }, Qt::QueuedConnection);
     m_corePool.setMaxThreadCount(1);      // Strictly FIFO local state/session/editing queue
     m_speechPool.setMaxThreadCount(2);    // Speech synthesis & playback (guarded by monotonic request IDs)
     m_networkPool.setMaxThreadCount(4);   // Symbols, voice catalogs, starter previews, KRunner
@@ -87,6 +97,11 @@ WingmateController::WingmateController(const QString& dataDir, QObject* parent, 
     connect(&m_audio, &AudioSpeechEngine::callAudioChanged, this, [this](bool, const QString&) {
         emit callAudioChanged();
     }, Qt::QueuedConnection);
+#ifdef WINGMATE_WINDOWS_AUDIO
+    connect(&m_audio, &AudioSpeechEngine::playbackFailed, this, [this] {
+        showBanner(i18n("Playback stopped. Check the Windows output device or refresh voices in Speech settings, then try again."), true);
+    }, Qt::QueuedConnection);
+#endif
     connect(&m_audio, &AudioSpeechEngine::playbackStateChanged, this, [this](bool playing, bool paused) {
         m_session[QStringLiteral("playback")] = paused ? QStringLiteral("Paused")
                                               : playing ? QStringLiteral("Playing")
@@ -382,6 +397,8 @@ bool isTextEffect(const QString& kind) {
 } // namespace
 
 QVariantList WingmateController::typingStripActions() const {
+    // Every strip Button shapes the current voice's speech, so there is nothing to offer without playback.
+    if (!m_speechAvailable) return {};
     const QString engine = m_settings.value(QStringLiteral("ttsEngine"), QStringLiteral("SYSTEM")).toString();
     QVariantList visible;
     for (const auto& value : m_typing.value(QStringLiteral("actions")).toList()) {
@@ -652,6 +669,13 @@ void WingmateController::clearDwellLatch() {
     m_dwellLatchTargetId.clear();
 }
 
+QString WingmateController::touchExit(const QString& phase, const QString& targetId) {
+    const auto reply = m_core.call(QStringLiteral("selection.touchExit"), {
+        {QStringLiteral("phase"), phase}, {QStringLiteral("targetId"), targetId},
+    });
+    return reply.ok ? reply.data.toString() : QString();
+}
+
 bool WingmateController::acceptSelection(const QString& targetId) {
     if (targetId.isEmpty()) return true;
     if (!m_selectionClock.isValid()) m_selectionClock.start();
@@ -851,7 +875,11 @@ QString WingmateController::localizeCoreError(const QString& kind, const QString
         return i18n("Select an ElevenLabs voice first.");
     }
     if (rawMessage == QLatin1String("System speech synthesis failed") || rawMessage == QLatin1String("Audio playback failed")) {
+#ifdef WINGMATE_WINDOWS_AUDIO
+        return i18n("Check your Windows audio output and refresh voices in Speech settings.");
+#else
         return i18n("Could not play speech audio. Check that espeak-ng and pw-play/ffplay are installed.");
+#endif
     }
     if (rawMessage.contains(QLatin1String("Backup file does not exist"))
         || rawMessage.contains(QLatin1String("not a valid Wingmate backup"))) {
@@ -925,6 +953,10 @@ void WingmateController::runAsync(const QString& method, const QJsonObject& para
 
     targetPool->start(new LambdaTask([this, method, params, onDone = std::move(onDone), showBusyFlag, speechReqId]() {
         if (speechReqId != 0) m_audio.setThreadSpeechRequestId(speechReqId);
+#ifdef WINGMATE_WINDOWS_AUDIO
+        if (method == "speech.refreshVoices")
+            m_core.call("speech.setSystemVoices", {{"voices", m_audio.discoverSystemVoices()}});
+#endif
         const CoreReply reply = m_core.call(method, params);
         if (speechReqId != 0) m_audio.setThreadSpeechRequestId(0);
         QMetaObject::invokeMethod(this, [this, method, reply, onDone, showBusyFlag]() {
@@ -1004,6 +1036,10 @@ QVariantMap WingmateController::startupDestination() const {
     return dest;
 }
 
+void WingmateController::retryPreload() {
+    runAsync(QStringLiteral("preload.retry"), {}, [](const CoreReply&) {});
+}
+
 void WingmateController::bootstrap() {
     if (!m_core.isValid()) {
         showBanner(m_audio.hasSystemSpeechBackend()
@@ -1036,6 +1072,17 @@ void WingmateController::bootstrap() {
                 m_bootstrapped = true;
                 emit bootstrappedChanged();
                 refreshFolder();
+                // Only confirmed Internet access permits background provider requests.
+                QNetworkInformation::loadDefaultBackend();
+                if (auto* network = QNetworkInformation::instance()) {
+                    auto update = [this](QNetworkInformation::Reachability state) {
+                        runAsync(QStringLiteral("preload.online"),
+                                 {{QStringLiteral("online"), state == QNetworkInformation::Reachability::Online}},
+                                 [](const CoreReply&) {});
+                    };
+                    connect(network, &QNetworkInformation::reachabilityChanged, this, update);
+                    update(network->reachability());
+                }
             }
         }, Qt::QueuedConnection);
     }));
@@ -1232,7 +1279,7 @@ void WingmateController::activatePhrase(const QString& phraseId, const QString& 
             const QString spoken = obj.value(QStringLiteral("spokenText")).toString();
             const QString rec = obj.value(QStringLiteral("recordingPath")).toString();
             if (!spoken.isEmpty() || !rec.isEmpty()) {
-                requestDirectSpeech(spoken, true, rec, obj.value(QStringLiteral("visibleInHistory")).toBool());
+                requestDirectSpeech(spoken, true, rec, obj.value(QStringLiteral("visibleInHistory")).toBool(), {});
             }
         }
     });
@@ -1396,6 +1443,9 @@ void WingmateController::saveAudio(const QUrl& destination) {
         showBanner(i18n("Choose a local file ending in .wav."), true);
         return;
     }
+#ifdef WINGMATE_WINDOWS_AUDIO
+    const QString espeak;
+#else
     auto espeak = QStandardPaths::findExecutable("espeak-ng");
     if (espeak.isEmpty()) espeak = QStandardPaths::findExecutable("espeak");
     if (espeak.isEmpty()) {
@@ -1406,6 +1456,7 @@ void WingmateController::saveAudio(const QUrl& destination) {
             }
         }
     }
+#endif
     m_exportCancelled = std::make_shared<std::atomic_bool>(false);
     emit exportingAudioChanged();
     m_networkPool.start([this, destination, parts, espeak, cancelled = m_exportCancelled] {
@@ -1415,6 +1466,11 @@ void WingmateController::saveAudio(const QUrl& destination) {
                 return reply.ok ? QByteArray::fromBase64(reply.data.toString().toLatin1()) : QByteArray{};
             }
             const auto voice = part.value("voice").toObject();
+#ifdef WINGMATE_WINDOWS_AUDIO
+            return WindowsVoices::synthesize(part.value("text").toString(), voice.value("name").toString(),
+                voice.value("selectedLanguage").toString(), voice.value("rate").toDouble(1),
+                voice.value("pitch").toDouble(1), [cancelled] { return cancelled->load(); });
+#else
             const auto name = m_audio.resolveEspeakVoiceArg(voice.value("name").toString(), voice.value("selectedLanguage").toString());
             const int speed = qBound(80, int(170 * voice.value("rate").toDouble(1)), 360);
             const int pitch = qBound(0, int(50 * voice.value("pitch").toDouble(1)), 99);
@@ -1428,6 +1484,7 @@ void WingmateController::saveAudio(const QUrl& destination) {
             process.closeWriteChannel();
             if (!process.waitForFinished(60000) || process.exitStatus() != QProcess::NormalExit || process.exitCode()) return {};
             return wav.readAll();
+#endif
         };
         const auto result = AudioExport::save(destination.toLocalFile(), parts, synthesize, *cancelled);
         QMetaObject::invokeMethod(this, [this, destination, result] {
@@ -1524,20 +1581,26 @@ void WingmateController::speakNextPrepared(const std::shared_ptr<MessageSpeech>&
 }
 
 void WingmateController::speakDirectText(const QString& text, bool recordHistory, const QString& recordingPath, const QString& languageTag) {
+    QJsonObject button;
+    if (!languageTag.isEmpty()) button.insert(QStringLiteral("languageTag"), languageTag);
+    speakWithOptions(text, recordHistory, recordingPath, button);
+}
+
+void WingmateController::speakWithOptions(const QString& text, bool recordHistory, const QString& recordingPath, const QJsonObject& button) {
     if (!recordHistory || !m_core.isValid()) {
-        requestDirectSpeech(text, recordHistory, recordingPath, false, languageTag);
+        requestDirectSpeech(text, recordHistory, recordingPath, false, button);
         return;
     }
     // Read behind any queued settings edit, before a later toggle or slow speech worker can race it.
     const auto gen = ++m_speakGen;
-    runAsync(QStringLiteral("settings.get"), {}, [this, gen, text, recordingPath, languageTag](const CoreReply& r) {
+    runAsync(QStringLiteral("settings.get"), {}, [this, gen, text, recordingPath, button](const CoreReply& r) {
         if (gen != m_speakGen) return;
         const bool visible = r.ok && r.data.toObject().value(QStringLiteral("historyVisible")).toBool();
-        requestDirectSpeech(text, true, recordingPath, visible, languageTag);
+        requestDirectSpeech(text, true, recordingPath, visible, button);
     });
 }
 
-void WingmateController::requestDirectSpeech(const QString& text, bool recordHistory, const QString& recordingPath, bool visibleInHistory, const QString& languageTag) {
+void WingmateController::requestDirectSpeech(const QString& text, bool recordHistory, const QString& recordingPath, bool visibleInHistory, const QJsonObject& button) {
     if (!speechAvailable()) return;
     if (text.trimmed().isEmpty() && recordingPath.isEmpty()) return;
     const quint64 rev = m_sessionRev;
@@ -1560,7 +1623,7 @@ void WingmateController::requestDirectSpeech(const QString& text, bool recordHis
         {QStringLiteral("recordHistory"), recordHistory},
         {QStringLiteral("visibleInHistory"), visibleInHistory}
     };
-    if (!languageTag.isEmpty()) params[QStringLiteral("languageTag")] = languageTag;
+    for (auto it = button.begin(); it != button.end(); ++it) params.insert(it.key(), it.value());
     if (!recordingPath.isEmpty()) params[QStringLiteral("recordingPath")] = recordingPath;
     runAsync(QStringLiteral("session.speakText"), params, [this, gen, rev, recordHistory](const CoreReply& r) {
         if (gen != m_speakGen) return;
@@ -1810,7 +1873,56 @@ void WingmateController::clearHistory() {
         if (r.ok) {
             applyTyping(r.data);
             showBanner(i18n("Spoken history cleared."));
+            refreshSpeechCache();
         }
+    });
+}
+
+void WingmateController::applySpeechCache(const QJsonObject& usage) {
+    const qint64 used = usage.value(QStringLiteral("usedBytes")).toInteger();
+    m_speechCache = {
+        {QStringLiteral("usedBytes"), used},
+        {QStringLiteral("usedText"), QLocale().formattedDataSize(used)},
+        {QStringLiteral("fileCount"), usage.value(QStringLiteral("fileCount")).toInt()},
+        {QStringLiteral("limit"), usage.value(QStringLiteral("limit")).toString()},
+    };
+    emit speechCacheChanged();
+}
+
+void WingmateController::refreshSpeechCache() {
+    runAsync(QStringLiteral("speechCache.status"), {}, [this](const CoreReply& r) {
+        if (r.ok) applySpeechCache(r.data.toObject());
+    });
+}
+
+void WingmateController::setSpeechCacheLimit(const QString& limit) {
+    runAsync(QStringLiteral("speechCache.setLimit"), {{QStringLiteral("limit"), limit}}, [this](const CoreReply& r) {
+        if (r.ok) {
+            applySpeechCache(r.data.toObject());
+        } else {
+            showBanner(i18n("The speech cache setting could not be saved. Try again."), true);
+            refreshSpeechCache();
+        }
+    });
+}
+
+void WingmateController::clearSpeechCache() {
+    runAsync(QStringLiteral("speechCache.clear"), {}, [this](const CoreReply& r) {
+        if (!r.ok) {
+            showBanner(i18n("The speech cache could not be cleared. Try again."), true);
+            refreshSpeechCache();
+            return;
+        }
+        const QJsonObject result = r.data.toObject();
+        applySpeechCache(result.value(QStringLiteral("remaining")).toObject());
+        const QString freed = QLocale().formattedDataSize(result.value(QStringLiteral("freedBytes")).toInteger());
+        const int inUse = result.value(QStringLiteral("inUseFiles")).toInt();
+        const int failed = result.value(QStringLiteral("failedFiles")).toInt();
+        QStringList parts{i18n("Speech cache cleared. Freed %1.", freed)};
+        if (inUse > 0) parts << i18np("1 file is still playing and was kept. Clear again after playback.",
+                                      "%1 files are still playing and were kept. Clear again after playback.", inUse);
+        if (failed > 0) parts << i18np("1 file could not be removed. Try again.", "%1 files could not be removed. Try again.", failed);
+        showBanner(parts.join(QLatin1Char(' ')), failed > 0);
     });
 }
 
@@ -2247,7 +2359,13 @@ void WingmateController::activateScreenButton(const QVariantMap& cell, int start
         );
     }
     if (shouldSpeak) {
-        speakDirectText(spoken, behavior == QLatin1String("SpeakOnly"), cell.value(QStringLiteral("soundPath")).toString(), cell.value(QStringLiteral("language")).toString());
+        QString language = cell.value(QStringLiteral("language")).toString();
+        if (language.isEmpty()) language = m_activeBoardSnapshot.value(QStringLiteral("board")).toMap().value(QStringLiteral("locale")).toString();
+        speakWithOptions(spoken, behavior == QLatin1String("SpeakOnly"), cell.value(QStringLiteral("soundPath")).toString(), {
+            {QStringLiteral("button"), true},
+            {QStringLiteral("language"), language},
+            {QStringLiteral("mathMode"), cell.value(QStringLiteral("mathMode")).toBool()}
+        });
     }
 
     returnAfterSelection();
@@ -2670,9 +2788,18 @@ void WingmateController::refreshVoices() {
     runAsync(QStringLiteral("speech.refreshVoices"), {}, [this](const CoreReply& r) {
         if (r.ok) {
             m_voices = r.data.toArray().toVariantList();
+#ifdef WINGMATE_WINDOWS_AUDIO
+            runAsync("speech.selectedVoice", {}, [this](const CoreReply& selected) {
+                if (selected.ok) {
+                    m_selectedVoice = selected.data.toObject().toVariantMap();
+                    emit voicesChanged();
+                }
+            });
+#else
             if (m_selectedVoice.isEmpty() && !m_voices.isEmpty()) {
                 m_selectedVoice = m_voices.first().toMap();
             }
+#endif
             emit voicesChanged();
             showBanner(i18np("Loaded 1 voice.", "Loaded %1 voices.", m_voices.size()));
         }
@@ -3073,15 +3200,25 @@ void WingmateController::searchSymbols(const QString& query, const QString& symb
 
 // --- Settings, Editing Access, Backup & Desktop Integration ---
 void WingmateController::updateSettings(const QVariantMap& patch) {
-    runAsync(QStringLiteral("settings.update"), QJsonObject::fromVariantMap(patch), [this](const CoreReply& r) {
+    runAsync(QStringLiteral("settings.update"), QJsonObject::fromVariantMap(patch), [this, patch](const CoreReply& r) {
         if (r.ok) {
             m_settings = r.data.toObject().toVariantMap();
             emit settingsChanged();
             runAsync(QStringLiteral("typing.state"), {}, [this](const CoreReply& tr) {
                 if (tr.ok) applyTyping(tr.data);
             });
-            // Reload active Screen page immediately so boardShowMessageBar / boardShowSpeakButton / labels update live
-            if (!m_activeBoardId.isEmpty()) {
+            // Only patches that are copied into the open Screen snapshot need a reload.
+            // Reloading for pointer or touch settings destroys the Buttons under an
+            // in-progress gesture and drops the selection.
+            const bool reloadScreen = patch.contains(QStringLiteral("boardShowMessageBar"))
+                || patch.contains(QStringLiteral("boardShowSpeakButton"))
+                || patch.contains(QStringLiteral("showLabels"))
+                || patch.contains(QStringLiteral("showSymbols"))
+                || patch.contains(QStringLiteral("labelAtTop"))
+                || patch.contains(QStringLiteral("fontSizeScale"))
+                || patch.contains(QStringLiteral("highContrastMode"))
+                || patch.contains(QStringLiteral("wordTypeColorScheme"));
+            if (reloadScreen && !m_activeBoardId.isEmpty()) {
                 navigateToBoard(m_activeBoardId, false);
             }
         }
@@ -3185,6 +3322,25 @@ void WingmateController::disconnectFolder() {
     syncFolder(QStringLiteral("sync.disconnect"));
 }
 
+bool WingmateController::syncConnected() const {
+    for (const auto& drive : m_cloudDrives) {
+        if (!drive.toMap().value(QStringLiteral("id")).toString().isEmpty()) return true;
+    }
+    return m_folderConnected;
+}
+
+void WingmateController::authorizeDrive(const QString& provider) {
+    syncFolder(QStringLiteral("sync.authorize"), {{QStringLiteral("provider"), provider}});
+}
+
+void WingmateController::disconnectDrive(const QString& id) {
+    syncFolder(QStringLiteral("sync.remove"), {{QStringLiteral("id"), id}});
+}
+
+void WingmateController::cancelDriveSignIn() {
+    if (m_authorizingDrive) m_core.call(QStringLiteral("cloud.cancel"));
+}
+
 void WingmateController::refreshFolder() {
     syncFolder(QStringLiteral("sync.refresh"));
 }
@@ -3198,13 +3354,16 @@ void WingmateController::resolveConflict(const QVariantMap& review, const QStrin
 void WingmateController::syncFolder(const QString& method, QJsonObject params) {
     if (m_folderPaused && method != QStringLiteral("sync.disconnect")) return;
     if (m_folderSyncing || !m_bootstrapped || !m_corruptStoragePath.isEmpty()) return;
+    m_authorizingDrive = method == QStringLiteral("sync.authorize");
     m_folderSyncing = true;
     emit folderSyncChanged();
     params.insert(QStringLiteral("activeId"), m_activeScreenId);
     runAsync(method, params, [this](const CoreReply& reply) {
+        m_authorizingDrive = false;
         m_folderSyncing = false;
         if (reply.ok) {
             const auto result = reply.data.toObject();
+            m_cloudDrives = result.value(QStringLiteral("drives")).toArray().toVariantList();
             m_syncConflicts = result.value(QStringLiteral("conflicts")).toArray().toVariantList();
             m_folderConnected = result.value(QStringLiteral("connected")).toBool();
             m_folderStatus = result.value(QStringLiteral("status")).toString();

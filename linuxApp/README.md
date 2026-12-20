@@ -2,6 +2,8 @@
 
 Native **C++20 / Qt 6 / QML / Kirigami 6** Linux desktop client for Wingmate, statically linked to Wingmate's shared Kotlin Multiplatform core (`libwingmate_core.a`) — zero JVM at runtime.
 
+User guide: [Wingmate for KDE Plasma](../docs/MANUAL-qt.md).
+
 ## Features
 
 - **Breeze Studio adaptive KDE UI**: Uses Qt Quick Controls `org.kde.desktop` (Breeze), Kirigami 6, and Kirigami Addons `FormCard` so it inherits your Plasma theme, color scheme, icons, and accessibility preferences.
@@ -19,12 +21,15 @@ Native **C++20 / Qt 6 / QML / Kirigami 6** Linux desktop client for Wingmate, st
   - Full Screens workspace with spanning OBF grids, Blank, QWERTY, Alphabetical and Calculator Screen templates, Starter Vocabularies (preview & install), OBF/OBZ/Gridset import & export, Prepared Speech import, Word Finder (`Ctrl+F`), printable PDF export, and a right-hand Kirigami Button & Page Inspector (with non-drag Move & Span controls) revealed only in Edit Mode.
   - In **Screens → Edit**, choose a Button’s shape, border color and optional speech language (for example, `da-DK`). Select Rounded or reset the color or language independently. The whole Cell or span stays selectable. Immediate speech and Message parts prefer a matching voice from the current engine, then a voice for the same base language, then the active voice.
   - Partner Display pop-out window (`Ctrl+Shift+D`) with full-screen and 180° flip.
+  - **Settings → Accessibility → Screen Buttons** keeps ordinary clicks by default. Choose touch-down to select immediately or slide to correct and lift on the intended Button. Lift in a gap or outside the grid to cancel. Hold to Select takes priority. Choose a ring or outline from 100% to 300% to emphasize the pointer.
   - **Hold to Select** for direct presses on Phrases and Screen Buttons (with progress; releasing early or sliding off cancels) and **Ignore Repeated Selections** for rapid repeats of the same target, both in Settings → Accessibility and shared with mobile.
   - Full Dwell-to-Select (with tremor rearm latch and dwell-accessible dialogs) and 2-level Row/Group → Item switch scanning (`Space`/`Return`/`F8` to select, `F9` to step, optional local-speaker-only auditory scanning).
   - **Settings → Accessibility → Button Previews** is off by default. Choose a local output or dedicated headphones to hear a Button or Phrase after hovering or touching it for 250 ms. Leave the tile to cancel. Selection and auditory switch scanning keep their own behavior. Previews use local speech, even when Messages use a cloud voice.
   - **Select key and Rest mode** (Settings → Accessibility → Select & Rest Keys): the Select key activates the item under the pointer or with keyboard focus (Space and Enter still type in text fields; switch scanning keeps the key while it runs). The Rest key, the toolbar **Rest** button or the Focus Mode **Rest** button pause dwell, Select and scanning; a banner shows the paused state. Resume with **Resume**, the Rest key, or by holding Select for two seconds.
 - **Speech & PipeWire Call Audio**:
   - Local offline `espeak-ng` speech synthesis routed through PipeWire (never interrupts Orca / `speech-dispatcher`) plus ElevenLabs (including subscription usage & voice design), Azure Speech, and Google Cloud TTS, with shared Pronunciation Dictionary support.
+  - **Preload cloud speech** is off by default. In Screen settings, turn it on to send Button text to the selected cloud provider while online. This may incur charges. Pages can inherit the Screen setting or opt in or out separately. Personal recordings are skipped. Turning preloading off leaves cached audio on the device. If a request fails, use **Retry preloading**.
+  - **Generated speech storage** (Settings → Speech): shows how much space cloud speech uses and keeps up to 100 MB by default (Off, 500 MB and 1 GB are also available). Kept audio replays offline from History without another provider request. **Clear Speech Cache…** asks first and removes only generated speech. History, personal recordings, symbols, credentials, the Message and the Held message stay. Audio that is still playing is kept and reported. Cleared History entries are generated again when online, or spoken with the system voice offline, with a notice.
   - **Speak into Calls & Apps**: Creates a live PipeWire virtual microphone (`Wingmate Virtual Mic`) selectable in Discord, Zoom, Meet, and other apps while monitoring locally.
 - **KDE Plasma Integration**:
   - **KRunner D-Bus plugin (`org.kde.krunner1`)**: Press `Alt+Space` anywhere and type `say <text>` to speak immediately or `wm <query>` to recall Phrases and Screen words (plus actions to Hold or open Partner Display).
@@ -34,6 +39,10 @@ Native **C++20 / Qt 6 / QML / Kirigami 6** Linux desktop client for Wingmate, st
   - All communication data lives in `~/.local/share/wingmate/state.json` (active draft in lightweight `session.json`), with atomic crash-safe writes, corrupt-file quarantine, and atomic Complete Backup & Restore (`.wingmate-backup`).
   - **Usage record** (Settings → Privacy) is off by default and independent of Spoken History. Before it turns on, Wingmate explains what it stores. Once on, it appends one OBL-style JSON line per selected Phrase, Screen Button that composes or speaks, and spoken Message (time and exact words) to `~/.local/share/wingmate/usage-log/usage_log.obl`. Previews, Message part replays, voice tests, speech started from KRunner or D-Bus, and navigation or action Buttons are not recorded. Turning it off stops recording at once. The record is never sent and stays out of backups, OBZ exports and synced folders, and restoring a backup keeps this computer's choice. Settings shows the event count, opens the folder and deletes the record after confirmation. If a write fails, communication continues and a content-free error appears.
   - **Known security note**: Cloud speech API keys and the PBKDF2 Editing Access PIN hash are stored locally in an owner-only (`0600`) `secrets.json` file (excluded from backups); KWallet / Freedesktop Secret Service integration via QtKeychain is planned for a future release.
+
+## Cloud Screen sync
+
+Configured builds offer Google Drive and OneDrive in **Settings → Sync, Backup & Restore**. See [setup and test account round-trip](../docs/REMOTE_SCREENS.md#linux-qt-setup-and-manual-round-trip). Each Screen keeps its existing link. A connected folder takes priority for new unlinked user Screens, followed by the first connected drive. Disconnecting a drive unlinks its Screens, so another active destination can receive them. An unavailable cloud file stays local until access returns.
 
 ## Save Audio
 
@@ -55,14 +64,20 @@ If either version changes during review, choose again. If storage is unavailable
 
 Both targets share the same controller, Kotlin C API, Typing, Screens and Message QML. Use CMake 3.22+, C++20 and matching builds of these libraries.
 
-- Qt 6 Core, Gui, Qml, Quick, QuickControls2, Widgets, Svg and PrintSupport. Deploy Qt Quick Controls, Layouts and Dialogs. Qt Test is only required with `BUILD_TESTING=ON`.
+- Qt 6 Core, Network, Gui, Qml, Quick, QuickControls2, Widgets, Svg and PrintSupport. Deploy Qt Quick Controls, Layouts and Dialogs. Qt Test is only required with `BUILD_TESTING=ON`.
 - KF6 I18n and I18nQml, gettext tools for translations, Kirigami 6 and Kirigami Addons (formcard, settings, components and delegates). Deploy the QML plugins and an icon theme such as Breeze on both systems.
 - Linux additionally uses ECM, Qt DBus and the `org.kde.desktop` controls style for Plasma. The gaze service (#129) needs Qt Network, libei (`libei-devel` or `libei-dev`, which includes libeis for its tests) and LayerShellQt (`layer-shell-qt6-devel`). The Linux Kotlin/Native archive links curl, zlib, threads, resolv, dl and m.
-- Windows uses Qt's default controls style. CMake excludes the Plasma launcher, tray, D-Bus, KRunner, Wayland activation and Linux audio backend. No Linux system libraries or KDE desktop session are required. Windows speech is tracked in #492. Until a playback backend is present, selections compose text and speech and call controls stay hidden.
+- Windows uses Qt's Fluent WinUI 3 controls (Qt 6.8 or later) with the same Kirigami views. Set `QT_QUICK_CONTROLS_STYLE` to try another style. The app font is the Windows UI font at Fluent's 14 px body size, scaled by the Windows text size at launch, and every window's controls use it. Kirigami and the controls follow the Windows light or dark palette. Deploy the Breeze and Breeze Dark icon themes to `icons/` beside the executable or to `../share/icons`; Wingmate picks Breeze Dark in dark mode. CMake excludes the Plasma launcher, tray, D-Bus, KRunner, Wayland activation and Linux audio backend. No Linux system libraries or KDE desktop session are required. Windows speech requires Qt Multimedia (including its playback plugin and codecs) and the Windows SDK C++/WinRT headers. Call routing stays disabled.
+
+### Windows speech
+
+In Settings → Speech choose Windows (offline) and a voice by language. Wingmate remembers its Windows ID. If it disappears, Wingmate prefers another voice in the same language. Install voices in Windows Speech settings and use Refresh Voices to rescan. Local synthesis uses Windows SpeechSynthesizer in memory. Recordings, generated WAV and cloud audio share the default output. After switching or disconnecting that output, check the device and press Speak again.
+
+For a hardware check, use a temporary profile, two outputs and synthetic audio. Disconnect the network, speak from Typing and a Screen, then stop a Message with a pause and several parts. Confirm no later part starts. Play a recording and a fake provider’s MP3. Switch or unplug the default output during playback, check that the Message stays editable and retry on the new output. Confirm no speech resumes on reconnect. Restart to check voice persistence.
 
 ### Windows core verification
 
-Use x64 JDK 21 (set `JAVA_HOME`), Qt 6.8.3 MSVC 2022 x64 on PATH and CMAKE_PREFIX_PATH, Visual Studio 2022 C++ tools and CMake 3.24+. Run in PowerShell from the repository root on an NTFS volume. The existing folder sync tests require symbolic link privileges. The Windows core workflow runs these commands on a dedicated runner.
+Use x64 JDK 21 (set `JAVA_HOME`), Qt 6.8.3 MSVC 2022 x64 with Qt Multimedia on PATH and CMAKE_PREFIX_PATH, Visual Studio 2022 C++ tools and CMake 3.24+. Run in PowerShell from the repository root on an NTFS volume. The existing folder sync tests require symbolic link privileges. The Windows core workflow runs these commands on a dedicated runner.
 
 ```powershell
 $env:PATH = "$env:JAVA_HOME\bin\server;$env:JAVA_HOME\bin;$env:PATH"
@@ -75,7 +90,7 @@ ctest --test-dir build/windows -C Release --output-on-failure
 
 MSVC links the C adapter statically and imports HotSpot through the JDK's `jvm.lib`. One process-wide VM hosts the same Kotlin core as the binding tests. Each profile owns one JNI global reference until `wm_destroy`. Finish worker calls before destruction. Replies are owned UTF-8 copies released with `wm_string_free`. The development classpath points into this checkout and the Gradle cache. Regenerate it after dependency or build changes. Distribution of the runtime and jars belongs to packaging.
 
-The JVM uses OkHttp with Java TLS trust, SecureRandom, and Windows ACLs for the profile and credential files. Existing JSON and OBZ formats are unchanged. The Qt test uses temporary Unicode paths and the synthetic starter OBZ, restarts profiles, checks a draft and editing code, and exercises failed initialization, worker calls and reply ownership. It requires only Qt Core and Test. Omit `WINGMATE_CORE_ONLY` for the desktop build with KF6 and QML dependencies. The regular Linux build continues to link Kotlin/Native.
+The JVM uses OkHttp with Java TLS trust, SecureRandom, and Windows ACLs for the profile and credential files. Existing JSON and OBZ formats are unchanged. The Qt test uses temporary Unicode paths and the synthetic starter OBZ, restarts profiles, checks a draft and editing code, and exercises failed initialization, worker calls and reply ownership. The Windows test links the playback backend and exercises cancellation without a sound device. Omit `WINGMATE_CORE_ONLY` for the desktop build with KF6 and QML dependencies. The regular Linux build continues to link Kotlin/Native.
 
 To exercise the shared UI without Plasma or audio on a Linux host, first build the Linux core as below, then use a separate build directory.
 

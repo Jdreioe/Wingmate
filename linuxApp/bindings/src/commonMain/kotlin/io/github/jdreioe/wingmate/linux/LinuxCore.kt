@@ -16,6 +16,10 @@ import io.github.jdreioe.wingmate.application.PronunciationFacade
 import io.github.jdreioe.wingmate.application.RemoteScreenSyncUseCase
 import io.github.jdreioe.wingmate.application.SecureEditingCredentialStorage
 import io.github.jdreioe.wingmate.application.SelectionDebouncer
+import io.github.jdreioe.wingmate.application.TouchExitController
+import io.github.jdreioe.wingmate.application.TouchExitEffect
+import io.github.jdreioe.wingmate.application.touchExitIsActive
+import io.github.jdreioe.wingmate.domain.PointerEmphasisStyle
 import io.github.jdreioe.wingmate.application.SettingsFacade
 import io.github.jdreioe.wingmate.application.SettingsStateManager
 import io.github.jdreioe.wingmate.application.SpeechFacade
@@ -69,6 +73,10 @@ import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
 import io.github.jdreioe.wingmate.domain.obf.ObfButtonActionEffect
 import io.github.jdreioe.wingmate.domain.obf.ObfButtonShape
 import io.github.jdreioe.wingmate.domain.obf.PageBackgroundFit
+import io.github.jdreioe.wingmate.domain.obf.RemoteConflictResolution
+import io.github.jdreioe.wingmate.domain.obf.RemoteScreenStorage
+import io.github.jdreioe.wingmate.domain.obf.RemoteStorageKind
+import io.github.jdreioe.wingmate.domain.obf.RemoteSyncOutcome
 import io.github.jdreioe.wingmate.domain.obf.ResolvedBoardSettings
 import io.github.jdreioe.wingmate.domain.obf.ScreenKind
 import io.github.jdreioe.wingmate.domain.obf.backgroundImage
@@ -79,11 +87,18 @@ import io.github.jdreioe.wingmate.domain.obf.parseObfButtonAction
 import io.github.jdreioe.wingmate.domain.obf.resolveBoardSettings
 import io.github.jdreioe.wingmate.domain.obf.withBackgroundImage
 import io.github.jdreioe.wingmate.infrastructure.AzureTtsClient
+import io.github.jdreioe.wingmate.application.BoardSetSpeechCacheUseCase
+import io.github.jdreioe.wingmate.domain.withLanguageOverride
 import kotlinx.coroutines.Dispatchers
-import io.github.jdreioe.wingmate.domain.obf.RemoteConflictResolution
-import io.github.jdreioe.wingmate.domain.obf.RemoteScreenStorage
-import io.github.jdreioe.wingmate.domain.obf.RemoteStorageKind
-import io.github.jdreioe.wingmate.domain.obf.RemoteSyncOutcome
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import io.github.jdreioe.wingmate.domain.obf.RemoteScreenCredentialStorage
+import io.github.jdreioe.wingmate.infrastructure.OAuthBrowser
+import io.github.jdreioe.wingmate.infrastructure.OAuthClientConfig
 import io.github.jdreioe.wingmate.domain.obf.UnsupportedRemoteScreenCredentialStorage
 import io.github.jdreioe.wingmate.infrastructure.BoardImportResult
 import io.github.jdreioe.wingmate.infrastructure.BoardImportService
@@ -140,8 +155,12 @@ class LinuxCore @JvmOverloads constructor(
     dataDirectory: String,
     private val speechHost: LinuxSpeechHost = NoopLinuxSpeechHost,
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
+    private val preloadFailureChanged: (Boolean) -> Unit = {},
     canDecodePng: (ByteArray) -> Boolean = { true },
     remoteStorage: RemoteScreenStorage? = null,
+    private val credentials: RemoteScreenCredentialStorage = UnsupportedRemoteScreenCredentialStorage,
+    cloudConfigs: List<OAuthClientConfig> = emptyList(),
+    private val browser: OAuthBrowser? = null,
     httpClientFactory: () -> HttpClient = ::createPlatformHttpClient,
 ) {
     private val json = Json {
@@ -154,11 +173,15 @@ class LinuxCore @JvmOverloads constructor(
     private val httpClient: HttpClient = httpClientFactory()
     private val pictograms = OfflinePictograms(store, fileSystem, httpClient, canDecodePng)
     private val accessController = AccessInputController()
+    private val touchExit = TouchExitController()
     // Per-target repeat suppression shared by every input method (pointer, hold, dwell, keys, switch).
     private val selectionDebouncer = SelectionDebouncer()
     private val selectionMutex = Mutex()
     private val stateMutex = Mutex()
     private val folderSync = LinuxFolderSync(store, fileSystem)
+    private val cloud = browser?.let { LinuxCloudSync(httpClient, cloudConfigs, it, credentials, folderSync, store) }
+    private val providers = if (remoteStorage != null) RemoteStorageKind.entries.filter { it.isCloudDrive }
+        else cloud?.providers.orEmpty()
     private val screenMutex = Mutex()
     private val exportMutex = Mutex()
     @Volatile private var systemVoices: List<Voice> = emptyList()
@@ -183,9 +206,10 @@ class LinuxCore @JvmOverloads constructor(
                         boardSetUseCase = get(),
                         boardSetRepository = store,
                         importService = get(),
-                        storage = remoteStorage ?: folderSync,
+                        storage = remoteStorage ?: cloud ?: folderSync,
                         linkedFileStorage = folderSync,
-                        credentials = UnsupportedRemoteScreenCredentialStorage,
+                        credentials = credentials,
+                        cloudDriveFiles = cloud?.files,
                         settingsRepository = store.folderSettings,
                     )
                 }
@@ -217,6 +241,7 @@ class LinuxCore @JvmOverloads constructor(
                         saidTextRepository = get(),
                         speechCacheDir = store.speechCacheDir,
                         fileSystem = fileSystem,
+                        speechCacheLimit = store::speechCacheLimit,
                         systemVoicesProvider = { systemVoices },
                     )
                 }
@@ -247,7 +272,11 @@ class LinuxCore @JvmOverloads constructor(
     private val linuxSpeech: LinuxSpeechService get() = koin.get()
     private val aacLogger: AacLogger get() = koin.get()
 
+    private val preloadOnline = MutableStateFlow(false)
+
     init {
+        // Shared import/edit hooks run inline. Only the background pass may synthesize on desktop.
+        koin.get<BoardSetSpeechCacheUseCase>().setOnline(false)
         runBlocking {
             OpenSymbolsClient.setProxyBaseUrl(
                 "https://wingmate-opensymbols-proxy.jdreioe.workers.dev",
@@ -260,12 +289,35 @@ class LinuxCore @JvmOverloads constructor(
         }
     }
 
+    private val preloadJob = koin.get<kotlinx.coroutines.CoroutineScope>().launch(Dispatchers.Default) {
+        val cache = BoardSetSpeechCacheUseCase(store, store, store, store, linuxSpeech)
+        combine(preloadOnline, store.speechRevision) { online, _ -> online }.collectLatest { online ->
+            if (!online) {
+                preloadFailureChanged(false)
+                return@collectLatest
+            }
+            // Coalesce multi-write imports and voice changes. Cancellation takes effect immediately.
+            delay(300)
+            try {
+                cache.cacheAll()
+                preloadFailureChanged(false)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                preloadFailureChanged(true)
+            }
+        }
+    }
+
     fun cancelNetwork() {
+        preloadJob.cancel()
+        cloud?.cancel()
         runBlocking { pictograms.cancel() }
         runCatching { httpClient.close() }
     }
 
     fun close() {
+        runBlocking { preloadJob.cancelAndJoin() }
         pictograms.close()
         runCatching {
             val s = sessionFacade.state()
@@ -289,6 +341,10 @@ class LinuxCore @JvmOverloads constructor(
         else json.parseToJsonElement(paramsJson).jsonObject
         val payload: JsonElement = runBlocking {
             val action = method.trim()
+            if (action == "cloud.cancel") {
+                cloud?.cancel()
+                return@runBlocking buildJsonObject {}
+            }
             // Keep navigation and communication responsive while the sync worker checks storage.
             val screenWrite = action.startsWith("screens.") && action != "screens.snapshot" && action != "screens.wordFinder"
             if (screenWrite || action.startsWith("sync.") || action.startsWith("backup.")) {
@@ -337,6 +393,14 @@ class LinuxCore @JvmOverloads constructor(
     }
 
     private suspend fun dispatch(method: String, p: JsonObject): JsonElement = when (method) {
+        "preload.online" -> {
+            preloadOnline.value = p.bool("online", false)
+            JsonNull
+        }
+        "preload.retry" -> {
+            store.speechRevision.update { it + 1 }
+            JsonNull
+        }
         // --- Bootstrap ---
         "app.bootstrap" -> stateMutex.withLock { json.encodeToJsonElement(buildBootstrap()) }
         "app.acknowledgeCorruptStorage" -> stateMutex.withLock {
@@ -593,12 +657,18 @@ class LinuxCore @JvmOverloads constructor(
                     "visibleInHistory" in p -> SpeechHistory.Record(p.bool("visibleInHistory", false))
                     else -> requestHistory()
                 }
-                resolveActiveVoice() to decision
+                val selected = resolveActiveVoice()
+                val buttonVoice = if (p.bool("button", false)) {
+                    selected.withLanguageOverride(p.strOrNull("language")?.ifBlank { null } ?: store.get().primaryLanguage)
+                        ?.copy(mathMode = p.bool("mathMode", false))
+                } else selected
+                buttonVoice to decision
             }
             val played = recordingPath != null && linuxSpeech.playRecording(recordingPath, text.ifBlank { null }, voice, history)
             if (!played && text.isNotBlank()) {
                 speakWithSystemFallback(
-                    listOf(SpeechSegment(text, languageTag = p.strOrNull("languageTag"))),
+                    // System speech picks an installed voice for a Button's language from the tag.
+                    listOf(SpeechSegment(text, languageTag = p.strOrNull("languageTag") ?: p.strOrNull("language")?.ifBlank { null })),
                     voice,
                     cacheAudio = true,
                     history = history,
@@ -761,7 +831,7 @@ class LinuxCore @JvmOverloads constructor(
         }
         "history.clear" -> stateMutex.withLock {
             saidTextRepository.deleteAll()
-            store.clearSpeechAudioCache()
+            linuxSpeech.cache.clear()
             predictionService.refresh()
             json.encodeToJsonElement(buildTypingState())
         }
@@ -789,18 +859,32 @@ class LinuxCore @JvmOverloads constructor(
             }
         }
 
-        "sync.connect", "sync.disconnect", "sync.refresh", "sync.resolve" -> {
+        "sync.authorize", "sync.remove", "sync.connect", "sync.disconnect", "sync.refresh", "sync.resolve" -> {
             if (method != "sync.refresh") stateMutex.withLock { requireEditingUnlocked() }
             val before = store.listBoardSets()
             val sync = koin.get<RemoteScreenSyncUseCase>()
             val active = p.str("activeId")
+            cloud?.activeId = active
+            cloud?.deferred = false
             val status = try {
+                var cancelled = false
                 when (method) {
+                    "sync.authorize" -> {
+                        val kind = requireNotNull(RemoteStorageKind.fromWireValue(p.str("provider")))
+                        cancelled = !checkNotNull(cloud).connect(sync, kind) {
+                            stateMutex.withLock { requireEditingUnlocked() }
+                        }
+                    }
+                    "sync.remove" -> {
+                        val drive = store.drives.single { it.id == p.str("id") }
+                        sync.removeConnection(drive.id)
+                    }
                     "sync.connect" -> folderSync.connect(p.str("path"))
                     "sync.disconnect" -> store.setFolder(store.folder?.copy(enabled = false))
                 }
-                if (method == "sync.resolve") resolveConflict(sync, p, active)
-                else folderSync.refresh(sync, active)
+                if (cancelled) FolderStatus.Cancelled
+                else if (method == "sync.resolve") resolveConflict(sync, p, active)
+                else folderSync.refresh(sync, active, providers)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
@@ -811,7 +895,7 @@ class LinuxCore @JvmOverloads constructor(
                 for (set in store.listBoardSets()) {
                     val link = set.remoteLink?.takeIf { it.hasConflict } ?: continue
                     val folder = link.kind == RemoteStorageKind.LINKED_FILE
-                    if (folder && !connected) continue
+                    if (folder && !connected || !folder && link.kind !in providers) continue
                     val review = try {
                         if (folder) folderSync.prepare(active)
                         sync.reviewConflict(set.id)
@@ -831,8 +915,25 @@ class LinuxCore @JvmOverloads constructor(
             }
             buildJsonObject {
                 put("connected", connected)
+                put("drives", kotlinx.serialization.json.buildJsonArray {
+                    for (kind in cloud?.providers.orEmpty()) {
+                        val drive = store.drives.singleOrNull { it.kind == kind }
+                        add(buildJsonObject {
+                            put("provider", kind.wireValue)
+                            put("id", drive?.id.orEmpty())
+                            put("primary", !connected && drive != null && drive == store.drives.firstOrNull { it.kind in providers })
+                            put("screens", store.listBoardSets().filter {
+                                it.remoteLink?.kind == kind
+                            }.joinToString { it.name })
+                        })
+                    }
+                })
                 put("conflicts", conflicts)
-                put("status", if (conflicts.isNotEmpty() && status == FolderStatus.Disconnected) "Conflict" else status.name)
+                put("status", when {
+                    conflicts.isNotEmpty() && status == FolderStatus.Disconnected -> FolderStatus.Conflict
+                    cloud?.deferred == true && status == FolderStatus.Synced -> FolderStatus.Deferred
+                    else -> status
+                }.name)
                 if (before != store.listBoardSets()) put("screens", json.encodeToJsonElement(listScreenSummaries()))
             }
         }
@@ -1341,7 +1442,7 @@ class LinuxCore @JvmOverloads constructor(
                 messageBarEditable = choices.messageBarEditable,
                 activationBehavior = choices.activationBehavior,
                 returnBehavior = choices.returnBehavior,
-                cacheSpeech = kept.cacheSpeech,
+                cacheSpeech = if ("cacheSpeech" in p) choices.cacheSpeech else kept.cacheSpeech,
                 cellGapDp = choices.cellGapDp,
                 outerMarginDp = choices.outerMarginDp,
             )
@@ -1426,6 +1527,20 @@ class LinuxCore @JvmOverloads constructor(
         }
 
         // --- Access Controller (dwell / switch / rest mode) ---
+        "selection.touchExit" -> selectionMutex.withLock {
+            val settings = settingsStateManager.getCurrentSettings()
+            val target = p.strOrNull("targetId")?.takeIf { it.isNotEmpty() }
+            // Only the run-mode grid sends gestures. Recheck timing at release as settings update asynchronously.
+            val effect = when {
+                !touchExitIsActive(false, settings.holdToSelectMillis, settings.selectOnTouchDown, settings.selectOnTouchExit) ->
+                    touchExit.cancel()
+                p.str("phase") == "begin" -> touchExit.begin(target)
+                p.str("phase") == "move" -> touchExit.move(target)
+                p.str("phase") == "release" -> touchExit.release(target)
+                else -> touchExit.cancel()
+            }
+            JsonPrimitive((effect as? TouchExitEffect.Activate)?.targetId ?: touchExit.state.activeTargetId.orEmpty())
+        }
         // Returns whether a communication target may activate now. Kept off stateMutex so the UI
         // thread can ask synchronously before giving selection feedback.
         "selection.tryActivate" -> selectionMutex.withLock {
@@ -1487,6 +1602,7 @@ class LinuxCore @JvmOverloads constructor(
 
         else -> when {
             method.startsWith("speech.") -> dispatchSpeech(method, p)
+            method.startsWith("speechCache.") -> dispatchSpeechCache(method, p)
             method.startsWith("usageLog.") -> dispatchUsageLog(method, p)
             else -> dispatchSettings(method, p)
         }
@@ -1520,6 +1636,14 @@ class LinuxCore @JvmOverloads constructor(
                 startupBoardSetId = resolveStartupBoardSetId(p, current.startupBoardSetId),
                 dwellToSelectMillis = p["dwellToSelectMillis"]?.jsonPrimitive?.longOrNull?.coerceIn(0, 5_000) ?: current.dwellToSelectMillis,
                 dwellRearmDelayMillis = p["dwellRearmDelayMillis"]?.jsonPrimitive?.longOrNull?.coerceIn(0, 500) ?: current.dwellRearmDelayMillis,
+                pointerEmphasisStyle = p.strOrNull("pointerEmphasisStyle")?.let { name ->
+                    PointerEmphasisStyle.entries.firstOrNull { it.name == name }
+                } ?: current.pointerEmphasisStyle,
+                pointerEmphasisScale = p["pointerEmphasisScale"]?.jsonPrimitive?.floatOrNull?.coerceIn(1f, 3f) ?: current.pointerEmphasisScale,
+                selectOnTouchDown = p["selectOnTouchDown"]?.jsonPrimitive?.booleanOrNull
+                    ?: if (p["selectOnTouchExit"]?.jsonPrimitive?.booleanOrNull == true) false else current.selectOnTouchDown,
+                selectOnTouchExit = if (p["selectOnTouchDown"]?.jsonPrimitive?.booleanOrNull == true) false
+                    else p["selectOnTouchExit"]?.jsonPrimitive?.booleanOrNull ?: current.selectOnTouchExit,
                 holdToSelectMillis = p["holdToSelectMillis"]?.jsonPrimitive?.longOrNull?.coerceIn(0, 2_000) ?: current.holdToSelectMillis,
                 selectionDebounceMillis = p["selectionDebounceMillis"]?.jsonPrimitive?.longOrNull?.coerceIn(0, 1_000) ?: current.selectionDebounceMillis,
                 scanningEnabled = p["scanningEnabled"]?.jsonPrimitive?.booleanOrNull ?: current.scanningEnabled,
@@ -1640,6 +1764,7 @@ class LinuxCore @JvmOverloads constructor(
                 store.restoreCorruptBlockIfFailed(prevStateCorrupt, prevSecretsCorrupt)
                 throw IllegalArgumentException(res.message ?: "Restore failed")
             }
+            store.drives.forEach { koin.get<RemoteScreenSyncUseCase>().removeConnection(it.id) }
             store.setFolder(null)
             store.clearSeparateSessionFile()
             keepUsageConsent(usageConsent)
@@ -1649,6 +1774,20 @@ class LinuxCore @JvmOverloads constructor(
                 json.encodeToJsonElement(buildBootstrap())
             }
         }
+        else -> throw IllegalArgumentException("Unknown method '$method'")
+    }
+
+    /** Generated speech only. History, recordings, symbols, credentials and Messages live elsewhere. */
+    private suspend fun dispatchSpeechCache(method: String, p: JsonObject): JsonElement = when (method) {
+        "speechCache.status" -> json.encodeToJsonElement(linuxSpeech.cache.usage())
+        "speechCache.setLimit" -> {
+            val limit = runCatching { json.decodeFromJsonElement(SpeechCacheLimit.serializer(), p.getValue("limit")) }
+                .getOrElse { throw IllegalArgumentException("Unknown speech cache limit") }
+            store.setSpeechCacheLimit(limit)
+            linuxSpeech.cache.prune()
+            json.encodeToJsonElement(linuxSpeech.cache.usage())
+        }
+        "speechCache.clear" -> json.encodeToJsonElement(linuxSpeech.cache.clear())
         else -> throw IllegalArgumentException("Unknown method '$method'")
     }
 
@@ -2147,6 +2286,7 @@ class LinuxCore @JvmOverloads constructor(
             pageName = board.name.orEmpty(),
             isLocked = set.isLocked,
             choices = LinuxBoardSettingsChoicesDto(
+                cacheSpeech = draft.cacheSpeech,
                 showLabels = draft.showLabels,
                 showSymbols = draft.showSymbols,
                 labelAtTop = draft.labelAtTop,
@@ -2157,6 +2297,7 @@ class LinuxCore @JvmOverloads constructor(
                 cellGapDp = draft.cellGapDp,
                 outerMarginDp = draft.outerMarginDp,
             ),
+            inheritedCacheSpeech = inherited.cacheSpeech,
             inherited = LinuxResolvedBoardSettingsDto(
                 showLabels = inherited.showLabels,
                 showSymbols = inherited.showSymbols,
@@ -2295,7 +2436,7 @@ class LinuxCore @JvmOverloads constructor(
             else -> throw IllegalArgumentException("Choose a Page or Screen scope")
         }
         val snap = boardsFacade.loadBoardSnapshot(boardId) ?: throw NativeFailure(NativeFailureKind.NotFound)
-        return json.encodeToJsonElement(snap.toDto(pageBackgroundOf(snap.board)))
+        return json.encodeToJsonElement(snap.toDesktopSnapshot())
     }
 
     private suspend fun requireEditingUnlocked() {
@@ -2739,6 +2880,7 @@ private fun JsonObject.boardSettingsChoices(): LinuxBoardSettingsChoicesDto {
     }
     val toggle = setOf("on", "off")
     return LinuxBoardSettingsChoicesDto(
+        cacheSpeech = choice("cacheSpeech", toggle),
         showLabels = choice("showLabels", toggle),
         showSymbols = choice("showSymbols", toggle),
         labelAtTop = choice("labelAtTop", toggle),

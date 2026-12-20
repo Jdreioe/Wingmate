@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
 import org.kde.kirigamiaddons.formcard as FormCard
 
+import "../../components"
 import "../../dialogs"
 
 FormCard.FormCardPage {
@@ -16,7 +17,7 @@ FormCard.FormCardPage {
     readonly property var cfg: wingmate.speechConfigs || {}
     readonly property var engineIds: ["SYSTEM", "ELEVENLABS", "AZURE_USER_RESOURCE", "GOOGLE_CLOUD"]
     readonly property var engineLabels: [
-        i18n("System (espeak-ng)"),
+        Qt.platform.os === "windows" ? i18n("Windows (offline)") : i18n("System (espeak-ng)"),
         i18n("ElevenLabs"),
         i18n("Azure Speech"),
         i18n("Google Cloud TTS")
@@ -43,7 +44,19 @@ FormCard.FormCardPage {
         onTriggered: wingmate.updateSettings({ speechRate: pendingRate })
     }
 
-    Component.onCompleted: if (wingmate.callAudioAvailable) wingmate.refreshMicrophones()
+    readonly property var cache: wingmate.speechCache || {}
+    readonly property var cacheLimitIds: ["off", "100mb", "500mb", "1gb"]
+    readonly property var cacheLimitLabels: [
+        i18n("Off"),
+        i18n("Up to 100 MB"),
+        i18n("Up to 500 MB"),
+        i18n("Up to 1 GB")
+    ]
+
+    Component.onCompleted: {
+        wingmate.refreshSpeechCache()
+        if (wingmate.callAudioAvailable) wingmate.refreshMicrophones()
+    }
 
     Component.onDestruction: {
         if (rateSaveTimer.running) {
@@ -65,7 +78,7 @@ FormCard.FormCardPage {
         FormCard.FormComboBoxDelegate {
             id: engineCombo
             text: i18n("Speech Engine")
-            description: i18n("Local offline espeak-ng synthesis (Orca-safe) or cloud neural voices")
+            description: Qt.platform.os === "windows" ? i18n("Installed Windows voices or cloud speech") : i18n("Local offline espeak-ng synthesis (Orca-safe) or cloud neural voices")
             model: speechTab.engineLabels
             currentIndex: Math.max(0, speechTab.engineIds.indexOf(s.ttsEngine || "SYSTEM"))
             onActivated: function(idx) {
@@ -99,7 +112,15 @@ FormCard.FormCardPage {
 
         FormCard.FormComboBoxDelegate {
             text: i18n("Voice")
-            description: i18np("1 voice available for active engine", "%1 voices available for active engine", wingmate.voices.length)
+            description: {
+                if (Qt.platform.os === "windows" && s.ttsEngine === "SYSTEM") {
+                    if (!wingmate.voices.length)
+                        return i18n("Install a voice in Windows Speech settings, then choose Refresh Voices.")
+                    if ((s.voice || "").startsWith("windows:") && !wingmate.voices.some(v => v.name === s.voice))
+                        return i18n("Your saved voice is unavailable. Choose a replacement or reinstall it and refresh voices.")
+                }
+                return i18np("1 voice available for active engine", "%1 voices available for active engine", wingmate.voices.length)
+            }
             model: wingmate.voices
             textRole: "displayName"
             currentIndex: {
@@ -180,6 +201,67 @@ FormCard.FormCardPage {
                     onTriggered: wingmate.updateSettings({ speechPolicy: "SentenceOnly" })
                 }
             ]
+        }
+    }
+
+    Kirigami.PromptDialog {
+        id: clearSpeechCacheConfirm
+        parent: speechTab.Controls.Overlay.overlay
+        title: i18n("Clear Speech Cache?")
+        subtitle: i18n("This removes %1 of generated speech. Spoken History, personal recordings, symbols, cloud credentials, the Message and the Held message are kept. Clearing cannot be undone.\n\nAfterwards, cloud voices generate speech again when online. Offline, Wingmate uses the system voice and tells you.", speechTab.cache.usedText || "")
+        standardButtons: Kirigami.Dialog.NoButton
+        RowLayout {
+            Layout.fillWidth: true
+            Item { Layout.fillWidth: true }
+            Controls.Button {
+                id: speechCacheCancelBtn
+                text: i18n("Cancel")
+                icon.name: "dialog-cancel"
+                onClicked: clearSpeechCacheConfirm.close()
+                DwellArea { target: speechCacheCancelBtn }
+            }
+            Controls.Button {
+                id: speechCacheConfirmBtn
+                text: i18n("Clear Speech Cache")
+                icon.name: "edit-clear-symbolic"
+                onClicked: {
+                    wingmate.clearSpeechCache()
+                    clearSpeechCacheConfirm.close()
+                }
+                DwellArea { target: speechCacheConfirmBtn }
+            }
+        }
+    }
+
+    FormCard.FormHeader { title: i18n("Generated Speech Storage") }
+    FormCard.FormCard {
+        FormCard.FormComboBoxDelegate {
+            id: cacheLimitCombo
+            text: i18n("Keep generated speech")
+            description: speechTab.cache.limit === "off"
+                         ? i18n("Cloud voices create new audio for every message, which needs a connection and counts toward provider usage each time. History spoken from now on cannot replay that voice offline.")
+                         : i18n("Kept cloud speech replays offline from History and is not requested from the provider again. The oldest audio is removed when the limit is reached.")
+            model: speechTab.cacheLimitLabels
+            enabled: speechTab.cache.limit !== undefined
+            currentIndex: Math.max(0, speechTab.cacheLimitIds.indexOf(speechTab.cache.limit || "100mb"))
+            onActivated: function(idx) { wingmate.setSpeechCacheLimit(speechTab.cacheLimitIds[idx]) }
+        }
+
+        FormCard.FormDelegateSeparator {}
+
+        FormCard.FormButtonDelegate {
+            text: i18n("Clear Speech Cache…")
+            description: speechTab.cache.usedText === undefined
+                         ? i18n("Measuring storage…")
+                         : (speechTab.cache.fileCount > 0
+                            ? i18np("1 file, %2 of generated speech", "%1 files, %2 of generated speech", speechTab.cache.fileCount, speechTab.cache.usedText)
+                            : i18n("No generated speech is stored"))
+            icon.name: "edit-clear-symbolic"
+            enabled: speechTab.cache.fileCount > 0
+            onClicked: {
+                wingmate.refreshSpeechCache()
+                clearSpeechCacheConfirm.open()
+            }
         }
     }
 

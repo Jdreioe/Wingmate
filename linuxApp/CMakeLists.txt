@@ -11,6 +11,11 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     option(WINGMATE_LINUX_INTEGRATIONS "Enable Plasma services and Linux audio" ON)
 elseif(WIN32)
     set(WINGMATE_LINUX_INTEGRATIONS OFF)
+    find_package(Qt6 REQUIRED COMPONENTS Multimedia)
+    add_library(wingmate_windows_audio STATIC src/WindowsAudio.cpp src/WindowsVoices.cpp)
+    target_compile_definitions(wingmate_windows_audio PUBLIC WINGMATE_WINDOWS_AUDIO)
+    target_compile_options(wingmate_windows_audio PRIVATE "$<$<CXX_COMPILER_ID:MSVC>:/utf-8>")
+    target_link_libraries(wingmate_windows_audio PUBLIC Qt6::Multimedia PRIVATE windowsapp)
 else()
     message(FATAL_ERROR "Wingmate desktop supports Linux and Windows")
 endif()
@@ -27,7 +32,12 @@ if(WIN32 OR WINGMATE_CORE_ONLY)
     if(BUILD_TESTING)
         find_package(Qt6 REQUIRED COMPONENTS Gui Test)
         add_executable(wingmate-core-tests tests/CoreBridgeTest.cpp src/CoreBridge.cpp
-            src/UnavailableAudio.cpp src/AudioSpeechEngine.h)
+            src/AudioSpeechEngine.h)
+        if(WIN32)
+            target_link_libraries(wingmate-core-tests PRIVATE wingmate_windows_audio)
+        else()
+            target_sources(wingmate-core-tests PRIVATE src/UnavailableAudio.cpp)
+        endif()
         target_include_directories(wingmate-core-tests PRIVATE src)
         target_link_libraries(wingmate-core-tests PRIVATE Qt6::Gui Qt6::Test wingmate_jvm)
         if(MSVC)
@@ -61,6 +71,7 @@ endif()
 
 find_package(Qt6 REQUIRED COMPONENTS
     Core
+    Network
     Gui
     Qml
     Quick
@@ -104,6 +115,7 @@ target_compile_definitions(wingmate_kde_lib PUBLIC WINGMATE_VERSION="${PROJECT_V
 target_include_directories(wingmate_kde_lib PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(wingmate_kde_lib PUBLIC
     Qt6::Core
+    Qt6::Network
     Qt6::Gui
     Qt6::Qml
     Qt6::Quick
@@ -136,8 +148,14 @@ if(WINGMATE_LINUX_INTEGRATIONS)
         src/TrayManager.cpp
         src/TrayManager.h
     )
+elseif(WIN32)
+    target_link_libraries(wingmate_kde_lib PUBLIC wingmate_windows_audio)
 else()
-    target_sources(wingmate_kde_lib PRIVATE src/UnavailableAudio.cpp)
+    target_sources(wingmate_kde_lib PRIVATE
+        src/DesktopAppearance.cpp
+        src/DesktopAppearance.h
+        src/UnavailableAudio.cpp
+    )
 endif()
 
 qt_add_executable(wingmate-kde
@@ -153,8 +171,11 @@ qt_add_qml_module(wingmate-kde
     QML_FILES
         qml/Main.qml
         qml/components/AacTileButton.qml
+        qml/components/ScreenPointer.qml
         qml/components/DwellArea.qml
         qml/components/GazeSettingsSection.qml
+        qml/components/FittedMenu.qml
+        qml/components/FormDialog.qml
         qml/components/RestAction.qml
         qml/components/MessageBar.qml
         qml/components/PhotoPicker.qml
