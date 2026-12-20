@@ -31,6 +31,8 @@ import io.github.jdreioe.wingmate.domain.obf.ObfSound
 import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
 import io.github.jdreioe.wingmate.domain.obf.SyncConnection
 import io.github.jdreioe.wingmate.platform.ShareService
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.AbstractCoroutineContextElement
@@ -309,14 +311,24 @@ internal class LinuxStore(
         }
     }
 
+    // Notify only for changes that affect Button audio, never for typing or History writes.
+    val speechRevision = MutableStateFlow(0L)
+
     private fun commitStateLocked(updated: LinuxStateSnapshot) {
         persistState(updated)
+        val old = state
         state = updated
+        if (old.boards !== updated.boards || old.boardSets !== updated.boardSets ||
+            old.selectedVoice != updated.selectedVoice || old.pronunciations !== updated.pronunciations ||
+            old.settings.primaryLanguage != updated.settings.primaryLanguage ||
+            old.settings.speechRate != updated.settings.speechRate || old.settings.ttsEngine != updated.settings.ttsEngine
+        ) speechRevision.update { it + 1 }
     }
 
     private fun commitSecretsLocked(updated: LinuxSecretsSnapshot) {
         persistSecrets(updated)
         secrets = updated
+        speechRevision.update { it + 1 }
     }
 
     private fun persistState(updated: LinuxStateSnapshot = state) {

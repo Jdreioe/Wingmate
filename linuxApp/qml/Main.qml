@@ -854,6 +854,24 @@ Kirigami.ApplicationWindow {
             visible: wingmate.corruptStoragePath.length > 0
         }
 
+        RowLayout {
+            Layout.fillWidth: true
+            visible: wingmate.preloadFailed
+            Controls.Label {
+                Layout.fillWidth: true
+                Layout.leftMargin: Kirigami.Units.smallSpacing
+                text: i18n("Could not preload cloud speech. Check your connection and voice settings.")
+                wrapMode: Text.WordWrap
+                Accessible.role: Accessible.AlertMessage
+            }
+            Controls.Button {
+                id: retryPreloadButton
+                text: i18n("Retry preloading")
+                onClicked: wingmate.retryPreload()
+                DwellArea { target: retryPreloadButton }
+            }
+        }
+
         // Dwell-accessible global error banner
         Rectangle {
             Layout.fillWidth: true

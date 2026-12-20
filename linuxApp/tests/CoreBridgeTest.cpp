@@ -29,7 +29,7 @@ private slots:
                 [](const char* path, void* data) -> int {
                     static_cast<Host*>(data)->file = QString::fromUtf8(path);
                     return 1;
-                }, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &host);
+                }, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, nullptr, &host);
             QVERIFY(ctx);
             const auto call = [ctx](const char* method, QJsonObject params = {}) {
                 auto raw = wm_call_json(ctx, method, QJsonDocument(params).toJson());
@@ -175,7 +175,7 @@ private slots:
 private:
     static void* create(const QString& path) {
         return wm_create(path.toUtf8().constData(), nullptr, nullptr, nullptr, nullptr, nullptr,
-                         nullptr, nullptr, nullptr, nullptr, nullptr);
+                         nullptr, nullptr, nullptr, nullptr, nullptr, nullptr);
     }
 };
 
