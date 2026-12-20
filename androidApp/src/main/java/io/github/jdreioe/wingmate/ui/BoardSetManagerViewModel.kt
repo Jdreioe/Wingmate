@@ -345,7 +345,16 @@ internal class BoardSetManagerViewModel(
             }
             BoardSetManagerAction.SettingsClicked -> setShowSettings(true)
             BoardSetManagerAction.SettingsDismissed -> setShowSettings(false)
-            BoardSetManagerAction.CreateClicked -> setShowCreateDialog(true)
+            BoardSetManagerAction.CreateClicked -> {
+                savedStateHandle[SHOW_CREATE_DIALOG] = true
+                _state.update {
+                    it.copy(
+                        showCreateDialog = true,
+                        speechImportFailed = false,
+                        speechDocument = SpeechDocumentStatus.Idle,
+                    )
+                }
+            }
             BoardSetManagerAction.RetryLoad -> refreshBoardSets()
             BoardSetManagerAction.CreateDismissed -> dismissCreateDialog()
             is BoardSetManagerAction.CreateNameChanged -> updateCreateDraft(
@@ -377,15 +386,18 @@ internal class BoardSetManagerViewModel(
             )
             BoardSetManagerAction.SpeechImportClicked -> {
                 savedStateHandle[SHOW_SPEECH_IMPORT] = true
+                savedStateHandle[SHOW_CREATE_DIALOG] = true
+                updateCreateDraft(_state.value.createDraft.copy(template = BoardSetTemplate.Speech))
                 _state.update {
-                    it.copy(showSpeechImport = true, speechImportFailed = false, speechDocument = SpeechDocumentStatus.Idle)
+                    it.copy(
+                        showCreateDialog = true,
+                        showSpeechImport = true,
+                        speechImportFailed = false,
+                        speechDocument = SpeechDocumentStatus.Idle,
+                    )
                 }
             }
-            BoardSetManagerAction.SpeechImportDismissed -> if (!_state.value.isCreating) {
-                savedStateHandle[SHOW_SPEECH_IMPORT] = false
-                speechDocumentJob?.cancel()
-                _state.update { it.copy(showSpeechImport = false, speechDocument = SpeechDocumentStatus.Idle) }
-            }
+            BoardSetManagerAction.SpeechImportDismissed -> dismissCreateDialog()
             is BoardSetManagerAction.SpeechNameChanged -> updateSpeechDraft(_state.value.speechDraft.copy(name = action.name))
             is BoardSetManagerAction.SpeechTextChanged -> updateSpeechDraft(_state.value.speechDraft.copy(text = action.text))
             is BoardSetManagerAction.SpeechCountChanged -> updateSpeechDraft(_state.value.speechDraft.copy(
@@ -494,11 +506,19 @@ internal class BoardSetManagerViewModel(
                 val created = operations.importSpeech(draft, action.previousLabel, action.nextLabel, action.columns)
                 showCreatedBoardSet(created)
                 savedStateHandle[SHOW_SPEECH_IMPORT] = false
+                savedStateHandle[SHOW_CREATE_DIALOG] = false
                 savedStateHandle[SPEECH_NAME] = ""
                 savedStateHandle[SPEECH_TEXT] = ""
                 savedStateHandle[SPEECH_COUNT] = 4
                 savedStateHandle[SPEECH_LINK] = ""
-                _state.update { it.copy(showSpeechImport = false, speechDraft = SpeechImportDraft()) }
+                updateCreateDraft(CreateBoardSetDraft())
+                _state.update {
+                    it.copy(
+                        showSpeechImport = false,
+                        showCreateDialog = false,
+                        speechDraft = SpeechImportDraft(),
+                    )
+                }
                 openWorkspace(created.id, BoardWorkspaceMode.Run)
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
@@ -589,6 +609,7 @@ internal class BoardSetManagerViewModel(
     }
 
     private fun createBoardSet(action: BoardSetManagerAction.CreateSubmitted) {
+        if (action.template == BoardSetTemplate.Speech) return
         if (action.template == BoardSetTemplate.Starter) return installStarterScreen(action)
         dismissCreateDialog()
         _state.update { it.copy(isCreating = true) }
@@ -606,6 +627,7 @@ internal class BoardSetManagerViewModel(
                         action.name.trim(),
                         action.keyboardPreset,
                     )
+                    BoardSetTemplate.Speech, BoardSetTemplate.Starter -> error("Handled separately")
                 }
             }
             result.onSuccess { created ->
@@ -680,13 +702,18 @@ internal class BoardSetManagerViewModel(
         _state.update { it.copy(route = route) }
     }
 
-    private fun setShowCreateDialog(show: Boolean) {
-        savedStateHandle[SHOW_CREATE_DIALOG] = show
-        _state.update { it.copy(showCreateDialog = show) }
-    }
-
     private fun dismissCreateDialog() {
-        setShowCreateDialog(false)
+        if (_state.value.isCreating) return
+        speechDocumentJob?.cancel()
+        savedStateHandle[SHOW_CREATE_DIALOG] = false
+        savedStateHandle[SHOW_SPEECH_IMPORT] = false
+        _state.update {
+            it.copy(
+                showCreateDialog = false,
+                showSpeechImport = false,
+                speechDocument = SpeechDocumentStatus.Idle,
+            )
+        }
         updateCreateDraft(CreateBoardSetDraft())
     }
 

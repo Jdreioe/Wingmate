@@ -214,6 +214,7 @@
     <string name="board_dialog_new_set">New screen</string>
     <string name="board_dialog_template">Template</string>
     <string name="board_dialog_template_blank">Blank</string>
+    <string name="board_dialog_template_speech">Speech</string>
     <string name="board_dialog_template_calculator">Calculator</string>
     <string name="calculator_default_name">Calculator</string>
     <string name="board_dialog_template_keyboard">Keyboard</string>

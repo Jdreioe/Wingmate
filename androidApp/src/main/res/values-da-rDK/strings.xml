@@ -214,6 +214,7 @@
     <string name="board_dialog_new_set">Ny skærm</string>
     <string name="board_dialog_template">Skabelon</string>
     <string name="board_dialog_template_blank">Tom</string>
+    <string name="board_dialog_template_speech">Tale</string>
     <string name="board_dialog_template_calculator">Lommeregner</string>
     <string name="calculator_default_name">Lommeregner</string>
     <string name="board_dialog_template_keyboard">Tastatur</string>

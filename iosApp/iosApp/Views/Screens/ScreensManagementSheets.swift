@@ -82,82 +82,175 @@ extension SymbolBoardWorkspaceView {
         }
     }
 
-    var speechImportSheet: some View {
-        let pages = model.screens.previewSpeech(name: speechName, text: speechText, paragraphsPerPage: speechParagraphsPerPage)
+    /// Fills the speech text, and its name unless one was typed, so the preview shows before
+    /// the Screen is created. A failure keeps what was typed.
+    func loadSpeechDocument(_ load: @escaping @MainActor () async -> SpeechDocumentOutcome) {
+        guard speechDocumentStatus != .loading else { return }
+        speechDocumentStatus = .loading
+        speechDocumentTask = Task { @MainActor in
+            switch await load() {
+            case .imported(let title, let text):
+                if speechName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let title {
+                    speechName = title
+                }
+                speechText = text
+                speechDocumentStatus = .idle
+            case .failed(let failure):
+                speechDocumentStatus = .failed(failure)
+            case .cancelled:
+                speechDocumentStatus = .idle
+            }
+        }
+    }
+
+    var createBoardsetSheet: some View {
+        let speechPages = createBoardsetKind == .speech
+            ? model.screens.previewSpeech(name: speechName, text: speechText, paragraphsPerPage: speechParagraphsPerPage)
+            : []
+        let speechCannotCreate = speechName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || speechPages.isEmpty
+            || speechDocumentStatus == .loading
         return NavigationStack {
             Form {
-                SpeechDocumentSection(
-                    link: $speechLink,
-                    status: speechDocumentStatus,
-                    onOpenDocument: { isPickingSpeechDocument = true },
-                    onSubmitLink: {
-                        let link = speechLink
-                        loadSpeechDocument { await model.screens.speechDocument(fromLink: link) }
+                Section("boardset.create_kind") {
+                    Picker("boardset.create_kind", selection: $createBoardsetKind) {
+                        Text("boardset.create_blank").tag(BoardSetCreationKind.blank)
+                        Text("boardset.create_speech").tag(BoardSetCreationKind.speech)
+                        Text("boardset.create_starter").tag(BoardSetCreationKind.starter)
+                        Text("boardset.create_keyboard_qwerty").tag(BoardSetCreationKind.qwerty)
+                        Text("boardset.create_keyboard_alphabetical").tag(BoardSetCreationKind.alphabetical)
                     }
-                )
-                Section {
-                    TextField(NSLocalizedString("speech_import.name", comment: ""), text: $speechName)
-                    TextEditor(text: $speechText)
-                        .frame(minHeight: 140)
-                        .accessibilityLabel(Text("speech_import.text"))
-                    Stepper(value: $speechParagraphsPerPage, in: 1...8) {
-                        Text(String(format: NSLocalizedString("speech_import.count", comment: ""), speechParagraphsPerPage))
-                    }
-                } footer: {
-                    Text("speech_import.help")
                 }
-                // A document fills these fields, so typing waits until it has.
-                .disabled(speechDocumentStatus == .loading)
-                if !pages.isEmpty {
+                if createBoardsetKind == .speech {
+                    SpeechDocumentSection(
+                        link: $speechLink,
+                        status: speechDocumentStatus,
+                        onOpenDocument: { isPickingSpeechDocument = true },
+                        onSubmitLink: {
+                            let link = speechLink
+                            loadSpeechDocument { await model.screens.speechDocument(fromLink: link) }
+                        }
+                    )
                     Section {
-                        ForEach(Array(pages.enumerated()), id: \.offset) { index, page in
-                            VStack(alignment: .leading, spacing: 8) {
-                                Text("\(index + 1). \(page.name)").font(.headline)
-                                ForEach(Array(page.paragraphs.enumerated()), id: \.offset) { _, paragraph in
-                                    Text(paragraph)
-                                        .lineLimit(3)
+                        TextField(NSLocalizedString("speech_import.name", comment: ""), text: $speechName)
+                        TextEditor(text: $speechText)
+                            .frame(minHeight: 140)
+                            .accessibilityLabel(Text("speech_import.text"))
+                        Stepper(value: $speechParagraphsPerPage, in: 1...8) {
+                            Text(String(format: NSLocalizedString("speech_import.count", comment: ""), speechParagraphsPerPage))
+                        }
+                    } footer: {
+                        Text("speech_import.help")
+                    }
+                    // A document fills these fields, so typing waits until it has.
+                    .disabled(speechDocumentStatus == .loading)
+                    if !speechPages.isEmpty {
+                        Section {
+                            ForEach(Array(speechPages.enumerated()), id: \.offset) { index, page in
+                                VStack(alignment: .leading, spacing: 8) {
+                                    Text("\(index + 1). \(page.name)").font(.headline)
+                                    ForEach(Array(page.paragraphs.enumerated()), id: \.offset) { _, paragraph in
+                                        Text(paragraph)
+                                            .lineLimit(3)
+                                    }
                                 }
                             }
+                        } header: {
+                            Text(String(format: NSLocalizedString("speech_import.preview", comment: ""), speechPages.count))
                         }
-                    } header: {
-                        Text(String(format: NSLocalizedString("speech_import.preview", comment: ""), pages.count))
+                    }
+                } else {
+                    if createBoardsetKind != .starter {
+                        Section("boardset.name") {
+                            TextField(NSLocalizedString("boardset.name_placeholder", comment: ""), text: $createBoardsetName)
+                        }
+                    }
+                    if createBoardsetKind == .starter {
+                        Section {
+                            Picker("boardset.starter.size", selection: $createStarterSize) {
+                                ForEach([4, 6, 8], id: \.self) { cells in
+                                    Text("\(cells)×\(cells)").tag(cells)
+                                }
+                            }
+                            .pickerStyle(.segmented)
+                            Picker("boardset.starter.language", selection: $createStarterLanguage) {
+                                // Language names stay in their own language, as in language pickers.
+                                ForEach(["da", "en", "de"], id: \.self) { code in
+                                    Text((Locale(identifier: code).localizedString(forLanguageCode: code) ?? code).capitalized).tag(code)
+                                }
+                            }
+                        } header: {
+                            Text("boardset.starter.size")
+                        } footer: {
+                            Text(LocalizedStringKey(createStarterSize == 4 ? "boardset.starter.note_small" : "boardset.starter.note_large"))
+                        }
+                        Section {
+                            StarterScreenPreviewSection(cells: createStarterSize, languageCode: createStarterLanguage) { cells, code in
+                                await model.screens.loadStarterPreview(cells: cells, languageCode: code)
+                            }
+                        }
+                    }
+                    if createBoardsetKind == .blank {
+                        Section("boardset.grid") {
+                            Stepper(value: $createBoardsetRows, in: 1...12) {
+                                Text(String(format: NSLocalizedString("boardset.rows", comment: ""), createBoardsetRows))
+                            }
+                            Stepper(value: $createBoardsetColumns, in: 1...12) {
+                                Text(String(format: NSLocalizedString("boardset.columns", comment: ""), createBoardsetColumns))
+                            }
+                        }
                     }
                 }
             }
             .disabled(model.screens.isCreatingBoardSet)
-            .navigationTitle(Text("speech_import.title"))
+            .navigationTitle(Text("boardset.create"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("common.cancel") {
                         speechDocumentTask?.cancel()
-                        showSpeechImport = false
+                        showCreateBoardsetSheet = false
                     }
                     .disabled(model.screens.isCreatingBoardSet)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if model.screens.isCreatingBoardSet {
                         ProgressView()
-                    } else {
+                    } else if createBoardsetKind == .speech {
                         Button("speech_import.create") {
                             speechImportFailed = false
                             Task {
                                 if let id = await model.screens.importSpeech(
                                     name: speechName, text: speechText, paragraphsPerPage: speechParagraphsPerPage
                                 ) {
-                                    showSpeechImport = false
+                                    showCreateBoardsetSheet = false
                                     speechName = ""
                                     speechText = ""
                                     speechLink = ""
+                                    createBoardsetKind = .blank
                                     route = .workspace(boardSetId: id, mode: .run)
                                 } else {
                                     speechImportFailed = true
                                 }
                             }
                         }
-                        .disabled(
-                            speechName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || pages.isEmpty
-                                || speechDocumentStatus == .loading
-                        )
+                        .disabled(speechCannotCreate)
+                    } else {
+                        Button(LocalizedStringKey(createBoardsetKind == .starter ? "boardset.starter.download" : "common.save")) {
+                            showCreateBoardsetSheet = false
+                            Task {
+                                if createBoardsetKind == .starter {
+                                    await model.screens.installStarterScreen(cells: createStarterSize, languageCode: createStarterLanguage)
+                                } else if createBoardsetKind == .blank {
+                                    await model.screens.createBoardSet(name: createBoardsetName, rows: createBoardsetRows, columns: createBoardsetColumns)
+                                } else {
+                                    await model.screens.createKeyboardBoardSet(name: createBoardsetName, preset: createBoardsetKind.rawValue)
+                                }
+                                createBoardsetName = ""
+                                createBoardsetRows = 4
+                                createBoardsetColumns = 4
+                                createBoardsetKind = .blank
+                            }
+                        }
                     }
                 }
             }
@@ -181,108 +274,6 @@ extension SymbolBoardWorkspaceView {
             .onDisappear {
                 speechDocumentTask?.cancel()
                 speechDocumentStatus = .idle
-            }
-        }
-    }
-
-    /// Fills the speech text, and its name unless one was typed, so the preview shows before
-    /// the Screen is created. A failure keeps what was typed.
-    func loadSpeechDocument(_ load: @escaping @MainActor () async -> SpeechDocumentOutcome) {
-        guard speechDocumentStatus != .loading else { return }
-        speechDocumentStatus = .loading
-        speechDocumentTask = Task { @MainActor in
-            switch await load() {
-            case .imported(let title, let text):
-                if speechName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let title {
-                    speechName = title
-                }
-                speechText = text
-                speechDocumentStatus = .idle
-            case .failed(let failure):
-                speechDocumentStatus = .failed(failure)
-            case .cancelled:
-                speechDocumentStatus = .idle
-            }
-        }
-    }
-
-    var createBoardsetSheet: some View {
-        NavigationStack {
-            Form {
-                if createBoardsetKind != .starter {
-                    Section("boardset.name") {
-                        TextField(NSLocalizedString("boardset.name_placeholder", comment: ""), text: $createBoardsetName)
-                    }
-                }
-                Section("boardset.create_kind") {
-                    Picker("boardset.create_kind", selection: $createBoardsetKind) {
-                        Text("boardset.create_blank").tag(BoardSetCreationKind.blank)
-                        Text("boardset.create_keyboard_qwerty").tag(BoardSetCreationKind.qwerty)
-                        Text("boardset.create_keyboard_alphabetical").tag(BoardSetCreationKind.alphabetical)
-                        Text("boardset.create_starter").tag(BoardSetCreationKind.starter)
-                    }
-                }
-                if createBoardsetKind == .starter {
-                    Section {
-                        Picker("boardset.starter.size", selection: $createStarterSize) {
-                            ForEach([4, 6, 8], id: \.self) { cells in
-                                Text("\(cells)×\(cells)").tag(cells)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-                        Picker("boardset.starter.language", selection: $createStarterLanguage) {
-                            // Language names stay in their own language, as in language pickers.
-                            ForEach(["da", "en", "de"], id: \.self) { code in
-                                Text((Locale(identifier: code).localizedString(forLanguageCode: code) ?? code).capitalized).tag(code)
-                            }
-                        }
-                    } header: {
-                        Text("boardset.starter.size")
-                    } footer: {
-                        Text(LocalizedStringKey(createStarterSize == 4 ? "boardset.starter.note_small" : "boardset.starter.note_large"))
-                    }
-                    Section {
-                        StarterScreenPreviewSection(cells: createStarterSize, languageCode: createStarterLanguage) { cells, code in
-                            await model.screens.loadStarterPreview(cells: cells, languageCode: code)
-                        }
-                    }
-                }
-                if createBoardsetKind == .blank {
-                    Section("boardset.grid") {
-                        Stepper(value: $createBoardsetRows, in: 1...12) {
-                            Text(String(format: NSLocalizedString("boardset.rows", comment: ""), createBoardsetRows))
-                        }
-                        Stepper(value: $createBoardsetColumns, in: 1...12) {
-                            Text(String(format: NSLocalizedString("boardset.columns", comment: ""), createBoardsetColumns))
-                        }
-                    }
-                }
-            }
-            .navigationTitle(Text("boardset.create"))
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("common.cancel") {
-                        showCreateBoardsetSheet = false
-                    }
-                }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(LocalizedStringKey(createBoardsetKind == .starter ? "boardset.starter.download" : "common.save")) {
-                        showCreateBoardsetSheet = false
-                        Task {
-                            if createBoardsetKind == .starter {
-                                await model.screens.installStarterScreen(cells: createStarterSize, languageCode: createStarterLanguage)
-                            } else if createBoardsetKind == .blank {
-                                await model.screens.createBoardSet(name: createBoardsetName, rows: createBoardsetRows, columns: createBoardsetColumns)
-                            } else {
-                                await model.screens.createKeyboardBoardSet(name: createBoardsetName, preset: createBoardsetKind.rawValue)
-                            }
-                            createBoardsetName = ""
-                            createBoardsetRows = 4
-                            createBoardsetColumns = 4
-                            createBoardsetKind = .blank
-                        }
-                    }
-                }
             }
         }
     }

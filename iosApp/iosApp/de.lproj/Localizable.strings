@@ -440,6 +440,7 @@
 "boardset.error.delete_board_failed" = "Seite konnte nicht gelöscht werden.";
 "boardset.create_kind" = "Tafeltyp";
 "boardset.create_blank" = "Leere Tafel";
+"boardset.create_speech" = "Rede";
 "boardset.create_keyboard_qwerty" = "QWERTY-Tastatur";
 "boardset.create_keyboard_alphabetical" = "Alphabetische Tastatur";
 "boardset.create_starter" = "Startwortschatz";

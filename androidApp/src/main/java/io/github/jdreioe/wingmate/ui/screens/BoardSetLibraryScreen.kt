@@ -342,8 +342,15 @@ fun BoardSetManagerRoot(
         )
     }
 
-    if (state.showSpeechImport) {
-        SpeechImportDialog(state = state, onAction = viewModel::onAction)
+    if (state.showCreateDialog || state.showSpeechImport) {
+        CreateBoardSetDialog(
+            state = state,
+            defaultBoardName = defaultBoardName,
+            loadStarterPreview = { size, language ->
+                withContext(Dispatchers.Default) { starterScreenInstaller?.preview(size, language) }
+            },
+            onAction = viewModel::onAction,
+        )
     } else when (val route = state.route) {
         BoardSetManagerRoute.Library -> BoardSetManagerScreen(
             state = state,
@@ -360,42 +367,6 @@ fun BoardSetManagerRoot(
             onExitToLibrary = { viewModel.onAction(BoardSetManagerAction.WorkspaceExited) },
             onOpenSettings = { viewModel.onAction(BoardSetManagerAction.SettingsClicked) },
             hideStatusBar = !state.showSettings,
-        )
-    }
-
-    if (state.showCreateDialog) {
-        CreateBoardSetDialog(
-            draft = state.createDraft,
-            onDismiss = { viewModel.onAction(BoardSetManagerAction.CreateDismissed) },
-            onNameChange = { viewModel.onAction(BoardSetManagerAction.CreateNameChanged(it)) },
-            onRowsChange = { viewModel.onAction(BoardSetManagerAction.CreateRowsChanged(it)) },
-            onColumnsChange = { viewModel.onAction(BoardSetManagerAction.CreateColumnsChanged(it)) },
-            onTemplateSelected = { template, suggestedName ->
-                viewModel.onAction(BoardSetManagerAction.CreateTemplateSelected(template, suggestedName))
-            },
-            onKeyboardPresetSelected = {
-                viewModel.onAction(BoardSetManagerAction.CreateKeyboardPresetSelected(it))
-            },
-            onStarterSizeSelected = { viewModel.onAction(BoardSetManagerAction.CreateStarterSizeSelected(it)) },
-            loadStarterPreview = { size, language ->
-                withContext(Dispatchers.Default) { starterScreenInstaller?.preview(size, language) }
-            },
-            onStarterLanguageSelected = { viewModel.onAction(BoardSetManagerAction.CreateStarterLanguageSelected(it)) },
-            onCreate = {
-                val draft = state.createDraft
-                viewModel.onAction(
-                    BoardSetManagerAction.CreateSubmitted(
-                        name = draft.name,
-                        rows = draft.rowsText.toIntOrNull() ?: 4,
-                        columns = draft.columnsText.toIntOrNull() ?: 8,
-                        template = draft.template,
-                        keyboardPreset = draft.keyboardPreset,
-                        defaultBoardName = defaultBoardName,
-                        starterSize = draft.starterSize,
-                        starterLanguage = draft.starterLanguage,
-                    )
-                )
-            },
         )
     }
 
@@ -480,7 +451,6 @@ internal fun BoardSetManagerScreen(
         onBack = { onAction(BoardSetManagerAction.BackClicked) },
         onOpenSettings = { onAction(BoardSetManagerAction.SettingsClicked) },
         onCreate = { onAction(BoardSetManagerAction.CreateClicked) },
-        onImportSpeech = { onAction(BoardSetManagerAction.SpeechImportClicked) },
         onRetry = { onAction(BoardSetManagerAction.RetryLoad) },
         onImport = if (importAvailable) {
             { onAction(BoardSetManagerAction.ImportClicked) }
@@ -541,7 +511,6 @@ internal fun BoardSetLibraryScreen(
     onBack: () -> Unit,
     onOpenSettings: () -> Unit,
     onCreate: () -> Unit,
-    onImportSpeech: () -> Unit,
     onRetry: () -> Unit,
     onImport: (() -> Unit)?,
     onManageRemote: ((ObfBoardSet?) -> Unit)?,
@@ -596,14 +565,11 @@ internal fun BoardSetLibraryScreen(
         },
         floatingActionButton = {
             if (actionsReady && !large) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp), horizontalAlignment = Alignment.End) {
-                    Button(onClick = onImportSpeech) { Text(stringResource(R.string.speech_import_title)) }
-                    ExtendedFloatingActionButton(
-                        onClick = onCreate,
-                        icon = { Icon(Icons.Default.Add, contentDescription = null) },
-                        text = { Text(stringResource(R.string.board_sets_new)) }
-                    )
-                }
+                ExtendedFloatingActionButton(
+                    onClick = onCreate,
+                    icon = { Icon(Icons.Default.Add, contentDescription = null) },
+                    text = { Text(stringResource(R.string.board_sets_new)) }
+                )
             }
         }
     ) { innerPadding ->
@@ -619,7 +585,7 @@ internal fun BoardSetLibraryScreen(
                         .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.End),
                 ) {
-                    BoardSetLibraryActions(onImportSpeech = onImportSpeech, onCreate = onCreate)
+                    BoardSetLibraryActions(onCreate = onCreate)
                 }
             }
             Box(Modifier.widthIn(max = if (large) BoardSetLibraryMaxWidth else Dp.Unspecified).fillMaxSize()) {
@@ -662,7 +628,7 @@ internal fun BoardSetLibraryScreen(
                                         Text(stringResource(R.string.common_retry))
                                     }
                                 }
-                                BoardSetLibraryActions(onImportSpeech = onImportSpeech, onCreate = onCreate)
+                                BoardSetLibraryActions(onCreate = onCreate)
                             }
                         } else if ((status as? LibraryStatus.Failed)?.canRetry == true) {
                             Button(onClick = onRetry) { Text(stringResource(R.string.common_retry)) }
@@ -673,8 +639,8 @@ internal fun BoardSetLibraryScreen(
                     else -> LazyVerticalGrid(
                         columns = GridCells.Adaptive(minSize = 280.dp),
                         modifier = Modifier.fillMaxSize(),
-                        // Room for the floating buttons, which a large window does not have.
-                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (large) 24.dp else 152.dp),
+                        // Room for the floating button, which a large window does not have.
+                        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (large) 24.dp else 96.dp),
                         horizontalArrangement = Arrangement.spacedBy(16.dp),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
@@ -724,12 +690,9 @@ internal fun LibraryStatusBanner(status: LibraryStatus) {
     }
 }
 
-/** Import speech and New screen, as a large window shows them in both library states. */
+/** New screen action, as a large window shows it in both library states. */
 @Composable
-internal fun BoardSetLibraryActions(onImportSpeech: () -> Unit, onCreate: () -> Unit) {
-    FilledTonalButton(onClick = onImportSpeech, modifier = Modifier.heightIn(min = 56.dp)) {
-        Text(stringResource(R.string.speech_import_title))
-    }
+internal fun BoardSetLibraryActions(onCreate: () -> Unit) {
     Button(onClick = onCreate, modifier = Modifier.heightIn(min = 56.dp)) {
         Icon(Icons.Default.Add, contentDescription = null)
         Spacer(Modifier.width(8.dp))

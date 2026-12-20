@@ -32,7 +32,6 @@ struct SymbolBoardWorkspaceView: View {
     @State var route: BoardSetRoute = .library
     @State var hasAppliedStartupDestination = false
     @State var showCreateBoardsetSheet = false
-    @State var showSpeechImport = false
     @State var speechName = ""
     @State var speechText = ""
     @State var speechParagraphsPerPage = 4
@@ -263,9 +262,6 @@ struct SymbolBoardWorkspaceView: View {
         }
         .onAppear {
             if let share = cloudShares.pendingShare { openAcceptedShare(share) }
-        }
-        .sheet(isPresented: $showSpeechImport) {
-            speechImportSheet
         }
         .sheet(isPresented: $showCreateBoardsetSheet) {
             createBoardsetSheet
