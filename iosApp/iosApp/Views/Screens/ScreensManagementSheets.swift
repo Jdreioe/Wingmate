@@ -129,7 +129,7 @@ extension SymbolBoardWorkspaceView {
                 }
             }
             .disabled(model.screens.isCreatingBoardSet)
-            .navigationTitle(Text(createBoardsetInDetail ? detailTitleKey : "boardset.create"))
+            .navigationTitle(Text(createBoardsetInDetail ? detailTitleKey : LocalizedStringKey("boardset.create")))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {

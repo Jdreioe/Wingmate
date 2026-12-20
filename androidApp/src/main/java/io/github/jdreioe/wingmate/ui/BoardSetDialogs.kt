@@ -126,7 +126,6 @@ private fun ButtonShapePreview(shape: ObfButtonShape, selected: Boolean) {
 internal enum class BoardSetTemplate {
     Blank,
     Speech,
-    Calculator,
     Keyboard,
     Starter,
 }
@@ -142,7 +141,6 @@ internal fun CreateBoardSetDialog(
 ) {
     val draft = state.createDraft
     val speechDraft = state.speechDraft
-    val calculatorName = stringResource(R.string.calculator_default_name)
     val keyboardName = stringResource(R.string.keyboard_default_name)
     val previous = stringResource(R.string.speech_import_previous)
     val next = stringResource(R.string.speech_import_next)
@@ -210,7 +208,6 @@ internal fun CreateBoardSetDialog(
             BoardSetTemplate.Starter -> R.string.board_dialog_template_starter
             BoardSetTemplate.Blank -> R.string.board_dialog_template_blank
             BoardSetTemplate.Keyboard -> R.string.board_dialog_template_keyboard
-            BoardSetTemplate.Calculator -> R.string.board_dialog_template_calculator
         }
     )
     val primaryEnabled = if (isSpeech) {
@@ -328,7 +325,6 @@ internal fun CreateBoardSetDialog(
                     onStarter = { selectTemplate(BoardSetTemplate.Starter) },
                     onBlank = { selectTemplate(BoardSetTemplate.Blank) },
                     onKeyboard = { selectTemplate(BoardSetTemplate.Keyboard, keyboardName) },
-                    onCalculator = { selectTemplate(BoardSetTemplate.Calculator, calculatorName) },
                 )
             } else {
                 LazyColumn(
@@ -383,7 +379,7 @@ internal fun CreateBoardSetDialog(
                                 )
                             }
                         }
-                        BoardSetTemplate.Blank, BoardSetTemplate.Keyboard, BoardSetTemplate.Calculator -> {
+                        BoardSetTemplate.Blank, BoardSetTemplate.Keyboard -> {
                             item {
                                 OutlinedTextField(
                                     value = draft.name,
@@ -451,7 +447,6 @@ private fun NewScreenGallery(
     onStarter: () -> Unit,
     onBlank: () -> Unit,
     onKeyboard: () -> Unit,
-    onCalculator: () -> Unit,
 ) {
     LazyColumn(
         modifier = Modifier
@@ -585,20 +580,7 @@ private fun NewScreenGallery(
                 ) {
                     TemplateMiniGridThumbnail(rows = 2, columns = 4)
                 }
-                TemplateGalleryCard(
-                    title = stringResource(R.string.board_dialog_template_calculator),
-                    subtitle = stringResource(R.string.new_screen_calculator_subtitle),
-                    onClick = onCalculator,
-                    modifier = Modifier.weight(1f),
-                ) {
-                    val accent = MaterialTheme.colorScheme.primaryContainer
-                    val neutral = MaterialTheme.colorScheme.surface
-                    TemplateMiniGridThumbnail(
-                        rows = 2,
-                        columns = 3,
-                        cellColors = listOf(neutral, neutral, accent, neutral, neutral, accent),
-                    )
-                }
+                Spacer(Modifier.weight(1f))
             }
         }
     }

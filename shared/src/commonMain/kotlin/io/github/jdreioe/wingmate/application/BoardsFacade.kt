@@ -298,9 +298,11 @@ class BoardsFacade(
 
     @Throws(NativeFailure::class, CancellationException::class)
     suspend fun createKeyboardBoardSet(name: String, preset: String): ObfBoardSet = nativeCall {
+        val locale = runCatching { settingsUseCase.get().primaryLanguage }.getOrNull()
         boardSetUseCase.createKeyboardBoardSet(
             name,
             if (preset.equals("alphabetical", ignoreCase = true)) KeyboardPreset.Alphabetical else KeyboardPreset.Qwerty,
+            locale = locale,
         )
     }
 

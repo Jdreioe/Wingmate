@@ -215,8 +215,6 @@
     <string name="board_dialog_template">Skabelon</string>
     <string name="board_dialog_template_blank">Tom</string>
     <string name="board_dialog_template_speech">Tale</string>
-    <string name="board_dialog_template_calculator">Lommeregner</string>
-    <string name="calculator_default_name">Lommeregner</string>
     <string name="board_dialog_template_keyboard">Tastatur</string>
     <string name="board_dialog_template_starter">Startordforråd</string>
     <string name="new_screen_section_speech">Fra en tale</string>
@@ -231,7 +229,6 @@
     <string name="new_screen_starter_subtitle">Kerneord</string>
     <string name="new_screen_blank_subtitle">Start fra bunden</string>
     <string name="new_screen_keyboard_subtitle">QWERTY eller ABC</string>
-    <string name="new_screen_calculator_subtitle">Tal og regning</string>
     <string name="board_dialog_starter_size">Størrelse</string>
     <string name="board_dialog_starter_language">Sprog</string>
     <string name="board_dialog_starter_note_small">Ca. 450 ord med symboler. Hentes én gang fra GitHub (ca. 5 MB) og virker derefter uden internet.</string>

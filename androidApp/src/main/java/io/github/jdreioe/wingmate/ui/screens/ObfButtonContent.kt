@@ -161,6 +161,7 @@ internal fun ObfButtonContent(
     isMaskMode: Boolean = false,
     isTemporarilyRevealed: Boolean = false,
     isHomeLink: Boolean = false,
+    isKeyboardBoard: Boolean = false,
     boardStrings: Map<String, Map<String, String>> = emptyMap(),
     locale: String? = null,
     boardSettings: ResolvedBoardSettings? = null,
@@ -457,11 +458,18 @@ internal fun ObfButtonContent(
              androidx.compose.foundation.BorderStroke(if (settings.highContrastMode) 3.dp else 2.dp, borderColor ?: highContrastContent)
         } else null,
     ) {
-        BoxWithConstraints(modifier = Modifier.fillMaxSize().padding(6.dp), contentAlignment = Alignment.Center) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            // Compact keys (e.g. an 11-column phone keyboard in portrait or landscape) use tight
+            // padding and fit font size to both width and height so single letters never truncate
+            // to "..." and landscape rows never clip vertically.
+            val compactCell = maxWidth < 56.dp || maxHeight < 52.dp
+            val outerPadding = if (compactCell) 2.dp else 6.dp
+            val innerWidthDp = (maxWidth.value - outerPadding.value * 2f).coerceAtLeast(12f)
+            val innerHeightDp = (maxHeight.value - outerPadding.value * 2f).coerceAtLeast(12f)
             // Labels follow the height of one grid cell so they scale up cleanly on tablets
             // and larger grids instead of staying at a fixed small point size.
-            val unitHeightDp = maxHeight.value / rowSpan.coerceAtLeast(1)
-            val symbolLabelSp = (unitHeightDp * 0.16f).coerceIn(14f, 32f) * boundedFontScale
+            val unitHeightDp = innerHeightDp / rowSpan.coerceAtLeast(1)
+            val symbolLabelSp = (unitHeightDp * 0.16f).coerceIn(if (compactCell) 10f else 14f, 32f) * boundedFontScale
             val dynamicSymbolLabelStyle = MaterialTheme.typography.titleMedium.copy(
                 fontSize = symbolLabelSp.sp,
                 lineHeight = (symbolLabelSp * 1.15f).sp,
@@ -473,6 +481,7 @@ internal fun ObfButtonContent(
                 lineHeight = (shortWordSp * 1.15f).sp,
                 fontWeight = FontWeight.SemiBold,
             )
+            Box(modifier = Modifier.fillMaxSize().padding(outerPadding), contentAlignment = Alignment.Center) {
             if (isTemporarilyRevealed) {
                 Icon(
                     Icons.Default.Visibility,
@@ -538,21 +547,47 @@ internal fun ObfButtonContent(
                     // "Hvordan går det?") is centred in the large style; a sentence reads from
                     // the top start, like text.
                     val shortLabel = isShortButtonLabel(labelText)
+                    val textBoxPadding = if (compactCell) {
+                        PaddingValues(horizontal = 2.dp, vertical = 1.dp)
+                    } else {
+                        PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+                    }
+                    val compactShortStyle = if (compactCell && shortLabel) {
+                        val availW = (innerWidthDp - 4f).coerceAtLeast(10f)
+                        val availH = (innerHeightDp - 2f).coerceAtLeast(10f)
+                        val heightFit = (availH * 0.50f).coerceIn(10f, 22f)
+                        val chars = labelText.length.coerceAtLeast(1)
+                        val widthFit = if (chars <= 6) {
+                            (availW / (chars * 0.68f)).coerceIn(9f, 22f)
+                        } else {
+                            heightFit
+                        }
+                        val fittedSp = minOf(heightFit, widthFit)
+                        shortWordStyle.copy(
+                            fontSize = fittedSp.sp,
+                            lineHeight = (fittedSp * 1.12f).sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    } else {
+                        dynamicShortWordStyle
+                    }
                     Box(
-                        modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.fillMaxSize().padding(textBoxPadding),
                         contentAlignment = if (shortLabel) Alignment.Center else Alignment.TopStart,
                     ) {
                         Text(
                             text = labelText,
                             style = when {
-                                shortLabel -> dynamicShortWordStyle
+                                shortLabel -> compactShortStyle
                                 // Larger reading text where a tablet's cells have room for it.
                                 fullText != null && largeWindow -> readingTextStyle
                                 else -> phraseTextStyle
                             },
                             textAlign = if (shortLabel) TextAlign.Center else TextAlign.Start,
                             color = contentColor,
+                            softWrap = !(compactCell && shortLabel),
                             maxLines = when {
+                                compactCell && shortLabel -> 1
                                 shortLabel -> 2
                                 fullText != null -> Int.MAX_VALUE
                                 else -> 3
@@ -629,7 +664,7 @@ internal fun ObfButtonContent(
                     modifier = Modifier.align(Alignment.TopEnd).size(16.dp)
                 )
             }
-            if (button.loadBoard != null || isHomeLink) {
+            if (!isKeyboardBoard && (button.loadBoard != null || isHomeLink)) {
                 val destinationDescription = if (isHomeLink) {
                     stringResource(R.string.board_workspace_home)
                 } else {
@@ -720,6 +755,7 @@ internal fun ObfButtonContent(
                             RoundedCornerShape(if (settings.pointerEmphasisStyle == io.github.jdreioe.wingmate.domain.PointerEmphasisStyle.Ring) 24.dp else 2.dp)
                         )
                 )
+            }
             }
         }
     }

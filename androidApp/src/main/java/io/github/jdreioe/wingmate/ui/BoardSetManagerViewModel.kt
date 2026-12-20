@@ -16,6 +16,7 @@ import io.github.jdreioe.wingmate.application.StarterScreenInstallResult
 import io.github.jdreioe.wingmate.application.StarterScreenInstaller
 import io.github.jdreioe.wingmate.application.StarterScreenLanguage
 import io.github.jdreioe.wingmate.application.StarterScreenSize
+import io.github.jdreioe.wingmate.domain.SettingsRepository
 import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
 import io.github.jdreioe.wingmate.domain.obf.SpeechDocumentFailure
 import io.github.jdreioe.wingmate.domain.obf.SpeechDocumentResult
@@ -233,6 +234,7 @@ internal class DefaultBoardSetManagerOperations(
     private val starterScreenInstaller: StarterScreenInstaller? = null,
     private val speechDocuments: SpeechDocumentSource,
     private val speechDocumentReader: SpeechDocumentReader,
+    private val settingsRepository: SettingsRepository? = null,
 ) : BoardSetManagerOperations {
     override suspend fun listBoardSets() = useCase.listBoardSets()
     override suspend fun getBoardSet(id: String) = useCase.getBoardSet(id)
@@ -274,8 +276,13 @@ internal class DefaultBoardSetManagerOperations(
     override suspend fun speechFromLink(link: String) = speechDocuments.fromLink(link)
 
     override suspend fun createCalculatorBoardSet(name: String) = useCase.createCalculatorBoardSet(name)
-    override suspend fun createKeyboardBoardSet(name: String, preset: KeyboardPreset) =
-        useCase.createKeyboardBoardSet(name, preset)
+    override suspend fun createKeyboardBoardSet(name: String, preset: KeyboardPreset): ObfBoardSet {
+        val locale = runCatching { settingsRepository?.get()?.primaryLanguage }
+            .getOrNull()
+            ?.takeIf { it.isNotBlank() }
+            ?: Locale.getDefault().toLanguageTag()
+        return useCase.createKeyboardBoardSet(name, preset, locale = locale)
+    }
 
     override suspend fun installStarterScreen(size: StarterScreenSize, language: StarterScreenLanguage) =
         starterScreenInstaller?.install(size, language) ?: StarterScreenInstallResult.DownloadFailed
@@ -622,7 +629,6 @@ internal class BoardSetManagerViewModel(
                         action.columns,
                         action.defaultBoardName,
                     )
-                    BoardSetTemplate.Calculator -> operations.createCalculatorBoardSet(action.name.trim())
                     BoardSetTemplate.Keyboard -> operations.createKeyboardBoardSet(
                         action.name.trim(),
                         action.keyboardPreset,

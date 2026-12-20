@@ -236,6 +236,7 @@ fun BoardSetManagerRoot(
     val remoteActions = koinInject<RemoteScreenActions>()
     val starterScreenInstaller = remember(koin) { koin.getOrNull<StarterScreenInstaller>() }
     val speechDocuments = koinInject<SpeechDocumentSource>()
+    val settingsRepository = remember(koin) { koin.getOrNull<io.github.jdreioe.wingmate.domain.SettingsRepository>() }
     val contentResolver = LocalContext.current.contentResolver
     val loadPreview: suspend (String) -> ObfBoard? = remember(boardRepository) {
         { rootBoardId ->
@@ -252,6 +253,7 @@ fun BoardSetManagerRoot(
         remoteActions,
         starterScreenInstaller,
         speechDocuments,
+        settingsRepository,
         contentResolver,
     ) {
         DefaultBoardSetManagerOperations(
@@ -263,6 +265,7 @@ fun BoardSetManagerRoot(
             starterScreenInstaller = starterScreenInstaller,
             speechDocuments = speechDocuments,
             speechDocumentReader = SpeechDocumentReader(contentResolver, speechDocuments),
+            settingsRepository = settingsRepository,
         )
     }
     val factory = remember(operations) {
