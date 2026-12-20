@@ -722,6 +722,19 @@
 "speech_import.error" = "The speech could not be imported. Your text is still here. Try again.";
 "speech_import.previous" = "Previous";
 "speech_import.next" = "Next";
+"speech_import.document_help" = "You can also fill in the text from a Word document or a Google Docs link. Headings become Page names.";
+"speech_import.open_document" = "Open Word document…";
+"speech_import.link" = "Google Docs link";
+"speech_import.link_hint" = "The document must be shared as “Anyone with the link”.";
+"speech_import.link_submit" = "Import from link";
+"speech_import.loading" = "Getting the document…";
+"speech_import.error.not_docx" = "This file is not a Word document (.docx). Choose a .docx file.";
+"speech_import.error.too_large" = "This document is too large to import. Documents up to 20 MB work.";
+"speech_import.error.unreadable" = "Wingmate could not read this document. Save it again as a .docx file and try again.";
+"speech_import.error.no_text" = "This document has no text to import.";
+"speech_import.error.not_google_docs" = "This is not a Google Docs link. Copy the link from Share in Google Docs.";
+"speech_import.error.not_shared" = "Wingmate cannot open this document. In Google Docs, choose Share, set General access to “Anyone with the link”, and try again.";
+"speech_import.error.network" = "The document could not be downloaded. Check your internet connection and try again.";
 
 "elevenlabs.setup" = "Set up ElevenLabs";
 "elevenlabs.creation.design" = "Design voice";

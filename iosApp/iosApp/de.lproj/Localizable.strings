@@ -561,6 +561,19 @@
 "speech_import.error" = "Die Rede konnte nicht importiert werden. Dein Text ist noch vorhanden. Versuche es erneut.";
 "speech_import.previous" = "Zurück";
 "speech_import.next" = "Weiter";
+"speech_import.document_help" = "Du kannst den Text auch aus einem Word-Dokument oder einem Google-Docs-Link übernehmen. Überschriften werden zu Seitennamen.";
+"speech_import.open_document" = "Word-Dokument öffnen …";
+"speech_import.link" = "Google-Docs-Link";
+"speech_import.link_hint" = "Das Dokument muss für „Jeder, der über den Link verfügt“ freigegeben sein.";
+"speech_import.link_submit" = "Über Link importieren";
+"speech_import.loading" = "Dokument wird geladen …";
+"speech_import.error.not_docx" = "Diese Datei ist kein Word-Dokument (.docx). Wähle eine .docx-Datei.";
+"speech_import.error.too_large" = "Dieses Dokument ist zu groß für den Import. Dokumente bis 20 MB funktionieren.";
+"speech_import.error.unreadable" = "Wingmate konnte dieses Dokument nicht lesen. Speichere es erneut als .docx-Datei und versuche es noch einmal.";
+"speech_import.error.no_text" = "Dieses Dokument enthält keinen Text zum Importieren.";
+"speech_import.error.not_google_docs" = "Das ist kein Google-Docs-Link. Kopiere den Link über „Teilen“ in Google Docs.";
+"speech_import.error.not_shared" = "Wingmate kann dieses Dokument nicht öffnen. Wähle in Google Docs „Teilen“, stelle den allgemeinen Zugriff auf „Jeder, der über den Link verfügt“ und versuche es erneut.";
+"speech_import.error.network" = "Das Dokument konnte nicht heruntergeladen werden. Prüfe deine Internetverbindung und versuche es erneut.";
 
 /* Interaction, Screens, and settings */
 "backup.create" = "Sicherung erstellen";

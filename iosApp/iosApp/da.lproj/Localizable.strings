@@ -682,6 +682,19 @@
 "speech_import.error" = "Talen kunne ikke importeres. Din tekst er stadig her. Prøv igen.";
 "speech_import.previous" = "Forrige";
 "speech_import.next" = "Næste";
+"speech_import.document_help" = "Du kan også hente teksten fra et Word-dokument eller et Google Docs-link. Overskrifter bliver til sidenavne.";
+"speech_import.open_document" = "Åbn Word-dokument…";
+"speech_import.link" = "Google Docs-link";
+"speech_import.link_hint" = "Dokumentet skal være delt med “Alle, der har linket”.";
+"speech_import.link_submit" = "Importér fra link";
+"speech_import.loading" = "Henter dokumentet…";
+"speech_import.error.not_docx" = "Filen er ikke et Word-dokument (.docx). Vælg en .docx-fil.";
+"speech_import.error.too_large" = "Dokumentet er for stort til at blive importeret. Dokumenter på op til 20 MB virker.";
+"speech_import.error.unreadable" = "Wingmate kunne ikke læse dokumentet. Gem det igen som .docx-fil, og prøv igen.";
+"speech_import.error.no_text" = "Dokumentet har ingen tekst at importere.";
+"speech_import.error.not_google_docs" = "Det er ikke et Google Docs-link. Kopiér linket fra Del i Google Docs.";
+"speech_import.error.not_shared" = "Wingmate kan ikke åbne dokumentet. Vælg Del i Google Docs, sæt Generel adgang til “Alle, der har linket”, og prøv igen.";
+"speech_import.error.network" = "Dokumentet kunne ikke hentes. Tjek din internetforbindelse, og prøv igen.";
 
 "elevenlabs.setup" = "Opsæt ElevenLabs";
 "elevenlabs.creation.design" = "Design stemme";

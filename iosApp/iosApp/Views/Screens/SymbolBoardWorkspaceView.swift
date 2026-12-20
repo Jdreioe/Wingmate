@@ -37,6 +37,10 @@ struct SymbolBoardWorkspaceView: View {
     @State var speechText = ""
     @State var speechParagraphsPerPage = 4
     @State var speechImportFailed = false
+    @State var speechLink = ""
+    @State var speechDocumentStatus: SpeechDocumentStatus = .idle
+    @State var isPickingSpeechDocument = false
+    @State var speechDocumentTask: Task<Void, Never>?
     @State var showAddBoardSheet = false
 
     @State var createBoardsetName: String = ""

@@ -88,6 +88,17 @@ extension SymbolBoardWorkspaceView {
             Form {
                 Section {
                     Text("speech_import.help")
+                }
+                SpeechDocumentSection(
+                    link: $speechLink,
+                    status: speechDocumentStatus,
+                    onOpenDocument: { isPickingSpeechDocument = true },
+                    onSubmitLink: {
+                        let link = speechLink
+                        loadSpeechDocument { await model.screens.speechDocument(fromLink: link) }
+                    }
+                )
+                Section {
                     TextField(NSLocalizedString("speech_import.name", comment: ""), text: $speechName)
                     TextEditor(text: $speechText)
                         .frame(minHeight: 180)
@@ -96,6 +107,8 @@ extension SymbolBoardWorkspaceView {
                         Text(String(format: NSLocalizedString("speech_import.count", comment: ""), speechParagraphsPerPage))
                     }
                 }
+                // A document fills these fields, so typing waits until it has.
+                .disabled(speechDocumentStatus == .loading)
                 Section {
                     ForEach(Array(pages.enumerated()), id: \.offset) { index, page in
                         VStack(alignment: .leading, spacing: 12) {
@@ -113,8 +126,11 @@ extension SymbolBoardWorkspaceView {
             .navigationTitle(Text("speech_import.title"))
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("common.cancel") { showSpeechImport = false }
-                        .disabled(model.screens.isCreatingBoardSet)
+                    Button("common.cancel") {
+                        speechDocumentTask?.cancel()
+                        showSpeechImport = false
+                    }
+                    .disabled(model.screens.isCreatingBoardSet)
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if model.screens.isCreatingBoardSet {
@@ -129,20 +145,62 @@ extension SymbolBoardWorkspaceView {
                                     showSpeechImport = false
                                     speechName = ""
                                     speechText = ""
+                                    speechLink = ""
                                     route = .workspace(boardSetId: id, mode: .run)
                                 } else {
                                     speechImportFailed = true
                                 }
                             }
                         }
-                        .disabled(speechName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || pages.isEmpty)
+                        .disabled(
+                            speechName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || pages.isEmpty
+                                || speechDocumentStatus == .loading
+                        )
                     }
                 }
             }
             .alert("speech_import.error", isPresented: $speechImportFailed) {
                 Button("common.ok", role: .cancel) { }
             }
+            .fileImporter(
+                isPresented: $isPickingSpeechDocument,
+                allowedContentTypes: [.wordDocument],
+                allowsMultipleSelection: false
+            ) { result in
+                switch result {
+                case .success(let urls):
+                    guard let url = urls.first else { return }
+                    loadSpeechDocument { await model.screens.speechDocument(fromFile: url) }
+                case .failure:
+                    speechDocumentStatus = .failed(.unreadable)
+                }
+            }
             .interactiveDismissDisabled(model.screens.isCreatingBoardSet)
+            .onDisappear {
+                speechDocumentTask?.cancel()
+                speechDocumentStatus = .idle
+            }
+        }
+    }
+
+    /// Fills the speech text, and its name unless one was typed, so the preview shows before
+    /// the Screen is created. A failure keeps what was typed.
+    func loadSpeechDocument(_ load: @escaping @MainActor () async -> SpeechDocumentOutcome) {
+        guard speechDocumentStatus != .loading else { return }
+        speechDocumentStatus = .loading
+        speechDocumentTask = Task { @MainActor in
+            switch await load() {
+            case .imported(let title, let text):
+                if speechName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, let title {
+                    speechName = title
+                }
+                speechText = text
+                speechDocumentStatus = .idle
+            case .failed(let failure):
+                speechDocumentStatus = .failed(failure)
+            case .cancelled:
+                speechDocumentStatus = .idle
+            }
         }
     }
 
