@@ -24,6 +24,7 @@
 #include <QFileInfo>
 #include <QDir>
 #include <QGuiApplication>
+#include <QLocale>
 #include <QMetaObject>
 #include <QRegularExpression>
 #include <QRunnable>
@@ -388,6 +389,8 @@ bool isTextEffect(const QString& kind) {
 } // namespace
 
 QVariantList WingmateController::typingStripActions() const {
+    // Every strip Button shapes the current voice's speech, so there is nothing to offer without playback.
+    if (!m_speechAvailable) return {};
     const QString engine = m_settings.value(QStringLiteral("ttsEngine"), QStringLiteral("SYSTEM")).toString();
     QVariantList visible;
     for (const auto& value : m_typing.value(QStringLiteral("actions")).toList()) {
@@ -656,6 +659,13 @@ void WingmateController::releaseDwellTarget(const QString& targetId) {
 void WingmateController::clearDwellLatch() {
     m_dwellLatched = false;
     m_dwellLatchTargetId.clear();
+}
+
+QString WingmateController::touchExit(const QString& phase, const QString& targetId) {
+    const auto reply = m_core.call(QStringLiteral("selection.touchExit"), {
+        {QStringLiteral("phase"), phase}, {QStringLiteral("targetId"), targetId},
+    });
+    return reply.ok ? reply.data.toString() : QString();
 }
 
 bool WingmateController::acceptSelection(const QString& targetId) {
@@ -1837,7 +1847,56 @@ void WingmateController::clearHistory() {
         if (r.ok) {
             applyTyping(r.data);
             showBanner(i18n("Spoken history cleared."));
+            refreshSpeechCache();
         }
+    });
+}
+
+void WingmateController::applySpeechCache(const QJsonObject& usage) {
+    const qint64 used = usage.value(QStringLiteral("usedBytes")).toInteger();
+    m_speechCache = {
+        {QStringLiteral("usedBytes"), used},
+        {QStringLiteral("usedText"), QLocale().formattedDataSize(used)},
+        {QStringLiteral("fileCount"), usage.value(QStringLiteral("fileCount")).toInt()},
+        {QStringLiteral("limit"), usage.value(QStringLiteral("limit")).toString()},
+    };
+    emit speechCacheChanged();
+}
+
+void WingmateController::refreshSpeechCache() {
+    runAsync(QStringLiteral("speechCache.status"), {}, [this](const CoreReply& r) {
+        if (r.ok) applySpeechCache(r.data.toObject());
+    });
+}
+
+void WingmateController::setSpeechCacheLimit(const QString& limit) {
+    runAsync(QStringLiteral("speechCache.setLimit"), {{QStringLiteral("limit"), limit}}, [this](const CoreReply& r) {
+        if (r.ok) {
+            applySpeechCache(r.data.toObject());
+        } else {
+            showBanner(i18n("The speech cache setting could not be saved. Try again."), true);
+            refreshSpeechCache();
+        }
+    });
+}
+
+void WingmateController::clearSpeechCache() {
+    runAsync(QStringLiteral("speechCache.clear"), {}, [this](const CoreReply& r) {
+        if (!r.ok) {
+            showBanner(i18n("The speech cache could not be cleared. Try again."), true);
+            refreshSpeechCache();
+            return;
+        }
+        const QJsonObject result = r.data.toObject();
+        applySpeechCache(result.value(QStringLiteral("remaining")).toObject());
+        const QString freed = QLocale().formattedDataSize(result.value(QStringLiteral("freedBytes")).toInteger());
+        const int inUse = result.value(QStringLiteral("inUseFiles")).toInt();
+        const int failed = result.value(QStringLiteral("failedFiles")).toInt();
+        QStringList parts{i18n("Speech cache cleared. Freed %1.", freed)};
+        if (inUse > 0) parts << i18np("1 file is still playing and was kept. Clear again after playback.",
+                                      "%1 files are still playing and were kept. Clear again after playback.", inUse);
+        if (failed > 0) parts << i18np("1 file could not be removed. Try again.", "%1 files could not be removed. Try again.", failed);
+        showBanner(parts.join(QLatin1Char(' ')), failed > 0);
     });
 }
 
@@ -3106,15 +3165,25 @@ void WingmateController::searchSymbols(const QString& query, const QString& symb
 
 // --- Settings, Editing Access, Backup & Desktop Integration ---
 void WingmateController::updateSettings(const QVariantMap& patch) {
-    runAsync(QStringLiteral("settings.update"), QJsonObject::fromVariantMap(patch), [this](const CoreReply& r) {
+    runAsync(QStringLiteral("settings.update"), QJsonObject::fromVariantMap(patch), [this, patch](const CoreReply& r) {
         if (r.ok) {
             m_settings = r.data.toObject().toVariantMap();
             emit settingsChanged();
             runAsync(QStringLiteral("typing.state"), {}, [this](const CoreReply& tr) {
                 if (tr.ok) applyTyping(tr.data);
             });
-            // Reload active Screen page immediately so boardShowMessageBar / boardShowSpeakButton / labels update live
-            if (!m_activeBoardId.isEmpty()) {
+            // Only patches that are copied into the open Screen snapshot need a reload.
+            // Reloading for pointer or touch settings destroys the Buttons under an
+            // in-progress gesture and drops the selection.
+            const bool reloadScreen = patch.contains(QStringLiteral("boardShowMessageBar"))
+                || patch.contains(QStringLiteral("boardShowSpeakButton"))
+                || patch.contains(QStringLiteral("showLabels"))
+                || patch.contains(QStringLiteral("showSymbols"))
+                || patch.contains(QStringLiteral("labelAtTop"))
+                || patch.contains(QStringLiteral("fontSizeScale"))
+                || patch.contains(QStringLiteral("highContrastMode"))
+                || patch.contains(QStringLiteral("wordTypeColorScheme"));
+            if (reloadScreen && !m_activeBoardId.isEmpty()) {
                 navigateToBoard(m_activeBoardId, false);
             }
         }
@@ -3218,6 +3287,25 @@ void WingmateController::disconnectFolder() {
     syncFolder(QStringLiteral("sync.disconnect"));
 }
 
+bool WingmateController::syncConnected() const {
+    for (const auto& drive : m_cloudDrives) {
+        if (!drive.toMap().value(QStringLiteral("id")).toString().isEmpty()) return true;
+    }
+    return m_folderConnected;
+}
+
+void WingmateController::authorizeDrive(const QString& provider) {
+    syncFolder(QStringLiteral("sync.authorize"), {{QStringLiteral("provider"), provider}});
+}
+
+void WingmateController::disconnectDrive(const QString& id) {
+    syncFolder(QStringLiteral("sync.remove"), {{QStringLiteral("id"), id}});
+}
+
+void WingmateController::cancelDriveSignIn() {
+    if (m_authorizingDrive) m_core.call(QStringLiteral("cloud.cancel"));
+}
+
 void WingmateController::refreshFolder() {
     syncFolder(QStringLiteral("sync.refresh"));
 }
@@ -3231,13 +3319,16 @@ void WingmateController::resolveConflict(const QVariantMap& review, const QStrin
 void WingmateController::syncFolder(const QString& method, QJsonObject params) {
     if (m_folderPaused && method != QStringLiteral("sync.disconnect")) return;
     if (m_folderSyncing || !m_bootstrapped || !m_corruptStoragePath.isEmpty()) return;
+    m_authorizingDrive = method == QStringLiteral("sync.authorize");
     m_folderSyncing = true;
     emit folderSyncChanged();
     params.insert(QStringLiteral("activeId"), m_activeScreenId);
     runAsync(method, params, [this](const CoreReply& reply) {
+        m_authorizingDrive = false;
         m_folderSyncing = false;
         if (reply.ok) {
             const auto result = reply.data.toObject();
+            m_cloudDrives = result.value(QStringLiteral("drives")).toArray().toVariantList();
             m_syncConflicts = result.value(QStringLiteral("conflicts")).toArray().toVariantList();
             m_folderConnected = result.value(QStringLiteral("connected")).toBool();
             m_folderStatus = result.value(QStringLiteral("status")).toString();

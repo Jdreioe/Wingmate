@@ -30,6 +30,9 @@ class WingmateController : public QObject {
     Q_PROPERTY(QVariantMap settings READ settings NOTIFY settingsChanged)
     Q_PROPERTY(QVariantMap typing READ typing NOTIFY typingChanged)
     Q_PROPERTY(bool folderPaused MEMBER m_folderPaused NOTIFY folderPausedChanged)
+    Q_PROPERTY(QVariantList cloudDrives MEMBER m_cloudDrives NOTIFY folderSyncChanged)
+    Q_PROPERTY(bool syncConnected READ syncConnected NOTIFY folderSyncChanged)
+    Q_PROPERTY(bool authorizingDrive MEMBER m_authorizingDrive NOTIFY folderSyncChanged)
     Q_PROPERTY(QVariantList syncConflicts MEMBER m_syncConflicts NOTIFY folderSyncChanged)
     Q_PROPERTY(QString folderStatus READ folderStatus NOTIFY folderSyncChanged)
     Q_PROPERTY(bool folderConnected READ folderConnected NOTIFY folderSyncChanged)
@@ -44,6 +47,8 @@ class WingmateController : public QObject {
     Q_PROPERTY(QVariantList voices READ voices NOTIFY voicesChanged)
     Q_PROPERTY(QVariantMap selectedVoice READ selectedVoice NOTIFY voicesChanged)
     Q_PROPERTY(QVariantMap speechConfigs READ speechConfigs NOTIFY speechConfigsChanged)
+    /** Generated speech storage: usedBytes, usedText, fileCount and limit (off, 100mb, 500mb, 1gb). Empty until loaded. */
+    Q_PROPERTY(QVariantMap speechCache READ speechCache NOTIFY speechCacheChanged)
     Q_PROPERTY(QVariantMap elevenLabsUsage READ elevenLabsUsage NOTIFY elevenLabsUsageChanged)
     Q_PROPERTY(QVariantList elevenLabsPreviews READ elevenLabsPreviews NOTIFY elevenLabsPreviewsChanged)
     Q_PROPERTY(QVariantList pronunciations READ pronunciations NOTIFY pronunciationsChanged)
@@ -104,6 +109,7 @@ public:
     QVariantMap settings() const { return m_settings; }
     QVariantMap typing() const { return m_typing; }
     QString folderStatus() const { return m_folderStatus; }
+    bool syncConnected() const;
     bool folderConnected() const { return m_folderConnected; }
     bool folderSyncing() const { return m_folderSyncing; }
     QVariantList screens() const { return m_screens; }
@@ -118,6 +124,7 @@ public:
     QVariantList voices() const { return m_voices; }
     QVariantMap selectedVoice() const { return m_selectedVoice; }
     QVariantMap speechConfigs() const { return m_speechConfigs; }
+    QVariantMap speechCache() const { return m_speechCache; }
     QVariantMap elevenLabsUsage() const { return m_elevenLabsUsage; }
     QVariantList elevenLabsPreviews() const { return m_elevenLabsPreviews; }
     QVariantList pronunciations() const { return m_pronunciations; }
@@ -201,6 +208,7 @@ public:
     // Per-target repeat suppression (shared SelectionDebouncer, `selectionDebounceMillis`).
     // Returns false for a repeat of the same communication target inside the window; callers
     // must then neither give selection feedback nor change the Message. Runs synchronously.
+    Q_INVOKABLE QString touchExit(const QString& phase, const QString& targetId);
     Q_INVOKABLE bool acceptSelection(const QString& targetId);
 
     // --- Rest mode and Select key (shared AccessInputController via the core) ---
@@ -357,6 +365,10 @@ public:
     // --- Settings, Editing Access, Backup & KDE Desktop Integration ---
     Q_INVOKABLE void updateSettings(const QVariantMap& patch);
     Q_INVOKABLE void setKRunnerIncludeHistory(bool enabled);
+    Q_INVOKABLE void refreshSpeechCache();
+    Q_INVOKABLE void setSpeechCacheLimit(const QString& limit);
+    /** Deletes generated speech only and reports kept or failed files in the status banner. */
+    Q_INVOKABLE void clearSpeechCache();
     Q_INVOKABLE void setHideToTrayOnClose(bool enabled);
     Q_INVOKABLE void setAuditoryScanningEnabled(bool enabled);
     Q_INVOKABLE void setDbusExternalControlEnabled(bool enabled);
@@ -369,6 +381,9 @@ public:
     Q_INVOKABLE void connectFolder(const QUrl& folder);
     Q_INVOKABLE void disconnectFolder();
     Q_INVOKABLE void refreshFolder();
+    Q_INVOKABLE void authorizeDrive(const QString& provider);
+    Q_INVOKABLE void disconnectDrive(const QString& id);
+    Q_INVOKABLE void cancelDriveSignIn();
     Q_INVOKABLE void resolveConflict(const QVariantMap& review, const QString& choice);
     Q_INVOKABLE void restoreBackup(const QString& path);
     Q_INVOKABLE void installDesktopIntegration();
@@ -396,6 +411,7 @@ signals:
     void pageStayChanged();
     void voicesChanged();
     void speechConfigsChanged();
+    void speechCacheChanged();
     void elevenLabsUsageChanged();
     void elevenLabsPreviewsChanged();
     void pronunciationsChanged();
@@ -484,6 +500,7 @@ private:
     QVariantList buildMessageBarScanItems(const QStringList& actions) const;
     QString localizeCoreError(const QString& kind, const QString& rawMessage) const;
     void showBanner(const QString& msg, bool isError = false);
+    void applySpeechCache(const QJsonObject& usage);
     void setBusy(bool b);
     QString callAccess(const QString& method, QJsonObject params = {});
     bool handleAccessKey(const QKeyEvent* event);
@@ -508,6 +525,8 @@ private:
     QVariantMap m_session;
     QVariantMap m_settings;
     QVariantMap m_typing;
+    QVariantList m_cloudDrives;
+    bool m_authorizingDrive = false;
     QVariantList m_syncConflicts;
     QString m_folderStatus = QStringLiteral("Disconnected");
     bool m_folderPaused = false;
@@ -521,6 +540,7 @@ private:
     QVariantList m_voices;
     QVariantMap m_selectedVoice;
     QVariantMap m_speechConfigs;
+    QVariantMap m_speechCache;
     QVariantMap m_elevenLabsUsage;
     QVariantList m_elevenLabsPreviews;
     QVariantList m_pronunciations;

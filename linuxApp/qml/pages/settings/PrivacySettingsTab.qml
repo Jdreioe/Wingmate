@@ -215,7 +215,9 @@ FormCard.FormCardPage {
         FormCard.FormDelegateSeparator {}
         FormCard.FormTextDelegate {
             text: i18n("Local Credential Storage")
-            description: i18n("Cloud speech API keys and the PBKDF2 editing PIN hash are stored locally in an owner-only (0600) secrets.json file and excluded from backups. System keyring (KWallet / Secret Service) integration is planned for a future release.")
+            description: Qt.platform.os === "windows"
+                         ? i18n("Cloud speech API keys and the PBKDF2 editing PIN hash are stored in a secrets.json file in your Windows user profile and excluded from backups. Windows Credential Manager integration is planned for a future release.")
+                         : i18n("Cloud speech API keys and the PBKDF2 editing PIN hash are stored locally in an owner-only (0600) secrets.json file and excluded from backups. System keyring (KWallet / Secret Service) integration is planned for a future release.")
         }
     }
 

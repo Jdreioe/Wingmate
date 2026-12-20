@@ -24,7 +24,6 @@ import io.github.jdreioe.wingmate.infrastructure.NoGoogleApiRequestHeaders
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
-import okio.ByteString.Companion.encodeUtf8
 import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
@@ -73,8 +72,9 @@ internal class LinuxSpeechService(
     private val voiceRepository: VoiceRepository,
     private val pronunciationRepository: PronunciationDictionaryRepository,
     private val saidTextRepository: SaidTextRepository,
-    private val speechCacheDir: Path,
+    speechCacheDir: Path,
     private val fileSystem: FileSystem = FileSystem.SYSTEM,
+    speechCacheLimit: () -> SpeechCacheLimit = { SpeechCacheLimit.Mb100 },
     private val systemVoicesProvider: () -> List<Voice> = { emptyList() },
 ) : SpeechService {
 
@@ -132,6 +132,13 @@ internal class LinuxSpeechService(
         }
     }
 
+
+    val cache = LinuxSpeechCache(
+        dir = speechCacheDir,
+        fileSystem = fileSystem,
+        limit = speechCacheLimit,
+        isPlaybackActive = { playing || host.isAudioPlaying() || host.isAudioPaused() },
+    )
 
     override suspend fun speak(text: String, voice: Voice?, pitch: Double?, rate: Double?) {
         speakWithCachePolicy(text, voice, pitch, rate, cacheAudio = true)
@@ -358,6 +365,8 @@ internal class LinuxSpeechService(
         voice: Voice?,
         history: SpeechHistory,
     ): Boolean {
+        cache.beginRequest()
+        cache.protect(audioFilePath.toPath())
         requestId += 1
         playing = true
         paused = false
@@ -418,10 +427,12 @@ internal class LinuxSpeechService(
             }
         val dictionary = pronunciationRepository.getAll()
 
+        cache.beginRequest()
         requestId += 1
         playing = true
         paused = false
 
+        val keep = cacheAudio && cache.keepsNewSpeech()
         var cachedPath: String? = null
         try {
             when (engine) {
@@ -438,8 +449,8 @@ internal class LinuxSpeechService(
                 }
 
                 else -> {
-                    val file = cloudAudio(engine, effectiveVoice, language, effectiveRate, effectivePitch, normalized, dictionary, cacheAudio)
-                    cachedPath = if (cacheAudio) file.toString() else null
+                    val file = cloudAudio(engine, effectiveVoice, language, effectiveRate, effectivePitch, normalized, dictionary, keep)
+                    cachedPath = if (keep) file.toString() else null
                     if (!host.playAudioFile(file.toString())) error("Audio playback failed")
                 }
             }
@@ -507,16 +518,9 @@ internal class LinuxSpeechService(
                 voice = azureVoice.copy(pitch = effectivePitch, rate = effectiveRate),
                 dictionary = dictionary,
             )
-            val cacheFile = if (cacheAudio) {
-                cachePathFor("azure", azureVoice, language, effectiveRate, effectivePitch, ssml, "mp3")
-            } else {
-                ephemeralPathFor("azure", "mp3")
+            generatedAudio(cacheAudio, "azure", "${azureVoice.name.orEmpty()}|$language|$effectiveRate|$effectivePitch|$ssml") {
+                AzureTtsClient.synthesize(httpClient, ssml, config)
             }
-            if (!cacheAudio || !fileSystem.exists(cacheFile)) {
-                val data = AzureTtsClient.synthesize(httpClient, ssml, config)
-                writeAudioCacheFile(cacheFile, data, cacheAudio)
-            }
-            cacheFile
         }
 
         TtsEngine.GOOGLE_CLOUD -> {
@@ -529,13 +533,8 @@ internal class LinuxSpeechService(
                     ?: error("Select a Google Cloud voice first")
             }
             val clean = applyPlainPronunciations(SpeechTextProcessor.stripAudioTags(normalized), dictionary)
-            val cacheFile = if (cacheAudio) {
-                cachePathFor("google", googleVoice, language, effectiveRate, effectivePitch, clean, "mp3")
-            } else {
-                ephemeralPathFor("google", "mp3")
-            }
-            if (!cacheAudio || !fileSystem.exists(cacheFile)) {
-                val bytes = GoogleTtsClient.synthesize(
+            generatedAudio(cacheAudio, "google", "${googleVoice.name.orEmpty()}|$language|$effectiveRate|$effectivePitch|$clean") {
+                GoogleTtsClient.synthesize(
                     client = httpClient,
                     text = clean,
                     voice = googleVoice,
@@ -544,9 +543,7 @@ internal class LinuxSpeechService(
                     rate = effectiveRate,
                     applicationHeaders = NoGoogleApiRequestHeaders,
                 )
-                writeAudioCacheFile(cacheFile, bytes, cacheAudio)
             }
-            cacheFile
         }
 
         TtsEngine.ELEVENLABS -> {
@@ -559,22 +556,15 @@ internal class LinuxSpeechService(
                     ?: error("Select an ElevenLabs voice first")
             }
             val spoken = applyPlainPronunciations(normalized, dictionary)
-            val cacheFile = if (cacheAudio) {
-                cachePathFor("elevenlabs", elVoice, language, effectiveRate, effectivePitch, spoken, "mp3")
-            } else {
-                ephemeralPathFor("elevenlabs", "mp3")
-            }
-            if (!cacheAudio || !fileSystem.exists(cacheFile)) {
-                val bytes = ElevenLabsTtsClient.synthesize(
+            generatedAudio(cacheAudio, "elevenlabs", "${elVoice.name.orEmpty()}|$language|$effectiveRate|$effectivePitch|$spoken") {
+                ElevenLabsTtsClient.synthesize(
                     client = httpClient,
                     text = spoken,
                     voice = elVoice,
                     config = config,
                     rate = effectiveRate,
                 )
-                writeAudioCacheFile(cacheFile, bytes, cacheAudio)
             }
-            cacheFile
         }
     }
 
@@ -589,71 +579,21 @@ internal class LinuxSpeechService(
         return result
     }
 
-    private fun cachePathFor(
-        provider: String,
-        voice: Voice,
-        language: String,
-        rate: Double,
-        pitch: Double,
-        text: String,
-        ext: String,
-    ): Path {
-        val hash = listOf(provider, voice.name, voice.providerVoiceName, voice.googleModel, language, rate, pitch, text)
-            .joinToString("") { "${it.toString().length}:$it" }.encodeUtf8().sha256().hex().take(24)
-        return speechCacheDir / "$provider-$hash.$ext"
-    }
-
-    private fun ephemeralPathFor(provider: String, ext: String): Path {
-        val ts = Clock.System.now().toEpochMilliseconds()
-        return speechCacheDir / "ephemeral-$provider-$ts-$requestId.$ext"
-    }
-
-    private suspend fun writeAudioCacheFile(target: Path, bytes: ByteArray, keepInCache: Boolean) {
-        fileSystem.createDirectories(speechCacheDir)
-        require(bytes.isNotEmpty())
+    /** Reuses or stores kept audio for [identity], or writes a one-off file when speech is not kept. */
+    private suspend fun generatedAudio(keep: Boolean, provider: String, identity: String, synthesize: suspend () -> ByteArray): Path {
+        if (keep) {
+            val path = cache.pathFor(provider, identity, "mp3")
+            cache.claimExisting(path)?.let { return it }
+            val bytes = synthesize()
+            currentCoroutineContext().ensureActive()
+            cache.store(path, bytes)
+            return path
+        }
+        val path = cache.ephemeralPathFor(provider, "mp3", requestId)
+        val bytes = synthesize()
         currentCoroutineContext().ensureActive()
-        // A foreground request may finish while the same Button is being prepared.
-        val temp = speechCacheDir / ".${target.name}.${kotlin.random.Random.nextLong()}.tmp"
-        try {
-            fileSystem.write(temp) { write(bytes) }
-            restrictFileToOwner(temp.toString())
-            fileSystem.atomicMove(temp, target)
-        } finally {
-            fileSystem.delete(temp)
-        }
-        pruneSpeechCache(maxBytes = 100L * 1024L * 1024L, exclude = target, pruneEphemeral = !keepInCache)
-    }
-
-    private fun pruneSpeechCache(maxBytes: Long, exclude: Path, pruneEphemeral: Boolean) {
-        runCatching {
-            val entries = fileSystem.list(speechCacheDir).mapNotNull { path ->
-                val meta = runCatching { fileSystem.metadata(path) }.getOrNull() ?: return@mapNotNull null
-                if (!meta.isRegularFile || path.name.endsWith(".tmp")) return@mapNotNull null
-                Triple(path, meta.size ?: 0L, meta.lastModifiedAtMillis ?: 0L)
-            }.sortedBy { it.third }
-
-            // Clean old ephemeral uncached files (keep the one currently about to play)
-            var totalBytes = 0L
-            val kept = mutableListOf<Triple<Path, Long, Long>>()
-            for (e in entries) {
-                if (e.first != exclude && e.first.name.startsWith("ephemeral-")) {
-                    if (pruneEphemeral || (Clock.System.now().toEpochMilliseconds() - e.third > 60_000L)) {
-                        runCatching { fileSystem.delete(e.first) }
-                        continue
-                    }
-                }
-                totalBytes += e.second
-                kept += e
-            }
-
-            for (e in kept) {
-                if (totalBytes <= maxBytes) break
-                if (e.first == exclude) continue
-                if (runCatching { fileSystem.delete(e.first) }.isSuccess) {
-                    totalBytes -= e.second
-                }
-            }
-        }
+        cache.store(path, bytes)
+        return path
     }
 
     override suspend fun pause() {

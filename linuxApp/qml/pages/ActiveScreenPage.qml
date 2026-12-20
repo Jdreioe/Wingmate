@@ -13,6 +13,8 @@ Kirigami.Page {
            ? activeScreenSummary.boardSet.name : i18n("Screen")
     padding: 0
     Kirigami.Theme.colorSet: Kirigami.Theme.View
+    // Sliding across Buttons must not swipe this page out of the window.
+    Kirigami.ColumnView.preventStealing: true
 
     property string ownedScreenId: ""
     property var symbolSearchDialog
@@ -81,7 +83,7 @@ Kirigami.Page {
     readonly property bool isBarGroupScanned: !!(scanningActive && !scanInGroup && activeScanGroup && activeScanGroup.key === "bar")
     readonly property bool isNavGroupScanned: !!(scanningActive && !scanInGroup && activeScanGroup && activeScanGroup.key === "nav")
     readonly property int scannedRowGroupIndex: (scanningActive && !scanInGroup && activeScanGroup && activeScanGroup.rowIndex !== undefined) ? activeScanGroup.rowIndex : -1
-    readonly property var messageBarActions: screenMessageBar.actions
+    readonly property var messageBarActions: screenMessageBar.shownActions
     readonly property string currentScannedBarAction: (activeScanItem && activeScanItem.kind === "bar") ? activeScanItem.action : ""
     readonly property string currentScannedNavAction: (activeScanItem && activeScanItem.kind === "nav") ? activeScanItem.action : ""
     readonly property int currentScannedFieldIndex: (activeScanItem && activeScanItem.kind === "field") ? activeScanItem.fieldIndex : -1
@@ -436,6 +438,7 @@ Kirigami.Page {
     Connections {
         target: wingmate
         function onActiveBoardChanged() {
+            screenPointer.cancelGesture()
             activeScreenPage.syncPageSelector()
             activeScreenPage.resetScanToTop()
             if (activeScreenPage.navigableFieldIndices.indexOf(activeScreenPage.focusedFieldIndex) < 0) {
@@ -599,7 +602,7 @@ Kirigami.Page {
         }
     ]
 
-    FormCard.FormCardDialog {
+    FormDialog {
         id: addPageDialog
         title: i18n("Add Page to Screen")
         standardButtons: Controls.Dialog.Ok | Controls.Dialog.Cancel
@@ -628,7 +631,7 @@ Kirigami.Page {
         }
     }
 
-    FormCard.FormCardDialog {
+    FormDialog {
         id: renamePageDialog
         title: i18n("Rename Page")
         standardButtons: Controls.Dialog.Ok | Controls.Dialog.Cancel
@@ -986,10 +989,19 @@ Kirigami.Page {
                 Keys.onUpPressed: function(event) { moveFocusDirection(-1, 0); event.accepted = true }
                 Keys.onDownPressed: function(event) { moveFocusDirection(1, 0); event.accepted = true }
 
+                ScreenPointer {
+                    id: screenPointer
+                    anchors.fill: parent
+                    z: 1
+                    tiles: tileRepeater
+                    editing: activeScreenPage.editMode
+                }
+
                 Repeater {
                     id: tileRepeater
                     model: activeScreenPage.snapFields
                     delegate: AacTileButton {
+                        id: screenTile
                         required property int index
                         required property var modelData
                         readonly property var cellData: activeScreenPage.findCellAt(modelData.row, modelData.column)
@@ -1021,7 +1033,9 @@ Kirigami.Page {
                         buttonShape: cellData && cellData.shape ? cellData.shape : "rounded"
                         overPageBackground: pageBackground.visible
                         allowPreview: !activeScreenPage.editMode
-                        allowDwell: !activeScreenPage.editMode
+                        sliding: screenPointer.tracking
+                        slideTarget: screenPointer.currentTile === screenTile
+                        allowDwell: !activeScreenPage.editMode && !screenPointer.pressed
                         selectionKey: (!activeScreenPage.editMode && cellData) ? activeScreenPage.buttonSelectionKey(cellData) : ""
 
                         labelText: cellData ? (cellData.label || "") : ""

@@ -436,7 +436,7 @@ Rectangle {
                     id: recording
                     separateSave: true
                     readonly property string buttonId: inspector.recordingCell?.buttonId || ""
-                    visible: buttonId.length > 0 && inspector.selectionBoardId === wingmate.activeBoardId
+                    visible: wingmate.speechAvailable && buttonId.length > 0 && inspector.selectionBoardId === wingmate.activeBoardId
                              && !!inspector.activeScreenSummary && !inspector.activeScreenSummary.boardSet.isLocked
                     onButtonIdChanged: reset()
                     savedPath: inspector.recordingCell?.soundPath || ""
@@ -761,7 +761,7 @@ Rectangle {
                     icon.name: "list-add-symbolic"
                     onClicked: addActionMenu.popup(addActionButton)
 
-                    Controls.Menu {
+                    FittedMenu {
                         id: addActionMenu
                         Controls.MenuItem {
                             text: i18n("Insert text…")

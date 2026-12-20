@@ -120,6 +120,9 @@ fun wmCreate(
         canDecodePng = { bytes ->
             bytes.usePinned { decodePng(it.addressOf(0), bytes.size) != 0 }
         },
+        credentials = SecretService,
+        browser = LinuxOAuthBrowser(),
+        cloudConfigs = desktopClients(),
     )
     StableRef.create(core).asCPointer()
 }.getOrNull()
