@@ -402,6 +402,8 @@
 "settings.display.label_top" = "Placér tekst øverst";
 "settings.display.columns" = "Gitterkolonner";
 "settings.display.high_contrast" = "Høj kontrast";
+"settings.display.smart_grammar" = "Smart grammatik";
+"settings.display.smart_grammar_detail" = "Vis bøjningsformer under beskedlinjen, og bøj udsagnsord efter stedord på dansk og engelsk.";
 "settings.display.word_type_colors" = "Automatiske Fitzgerald-ordtypefarver";
 "boardset.cell.word_type" = "Ordtype";
 "boardset.cell.word_type.automatic" = "Automatisk";

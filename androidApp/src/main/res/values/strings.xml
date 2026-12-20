@@ -410,6 +410,8 @@
     <string name="phrase_item_edit">Edit</string>
 
     <string name="ui_settings_title">Settings</string>
+    <string name="ui_settings_smart_grammar_title">Smart grammar</string>
+    <string name="ui_settings_smart_grammar_desc">Show word forms below the Message bar and adapt verbs after pronouns in English and Danish.</string>
     <string name="ui_settings_word_type_colors_title">Word-type colors</string>
     <string name="ui_settings_word_type_colors_desc">Automatically apply Fitzgerald colors when a button has no custom color</string>
     <string name="ui_settings_search">Search settings</string>

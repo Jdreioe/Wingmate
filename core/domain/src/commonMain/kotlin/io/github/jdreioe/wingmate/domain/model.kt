@@ -175,6 +175,7 @@ data class Settings(
     val swipeBetweenPages: Boolean = false,
     val gridColumns: Int = 3,
     val highContrastMode: Boolean = false,
+    val smartGrammarEnabled: Boolean = false,
     // Automatically color vocabulary buttons by grammatical word type. Explicit
     // author colors always take precedence.
     val wordTypeColorScheme: WordTypeColorScheme = WordTypeColorScheme.None,

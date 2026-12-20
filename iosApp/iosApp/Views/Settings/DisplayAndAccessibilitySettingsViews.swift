@@ -48,6 +48,12 @@ struct DisplaySettingsView: View {
                     get: { settings.wordTypeColorScheme == "Fitzgerald" },
                     set: { settings.setWordTypeColorsEnabled($0, afterSave: onWordTypeColorsChanged) }
                 ))
+                Toggle(isOn: Binding(
+                    get: { settings.smartGrammarEnabled }, set: { settings.setSmartGrammarEnabled($0) }
+                )) {
+                    Text("settings.display.smart_grammar")
+                    Text("settings.display.smart_grammar_detail")
+                }
                 Toggle("settings.display.message_bar", isOn: Binding(
                     get: { settings.boardShowMessageBar }, set: { settings.setBoardShowMessageBar($0) }
                 ))

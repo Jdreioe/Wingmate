@@ -171,6 +171,8 @@ internal fun DisplaySection(
     onGridColumnsChangeFinished: () -> Unit,
     highContrastMode: Boolean,
     onHighContrastModeChange: (Boolean) -> Unit,
+    smartGrammarEnabled: Boolean,
+    onSmartGrammarChange: (Boolean) -> Unit,
     wordTypeColorScheme: WordTypeColorScheme,
     onWordTypeColorSchemeChange: (WordTypeColorScheme) -> Unit
 ) {
@@ -220,6 +222,13 @@ internal fun DisplaySection(
             },
             title = stringResource(R.string.ui_settings_word_type_colors_title),
             description = stringResource(R.string.ui_settings_word_type_colors_desc)
+        )
+        SettingsGroupDivider()
+        SettingsSwitch(
+            checked = smartGrammarEnabled,
+            onCheckedChange = onSmartGrammarChange,
+            title = stringResource(R.string.ui_settings_smart_grammar_title),
+            description = stringResource(R.string.ui_settings_smart_grammar_desc),
         )
     }
 
