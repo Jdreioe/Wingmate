@@ -116,8 +116,9 @@ def deps(args):
         source = work / "src" / archive.name.removesuffix(".tar.xz")
         shutil.rmtree(source, ignore_errors=True)
         with tarfile.open(archive) as tar:
-            # Without symlink rights (Windows), tarfile extracts a copy of the link target instead.
             tar.extractall(source.parent, filter="data")
+        if os.name == "nt":
+            copy_file_links(source)
         build = work / "build" / name
         shutil.rmtree(build, ignore_errors=True)
         run("cmake", "-S", source, "-B", build, "-G", "Ninja", f"-DCMAKE_INSTALL_PREFIX={prefix}",
@@ -126,6 +127,23 @@ def deps(args):
         run("cmake", "--install", build)
         stamp.parent.mkdir(exist_ok=True)
         stamp.touch()
+
+
+def copy_file_links(root):
+    """Replaces file symlinks under `root` with copies of their targets.
+
+    Breeze's dark-icon generator recreates symlinks with QFile::link, which on Windows writes a
+    shell shortcut under the `.svg` name, and the resource step then fails to parse it as XML.
+    Directory symlinks stay: both tools skip them.
+    """
+    # Resolve every chain to its real file before unlinking anything.
+    links = {Path(folder, name): Path(os.path.realpath(os.path.join(folder, name)))
+             for folder, _, files in os.walk(root) for name in files
+             if os.path.islink(os.path.join(folder, name))}
+    for link, target in links.items():
+        if target.is_file():
+            link.unlink()
+            shutil.copyfile(target, link)
 
 
 def copy_tree(source, target):
