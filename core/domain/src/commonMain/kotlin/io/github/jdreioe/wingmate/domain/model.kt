@@ -4,8 +4,10 @@ import io.github.jdreioe.wingmate.domain.obf.BoardActivationBehavior
 import io.github.jdreioe.wingmate.domain.obf.BoardReturnBehavior
 import io.github.jdreioe.wingmate.domain.obf.SyncConnection
 import kotlin.jvm.JvmInline
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonNames
 
 /**
  * How selections speak while the user composes, applied as a global access
@@ -91,6 +93,9 @@ enum class StartupMode {
 
 @Serializable
 enum class TtsEngine {
+    // Profiles from the Android Piper build must still open on builds without that engine.
+    @OptIn(ExperimentalSerializationApi::class)
+    @JsonNames("PIPER")
     SYSTEM,
     AZURE_USER_RESOURCE,
     AZURE_MANAGED,
@@ -170,6 +175,7 @@ data class Settings(
     val swipeBetweenPages: Boolean = false,
     val gridColumns: Int = 3,
     val highContrastMode: Boolean = false,
+    val smartGrammarEnabled: Boolean = false,
     // Automatically color vocabulary buttons by grammatical word type. Explicit
     // author colors always take precedence.
     val wordTypeColorScheme: WordTypeColorScheme = WordTypeColorScheme.None,

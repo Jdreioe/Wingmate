@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -11,6 +12,7 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.performSemanticsAction
@@ -116,6 +118,18 @@ class PhraseScreenContentTest {
         composeRule.onNodeWithText("Water").assert(SemanticsMatcher("offers $options") { node ->
             node.config.getOrNull(SemanticsActions.CustomActions).orEmpty().any { it.label == options }
         })
+    }
+
+    @Test
+    fun addCategoryChipIsNamedAndWorksThroughAccessibilityActions() {
+        val actions = render(ready)
+
+        // The visible "+" is not read; the chip is named by what it does.
+        composeRule.onAllNodesWithText("+").assertCountEquals(0)
+        composeRule.onNodeWithContentDescription(context.getString(R.string.category_add_title))
+            .performSemanticsAction(SemanticsActions.OnClick)
+
+        assertEquals(listOf<PhraseScreenAction>(PhraseScreenAction.RequestDialog(TypingDialog.AddCategory)), actions)
     }
 
     @Test
@@ -242,7 +256,14 @@ class PhraseScreenContentTest {
             }
         }
 
-        composeRule.onNodeWithText(context.getString(R.string.communication_playback_failed)).assertIsDisplayed()
+        // Spoken audio confirms success; only failure is announced, politely and without the Message.
+        composeRule.onNode(
+            hasAnyDescendant(hasText(context.getString(R.string.communication_playback_failed))) and
+                SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite),
+        ).assertIsDisplayed()
+        composeRule.onNode(
+            hasText(message) and SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion),
+        ).assertDoesNotExist()
         composeRule.onNodeWithText(message).assertIsDisplayed()
         composeRule.onNodeWithContentDescription(context.getString(R.string.playback_play)).performClick()
         composeRule.onNodeWithText(context.getString(R.string.update_dismiss)).performClick()

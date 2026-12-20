@@ -94,6 +94,7 @@ import androidx.compose.foundation.gestures.awaitTouchSlopOrCancellation
 import androidx.compose.foundation.gestures.drag
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.input.pointer.pointerInput
+import io.github.jdreioe.wingmate.ui.canDwell
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.focusable
 import androidx.compose.ui.input.key.Key
@@ -567,10 +568,10 @@ internal fun ObfButtonContent(
                     while (true) {
                         val event = awaitPointerEvent()
                         when (event.type) {
-                            PointerEventType.Enter -> { isHovered = true; if (!isEditMode) accessHost?.enter(accessTargetId) }
+                            PointerEventType.Enter -> { isHovered = true; if (!isEditMode && event.canDwell) accessHost?.enter(accessTargetId) }
                             PointerEventType.Exit -> { isHovered = false; accessHost?.exit(accessTargetId) }
                             PointerEventType.Press -> { isPointerDown = true; accessHost?.exit(accessTargetId) }
-                            PointerEventType.Release -> { isPointerDown = false; if (isHovered && !isEditMode) accessHost?.enter(accessTargetId) }
+                            PointerEventType.Release -> { isPointerDown = false; if (isHovered && !isEditMode && event.canDwell) accessHost?.enter(accessTargetId) }
                         }
                     }
                 }

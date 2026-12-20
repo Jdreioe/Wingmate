@@ -65,6 +65,17 @@ class SettingsModelTest {
     }
 
     @Test
+    fun unavailablePiperFallsBackLocallyWithoutResettingOtherSettings() {
+        val settings = json.decodeFromString<Settings>(
+            """{"ttsEngine":"PIPER","primaryLanguage":"da-DK","historyVisible":false,"holdToSelectMillis":400}"""
+        )
+        assertEquals(TtsEngine.SYSTEM, settings.ttsEngine)
+        assertEquals("da-DK", settings.primaryLanguage)
+        assertEquals(false, settings.historyVisible)
+        assertEquals(400L, settings.holdToSelectMillis)
+    }
+
+    @Test
     fun oldFormatWithIgnoreUnknownKeysPreservesDefaults() {
         // Simulate old JSON that had useSystemTts instead of ttsEngine
         val oldJson = """{"language":"en-US","voice":"default","speechRate":1.0,"useSystemTts":true}"""

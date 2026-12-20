@@ -14,6 +14,7 @@ import io.github.jdreioe.wingmate.domain.Settings
 import io.github.jdreioe.wingmate.domain.SoundPlayer
 import io.github.jdreioe.wingmate.domain.Voice
 import io.github.jdreioe.wingmate.domain.fromScreenButton
+import io.github.jdreioe.wingmate.domain.withSmartGrammar
 import io.github.jdreioe.wingmate.domain.obf.BoardSetGraph
 import io.github.jdreioe.wingmate.domain.obf.ButtonActionSlot
 import io.github.jdreioe.wingmate.domain.obf.ObfBoard
@@ -323,6 +324,7 @@ internal fun handleWorkspaceButtonAction(
         return
     }
 
+    val shouldAdd = shouldAddBoardSelection(resolvedBoardSettings.activationBehavior)
     val part = if (alternate != null) {
         val spoken = resolveObfLocalizedString(
             strings = activeBoard.strings,
@@ -344,14 +346,17 @@ internal fun handleWorkspaceButtonAction(
             )
         } else null
     } else {
-        MessagePart.fromScreenButton(
+        val literal = MessagePart.fromScreenButton(
             screenId = activeGraph.boardSet.id,
             board = activeBoard,
             button = button,
             primaryLanguage = settings.primaryLanguage,
         )
+        if (shouldAdd && resolvedBoardSettings.showMessageBar) {
+            literal?.withSmartGrammar(communicationSession.state.value.activeMessage, activeBoard, button, settings)
+        } else literal
     }
-    if (part != null && shouldAddBoardSelection(resolvedBoardSettings.activationBehavior)) {
+    if (part != null && shouldAdd) {
         communicationSession.accept(
             CommunicationAction.AppendPart(
                 part = part,

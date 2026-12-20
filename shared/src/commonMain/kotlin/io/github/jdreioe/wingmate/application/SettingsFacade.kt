@@ -72,6 +72,8 @@ class SettingsFacade(
     @Throws(NativeFailure::class, CancellationException::class)
     suspend fun updateHighContrastMode(enabled: Boolean) = updateSettings { it.copy(highContrastMode = enabled) }
     @Throws(NativeFailure::class, CancellationException::class)
+    suspend fun updateSmartGrammarEnabled(enabled: Boolean) = updateSettings { it.copy(smartGrammarEnabled = enabled) }
+    @Throws(NativeFailure::class, CancellationException::class)
     suspend fun updateWordTypeColorScheme(scheme: String) = updateSettings {
         it.copy(wordTypeColorScheme = enumNamed<WordTypeColorScheme>(scheme))
     }

@@ -17,7 +17,7 @@ extension SymbolBoardWorkspaceView {
                 id: "part-\(index)",
                 phraseId: source?.buttonId ?? "",
                 text: text,
-                title: looks.map { $0.label.isEmpty ? text : $0.label } ?? text,
+                title: part.screenWord == nil ? (looks.map { $0.label.isEmpty ? text : $0.label } ?? text) : text,
                 imageUrl: looks?.imageUrl
             )
         }
@@ -57,12 +57,18 @@ extension SymbolBoardWorkspaceView {
             let hasSound = trimmed(cell.soundPath) != nil || trimmed(cell.soundDataUrl) != nil
             // A Button's own sound replaces its spoken text, so it is said once.
             if shouldSpeak { playCellSound(cell) }
+            let previousCount = model.communication.messageParts.count
             if shouldAdd {
                 appendCellToSentenceIfNeeded(cell, pageId: pageId, sourceCellId: sourceCellId)
             }
+            var spokenCell = cell
+            if model.communication.messageParts.count > previousCount,
+               let part = model.communication.messageParts.last, part.screenWord != nil {
+                spokenCell.vocalization = trimmed(part.spokenText)
+            }
             Task {
                 if shouldSpeak && !hasSound {
-                    await model.screens.activateBoardCell(cell, onPageId: pageId, checkDebounce: false)
+                    await model.screens.activateBoardCell(spokenCell, onPageId: pageId, checkDebounce: false)
                 }
                 await model.screens.activateBoardSelectionHighlight(buttonId: cell.buttonId)
                 if hasContent || hasSound {
@@ -328,7 +334,11 @@ extension SymbolBoardWorkspaceView {
         placement.disablesAnimations = true
         var tokenId = ""
         withTransaction(placement) {
-            model.communication.appendScreenPart(text: text, buttonId: cell.buttonId, pageId: pageId, languageTag: cell.language, mathMode: cell.mathMode)
+            let useGrammar = textOverride == nil && model.settings.smartGrammarEnabled && model.screens.boardMessageBarVisible
+            model.communication.appendScreenPart(
+                text: text, buttonId: cell.buttonId, pageId: pageId, languageTag: cell.language,
+                mathMode: cell.mathMode, vocabularyPage: useGrammar ? model.screens.selectedBoard : nil
+            )
             // Read after appending: in spelling mode a letter may join the last part.
             tokenId = "part-\(model.communication.messageParts.count - 1)"
             activeSentenceAnimation = ActiveSentenceAnimation(sourceCellId: sourceCellId ?? cell.id, tokenId: tokenId)

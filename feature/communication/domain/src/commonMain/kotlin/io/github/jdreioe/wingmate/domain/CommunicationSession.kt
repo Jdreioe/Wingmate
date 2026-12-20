@@ -113,3 +113,10 @@ interface CommunicationSession {
     fun accept(action: CommunicationAction)
     suspend fun reloadAfterRestore()
 }
+
+/** A delayed tap must never replace a newer Message with the one that drew the strip. */
+fun CommunicationSession.selectWordForm(expected: MessagePart, form: String) {
+    val message = state.value.activeMessage
+    val updated = message.selectWordForm(expected, form)
+    if (updated != message) accept(CommunicationAction.ReplaceMessage(updated))
+}

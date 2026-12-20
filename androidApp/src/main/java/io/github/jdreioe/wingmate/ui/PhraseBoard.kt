@@ -646,8 +646,9 @@ internal fun Modifier.typingAccessTarget(
                 Modifier.pointerInput(targetId, host) {
                     awaitPointerEventScope {
                         while (true) {
-                            when (awaitPointerEvent().type) {
-                                PointerEventType.Enter -> host.enter(targetId)
+                            val event = awaitPointerEvent()
+                            when (event.type) {
+                                PointerEventType.Enter -> if (event.canDwell) host.enter(targetId)
                                 PointerEventType.Exit, PointerEventType.Press -> host.exit(targetId)
                             }
                         }

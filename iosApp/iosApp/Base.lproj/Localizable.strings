@@ -228,6 +228,8 @@
 "settings.display.label_top" = "Put Labels at the Top";
 "settings.display.columns" = "Grid Columns";
 "settings.display.high_contrast" = "High Contrast Mode";
+"settings.display.smart_grammar" = "Smart grammar";
+"settings.display.smart_grammar_detail" = "Show word forms below the Message bar and adapt verbs after pronouns in English and Danish.";
 "settings.display.word_type_colors" = "Automatic Fitzgerald word-type colors";
 "boardset.cell.word_type" = "Word type";
 "boardset.cell.word_type.automatic" = "Automatic";

@@ -45,6 +45,7 @@ import io.github.jdreioe.wingmate.domain.TextPredictionService
 import io.github.jdreioe.wingmate.domain.Voice
 import io.github.jdreioe.wingmate.domain.fromTextDiff
 import io.github.jdreioe.wingmate.domain.legacyScreenMessage
+import io.github.jdreioe.wingmate.domain.selectWordForm
 import io.github.jdreioe.wingmate.domain.toScreenButtons
 import io.github.jdreioe.wingmate.domain.obf.BoardSettingsOverrides
 import io.github.jdreioe.wingmate.domain.obf.ButtonActionSlot
@@ -713,6 +714,15 @@ internal fun BoardSetWorkspaceRoot(
                             )
                         },
                     )
+                    if (mode == BoardWorkspaceMode.Run && settings.smartGrammarEnabled) {
+                        val last = activeMessage.parts.lastOrNull()
+                        val word = last?.screenWord
+                        if (word != null) {
+                            ScreenWordForms(word.forms, last.displayText.trim()) { form ->
+                                communicationSession.selectWordForm(last, form)
+                            }
+                        }
+                    }
                 }
 
                 workspace.wordFinderGuidance?.let { guidance ->

@@ -36,7 +36,9 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.input.pointer.PointerEvent
 import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -144,6 +146,13 @@ fun RegisterAccessTarget(targetId: String, action: () -> Unit) {
     }
 }
 
+/**
+ * Whether this hover may start dwell. A finger cannot hover by itself, so finger hover
+ * is TalkBack touch exploration: resting on a target reads it aloud and must not
+ * activate it. Mouse, head-pointer and stylus hover still dwell.
+ */
+internal val PointerEvent.canDwell: Boolean get() = changes.none { it.type == PointerType.Touch }
+
 fun Modifier.accessTargetFocus(targetId: String, host: AndroidAccessInputHost?): Modifier =
     if (host == null) this else onFocusChanged { if (it.isFocused) host.focus(targetId) else host.blur(targetId) }.focusable()
 
@@ -216,7 +225,7 @@ fun InteractionInputRoot(settings: Settings, enabled: Boolean = true, content: @
                                 while (true) {
                                     val event = awaitPointerEvent()
                                     when (event.type) {
-                                        PointerEventType.Enter -> host.enter(restToggleTargetId)
+                                        PointerEventType.Enter -> if (event.canDwell) host.enter(restToggleTargetId)
                                         PointerEventType.Exit -> host.exit(restToggleTargetId)
                                     }
                                 }

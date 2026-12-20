@@ -227,7 +227,8 @@ private final class FakeCommunicationService: CommunicationService {
         sessionState = Self.makeSessionState(text: newText, isLoaded: true)
     }
     func replaceRange(start: Int32, endExclusive: Int32, replacement: String) {}
-    func appendScreenPart(text: String, screenId: String, pageId: String, buttonId: String, spellingMode: Bool, languageTag: String?, mathMode: Bool) {}
+    func appendScreenPart(text: String, screenId: String, pageId: String, buttonId: String, spellingMode: Bool, languageTag: String?, mathMode: Bool, vocabularyPage: Shared.ObfBoard?) {}
+    func selectWordForm(expected: Shared.MessagePart, form: String) {}
     func removeLastPart(spellingMode: Bool) {}
     func clearMessage() { sessionState = Self.makeSessionState(text: "", isLoaded: true) }
     func swapHeldMessage() {}
@@ -308,6 +309,7 @@ private final class StubAppSettingsService: AppSettingsService {
     func updateLabelAtTop(_ enabled: Bool) async throws {}
     func updateGridColumns(_ columns: Int32) async throws {}
     func updateHighContrastMode(_ enabled: Bool) async throws {}
+    func updateSmartGrammarEnabled(_ enabled: Bool) async throws {}
     func updateWordTypeColorScheme(_ scheme: String) async throws {}
     func updateHoldToSelectMillis(_ millis: Int64) async throws {}
     func updateDwellToSelectMillis(_ millis: Int64) async throws {}
