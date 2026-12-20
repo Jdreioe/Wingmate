@@ -67,6 +67,8 @@ FormDialog {
           options: [{ value: "on", text: i18n("Show") }, { value: "off", text: i18n("Hide") }] },
         { key: "messageBarEditable", title: i18n("Typing in the Message bar"),
           options: [{ value: "on", text: i18n("Allowed") }, { value: "off", text: i18n("Not allowed") }] },
+        { key: "cacheSpeech", title: i18n("Preload cloud speech"),
+          options: [{ value: "on", text: i18n("On") }, { value: "off", text: i18n("Off") }] },
         { key: "activationBehavior", title: i18n("When a Button is selected"),
           options: [{ value: "SpeakAndAdd", text: i18n("Speak and add to the message") },
                     { value: "AddOnly", text: i18n("Add to the message only") },
@@ -123,7 +125,7 @@ FormDialog {
 
     // What `inherit` means here, as one of the row's option values.
     function inheritedValue(key) {
-        const v = inherited[key]
+        const v = key === "cacheSpeech" ? editor.inheritedCacheSpeech : inherited[key]
         if (v === true) return "on"
         if (v === false) return "off"
         return v === undefined ? "" : String(v)
@@ -144,7 +146,18 @@ FormDialog {
     function comboModel(row) {
         const current = optionText(row, inheritedValue(row.key))
         const inheritText = forPage ? i18n("Same as Screen (%1)", current) : i18n("Same as app settings (%1)", current)
-        return [{ value: "inherit", text: inheritText }].concat(row.options)
+        const defaultOff = row.key === "cacheSpeech" && !forPage
+        return [{ value: "inherit", text: defaultOff ? i18n("Default (Off)") : inheritText }].concat(row.options)
+    }
+
+    // The closed combo shows this. indexOfValue() does not re-run when the model arrives,
+    // so a currentIndex bound to it stays -1 and the box looks empty.
+    function choiceLabel(row, chosen) {
+        const items = comboModel(row)
+        for (let i = 0; i < items.length; i++) {
+            if (items[i].value === chosen) return items[i].text
+        }
+        return items.length ? items[0].text : ""
     }
 
     function isSpacingSet(key) {
@@ -301,16 +314,33 @@ FormDialog {
                 Layout.fillWidth: true
                 enabled: !dlg.saving && !dlg.screenLocked
                 text: rowItem.modelData.title
-                description: rowItem.chosen === "inherit"
+                description: rowItem.modelData.key === "cacheSpeech"
+                             ? i18n("When online, Wingmate sends Button text over the network to your cloud voice provider before you speak. Your provider may charge you. Audio is stored on this device and stays here if you turn preloading off.")
+                             : rowItem.chosen === "inherit"
                              ? i18n("Inherited")
                              : (dlg.forPage ? i18n("Set on this Page") : i18n("Set on this Screen"))
                 model: dlg.comboModel(rowItem.modelData)
                 textRole: "text"
                 valueRole: "value"
-                currentIndex: indexOfValue(rowItem.chosen)
+                displayText: dlg.choiceLabel(rowItem.modelData, rowItem.chosen)
+                // indexOfValue() does not subscribe to the model, so it stays -1
+                // and the closed combo draws no choice.
+                currentIndex: {
+                    const wanted = rowItem.chosen
+                    for (let i = 0; i < count; i++) {
+                        if (valueAt(i) === wanted) return i
+                    }
+                    return 0
+                }
                 onActivated: index => {
                     dlg.setChoice(rowItem.modelData.key, model[index].value)
-                    currentIndex = Qt.binding(() => indexOfValue(rowItem.chosen))
+                    currentIndex = Qt.binding(() => {
+                        const wanted = rowItem.chosen
+                        for (let i = 0; i < count; i++) {
+                            if (valueAt(i) === wanted) return i
+                        }
+                        return 0
+                    })
                 }
             }
         }
@@ -445,10 +475,23 @@ FormDialog {
             model: [{ value: "Fill", text: i18n("Fill the Page") }, { value: "Fit", text: i18n("Fit the whole photo") }]
             textRole: "text"
             valueRole: "value"
-            currentIndex: indexOfValue(dlg.backgroundDraft.fit || "Fill")
+            displayText: (dlg.backgroundDraft.fit || "Fill") === "Fit" ? i18n("Fit the whole photo") : i18n("Fill the Page")
+            currentIndex: {
+                const wanted = dlg.backgroundDraft.fit || "Fill"
+                for (let i = 0; i < count; i++) {
+                    if (valueAt(i) === wanted) return i
+                }
+                return 0
+            }
             onActivated: index => {
                 dlg.setBackgroundFit(model[index].value)
-                currentIndex = Qt.binding(() => indexOfValue(dlg.backgroundDraft.fit || "Fill"))
+                currentIndex = Qt.binding(() => {
+                    const wanted = dlg.backgroundDraft.fit || "Fill"
+                    for (let i = 0; i < count; i++) {
+                        if (valueAt(i) === wanted) return i
+                    }
+                    return 0
+                })
             }
         }
     }

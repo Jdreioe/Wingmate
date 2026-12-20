@@ -19,6 +19,9 @@ CoreBridge::CoreBridge(const QString& dataDir, AudioSpeechEngine* audioEngine)
         &CoreBridge::onStop,
         &CoreBridge::onIsPlaying,
         &CoreBridge::onIsPaused,
+        [](int failed, void* data) {
+            emit static_cast<CoreBridge*>(data)->preloadFailureChanged(failed != 0);
+        },
         [](const char* data, int size) -> int {
             return !QImage::fromData(reinterpret_cast<const uchar*>(data), size, "PNG").isNull();
         },

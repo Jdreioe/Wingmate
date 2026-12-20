@@ -61,6 +61,7 @@ endif()
 
 find_package(Qt6 REQUIRED COMPONENTS
     Core
+    Network
     Gui
     Qml
     Quick
@@ -104,6 +105,7 @@ target_compile_definitions(wingmate_kde_lib PUBLIC WINGMATE_VERSION="${PROJECT_V
 target_include_directories(wingmate_kde_lib PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/src")
 target_link_libraries(wingmate_kde_lib PUBLIC
     Qt6::Core
+    Qt6::Network
     Qt6::Gui
     Qt6::Qml
     Qt6::Quick
