@@ -69,7 +69,9 @@ protocol ScreensService {
         language: String?,
         mathMode: Bool,
         recordingPath: String?,
-        clearRecording: Bool
+        clearRecording: Bool,
+        applyAlternateActions: Bool,
+        alternateActions: [Shared.IosAlternateButtonAction]
     ) async throws -> Shared.ObfBoard
     func clearBoardCellButton(boardId: String, row: Int32, col: Int32) async throws -> Shared.ObfBoard
     func toggleButtonHidden(boardSetId: String, boardId: String, buttonId: String) async throws -> Shared.ObfBoard
@@ -324,7 +326,9 @@ struct SharedScreensService: ScreensService {
         language: String?,
         mathMode: Bool,
         recordingPath: String?,
-        clearRecording: Bool
+        clearRecording: Bool,
+        applyAlternateActions: Bool,
+        alternateActions: [Shared.IosAlternateButtonAction]
     ) async throws -> Shared.ObfBoard {
         try await resolveBoards().upsertBoardCellButton(
             boardId: boardId,
@@ -345,7 +349,9 @@ struct SharedScreensService: ScreensService {
             language: language,
             mathMode: mathMode,
             recordingPath: recordingPath,
-            clearRecording: clearRecording
+            clearRecording: clearRecording,
+            applyAlternateActions: applyAlternateActions,
+            alternateActions: alternateActions
         )
     }
 

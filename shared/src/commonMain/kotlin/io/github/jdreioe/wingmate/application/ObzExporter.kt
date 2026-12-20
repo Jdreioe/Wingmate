@@ -1,6 +1,8 @@
 package io.github.jdreioe.wingmate.application
 
 import io.github.jdreioe.wingmate.domain.obf.ObfBoard
+import io.github.jdreioe.wingmate.domain.obf.alternateActions
+import io.github.jdreioe.wingmate.domain.obf.withAlternateActions
 import io.github.jdreioe.wingmate.domain.obf.ObfImage
 import io.github.jdreioe.wingmate.domain.obf.ObfManifest
 import io.github.jdreioe.wingmate.domain.obf.ObfManifestPaths
@@ -82,9 +84,25 @@ class ObzExporter(
             val buttons = board.buttons.map { button ->
                 val link = button.loadBoard
                 val localPath = link?.id?.let(boardFiles::get)
-                if (link != null && localPath != null) {
+                val withPrimaryPath = if (link != null && localPath != null) {
                     button.copy(loadBoard = link.copy(path = localPath))
                 } else button
+                val alternates = withPrimaryPath.alternateActions
+                if (alternates.none { it.loadBoard?.id in boardFiles }) {
+                    withPrimaryPath
+                } else {
+                    withPrimaryPath.withAlternateActions(
+                        alternates.map { alt ->
+                            val altLink = alt.loadBoard
+                            val altPath = altLink?.id?.let(boardFiles::get)
+                            if (altLink != null && altPath != null) {
+                                alt.copy(loadBoard = altLink.copy(path = altPath))
+                            } else {
+                                alt
+                            }
+                        }
+                    )
+                }
             }
             board.copy(images = images, sounds = sounds, buttons = buttons)
         }

@@ -133,6 +133,196 @@ extension SymbolBoardWorkspaceView {
         }
     }
 
+    func activateBoardCellAlternate(
+        _ cell: BoardCellInfo?,
+        trigger: Shared.ButtonActionTrigger,
+        pageId: String,
+        row: Int,
+        col: Int,
+        sourceCellId: String
+    ) {
+        guard let cell, model.screens.boardCellsReady(for: pageId) else { return }
+        guard let alternate = cell.alternateActions.first(where: { $0.trigger == trigger.wireValue }) else { return }
+
+        if alternate.actions.isEmpty, let linkedBoardId = trimmed(alternate.linkedBoardId) {
+            if model.settings.selectionSoundEnabled { AudioServicesPlaySystemSound(1104) }
+            AccessHaptics.perform(.confirm)
+            model.screens.pushBoardNavigationStack(pageId)
+            Task { await model.screens.selectBoard(id: linkedBoardId) }
+            return
+        }
+
+        // #118 / #115: enforce per-Page, per-Button debounce and haptics for alternate activations too.
+        guard model.settings.acceptActivation(targetId: model.screens.screenButtonDebounceKey(pageId: pageId, buttonId: cell.buttonId)) else { return }
+        if model.settings.selectionSoundEnabled { AudioServicesPlaySystemSound(1104) }
+
+        if alternate.actions.isEmpty {
+            let behavior = model.screens.boardActivationBehavior
+            let shouldAdd = behavior != "SpeakOnly"
+            let shouldSpeak = model.screens.shouldSpeakSelectionImmediately
+            let spokenText = trimmed(alternate.vocalization) ?? trimmed(alternate.label)
+            let displayText = trimmed(alternate.label) ?? spokenText
+            guard let spokenText, let displayText else { return }
+            if shouldAdd {
+                appendAlternateTextToSentence(
+                    displayText: displayText,
+                    pageId: pageId,
+                    languageTag: cell.language,
+                    mathMode: cell.mathMode,
+                    sourceCellId: sourceCellId
+                )
+            }
+            Task {
+                if shouldSpeak {
+                    model.communication.speak(spokenText)
+                }
+                await model.screens.activateBoardSelectionHighlight(buttonId: cell.buttonId)
+                await model.screens.applyBoardReturnBehavior()
+            }
+            return
+        }
+
+        var isContentActivation = false
+        for rawAction in alternate.actions {
+            let action = rawAction.trimmingCharacters(in: .whitespacesAndNewlines)
+            switch action.lowercased() {
+            case ":space":
+                isContentActivation = true
+                appendAlternateTextToSentence(
+                    displayText: " ",
+                    pageId: pageId,
+                    languageTag: cell.language,
+                    mathMode: cell.mathMode,
+                    sourceCellId: sourceCellId
+                )
+            case ":backspace":
+                backspaceBoardSentence()
+            case ":clear":
+                model.communication.clearMessage()
+            case ":speak":
+                if let boardSetId = model.screens.selectedBoardSetId {
+                    model.communication.speakBoardMessage(boardSetId: boardSetId)
+                }
+            case ":home":
+                Task { await model.screens.navigateBoardHome() }
+            case ":pause":
+                model.communication.pauseSpeech()
+            case ":resume":
+                model.communication.resumeSpeech()
+            case ":stop":
+                model.communication.stopSpeech()
+            case ":hold-message":
+                model.communication.toggleHoldThatThought()
+            case ":secondary-language":
+                model.screens.boardStatusMessage = NSLocalizedString("boardset.status.unsupported_action", comment: "")
+            case ":native-keyboard":
+                nativeKeyboardDraft = boardSentenceText
+                showNativeKeyboardSheet = true
+            case ":prediction", ":predictions":
+                if let suggestion = model.screens.boardPrediction(for: cell.buttonId) {
+                    isContentActivation = true
+                    let insertion = predictionInsertion(sentence: boardSentenceText, suggestion: suggestion)
+                    appendAlternateTextToSentence(
+                        displayText: insertion,
+                        pageId: pageId,
+                        languageTag: cell.language,
+                        mathMode: cell.mathMode,
+                        sourceCellId: sourceCellId
+                    )
+                }
+            case ":spell":
+                isContentActivation = true
+                if let text = trimmed(alternate.vocalization) ?? trimmed(alternate.label) {
+                    appendAlternateTextToSentence(
+                        displayText: text,
+                        pageId: pageId,
+                        languageTag: cell.language,
+                        mathMode: cell.mathMode,
+                        sourceCellId: sourceCellId
+                    )
+                }
+            default:
+                if rawAction.hasPrefix("+") {
+                    let payload = String(rawAction.dropFirst())
+                    if !payload.isEmpty {
+                        isContentActivation = true
+                        appendAlternateTextToSentence(
+                            displayText: payload,
+                            pageId: pageId,
+                            languageTag: cell.language,
+                            mathMode: cell.mathMode,
+                            sourceCellId: sourceCellId
+                        )
+                    }
+                } else {
+                    model.screens.boardStatusMessage = NSLocalizedString("boardset.status.unsupported_action", comment: "")
+                }
+            }
+        }
+        Task { await model.screens.activateBoardSelectionHighlight(buttonId: cell.buttonId) }
+        if isContentActivation {
+            Task { await model.screens.applyBoardReturnBehavior() }
+        }
+    }
+
+    func appendAlternateTextToSentence(
+        displayText: String,
+        pageId: String,
+        languageTag: String?,
+        mathMode: Bool,
+        sourceCellId: String
+    ) {
+        guard !displayText.isEmpty else { return }
+        var placement = Transaction()
+        placement.disablesAnimations = true
+        var tokenId = ""
+        withTransaction(placement) {
+            // Empty buttonId keeps the Message bar chip showing the alternate text rather than
+            // substituting the primary Button's label/symbol.
+            model.communication.appendScreenPart(
+                text: displayText,
+                buttonId: "",
+                pageId: pageId,
+                languageTag: languageTag,
+                mathMode: mathMode
+            )
+            tokenId = "part-\(model.communication.messageParts.count - 1)"
+            activeSentenceAnimation = ActiveSentenceAnimation(sourceCellId: sourceCellId, tokenId: tokenId)
+        }
+        DispatchQueue.main.async {
+            guard activeSentenceAnimation?.tokenId == tokenId else { return }
+            withAnimation(.spring(response: 0.38, dampingFraction: 0.82)) {
+                activeSentenceAnimation = nil
+            }
+        }
+    }
+
+    func alternateActionSummary(_ action: AlternateButtonActionInfo) -> String {
+        if let customName = trimmed(action.label) {
+            return customName
+        }
+        if !action.actions.isEmpty {
+            return action.actions.map(AlternateSpecialActionOption.title(for:)).joined(separator: " → ")
+        }
+        if let linkedBoardId = trimmed(action.linkedBoardId) {
+            return String(
+                format: NSLocalizedString("board_cell_opens_board", comment: ""),
+                model.screens.boardDisplayName(id: linkedBoardId)
+            )
+        }
+        return trimmed(action.vocalization) ?? NSLocalizedString("boardset.cell.alternate.not_set", comment: "")
+    }
+
+    func alternateAccessibilityActionTitle(_ action: AlternateButtonActionInfo) -> String {
+        let triggerTitle = AlternateButtonTriggerOption(rawValue: action.trigger)?.localizedTitle ?? action.trigger
+        let summary = alternateActionSummary(action)
+        return String(
+            format: NSLocalizedString("boardset.cell.alternate.accessibility_action", comment: ""),
+            triggerTitle,
+            summary
+        )
+    }
+
     func appendCellToSentenceIfNeeded(_ cell: BoardCellInfo?, pageId: String, textOverride: String? = nil, sourceCellId: String? = nil) {
         guard let cell else { return }
         let text = textOverride ?? trimmed(cell.vocalization) ?? trimmed(cell.label)
@@ -270,6 +460,8 @@ extension SymbolBoardWorkspaceView {
         editingInsertedText = directText
         editingInsertedTextFollowsLabel = !directText.isEmpty && directText == (trimmed(existing?.vocalization) ?? trimmed(existing?.label) ?? "")
         editingActions = existing?.actions.filter { !$0.hasPrefix("+") } ?? []
+        editingAlternateActions = existing?.alternateActions ?? []
+        editingAlternateTrigger = nil
         if let backgroundHex = trimmed(existing?.backgroundColor) {
             useCustomBackgroundColor = true
             editingBackgroundPickerColor = colorFromHex(backgroundHex, fallback: Color(.tertiarySystemBackground))

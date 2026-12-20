@@ -46,6 +46,16 @@ struct StarterScreenPreviewInfo: Equatable {
     var wordCount: Int
 }
 
+struct AlternateButtonActionInfo: Identifiable, Equatable, Hashable {
+    var trigger: String
+    var label: String? = nil
+    var vocalization: String? = nil
+    var linkedBoardId: String? = nil
+    var actions: [String] = []
+
+    var id: String { trigger }
+}
+
 struct BoardCellInfo: Identifiable, Equatable {
     var row: Int
     var col: Int
@@ -67,6 +77,7 @@ struct BoardCellInfo: Identifiable, Equatable {
     var shape: String
     var language: String? = nil
     var mathMode: Bool = false
+    var alternateActions: [AlternateButtonActionInfo] = []
 
     var id: String { "\(row):\(col)" }
 }

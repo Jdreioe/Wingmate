@@ -87,5 +87,8 @@ fun parseObfButtonAction(raw: String): ObfButtonActionEffect {
     }
 }
 
+fun parseObfButtonActions(actions: List<String>): List<ObfButtonActionEffect> =
+    actions.map(::parseObfButtonAction)
+
 fun parseObfButtonActions(button: ObfButton): List<ObfButtonActionEffect> =
-    button.resolvedActions().map(::parseObfButtonAction)
+    parseObfButtonActions(button.resolvedActions())
