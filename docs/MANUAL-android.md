@@ -348,6 +348,8 @@ Du kan hente hele ARASAAC-biblioteket ned under **Indstillinger → System og da
 
 **Ordtypefarver** er Fitzgerald-farver. Hver ordtype får sin egen farve, så det er lettere at se, hvad ordet er. De er slukket fra start. Tænd dem under **Indstillinger → Skærm og layout**. Sætter du selv en farve på knappen, er det den farve, der bruges.
 
+**Smart grammatik** er som udgangspunkt slået fra. Du kan slå det til under **Indstillinger → Skærm og layout**. Når beskedlinjen er synlig, kan du vælge en anden form af det sidste ord lige under den. Tryk fx på *jeg* og *gå*. Der står nu *jeg går*. Tryk på *gik* for at ændre det til *jeg gik*. Efter *vil* bevares *gå*. Funktionen virker offline for udvalgte danske og engelske ord. Knapper med egne lydoptagelser og sider til stavning ændres ikke.
+
 <!-- SCREENSHOT: Edit-cell dialog (Rediger felt) with label, vocalization, an image or symbol on the button, color control, and shape or word-type options visible. -->
 <img src="images/rediger-felt.png" alt="Redigering af et felt" width="300">
 

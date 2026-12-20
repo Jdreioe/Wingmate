@@ -14,8 +14,11 @@ import io.github.jdreioe.wingmate.domain.TextSpan
 import io.github.jdreioe.wingmate.domain.Voice
 import io.github.jdreioe.wingmate.domain.fromTextDiff
 import io.github.jdreioe.wingmate.domain.obf.BoardActivationBehavior
+import io.github.jdreioe.wingmate.domain.obf.ObfBoard
 import io.github.jdreioe.wingmate.domain.obf.shouldAddBoardSelection
 import io.github.jdreioe.wingmate.domain.obf.shouldSpeakSelectionImmediately
+import io.github.jdreioe.wingmate.domain.selectWordForm
+import io.github.jdreioe.wingmate.domain.withSmartGrammar
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -143,18 +146,25 @@ class CommunicationSessionFacade(
         spellingMode: Boolean,
         languageTag: String? = null,
         mathMode: Boolean = false,
+        vocabularyPage: ObfBoard? = null,
     ) {
-        session.accept(
-            CommunicationAction.AppendPart(
-                part = MessagePart(
-                    displayText = text,
-                    source = MessagePartSource.ScreenButton(screenId, pageId, buttonId),
-                    languageTag = languageTag?.trim()?.takeIf(String::isNotEmpty),
-                    mathMode = mathMode,
-                ),
-                spellingMode = spellingMode,
-            )
+        val literal = MessagePart(
+            displayText = text,
+            source = MessagePartSource.ScreenButton(screenId, pageId, buttonId),
+            languageTag = languageTag?.trim()?.takeIf(String::isNotEmpty),
+            mathMode = mathMode,
         )
+        val page = vocabularyPage?.takeIf { it.id == pageId && !spellingMode }
+        val button = page?.buttons?.firstOrNull { it.id == buttonId }
+        val part = if (button != null) {
+            literal.withSmartGrammar(session.state.value.activeMessage, page, button, settings.getCurrentSettings())
+        } else literal
+        session.accept(CommunicationAction.AppendPart(part, spellingMode))
+    }
+
+    fun selectWordForm(expected: MessagePart, form: String) {
+        if (!settings.getCurrentSettings().smartGrammarEnabled) return
+        session.selectWordForm(expected, form)
     }
 
     fun removeLastPart(spellingMode: Boolean) {

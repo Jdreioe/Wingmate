@@ -10,6 +10,10 @@ import io.github.jdreioe.wingmate.domain.MessagePartSource
 import io.github.jdreioe.wingmate.domain.Phrase
 import io.github.jdreioe.wingmate.domain.Settings
 import io.github.jdreioe.wingmate.domain.obf.BoardActivationBehavior
+import io.github.jdreioe.wingmate.domain.obf.ObfBoard
+import io.github.jdreioe.wingmate.domain.obf.ObfButton
+import io.github.jdreioe.wingmate.domain.obf.WordType
+import io.github.jdreioe.wingmate.domain.obf.withWordType
 import io.github.jdreioe.wingmate.infrastructure.InMemoryCommunicationSessionDataSource
 import io.github.jdreioe.wingmate.infrastructure.InMemorySaidTextRepository
 import io.github.jdreioe.wingmate.infrastructure.InMemorySettingsRepository
@@ -68,9 +72,61 @@ class CommunicationSessionFacadeTest {
         assertEquals(SessionNotice.StorageFailed, facade.state().notice)
     }
 
+    private val page = ObfBoard(
+        format = "open-board-0.1",
+        id = "travel",
+        locale = "da-DK",
+        buttons = listOf(ObfButton(id = "walk", label = "gå").withWordType(WordType.Verb)),
+    )
+
+    @Test
+    fun optInGrammarKeepsTheButtonAndChangesOnlyTheLastWord() = facadeTest(
+        settings = Settings(smartGrammarEnabled = true)
+    ) { facade ->
+        facade.editText("Jeg")
+        facade.appendScreenPart("gå", "core", page.id, "walk", false, vocabularyPage = page)
+        val selected = facade.state().activeMessage.parts.last()
+        assertEquals("Jeg går", facade.state().activeMessage.spokenText)
+        assertEquals(listOf("gå", "går", "gik", "gået"), selected.screenWord?.forms)
+        facade.selectWordForm(selected, "gik")
+        val past = facade.state().activeMessage
+        assertEquals("Jeg gik", past.displayText)
+        assertEquals(past.displayText, past.spokenText)
+        assertEquals(selected.source, past.parts.last().source)
+        facade.selectWordForm(selected, "gå")
+        facade.selectWordForm(past.parts.last(), "invalid")
+        assertEquals(past, facade.state().activeMessage)
+        facade.swapHeldMessage()
+        facade.swapHeldMessage()
+        facade.selectWordForm(past.parts.last(), "gå")
+        assertEquals("Jeg gå", facade.state().activeMessage.spokenText)
+    }
+
+    @Test
+    fun grammarIsOffByDefault() = facadeTest { facade ->
+        facade.editText("Jeg")
+        facade.appendScreenPart("gå", "core", page.id, "walk", false, vocabularyPage = page)
+        assertEquals("Jeg gå", facade.state().activeMessage.displayText)
+        assertEquals(null, facade.state().activeMessage.parts.last().screenWord)
+    }
+
+    @Test
+    fun grammarSkipsRecordingsSpellingAndActionText() = facadeTest(
+        settings = Settings(smartGrammarEnabled = true)
+    ) { facade ->
+        val recorded = page.copy(buttons = listOf(page.buttons.single().copy(soundId = "personal")))
+        facade.appendScreenPart("gå", "core", page.id, "walk", false, vocabularyPage = recorded)
+        facade.appendScreenPart("gå", "core", page.id, "walk", true, vocabularyPage = page)
+        facade.appendScreenPart("gå", "core", page.id, "walk", false)
+        val message = facade.state().activeMessage
+        assertEquals("gågå gå", message.spokenText)
+        assertEquals(emptyList(), message.parts.mapNotNull { it.screenWord })
+    }
+
     /** Runs [block] once the session has loaded its Message. */
     private fun facadeTest(
         dataSource: CommunicationSessionDataSource = InMemoryCommunicationSessionDataSource(),
+        settings: Settings = Settings(),
         block: (CommunicationSessionFacade) -> Unit,
     ) = runTest {
         // SettingsStateManager loads on Dispatchers.Main.
@@ -80,11 +136,12 @@ class CommunicationSessionFacadeTest {
                 dataSource = dataSource,
                 speechService = NoopSpeechService(),
                 saidTextRepository = InMemorySaidTextRepository(),
-                currentSettings = { Settings() },
+                currentSettings = { settings },
                 scope = backgroundScope,
             )
             runCurrent()
-            block(CommunicationSessionFacade(session, SettingsStateManager(InMemorySettingsRepository())))
+            val repository = InMemorySettingsRepository().apply { update(settings) }
+            block(CommunicationSessionFacade(session, SettingsStateManager(repository)))
         } finally {
             Dispatchers.resetMain()
         }

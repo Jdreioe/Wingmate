@@ -142,9 +142,9 @@ struct SelectableTextView: UIViewRepresentable {
         textView.isSelectable = true
         textView.textContainerInset = UIEdgeInsets(top: 10, left: 8, bottom: 10, right: 8)
         textView.font = UIFont.systemFont(ofSize: fontSize)
-        textView.autocorrectionType = .no
+        textView.autocorrectionType = .default
         textView.autocapitalizationType = .none
-        textView.spellCheckingType = .no
+        textView.spellCheckingType = .default
         textView.smartQuotesType = .no
         textView.smartDashesType = .no
         textView.smartInsertDeleteType = .no
@@ -183,6 +183,9 @@ struct SelectableTextView: UIViewRepresentable {
         force: Bool,
         coordinator: Coordinator
     ) {
+        if !force, textView.markedTextRange != nil {
+            return
+        }
         let selected = (desiredSelectedRange.location == NSNotFound) ? textView.selectedRange : desiredSelectedRange
         let full = text as NSString
         let length = full.length

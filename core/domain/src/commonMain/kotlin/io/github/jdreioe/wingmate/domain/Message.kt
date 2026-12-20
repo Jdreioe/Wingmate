@@ -4,7 +4,11 @@ import io.github.jdreioe.wingmate.domain.obf.BoardActivationBehavior
 import io.github.jdreioe.wingmate.domain.obf.BoardSetGraph
 import io.github.jdreioe.wingmate.domain.obf.ObfBoard
 import io.github.jdreioe.wingmate.domain.obf.ObfButton
+import io.github.jdreioe.wingmate.domain.obf.WordType
+import io.github.jdreioe.wingmate.domain.obf.agreeVerb
 import io.github.jdreioe.wingmate.domain.obf.buttonSpeechPart
+import io.github.jdreioe.wingmate.domain.obf.inflectedForms
+import io.github.jdreioe.wingmate.domain.obf.resolvedWordType
 import io.github.jdreioe.wingmate.domain.obf.shouldAddBoardSelection
 import io.github.jdreioe.wingmate.domain.obf.shouldSpeakSelectionImmediately
 import kotlinx.serialization.SerialName
@@ -26,7 +30,14 @@ sealed interface MessagePartSource {
         val screenId: String,
         val pageId: String,
         val buttonId: String,
+        val word: ScreenWord? = null,
     ) : MessagePartSource
+}
+
+/** Keep the original word when the Page changes or a held Message is resumed. */
+@Serializable
+data class ScreenWord(val base: String, val type: WordType, val locale: String) {
+    val forms: List<String> get() = listOf(base) + inflectedForms(base, type, locale)
 }
 
 @Serializable
@@ -39,6 +50,8 @@ data class MessagePart(
     val mathMode: Boolean = false,
 ) {
     companion object
+
+    val screenWord: ScreenWord? get() = (source as? MessagePartSource.ScreenButton)?.word
 }
 
 @Serializable
@@ -101,6 +114,20 @@ data class Message(
             part
         }
         return insertPart(displayText.length, appended)
+    }
+
+    /** Change only the selected word, retaining its symbol, separator and language. */
+    fun selectWordForm(expected: MessagePart, form: String): Message {
+        if (parts.lastOrNull() != expected || expected.screenWord?.forms?.contains(form) != true) return this
+        val text = expected.displayText.takeWhile { it.isWhitespace() } + form
+        if (text == expected.displayText) return this
+        val end = displayText.length
+        val edit = TextSpan(end - expected.displayText.length, end)
+        return copy(
+            parts = parts.dropLast(1) + expected.copy(displayText = text, spokenText = text),
+            languageSpans = languageSpans.map { it.copy(range = it.range.adjustForReplacement(edit, text.length)) },
+            editProvenance = editProvenance.map { it.copy(range = it.range.adjustForReplacement(edit, text.length)) },
+        )
     }
 
     fun removeLastPart(spellingMode: Boolean): Message {
@@ -328,6 +355,28 @@ fun MessagePart.Companion.fromScreenButton(
         recordingPath = recordingPath,
         mathMode = speechPart?.mathMode ?: button.mathMode,
     )
+}
+
+/** Called only for ordinary vocabulary selections that will be added to the Message. */
+fun MessagePart.withSmartGrammar(
+    message: Message,
+    board: ObfBoard,
+    button: ObfButton,
+    settings: Settings,
+): MessagePart {
+    if (!settings.smartGrammarEnabled || board.spellingMode || mathMode || button.soundId != null ||
+        recordingPath != null || spokenText != displayText
+    ) return this
+    val origin = source as? MessagePartSource.ScreenButton ?: return this
+    val locale = button.locale ?: board.locale ?: settings.primaryLanguage
+    val type = button.resolvedWordType(locale, displayText) ?: return this
+    val word = ScreenWord(displayText, type, locale)
+    if (word.forms.size < 2) return this
+    val text = if (type == WordType.Verb) {
+        val previous = message.displayText.trimEnd().takeLastWhile { !it.isWhitespace() }
+        agreeVerb(displayText, previous, locale)
+    } else displayText
+    return copy(displayText = text, spokenText = text, source = origin.copy(word = word))
 }
 
 fun Message.toScreenButtons(graph: BoardSetGraph): List<ObfButton> = parts.mapIndexed { index, part ->

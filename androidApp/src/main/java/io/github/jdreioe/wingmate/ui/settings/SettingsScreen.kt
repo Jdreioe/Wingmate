@@ -590,6 +590,8 @@ private fun CategoryContent(
                 onHighContrastModeChange = { checked ->
                     onAction(SettingsAction.HighContrastModeChanged(checked))
                 },
+                smartGrammarEnabled = settings.smartGrammarEnabled,
+                onSmartGrammarChange = { onAction(SettingsAction.SmartGrammarChanged(it)) },
                 wordTypeColorScheme = settings.wordTypeColorScheme,
                 onWordTypeColorSchemeChange = { scheme ->
                     onAction(SettingsAction.WordTypeColorsChanged(scheme == WordTypeColorScheme.Fitzgerald))

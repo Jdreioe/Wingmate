@@ -26,8 +26,10 @@ protocol CommunicationService {
         buttonId: String,
         spellingMode: Bool,
         languageTag: String?,
-        mathMode: Bool
+        mathMode: Bool,
+        vocabularyPage: Shared.ObfBoard?
     )
+    func selectWordForm(expected: Shared.MessagePart, form: String)
     func removeLastPart(spellingMode: Bool)
     func clearMessage()
     func swapHeldMessage()
@@ -118,7 +120,8 @@ struct SharedCommunicationService: CommunicationService {
         buttonId: String,
         spellingMode: Bool,
         languageTag: String?,
-        mathMode: Bool
+        mathMode: Bool,
+        vocabularyPage: Shared.ObfBoard?
     ) {
         resolveSession().appendScreenPart(
             text: text,
@@ -127,10 +130,14 @@ struct SharedCommunicationService: CommunicationService {
             buttonId: buttonId,
             spellingMode: spellingMode,
             languageTag: languageTag,
-            mathMode: mathMode
+            mathMode: mathMode,
+            vocabularyPage: vocabularyPage
         )
     }
 
+    func selectWordForm(expected: Shared.MessagePart, form: String) {
+        resolveSession().selectWordForm(expected: expected, form: form)
+    }
     func removeLastPart(spellingMode: Bool) { resolveSession().removeLastPart(spellingMode: spellingMode) }
     func clearMessage() { resolveSession().clear() }
     func swapHeldMessage() { resolveSession().swapHeldMessage() }
@@ -504,7 +511,7 @@ final class CommunicationModel: ObservableObject {
         return !secondary.isEmpty && secondary != speech.primaryLanguage
     }
 
-    func appendScreenPart(text: String, buttonId: String, pageId: String? = nil, languageTag: String? = nil, mathMode: Bool = false) {
+    func appendScreenPart(text: String, buttonId: String, pageId: String? = nil, languageTag: String? = nil, mathMode: Bool = false, vocabularyPage: Shared.ObfBoard? = nil) {
         let screenContext = activeScreenContext()
         if let activePageId = screenContext.pageId {
             rememberScreenButtonLooks(pageId: activePageId, cells: screenContext.currentCells)
@@ -517,9 +524,14 @@ final class CommunicationModel: ObservableObject {
                 buttonId: buttonId,
                 spellingMode: screenContext.spellingMode,
                 languageTag: languageTag,
-                mathMode: mathMode
+                mathMode: mathMode,
+                vocabularyPage: vocabularyPage
             )
         }
+    }
+
+    func selectWordForm(_ form: String, for part: Shared.MessagePart) {
+        editMessage { service.selectWordForm(expected: part, form: form) }
     }
 
     func removeLastMessagePart() {
