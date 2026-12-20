@@ -255,20 +255,25 @@ internal fun validateRemoteHttpUrl(rawUrl: String, allowQueryParams: Boolean = f
 internal fun sha256Hex(bytes: ByteArray): String = bytes.toByteString().sha256().hex()
 
 internal fun checkSize(size: Long, maxBytes: Long) {
-    if (size > maxBytes) {
-        throw RemoteStorageException(RemoteStorageErrorCode.IO_ERROR, "Remote file exceeds maximum size limit")
-    }
+    if (size > maxBytes) throw remoteFileTooLarge()
 }
 
-internal suspend fun readBoundedBytes(response: HttpResponse, maxBytes: Long): ByteArray {
-    response.headers[HttpHeaders.ContentLength]?.toLongOrNull()?.let { checkSize(it, maxBytes) }
+private fun remoteFileTooLarge() =
+    RemoteStorageException(RemoteStorageErrorCode.IO_ERROR, "Remote file exceeds maximum size limit")
+
+internal suspend fun readBoundedBytes(response: HttpResponse, maxBytes: Long): ByteArray =
+    readBytesWithin(response, maxBytes) ?: throw remoteFileTooLarge()
+
+/** The response body, or null as soon as it is larger than [maxBytes]; the rest is never read. */
+internal suspend fun readBytesWithin(response: HttpResponse, maxBytes: Long): ByteArray? {
+    response.headers[HttpHeaders.ContentLength]?.toLongOrNull()?.let { if (it > maxBytes) return null }
     val channel = response.bodyAsChannel()
     val buffer = Buffer()
     val chunk = ByteArray(64 * 1024)
     while (true) {
         val count = channel.readAvailable(chunk)
         if (count == -1) return buffer.readByteArray()
-        checkSize(buffer.size + count, maxBytes)
+        if (buffer.size + count > maxBytes) return null
         buffer.write(chunk, 0, count)
     }
 }

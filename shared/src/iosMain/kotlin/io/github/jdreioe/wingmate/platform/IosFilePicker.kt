@@ -53,9 +53,8 @@ class IosFilePicker : FilePicker {
 
 @OptIn(ExperimentalForeignApi::class)
 private class IosStoredZipArchiveReader(bytes: ByteArray) : ArchiveReader {
-    private data class Stored(val entry: ArchiveEntry, val offset: Int, val compression: Int)
     private val data = bytes
-    private val stored: List<Stored> = parse(bytes)
+    private val stored: List<ZipDirectoryEntry> = readZipDirectory(bytes)
 
     override suspend fun entries(): List<ArchiveEntry> = stored.map { it.entry }
 
@@ -67,9 +66,9 @@ private class IosStoredZipArchiveReader(bytes: ByteArray) : ArchiveReader {
         }
         val content = withContext(Dispatchers.Default) {
             when (match.compression) {
-                0 -> data.copyOfRange(match.offset, match.offset + match.entry.compressedSize.toInt())
+                0 -> data.copyOfRange(match.dataOffset, match.dataOffset + match.entry.compressedSize.toInt())
                 8 -> inflateRaw(
-                    data.copyOfRange(match.offset, match.offset + match.entry.compressedSize.toInt()),
+                    data.copyOfRange(match.dataOffset, match.dataOffset + match.entry.compressedSize.toInt()),
                     match.entry.uncompressedSize.toInt()
                 )
                 else -> throw ArchiveReadException(
@@ -91,40 +90,6 @@ private class IosStoredZipArchiveReader(bytes: ByteArray) : ArchiveReader {
     override suspend fun close() = Unit
 
     private companion object {
-        fun parse(bytes: ByteArray): List<Stored> {
-            val result = mutableListOf<Stored>()
-            var offset = 0
-            while (offset + 4 <= bytes.size && bytes.le32(offset) == 0x04034b50L) {
-                if (offset + 30 > bytes.size) malformed()
-                val flags = bytes.le16(offset + 6)
-                val compression = bytes.le16(offset + 8)
-                val compressedSize = bytes.le32(offset + 18)
-                val uncompressedSize = bytes.le32(offset + 22)
-                val nameLength = bytes.le16(offset + 26)
-                val extraLength = bytes.le16(offset + 28)
-                if (compression !in setOf(0, 8) || flags and 0x08 != 0) malformed("Unsupported ZIP entry")
-                val nameStart = offset + 30
-                val dataStart = nameStart + nameLength + extraLength
-                val dataEnd = dataStart.toLong() + compressedSize
-                if (nameStart + nameLength > bytes.size || dataEnd > bytes.size) malformed()
-                val name = bytes.copyOfRange(nameStart, nameStart + nameLength).decodeToString()
-                result += Stored(
-                    ArchiveEntry(name, uncompressedSize, compressedSize, isEncrypted = flags and 1 != 0),
-                    dataStart,
-                    compression
-                )
-                offset = dataEnd.toInt()
-            }
-            if (result.isEmpty()) malformed()
-            return result
-        }
-
-        fun ByteArray.le16(offset: Int): Int =
-            (this[offset].toInt() and 0xff) or ((this[offset + 1].toInt() and 0xff) shl 8)
-
-        fun ByteArray.le32(offset: Int): Long =
-            le16(offset).toLong() or (le16(offset + 2).toLong() shl 16)
-
         fun malformed(message: String = "Malformed ZIP archive"): Nothing =
             throw ArchiveReadException(ArchiveReadError.MALFORMED_ARCHIVE, message)
 

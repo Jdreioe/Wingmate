@@ -64,6 +64,7 @@ import io.github.jdreioe.wingmate.domain.SpeechService
 import io.github.jdreioe.wingmate.domain.TextPredictionService
 import io.github.jdreioe.wingmate.domain.UserDataManager
 import io.github.jdreioe.wingmate.domain.VoiceRepository
+import io.github.jdreioe.wingmate.domain.obf.SpeechDocumentSource
 import io.github.jdreioe.wingmate.domain.obf.ObfMediaUrlLoader
 import io.github.jdreioe.wingmate.infrastructure.AzureVoiceCatalog
 import io.github.jdreioe.wingmate.infrastructure.BoardImportService
@@ -81,6 +82,7 @@ import io.github.jdreioe.wingmate.infrastructure.InMemorySaidTextRepository
 import io.github.jdreioe.wingmate.infrastructure.InMemorySettingsRepository
 import io.github.jdreioe.wingmate.infrastructure.InMemoryVoiceRepository
 import io.github.jdreioe.wingmate.infrastructure.KtorObfMediaUrlLoader
+import io.github.jdreioe.wingmate.infrastructure.SpeechDocumentImporter
 import io.github.jdreioe.wingmate.infrastructure.LocalTextPredictionService
 import io.github.jdreioe.wingmate.infrastructure.NoGoogleApiRequestHeaders
 import io.github.jdreioe.wingmate.infrastructure.NoopSpeechService
@@ -302,6 +304,17 @@ internal val screensModule: Module = module {
             urlLoader = get(),
         )
     }
+    single<SpeechDocumentSource> {
+        SpeechDocumentImporter(
+            filePicker = get(),
+            httpClient = HttpClient {
+                install(HttpTimeout) {
+                    requestTimeoutMillis = 60_000
+                    connectTimeoutMillis = 15_000
+                }
+            },
+        )
+    }
     single {
         BoardsFacade(
             boardSetUseCase = get(),
@@ -309,6 +322,7 @@ internal val screensModule: Module = module {
             settingsUseCase = get(),
             boardSetSpeechCache = get(),
             shareService = get(),
+            speechDocuments = get(),
             mediaUrlLoader = get(),
             starterScreenInstaller = get(),
         )

@@ -22,6 +22,10 @@ protocol ScreensService {
         previousLabel: String,
         nextLabel: String
     ) async throws -> Shared.ObfBoardSet
+    /// Speech text from the .docx at `path`; failures come back as `SpeechDocumentResultFailed`.
+    func speechFromDocxFile(path: String, fileName: String?) async throws -> any Shared.SpeechDocumentResult
+    /// Speech text from a Google Docs link shared as "Anyone with the link".
+    func speechFromLink(link: String) async throws -> any Shared.SpeechDocumentResult
     func createBoardSet(name: String, rows: Int32, columns: Int32, rootBoardName: String) async throws -> Shared.ObfBoardSet
     func createKeyboardBoardSet(name: String, preset: String) async throws -> Shared.ObfBoardSet
     /// Downloads a starter vocabulary from GitHub and installs it with its symbols for offline use.
@@ -225,6 +229,14 @@ struct SharedScreensService: ScreensService {
             previousLabel: previousLabel,
             nextLabel: nextLabel
         )
+    }
+
+    func speechFromDocxFile(path: String, fileName: String?) async throws -> any Shared.SpeechDocumentResult {
+        try await resolveBoards().speechFromDocxFile(path: path, fileName: fileName)
+    }
+
+    func speechFromLink(link: String) async throws -> any Shared.SpeechDocumentResult {
+        try await resolveBoards().speechFromLink(link: link)
     }
 
     func createBoardSet(name: String, rows: Int32, columns: Int32, rootBoardName: String) async throws -> Shared.ObfBoardSet {

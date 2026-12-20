@@ -14,6 +14,7 @@ import io.github.jdreioe.wingmate.domain.obf.ObfImage
 import io.github.jdreioe.wingmate.domain.obf.withPageSettingsOverrides
 import io.github.jdreioe.wingmate.domain.obf.backgroundImage
 import io.github.jdreioe.wingmate.domain.obf.withBackgroundImage
+import io.github.jdreioe.wingmate.domain.obf.SpeechDocumentSource
 import io.github.jdreioe.wingmate.infrastructure.InMemoryBoardRepository
 import io.github.jdreioe.wingmate.infrastructure.InMemoryBoardSetRepository
 import io.github.jdreioe.wingmate.infrastructure.InMemorySettingsRepository
@@ -662,7 +663,15 @@ class BoardsFacadeTest {
             settingsUseCase = SettingsUseCase(settings),
             boardSetSpeechCache = speechCache,
             shareService = share,
+            speechDocuments = NoSpeechDocuments,
         )
+    }
+
+    /** These tests do not import documents; that is covered by `SpeechDocumentImporterTest`. */
+    private object NoSpeechDocuments : SpeechDocumentSource {
+        override suspend fun fromDocx(content: ByteArray, fileName: String?) = error("Not used")
+        override suspend fun fromDocxFile(path: String, fileName: String?) = error("Not used")
+        override suspend fun fromLink(link: String) = error("Not used")
     }
 
     /** Returns a new Page revision (Button labels and Page gap) on every read once [revising]. */
