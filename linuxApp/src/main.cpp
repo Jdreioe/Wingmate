@@ -20,6 +20,7 @@
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QStandardPaths>
+#include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
 
@@ -129,6 +130,11 @@ int main(int argc, char* argv[]) {
 #endif
     QCommandLineOption dataDirOption(QStringLiteral("data-dir"), i18n("Override local data directory."), QStringLiteral("path"));
     parser.addOption(dataDirOption);
+#ifndef WINGMATE_LINUX_INTEGRATIONS
+    QCommandLineOption selfCheckOption(QStringLiteral("self-check"),
+        i18n("Open the window and the profile, then quit with status 0 if both loaded."));
+    parser.addOption(selfCheckOption);
+#endif
     parser.process(app);
 
     const bool customDataDir = parser.isSet(dataDirOption);
@@ -141,6 +147,14 @@ int main(int argc, char* argv[]) {
     return runPlasmaSession(app, dataDir, customDataDir, parser.isSet(bgOption));
 #else
     WingmateController controller(dataDir);
+    if (parser.isSet(selfCheckOption)) {
+        // Installer verification. Reports only an exit code: 1 when the QML window fails to load,
+        // 2 when the core or profile fails to open, 3 when startup does not finish in time.
+        QObject::connect(&controller, &WingmateController::bootstrappedChanged, &app, [&controller] {
+            QCoreApplication::exit(controller.coreAvailable() && !controller.statusIsError() ? 0 : 2);
+        }, Qt::QueuedConnection);
+        QTimer::singleShot(std::chrono::minutes(2), &app, [] { QCoreApplication::exit(3); });
+    }
     return runUi(app, controller, false, false);
 #endif
 }

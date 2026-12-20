@@ -3,21 +3,71 @@
 #include <QFile>
 #include <QString>
 #include <jni.h>
+#ifdef WINGMATE_BUNDLED_JVM
+#include <QCoreApplication>
+#include <QDir>
+#ifdef Q_OS_WIN
+#define NOMINMAX
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#else
+#include <dlfcn.h>
+#endif
+#endif
 #include <cstring>
 #include <new>
 #include <memory>
 
 namespace {
+using CreateJavaVm = jint(JNICALL*)(JavaVM**, void**, void*);
+
+#ifdef WINGMATE_BUNDLED_JVM
+// Installed layout beside the executable: runtime/ is a jlink image and core/classpath.txt lists
+// the core jars, one per line, relative to core/. Developer paths are never consulted.
+QString jvmClasspath() {
+    const QDir core(QCoreApplication::applicationDirPath() + QStringLiteral("/core"));
+    QFile file(core.filePath(QStringLiteral("classpath.txt")));
+    if (!file.open(QIODevice::ReadOnly)) return {};
+    QStringList jars;
+    for (const auto& line : QString::fromUtf8(file.readAll()).split(QLatin1Char('\n'), Qt::SkipEmptyParts)) {
+        jars << QDir::toNativeSeparators(core.filePath(line.trimmed()));
+    }
+    return jars.join(QDir::listSeparator());
+}
+
+CreateJavaVm loadJvm() {
+    const auto runtime = QCoreApplication::applicationDirPath() + QStringLiteral("/runtime");
+#ifdef Q_OS_WIN
+    // Altered search path resolves jvm.dll's own dependencies from runtime\bin, not the app folder.
+    const auto path = QDir::toNativeSeparators(runtime + QStringLiteral("/bin/server/jvm.dll"));
+    auto library = LoadLibraryExW(reinterpret_cast<LPCWSTR>(path.utf16()), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+    return library ? reinterpret_cast<CreateJavaVm>(GetProcAddress(library, "JNI_CreateJavaVM")) : nullptr;
+#else
+    auto library = dlopen(QFile::encodeName(runtime + QStringLiteral("/lib/server/libjvm.so")).constData(), RTLD_NOW);
+    return library ? reinterpret_cast<CreateJavaVm>(dlsym(library, "JNI_CreateJavaVM")) : nullptr;
+#endif
+}
+#else
+QString jvmClasspath() {
+    QFile file(QStringLiteral(WINGMATE_CLASSPATH_FILE));
+    return file.open(QIODevice::ReadOnly) ? QString::fromUtf8(file.readAll()) : QString();
+}
+
+CreateJavaVm loadJvm() { return &JNI_CreateJavaVM; }
+#endif
+
 // HotSpot supports one VM per process. Profiles own global references, never a thread's JNIEnv.
 JavaVM* startVm() {
-    QFile file(QStringLiteral(WINGMATE_CLASSPATH_FILE));
-    if (!file.open(QIODevice::ReadOnly)) return nullptr;
-    auto option = QByteArray("-Djava.class.path=") + QString::fromUtf8(file.readAll()).toLocal8Bit();
+    const auto classpath = jvmClasspath();
+    if (classpath.isEmpty()) return nullptr;
+    const auto create = loadJvm();
+    if (!create) return nullptr;
+    auto option = QByteArray("-Djava.class.path=") + classpath.toLocal8Bit();
     JavaVMOption options[] = {{option.data(), nullptr}};
     JavaVMInitArgs args{JNI_VERSION_1_8, 1, options, JNI_FALSE};
     JavaVM* vm = nullptr;
     JNIEnv* env = nullptr;
-    if (JNI_CreateJavaVM(&vm, reinterpret_cast<void**>(&env), &args) != JNI_OK) return nullptr;
+    if (create(&vm, reinterpret_cast<void**>(&env), &args) != JNI_OK) return nullptr;
     vm->DetachCurrentThread();
     return vm;
 }

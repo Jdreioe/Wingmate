@@ -87,3 +87,21 @@ tasks.register("desktopJvmClasspath") {
     outputs.file(output)
     doLast { output.get().asFile.writeText(runtime.asPath) }
 }
+
+// Relocatable copy for installers: jars get order-prefixed names because project jars share names
+// (domain-jvm.jar, data-jvm.jar). classpath.txt lists them one per line, relative to its folder.
+tasks.register("desktopJvmBundle") {
+    val runtime = files(tasks.named("jvmJar"), configurations.named("jvmRuntimeClasspath"))
+    val output = layout.buildDirectory.dir("desktop/bundle/core")
+    inputs.files(runtime)
+    outputs.dir(output)
+    doLast {
+        val dir = output.get().asFile
+        dir.deleteRecursively()
+        dir.mkdirs()
+        val names = runtime.files.mapIndexed { index, jar ->
+            "%03d-%s".format(index, jar.name).also { jar.copyTo(dir.resolve(it)) }
+        }
+        dir.resolve("classpath.txt").writeText(names.joinToString("\n", postfix = "\n"))
+    }
+}
