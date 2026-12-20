@@ -83,4 +83,19 @@ class KeyboardBoardTemplateTest {
         assertEquals(ObfKeyboardLayout.Symbols, symbols.keyboardLayout)
         assertNull(symbols.buttons.firstOrNull { it.label == "a" })
     }
+
+    @Test
+    fun danishLocaleIncludesAeOeAaInElevenColumns() {
+        val qwerty = KeyboardBoardTemplate.boards(KeyboardPreset.Qwerty, locale = "da-DK")
+        val lower = qwerty.first()
+        assertTrue(qwerty.all { board -> board.grid?.order?.all { it.size == 11 } == true })
+        assertTrue(listOf("æ", "ø", "å").all { letter -> lower.buttons.any { it.label == letter } })
+        assertTrue(listOf("Æ", "Ø", "Å").all { letter -> qwerty[1].buttons.any { it.label == letter } })
+        assertTrue(lower.buttons.any { it.action == ":clear" && it.label == "✕" })
+        assertTrue(lower.buttons.any { it.action == ":backspace" })
+
+        val alphabetical = KeyboardBoardTemplate.boards(KeyboardPreset.Alphabetical, locale = "da")
+        assertTrue(alphabetical.all { board -> board.grid?.order?.all { it.size == 11 } == true })
+        assertTrue(listOf("æ", "ø", "å").all { letter -> alphabetical.first().buttons.any { it.label == letter } })
+    }
 }

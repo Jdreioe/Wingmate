@@ -288,9 +288,10 @@ class BoardSetUseCase(
 
     suspend fun createKeyboardBoardSet(
         name: String = "Keyboard",
-        preset: KeyboardPreset = KeyboardPreset.Qwerty
+        preset: KeyboardPreset = KeyboardPreset.Qwerty,
+        locale: String? = null,
     ): ObfBoardSet =
-        createBoardSetFromBoards(name, KeyboardBoardTemplate.boards(preset))
+        createBoardSetFromBoards(name, KeyboardBoardTemplate.boards(preset, locale))
 
     suspend fun toggleLocked(boardSetId: String): ObfBoardSet? {
         val boardSet = boardSetRepository.getBoardSet(boardSetId) ?: return null

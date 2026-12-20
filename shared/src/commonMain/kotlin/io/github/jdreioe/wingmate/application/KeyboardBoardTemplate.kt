@@ -18,7 +18,7 @@ enum class KeyboardPreset { Qwerty, Alphabetical }
  * A ready-to-use, editable keyboard with lowercase, uppercase, and symbols pages.
  *
  * Every page starts with a prediction row above the keys: four n-gram prediction
- * buttons (each two cells wide), a "delete sentence" button, and a "say" button.
+ * buttons (each two cells wide), a clear-sentence button, and a "Say" button.
  * The boards are marked as spelling boards so that, unlike word screens (which
  * auto-insert a space after every word), keys spell out letter by letter without
  * auto-spacing unless a space key is pressed explicitly.
@@ -29,28 +29,66 @@ object KeyboardBoardTemplate {
     private const val SYMBOLS = "keyboard-symbols"
     private const val COLUMN_COUNT = 11
 
-    fun boards(preset: KeyboardPreset = KeyboardPreset.Qwerty): List<ObfBoard> {
-        val (lower, upper, layout) = letters(preset)
+    fun boards(
+        preset: KeyboardPreset = KeyboardPreset.Qwerty,
+        locale: String? = null,
+    ): List<ObfBoard> {
+        val spec = layoutSpec(preset, locale)
         return listOf(
-            keyboardBoard(LOWERCASE, "Keyboard", lowercaseRows(lower), layout),
-            keyboardBoard(UPPERCASE, "Keyboard — uppercase", uppercaseRows(upper), layout),
+            keyboardBoard(LOWERCASE, "Keyboard", lowercaseRows(spec.lower, spec.fullWidthRows), spec.layout),
+            keyboardBoard(UPPERCASE, "Keyboard — uppercase", uppercaseRows(spec.upper, spec.fullWidthRows), spec.layout),
             keyboardBoard(SYMBOLS, "Numbers & symbols", symbolRows(), ObfKeyboardLayout.Symbols)
         )
     }
 
-    private fun letters(
-        preset: KeyboardPreset
-    ): Triple<Triple<String, String, String>, Triple<String, String, String>, ObfKeyboardLayout> = when (preset) {
-        KeyboardPreset.Qwerty -> Triple(
-            Triple("qwertyuiop", "asdfghjkl", "zxcvbnm"),
-            Triple("QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"),
-            ObfKeyboardLayout.Qwerty
-        )
-        KeyboardPreset.Alphabetical -> Triple(
-            Triple("abcdefghij", "klmnopqrs", "tuvwxyz"),
-            Triple("ABCDEFGHIJ", "KLMNOPQRS", "TUVWXYZ"),
-            ObfKeyboardLayout.Alphabetical
-        )
+    private data class LetterSpec(
+        val lower: Triple<String, String, String>,
+        val upper: Triple<String, String, String>,
+        val layout: ObfKeyboardLayout,
+        /** True when rows 1–2 hold 11 letters each (e.g. Danish/German) and backspace sits on row 3. */
+        val fullWidthRows: Boolean = false,
+    )
+
+    private fun layoutSpec(preset: KeyboardPreset, locale: String?): LetterSpec {
+        val lang = locale?.trim()?.lowercase()?.substringBefore('-')?.substringBefore('_')
+        return when (preset) {
+            KeyboardPreset.Qwerty -> when (lang) {
+                "da" -> LetterSpec(
+                    lower = Triple("qwertyuiopå", "asdfghjklæø", "zxcvbnm"),
+                    upper = Triple("QWERTYUIOPÅ", "ASDFGHJKLÆØ", "ZXCVBNM"),
+                    layout = ObfKeyboardLayout.Qwerty,
+                    fullWidthRows = true,
+                )
+                "de" -> LetterSpec(
+                    lower = Triple("qwertzuiopü", "asdfghjklöä", "yxcvbnm"),
+                    upper = Triple("QWERTZUIOPÜ", "ASDFGHJKLÖÄ", "YXCVBNM"),
+                    layout = ObfKeyboardLayout.Qwerty,
+                    fullWidthRows = true,
+                )
+                else -> LetterSpec(
+                    lower = Triple("qwertyuiop", "asdfghjkl", "zxcvbnm"),
+                    upper = Triple("QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"),
+                    layout = ObfKeyboardLayout.Qwerty,
+                )
+            }
+            KeyboardPreset.Alphabetical -> when (lang) {
+                "da" -> LetterSpec(
+                    lower = Triple("abcdefghij", "klmnopqrst", "uvwxyzæøå"),
+                    upper = Triple("ABCDEFGHIJ", "KLMNOPQRST", "UVWXYZÆØÅ"),
+                    layout = ObfKeyboardLayout.Alphabetical,
+                )
+                "de" -> LetterSpec(
+                    lower = Triple("abcdefghij", "klmnopqrst", "uvwxyzäöü"),
+                    upper = Triple("ABCDEFGHIJ", "KLMNOPQRST", "UVWXYZÄÖÜ"),
+                    layout = ObfKeyboardLayout.Alphabetical,
+                )
+                else -> LetterSpec(
+                    lower = Triple("abcdefghij", "klmnopqrs", "tuvwxyz"),
+                    upper = Triple("ABCDEFGHIJ", "KLMNOPQRS", "TUVWXYZ"),
+                    layout = ObfKeyboardLayout.Alphabetical,
+                )
+            }
+        }
     }
 
     private fun keyboardBoard(
@@ -82,12 +120,12 @@ object KeyboardBoardTemplate {
         ).withCompactGrid(true).withSpellingMode(true).withKeyboardLayout(layout)
     }
 
-    private fun lowercaseRows(letters: Triple<String, String, String>): List<List<Key?>> =
-        listOf(predictionsRow()) + letterRows(letters.first, letters.second, letters.third) +
+    private fun lowercaseRows(letters: Triple<String, String, String>, fullWidthRows: Boolean): List<List<Key?>> =
+        listOf(predictionsRow()) + letterRows(letters.first, letters.second, letters.third, fullWidthRows) +
             listOf(controls(shiftKey("⇧", UPPERCASE), numberKey()))
 
-    private fun uppercaseRows(letters: Triple<String, String, String>): List<List<Key?>> =
-        listOf(predictionsRow()) + letterRows(letters.first, letters.second, letters.third) +
+    private fun uppercaseRows(letters: Triple<String, String, String>, fullWidthRows: Boolean): List<List<Key?>> =
+        listOf(predictionsRow()) + letterRows(letters.first, letters.second, letters.third, fullWidthRows) +
             listOf(controls(shiftKey("⇩", LOWERCASE), numberKey()))
 
     private fun symbolRows(): List<List<Key?>> = listOf(
@@ -98,11 +136,28 @@ object KeyboardBoardTemplate {
         controls(shiftKey("ABC", LOWERCASE), shiftKey("⇧", UPPERCASE))
     )
 
-    private fun letterRows(first: String, second: String, third: String): List<List<Key?>> = listOf(
-        characters(first) + key("⌫", "backspace", ":backspace"),
-        listOf(null) + characters(second) + key("?", "question mark", "+?"),
-        listOf(null, null) + characters(third) + listOf(key(",", "comma", "+,"), key(".", "period", "+."))
-    )
+    private fun letterRows(
+        first: String,
+        second: String,
+        third: String,
+        fullWidthRows: Boolean,
+    ): List<List<Key?>> = if (fullWidthRows) {
+        listOf(
+            characters(first),
+            characters(second),
+            listOf(key("?", "question mark", "+?")) +
+                characters(third) +
+                listOf(key(",", "comma", "+,"), key(".", "period", "+."), key("⌫", "backspace", ":backspace")),
+        )
+    } else {
+        val secondPad = (COLUMN_COUNT - second.length - 1).coerceAtLeast(0)
+        val thirdPad = (COLUMN_COUNT - third.length - 2).coerceAtLeast(0)
+        listOf(
+            characters(first) + key("⌫", "backspace", ":backspace"),
+            List(secondPad) { null } + characters(second) + key("?", "question mark", "+?"),
+            List(thirdPad) { null } + characters(third) + listOf(key(",", "comma", "+,"), key(".", "period", "+.")),
+        )
+    }
 
     /** Shift + number row. Space keys are the centre of the bar. */
     private fun controls(left: Key, right: Key): List<Key?> =
@@ -111,14 +166,14 @@ object KeyboardBoardTemplate {
     private fun predictionsRow(): List<Key?> {
         fun predict(index: Int): Key =
             key(id = "predict$index", label = "Predict", vocalization = "predict", action = ":prediction")
-        val delete = key(id = "delete-sentence", label = "Delete", vocalization = "delete sentence", action = ":clear")
+        val clear = key(id = "delete-sentence", label = "✕", vocalization = "delete sentence", action = ":clear")
         val say = key(id = "say", label = "Say", vocalization = "speak", action = ":speak")
         return listOf(
             predict(1), predict(1),
             predict(2), predict(2),
             predict(3), predict(3),
             predict(4), predict(4),
-            delete,
+            clear,
             say, say
         )
     }

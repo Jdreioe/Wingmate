@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -155,6 +156,16 @@ internal fun screensMessageBarControlSize(large: Boolean): Dp = if (large) 56.dp
 internal fun screensMessageBarHeight(large: Boolean): Dp =
     screensMessageBarControlSize(large) * 2 + 8.dp
 
+@Composable
+private fun rememberScreensMessageBarControlSize(large: Boolean): Dp {
+    val shortLandscape = LocalConfiguration.current.screenHeightDp < 480
+    return if (shortLandscape) 34.dp else screensMessageBarControlSize(large)
+}
+
+@Composable
+private fun rememberScreensMessageBarHeight(large: Boolean): Dp =
+    rememberScreensMessageBarControlSize(large) * 2 + 8.dp
+
 /**
  * Grid 3-style Screens message bar: horizontal strip of symbol chips matching the height of the
  * 2×2 action square beside it. Tapping a chip says that part again; its ✕ removes it.
@@ -173,9 +184,10 @@ internal fun ScreensMessageBar(
     modifier: Modifier = Modifier,
 ) {
     val large = currentWindowWidth().isLarge
-    val barHeight = screensMessageBarHeight(large)
-    val chipImageSize = if (large) 64.dp else 32.dp
-    val chipMinHeight = if (large) 96.dp else 48.dp
+    val shortLandscape = LocalConfiguration.current.screenHeightDp < 480
+    val barHeight = rememberScreensMessageBarHeight(large)
+    val chipImageSize = if (large && !shortLandscape) 64.dp else if (shortLandscape) 28.dp else 32.dp
+    val chipMinHeight = if (large && !shortLandscape) 96.dp else if (shortLandscape) 40.dp else 48.dp
     val listState = rememberLazyListState()
     var isEditingText by remember(editable) { mutableStateOf(false) }
 
@@ -476,7 +488,7 @@ internal fun ScreensMessageBarRow(
 internal fun ScreensMessageBarPlaceholder(modifier: Modifier = Modifier) {
     val large = currentWindowWidth().isLarge
     Surface(
-        modifier = modifier.height(screensMessageBarHeight(large)),
+        modifier = modifier.height(rememberScreensMessageBarHeight(large)),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
         shape = RoundedCornerShape(16.dp),
     ) {}
@@ -505,7 +517,7 @@ internal fun ScreensMessageBarActionSquare(
     modifier: Modifier = Modifier,
 ) {
     val large = currentWindowWidth().isLarge
-    val half = screensMessageBarControlSize(large)
+    val half = rememberScreensMessageBarControlSize(large)
     val gap = 8.dp
     val full = half * 2 + gap
     val slots: List<MessageBarAction?> =

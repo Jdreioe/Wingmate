@@ -36,6 +36,21 @@ final class ScreensModelTests: XCTestCase {
         XCTAssertFalse(model.isDownloadingStarter)
     }
 
+    func testSpeechDocumentLinkReturnsTheTextOrWhySharingMustChange() async {
+        let service = FakeScreensService()
+        let model = makeModel(service: service)
+        let link = "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOp/edit?usp=sharing"
+
+        service.speechDocumentResult = SpeechDocumentResultFailed(failure: .notsharedpublicly)
+        let notShared = await model.speechDocument(fromLink: link)
+        XCTAssertEqual(notShared, .failed(.notsharedpublicly))
+
+        service.speechDocumentResult = SpeechDocumentResultImported(title: "Min tale", text: "# Velkommen\n\nHej.")
+        let imported = await model.speechDocument(fromLink: link)
+        XCTAssertEqual(imported, .imported(title: "Min tale", text: "# Velkommen\n\nHej."))
+        XCTAssertEqual(service.speechLinks, [link, link])
+    }
+
     func testLoadBoardSetsSortsByUpdatedAtSelectsNewestAndLoadsRootPage() async {
         let service = FakeScreensService()
         let older = FakeScreensService.makeBoardSet(id: "set-old", name: "Older", rootBoardId: "b-old", boardIds: ["b-old"], updatedAt: 1_000)
@@ -711,6 +726,16 @@ private final class FakeScreensService: ScreensService {
     func previewSpeech(name: String, text: String, paragraphsPerPage: Int32) throws -> [Shared.SpeechImportPage] { [] }
     func importSpeech(name: String, text: String, paragraphsPerPage: Int32, previousLabel: String, nextLabel: String) async throws -> Shared.ObfBoardSet {
         Self.makeBoardSet(id: "speech-1", name: name, rootBoardId: "home", boardIds: ["home"], updatedAt: 1)
+    }
+    var speechDocumentResult: any Shared.SpeechDocumentResult =
+        SpeechDocumentResultFailed(failure: .unreadable)
+    var speechLinks: [String] = []
+    func speechFromDocxFile(path: String, fileName: String?) async throws -> any Shared.SpeechDocumentResult {
+        speechDocumentResult
+    }
+    func speechFromLink(link: String) async throws -> any Shared.SpeechDocumentResult {
+        speechLinks.append(link)
+        return speechDocumentResult
     }
     func createBoardSet(name: String, rows: Int32, columns: Int32, rootBoardName: String) async throws -> Shared.ObfBoardSet {
         Self.makeBoardSet(id: "new-1", name: name, rootBoardId: "home", boardIds: ["home"], updatedAt: 1)

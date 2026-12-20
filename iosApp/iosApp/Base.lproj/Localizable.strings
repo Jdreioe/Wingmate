@@ -588,6 +588,20 @@
 "backup.replace_action" = "Validate and replace";
 "boardset.create_kind" = "Board type";
 "boardset.create_blank" = "Blank board";
+"boardset.create_speech" = "Speech";
+"boardset.create_keyboard" = "Keyboard";
+"new_screen.section.speech" = "From a speech";
+"new_screen.section.templates" = "Templates";
+"new_screen.speech.title" = "Speech screen";
+"new_screen.speech.subtitle" = "Turn paragraphs into spoken buttons";
+"new_screen.speech.action.word" = "Word";
+"new_screen.speech.action.link" = "Link";
+"new_screen.speech.action.paste" = "Paste";
+"new_screen.speech.edit_text" = "Edit text";
+"new_screen.speech.hide_text" = "Hide text";
+"new_screen.starter.subtitle" = "Core words";
+"new_screen.blank.subtitle" = "Start fresh";
+"new_screen.keyboard.subtitle" = "QWERTY or ABC";
 "boardset.create_keyboard_qwerty" = "QWERTY keyboard";
 "boardset.create_keyboard_alphabetical" = "Alphabetical keyboard";
 "boardset.create_starter" = "Starter vocabulary";
@@ -711,7 +725,7 @@
 
 // Speech import
 "speech_import.title" = "Import speech";
-"speech_import.help" = "Paste your speech. A blank line starts a new Button; remove a blank line to merge paragraphs. Markdown headings name Pages and are not spoken. Tap a Button to speak its full paragraph.";
+"speech_import.help" = "Blank line = new Button. # Heading = new Page.";
 "speech_import.name" = "Speech name";
 "speech_import.text" = "Speech text";
 "speech_import.count" = "Paragraphs per Page: %d";
@@ -722,6 +736,19 @@
 "speech_import.error" = "The speech could not be imported. Your text is still here. Try again.";
 "speech_import.previous" = "Previous";
 "speech_import.next" = "Next";
+"speech_import.open_document" = "Word file";
+"speech_import.google_docs" = "Google Doc";
+"speech_import.link" = "Google Docs link";
+"speech_import.link_hint" = "Shared as “Anyone with the link”.";
+"speech_import.link_submit" = "Import";
+"speech_import.loading" = "Getting the document…";
+"speech_import.error.not_docx" = "This file is not a Word document (.docx). Choose a .docx file.";
+"speech_import.error.too_large" = "This document is too large to import. Documents up to 20 MB work.";
+"speech_import.error.unreadable" = "Wingmate could not read this document. Save it again as a .docx file and try again.";
+"speech_import.error.no_text" = "This document has no text to import.";
+"speech_import.error.not_google_docs" = "This is not a Google Docs link. Copy the link from Share in Google Docs.";
+"speech_import.error.not_shared" = "Wingmate cannot open this document. In Google Docs, choose Share, set General access to “Anyone with the link”, and try again.";
+"speech_import.error.network" = "The document could not be downloaded. Check your internet connection and try again.";
 
 "elevenlabs.setup" = "Set up ElevenLabs";
 "elevenlabs.creation.design" = "Design voice";
