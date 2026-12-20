@@ -1,5 +1,6 @@
 package io.github.jdreioe.wingmate.linux
 
+import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.boolean
@@ -236,7 +237,7 @@ class ScreenEditSessionTest {
     @Test
     fun unfinishedEditsStayOutOfAutomaticSyncUntilSaved() = fixture {
         FileSystem.SYSTEM.createDirectories(syncParent)
-        call("sync.connect", """{"path":"$syncParent"}""")
+        call("sync.connect", """{"path":${Json.encodeToString(syncParent.toString())}}""")
         val syncFolder = syncParent / "Wingmate"
         val initialObz = FileSystem.SYSTEM.list(syncFolder).single { it.name.endsWith(".obz") }
         val initialBytes = FileSystem.SYSTEM.read(initialObz) { readByteArray() }
