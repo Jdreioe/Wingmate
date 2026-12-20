@@ -601,7 +601,7 @@ final class TouchAccessParityTests: XCTestCase {
         XCTAssertFalse(unconfiguredPolicy.needsMultiTapDelay)
         XCTAssertFalse(unconfiguredPolicy.recognizesDirectHold)
         XCTAssertFalse(unconfiguredPolicy.recognizesSecondaryClick)
-        XCTAssertTrue(unconfiguredPolicy.accessibilityActionTriggers.isEmpty())
+        XCTAssertTrue(unconfiguredPolicy.accessibilityActionTriggers.isEmpty)
 
         let arbitrator = ButtonGestureArbitrator(multiTapWindowMillis: 300)
         arbitrator.onPressDown(nowMillis: 0)
