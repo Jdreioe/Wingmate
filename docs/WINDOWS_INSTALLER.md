@@ -4,7 +4,7 @@ The `Windows installer` workflow (`.github/workflows/windows-installer.yml`) bui
 
 ## Supported systems
 
-- Windows 10 version 1809 (build 17763) or later, and Windows 11. This is the oldest release Qt 6.11 supports, and Setup refuses older versions.
+- Windows 10 version 1809 (build 17763) or later, and Windows 11. This is the oldest release Qt 6.10 supports, and Setup refuses older versions.
 - x64 only. Setup also allows Windows 11 on Arm, which runs the x64 build under emulation. That configuration is untested.
 - No Qt, Java, KDE or Visual C++ redistributable needs to be installed. The package carries all of them.
 
@@ -39,7 +39,7 @@ A build with `-DWINGMATE_BUNDLED_JVM=ON` loads `runtime\bin\server\jvm.dll` and 
 
 | Input | Version | Where |
 | --- | --- | --- |
-| Qt (MSVC 2022 x64, Multimedia, ShaderTools) | 6.11.3 | workflow `QT_VERSION` |
+| Qt (MSVC 2022 x64, Multimedia, ShaderTools) | 6.10.3 | workflow `QT_VERSION` |
 | KDE Frameworks and Breeze icons | 6.33.0, SHA-256 pinned | `linuxApp/packaging/windows/package.py` |
 | Kirigami Addons | 1.16.2, SHA-256 pinned | `package.py` |
 | libintl, gettext tools, zlib | vcpkg baseline `4702e381` | `linuxApp/packaging/windows/vcpkg.json` |
@@ -50,7 +50,7 @@ The workflow caches the KDE and vcpkg prefixes by Qt version and the hashes of `
 
 ## Build locally on Windows
 
-Use the tools from [Windows core verification](../linuxApp/README.md#windows-core-verification) with Qt 6.11.3 (Multimedia and ShaderTools), Python 3.12, vcpkg and Inno Setup 6.7.1. Run from an x64 Developer PowerShell for Visual Studio 2022 at the repository root. Set `$qt` to the Qt folder (for example `C:\Qt\6.11.3\msvc2022_64`) and `$out` to an empty working folder.
+Use the tools from [Windows core verification](../linuxApp/README.md#windows-core-verification) with Qt 6.10.3 (Multimedia and ShaderTools), Python 3.12, vcpkg and Inno Setup 6.7.1. Run from an x64 Developer PowerShell for Visual Studio 2022 at the repository root. Set `$qt` to the Qt folder (for example `C:\Qt\6.10.3\msvc2022_64`) and `$out` to an empty working folder.
 
 ```powershell
 vcpkg install --triplet x64-windows --x-manifest-root=linuxApp/packaging/windows --x-install-root="$out\vcpkg"

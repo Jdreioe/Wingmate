@@ -15,7 +15,9 @@ permissions:
   contents: read
 
 env:
-  QT_VERSION: '6.11.3'
+  # KDE Frameworks 6.33 needs Qt 6.10. aqtinstall 3.3 cannot read the Windows
+  # repository layout Qt 6.11 introduced (miurahr/aqtinstall#959).
+  QT_VERSION: '6.10.3'
   INNO_SETUP_VERSION: '6.7.1'
 
 jobs:
