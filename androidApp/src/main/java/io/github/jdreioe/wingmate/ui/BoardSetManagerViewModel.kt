@@ -1,5 +1,6 @@
 package io.github.jdreioe.wingmate.ui
 
+import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Stable
 import androidx.lifecycle.SavedStateHandle
@@ -16,11 +17,15 @@ import io.github.jdreioe.wingmate.application.StarterScreenInstaller
 import io.github.jdreioe.wingmate.application.StarterScreenLanguage
 import io.github.jdreioe.wingmate.application.StarterScreenSize
 import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
+import io.github.jdreioe.wingmate.domain.obf.SpeechDocumentFailure
+import io.github.jdreioe.wingmate.domain.obf.SpeechDocumentResult
+import io.github.jdreioe.wingmate.domain.obf.SpeechDocumentSource
 import io.github.jdreioe.wingmate.domain.obf.SpeechScreenImport
 import io.github.jdreioe.wingmate.domain.obf.ScreenKind
 import io.github.jdreioe.wingmate.infrastructure.BoardImportErrorCode
 import io.github.jdreioe.wingmate.infrastructure.BoardImportResult
 import io.github.jdreioe.wingmate.infrastructure.BoardImportService
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -91,9 +96,20 @@ internal data class SpeechImportDraft(
     val name: String = "",
     val text: String = "",
     val paragraphsPerPage: Int = SpeechScreenImport.DEFAULT_PARAGRAPHS_PER_PAGE,
+    /** A Google Docs link to fill [name] and [text] from. */
+    val link: String = "",
 ) {
     val pages = SpeechScreenImport.preview(name, text, paragraphsPerPage)
     val canImport = name.isNotBlank() && pages.isNotEmpty()
+}
+
+/** Reading a Word document or Google Docs link into the speech draft. */
+internal sealed interface SpeechDocumentStatus {
+    data object Idle : SpeechDocumentStatus
+    data object Loading : SpeechDocumentStatus
+
+    /** The draft is kept; a [SpeechDocumentFailure.Network] failure is offered as a retry. */
+    data class Failed(val failure: SpeechDocumentFailure) : SpeechDocumentStatus
 }
 
 @Stable
@@ -108,6 +124,7 @@ internal data class BoardSetManagerState(
     val showSpeechImport: Boolean = false,
     val speechDraft: SpeechImportDraft = SpeechImportDraft(),
     val speechImportFailed: Boolean = false,
+    val speechDocument: SpeechDocumentStatus = SpeechDocumentStatus.Idle,
     val createDraft: CreateBoardSetDraft = CreateBoardSetDraft(),
     val showSettings: Boolean = false,
     val deleteTargetId: String? = null,
@@ -143,6 +160,13 @@ internal sealed interface BoardSetManagerAction {
     data class SpeechNameChanged(val name: String) : BoardSetManagerAction
     data class SpeechTextChanged(val text: String) : BoardSetManagerAction
     data class SpeechCountChanged(val count: Int) : BoardSetManagerAction
+    data class SpeechLinkChanged(val link: String) : BoardSetManagerAction
+
+    /** Downloads the draft's Google Docs link; also the retry after a network failure. */
+    data object SpeechLinkSubmitted : BoardSetManagerAction
+
+    /** A document picked with the Storage Access Framework, as a content URI string. */
+    data class SpeechDocumentPicked(val uri: String) : BoardSetManagerAction
     /** [columns]: paragraphs side by side per Page row, chosen from the window (2 on tablets). */
     data class SpeechImportSubmitted(val previousLabel: String, val nextLabel: String, val columns: Int = 1) : BoardSetManagerAction
     data object ImportClicked : BoardSetManagerAction
@@ -191,6 +215,8 @@ internal interface BoardSetManagerOperations {
     suspend fun cacheBoardSet(id: String)
     suspend fun requiresDeleteUnlock(): Boolean
     suspend fun importSpeech(draft: SpeechImportDraft, previousLabel: String, nextLabel: String, columns: Int = 1): ObfBoardSet
+    suspend fun speechFromDocument(uri: String): SpeechDocumentResult
+    suspend fun speechFromLink(link: String): SpeechDocumentResult
     suspend fun importBoardSet(): BoardImportResult
     suspend fun createBoardSet(name: String, rows: Int, columns: Int, rootBoardName: String): ObfBoardSet
     suspend fun createCalculatorBoardSet(name: String): ObfBoardSet
@@ -205,6 +231,8 @@ internal class DefaultBoardSetManagerOperations(
     private val editingAccessController: EditingAccessController?,
     private val remoteScreenActions: RemoteScreenActions? = null,
     private val starterScreenInstaller: StarterScreenInstaller? = null,
+    private val speechDocuments: SpeechDocumentSource,
+    private val speechDocumentReader: SpeechDocumentReader,
 ) : BoardSetManagerOperations {
     override suspend fun listBoardSets() = useCase.listBoardSets()
     override suspend fun getBoardSet(id: String) = useCase.getBoardSet(id)
@@ -242,6 +270,9 @@ internal class DefaultBoardSetManagerOperations(
     override suspend fun importSpeech(draft: SpeechImportDraft, previousLabel: String, nextLabel: String, columns: Int) =
         useCase.importSpeech(draft.name, draft.text, draft.paragraphsPerPage, previousLabel, nextLabel, columns)
 
+    override suspend fun speechFromDocument(uri: String) = speechDocumentReader.read(Uri.parse(uri))
+    override suspend fun speechFromLink(link: String) = speechDocuments.fromLink(link)
+
     override suspend fun createCalculatorBoardSet(name: String) = useCase.createCalculatorBoardSet(name)
     override suspend fun createKeyboardBoardSet(name: String, preset: KeyboardPreset) =
         useCase.createKeyboardBoardSet(name, preset)
@@ -271,6 +302,7 @@ internal class BoardSetManagerViewModel(
                 name = savedStateHandle[SPEECH_NAME] ?: "",
                 text = savedStateHandle[SPEECH_TEXT] ?: "",
                 paragraphsPerPage = savedStateHandle[SPEECH_COUNT] ?: 4,
+                link = savedStateHandle[SPEECH_LINK] ?: "",
             ),
             showCreateDialog = savedStateHandle[SHOW_CREATE_DIALOG] ?: false,
             createDraft = CreateBoardSetDraft(
@@ -302,6 +334,7 @@ internal class BoardSetManagerViewModel(
     private val _events = Channel<BoardSetManagerEvent>()
     val events: Flow<BoardSetManagerEvent> = _events.receiveAsFlow()
     private var initialized = false
+    private var speechDocumentJob: Job? = null
 
     fun onAction(action: BoardSetManagerAction) {
         when (action) {
@@ -344,17 +377,26 @@ internal class BoardSetManagerViewModel(
             )
             BoardSetManagerAction.SpeechImportClicked -> {
                 savedStateHandle[SHOW_SPEECH_IMPORT] = true
-                _state.update { it.copy(showSpeechImport = true, speechImportFailed = false) }
+                _state.update {
+                    it.copy(showSpeechImport = true, speechImportFailed = false, speechDocument = SpeechDocumentStatus.Idle)
+                }
             }
             BoardSetManagerAction.SpeechImportDismissed -> if (!_state.value.isCreating) {
                 savedStateHandle[SHOW_SPEECH_IMPORT] = false
-                _state.update { it.copy(showSpeechImport = false) }
+                speechDocumentJob?.cancel()
+                _state.update { it.copy(showSpeechImport = false, speechDocument = SpeechDocumentStatus.Idle) }
             }
             is BoardSetManagerAction.SpeechNameChanged -> updateSpeechDraft(_state.value.speechDraft.copy(name = action.name))
             is BoardSetManagerAction.SpeechTextChanged -> updateSpeechDraft(_state.value.speechDraft.copy(text = action.text))
             is BoardSetManagerAction.SpeechCountChanged -> updateSpeechDraft(_state.value.speechDraft.copy(
                 paragraphsPerPage = action.count.coerceIn(1, SpeechScreenImport.MAX_PARAGRAPHS_PER_PAGE),
             ))
+            is BoardSetManagerAction.SpeechLinkChanged -> updateSpeechDraft(_state.value.speechDraft.copy(link = action.link))
+            BoardSetManagerAction.SpeechLinkSubmitted -> {
+                val link = _state.value.speechDraft.link
+                if (link.isNotBlank()) loadSpeechDocument { operations.speechFromLink(link) }
+            }
+            is BoardSetManagerAction.SpeechDocumentPicked -> loadSpeechDocument { operations.speechFromDocument(action.uri) }
             is BoardSetManagerAction.SpeechImportSubmitted -> importSpeech(action)
             BoardSetManagerAction.ImportClicked -> importBoardSet()
             is BoardSetManagerAction.OpenClicked -> openWorkspace(action.boardSetId, BoardWorkspaceMode.Run)
@@ -407,16 +449,45 @@ internal class BoardSetManagerViewModel(
     }
 
     private fun updateSpeechDraft(draft: SpeechImportDraft) {
-        if (_state.value.isCreating) return
+        if (_state.value.isCreating || _state.value.speechDocument == SpeechDocumentStatus.Loading) return
         savedStateHandle[SPEECH_NAME] = draft.name
         savedStateHandle[SPEECH_TEXT] = draft.text
         savedStateHandle[SPEECH_COUNT] = draft.paragraphsPerPage
-        _state.update { it.copy(speechDraft = draft, speechImportFailed = false) }
+        savedStateHandle[SPEECH_LINK] = draft.link
+        _state.update {
+            it.copy(speechDraft = draft, speechImportFailed = false, speechDocument = SpeechDocumentStatus.Idle)
+        }
+    }
+
+    /**
+     * Fills the draft's text, and its name unless one was typed, from a document so the person
+     * still sees the preview before creating the Screen. A failure keeps the draft as it was.
+     */
+    private fun loadSpeechDocument(load: suspend () -> SpeechDocumentResult) {
+        if (_state.value.isCreating || _state.value.speechDocument == SpeechDocumentStatus.Loading) return
+        _state.update { it.copy(speechDocument = SpeechDocumentStatus.Loading, speechImportFailed = false) }
+        speechDocumentJob = viewModelScope.launch {
+            val result = try {
+                load()
+            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                SpeechDocumentResult.Failed(SpeechDocumentFailure.Unreadable)
+            }
+            when (result) {
+                is SpeechDocumentResult.Failed -> _state.update { it.copy(speechDocument = SpeechDocumentStatus.Failed(result.failure)) }
+                is SpeechDocumentResult.Imported -> {
+                    _state.update { it.copy(speechDocument = SpeechDocumentStatus.Idle) }
+                    val draft = _state.value.speechDraft
+                    updateSpeechDraft(draft.copy(name = draft.name.ifBlank { result.title.orEmpty() }, text = result.text))
+                }
+            }
+        }
     }
 
     private fun importSpeech(action: BoardSetManagerAction.SpeechImportSubmitted) {
         val draft = _state.value.speechDraft
-        if (_state.value.isCreating || !draft.canImport) return
+        if (_state.value.isCreating || _state.value.speechDocument == SpeechDocumentStatus.Loading || !draft.canImport) return
         _state.update { it.copy(isCreating = true, speechImportFailed = false) }
         viewModelScope.launch {
             try {
@@ -426,6 +497,7 @@ internal class BoardSetManagerViewModel(
                 savedStateHandle[SPEECH_NAME] = ""
                 savedStateHandle[SPEECH_TEXT] = ""
                 savedStateHandle[SPEECH_COUNT] = 4
+                savedStateHandle[SPEECH_LINK] = ""
                 _state.update { it.copy(showSpeechImport = false, speechDraft = SpeechImportDraft()) }
                 openWorkspace(created.id, BoardWorkspaceMode.Run)
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
@@ -670,6 +742,7 @@ internal class BoardSetManagerViewModel(
         const val SPEECH_NAME = "board_set_manager.speech.name"
         const val SPEECH_TEXT = "board_set_manager.speech.text"
         const val SPEECH_COUNT = "board_set_manager.speech.count"
+        const val SPEECH_LINK = "board_set_manager.speech.link"
         const val SHOW_CREATE_DIALOG = "board_set_manager.dialog.create"
         const val CREATE_NAME = "board_set_manager.create.name"
         const val CREATE_ROWS = "board_set_manager.create.rows"

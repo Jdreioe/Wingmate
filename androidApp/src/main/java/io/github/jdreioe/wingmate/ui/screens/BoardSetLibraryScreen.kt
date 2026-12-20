@@ -155,6 +155,7 @@ import io.github.jdreioe.wingmate.domain.legacyScreenMessage
 import io.github.jdreioe.wingmate.domain.obf.BoardSetGraph
 import io.github.jdreioe.wingmate.domain.toScreenButtons
 import io.github.jdreioe.wingmate.domain.obf.ScreenKind
+import io.github.jdreioe.wingmate.domain.obf.SpeechDocumentSource
 import io.github.jdreioe.wingmate.domain.obf.ObfBoard
 import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
 import io.github.jdreioe.wingmate.domain.obf.ObfButton
@@ -234,6 +235,8 @@ fun BoardSetManagerRoot(
     val editingAccessController = remember(koin) { koin.getOrNull<EditingAccessController>() }
     val remoteActions = koinInject<RemoteScreenActions>()
     val starterScreenInstaller = remember(koin) { koin.getOrNull<StarterScreenInstaller>() }
+    val speechDocuments = koinInject<SpeechDocumentSource>()
+    val contentResolver = LocalContext.current.contentResolver
     val loadPreview: suspend (String) -> ObfBoard? = remember(boardRepository) {
         { rootBoardId ->
             withContext(Dispatchers.Default) {
@@ -248,6 +251,8 @@ fun BoardSetManagerRoot(
         editingAccessController,
         remoteActions,
         starterScreenInstaller,
+        speechDocuments,
+        contentResolver,
     ) {
         DefaultBoardSetManagerOperations(
             useCase = useCase,
@@ -256,6 +261,8 @@ fun BoardSetManagerRoot(
             editingAccessController = editingAccessController,
             remoteScreenActions = remoteActions,
             starterScreenInstaller = starterScreenInstaller,
+            speechDocuments = speechDocuments,
+            speechDocumentReader = SpeechDocumentReader(contentResolver, speechDocuments),
         )
     }
     val factory = remember(operations) {
