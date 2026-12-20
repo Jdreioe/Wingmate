@@ -16,6 +16,7 @@
 #include <QQuickItem>
 #include <QQuickWindow>
 #include <QScopeGuard>
+#include <QSettings>
 #include <QStandardPaths>
 #include <QTemporaryDir>
 #include <QWindow>
@@ -26,6 +27,7 @@
 #include "AudioSpeechEngine.h"
 #include "AudioExport.h"
 #include "CoreBridge.h"
+#include "GazeControl.h"
 #include "KRunnerAdaptor.h"
 #include "PdfExporter.h"
 #include "PersonalRecorder.h"
@@ -1930,6 +1932,60 @@ Window {
         // Typing keeps its own controls, independent of any Screen.
         QCOMPARE(barScanActions(controller.buildTypingScanGroups({}, {}, 2)),
                  (QStringList{QStringLiteral("deleteLast"), QStringLiteral("clear"), QStringLiteral("hold"), QStringLiteral("speak")}));
+    }
+
+    void gazeSectionWarnsAndTurnsOffWingmateDwell() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{QStringLiteral("dwellToSelectMillis"), 600}});
+        QTRY_COMPARE(controller.settings().value(QStringLiteral("dwellToSelectMillis")).toInt(), 600);
+
+        const QString configPath = tmp.filePath(QStringLiteral("gaze.conf"));
+        QSettings(configPath, QSettings::IniFormat).setValue(QStringLiteral("enabled"), true);
+        // Not connected: the section must work without a running service.
+        GazeControl gaze(configPath, QDBusConnection(QStringLiteral("gaze-section-no-bus")));
+        const QUrl tab = QUrl::fromLocalFile(QFileInfo(QString::fromUtf8(__FILE__)).absolutePath()
+                                             + QStringLiteral("/../qml/pages/settings/AccessibilitySettingsTab.qml"));
+        auto load = [&](QQmlEngine& engine, QObject* gazeObject, QQuickWindow& window) {
+            KLocalization::setupLocalizedContext(&engine);
+            engine.rootContext()->setContextProperty(QStringLiteral("wingmate"), &controller);
+            engine.rootContext()->setContextProperty(QStringLiteral("gaze"), gazeObject);
+            QQmlComponent component(&engine, tab);
+            auto* page = qobject_cast<QQuickItem*>(component.create());
+            if (!page) qWarning() << component.errorString();
+            if (page) {
+                page->setParent(&window);
+                page->setParentItem(window.contentItem());
+                page->setSize(QSizeF(700, 900));
+            }
+            return page;
+        };
+
+        // Builds without the service show no Gaze section.
+        {
+            QQmlEngine engine;
+            QQuickWindow window;
+            QVERIFY(load(engine, nullptr, window));
+            QTest::qWait(50);
+            QVERIFY(!findNamed(window.contentItem(), QStringLiteral("gaze.section")));
+        }
+
+        QQmlEngine engine;
+        QQuickWindow window;
+        window.resize(700, 900);
+        QVERIFY(load(engine, &gaze, window));
+        window.show();
+        QVERIFY(QTest::qWaitForWindowExposed(&window));
+        QObject* turnOff = nullptr;
+        QTRY_VERIFY((turnOff = findNamed(window.contentItem(), QStringLiteral("gaze.turnOffWingmateDwell"))));
+        // Gaze clicks plus Wingmate's own dwell would select twice.
+        QTRY_VERIFY(turnOff->property("visible").toBool());
+        QVERIFY(QMetaObject::invokeMethod(turnOff, "clicked"));
+        QTRY_COMPARE(controller.settings().value(QStringLiteral("dwellToSelectMillis")).toInt(), 0);
+        QTRY_VERIFY(!turnOff->property("visible").toBool());
     }
 
     void messageBarRendersOnlyTheSavedActionsInOrder() {

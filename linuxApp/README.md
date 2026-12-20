@@ -66,7 +66,7 @@ Both targets share the same controller, Kotlin C API, Typing, Screens and Messag
 
 - Qt 6 Core, Network, Gui, Qml, Quick, QuickControls2, Widgets, Svg and PrintSupport. Deploy Qt Quick Controls, Layouts and Dialogs. Qt Test is only required with `BUILD_TESTING=ON`.
 - KF6 I18n and I18nQml, gettext tools for translations, Kirigami 6 and Kirigami Addons (formcard, settings, components and delegates). Deploy the QML plugins and an icon theme such as Breeze on both systems.
-- Linux additionally uses ECM, Qt DBus and the `org.kde.desktop` controls style for Plasma. The Linux Kotlin/Native archive links curl, zlib, threads, resolv, dl and m.
+- Linux additionally uses ECM, Qt DBus and the `org.kde.desktop` controls style for Plasma. The gaze service (#129) needs Qt Network, libei (`libei-devel` or `libei-dev`, which includes libeis for its tests) and LayerShellQt (`layer-shell-qt6-devel`). The Linux Kotlin/Native archive links curl, zlib, threads, resolv, dl and m.
 - Windows uses Qt's Fluent WinUI 3 controls (Qt 6.8 or later) with the same Kirigami views. Set `QT_QUICK_CONTROLS_STYLE` to try another style. The app font is the Windows UI font at Fluent's 14 px body size, scaled by the Windows text size at launch, and every window's controls use it. Kirigami and the controls follow the Windows light or dark palette. Deploy the Breeze and Breeze Dark icon themes to `icons/` beside the executable or to `../share/icons`; Wingmate picks Breeze Dark in dark mode. CMake excludes the Plasma launcher, tray, D-Bus, KRunner, Wayland activation and Linux audio backend. No Linux system libraries or KDE desktop session are required. Windows speech requires Qt Multimedia (including its playback plugin and codecs) and the Windows SDK C++/WinRT headers. Call routing stays disabled.
 
 ### Windows speech
@@ -108,6 +108,7 @@ QT_QPA_PLATFORM=offscreen ctest --test-dir linuxApp/build/portable
 - `pw-record` and `pw-play` (PipeWire) — for personal recording and local preview
 - Button Previews also require a PipeWire session manager that honors explicit targets and disables fallback and reconnection (tested with WirePlumber). Choose an independent ALSA or Bluetooth output. Shared speaker/headphone ports are excluded because unplugging can redirect audio within the same device. If the selected device disappears, reconnect it or choose another output in Accessibility. Interrupted cues never replay.
 - `ffmpeg` — required for Save Audio, and for playing MP3 cloud audio into PipeWire when `ffplay` is not preferred
+- [tobiifreed](https://github.com/Aetherall/tobiifree), installed and started separately — optional, for Gaze Control with a supported Tobii tracker (see `docs/HEAD_EYE_TRACKING.md`)
 - KDE Purpose QML module (`org.kde.purpose`) — optional desktop sharing after Save Audio
 
 ## Build & Verify
