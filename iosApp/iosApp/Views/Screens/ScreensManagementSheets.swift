@@ -86,9 +86,6 @@ extension SymbolBoardWorkspaceView {
         let pages = model.screens.previewSpeech(name: speechName, text: speechText, paragraphsPerPage: speechParagraphsPerPage)
         return NavigationStack {
             Form {
-                Section {
-                    Text("speech_import.help")
-                }
                 SpeechDocumentSection(
                     link: $speechLink,
                     status: speechDocumentStatus,
@@ -101,25 +98,30 @@ extension SymbolBoardWorkspaceView {
                 Section {
                     TextField(NSLocalizedString("speech_import.name", comment: ""), text: $speechName)
                     TextEditor(text: $speechText)
-                        .frame(minHeight: 180)
+                        .frame(minHeight: 140)
                         .accessibilityLabel(Text("speech_import.text"))
                     Stepper(value: $speechParagraphsPerPage, in: 1...8) {
                         Text(String(format: NSLocalizedString("speech_import.count", comment: ""), speechParagraphsPerPage))
                     }
+                } footer: {
+                    Text("speech_import.help")
                 }
                 // A document fills these fields, so typing waits until it has.
                 .disabled(speechDocumentStatus == .loading)
-                Section {
-                    ForEach(Array(pages.enumerated()), id: \.offset) { index, page in
-                        VStack(alignment: .leading, spacing: 12) {
-                            Text("\(index + 1). \(page.name)").font(.headline)
-                            ForEach(Array(page.paragraphs.enumerated()), id: \.offset) { _, paragraph in
-                                Text(paragraph)
+                if !pages.isEmpty {
+                    Section {
+                        ForEach(Array(pages.enumerated()), id: \.offset) { index, page in
+                            VStack(alignment: .leading, spacing: 8) {
+                                Text("\(index + 1). \(page.name)").font(.headline)
+                                ForEach(Array(page.paragraphs.enumerated()), id: \.offset) { _, paragraph in
+                                    Text(paragraph)
+                                        .lineLimit(3)
+                                }
                             }
                         }
+                    } header: {
+                        Text(String(format: NSLocalizedString("speech_import.preview", comment: ""), pages.count))
                     }
-                } header: {
-                    Text(String(format: NSLocalizedString("speech_import.preview", comment: ""), pages.count))
                 }
             }
             .disabled(model.screens.isCreatingBoardSet)

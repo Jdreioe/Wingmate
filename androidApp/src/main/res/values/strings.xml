@@ -632,7 +632,7 @@
     <string name="voice_settings_keep_current">Keep current</string>
     <string name="update_dismiss">Dismiss</string>
     <string name="speech_import_title">Import speech</string>
-    <string name="speech_import_help">Paste your speech. A blank line starts a new Button; remove a blank line to merge paragraphs. Markdown headings name Pages and are not spoken. Tap a Button to speak its full paragraph.</string>
+    <string name="speech_import_help">Blank line = new Button. # Heading = new Page.</string>
     <string name="speech_import_name">Speech name</string>
     <string name="speech_import_text">Speech text</string>
     <string name="speech_import_count">Paragraphs per Page: %1$d</string>
@@ -643,11 +643,11 @@
     <string name="speech_import_error">The speech could not be imported. Your text is still here. Try again.</string>
     <string name="speech_import_previous">Previous</string>
     <string name="speech_import_next">Next</string>
-    <string name="speech_import_document_help">You can also fill in the text from a Word document or a Google Docs link. Headings become Page names.</string>
-    <string name="speech_import_open_document">Open Word document…</string>
+    <string name="speech_import_open_document">Word file</string>
+    <string name="speech_import_google_docs">Google Doc</string>
     <string name="speech_import_link">Google Docs link</string>
-    <string name="speech_import_link_hint">The document must be shared as “Anyone with the link”.</string>
-    <string name="speech_import_link_submit">Import from link</string>
+    <string name="speech_import_link_hint">Shared as “Anyone with the link”.</string>
+    <string name="speech_import_link_submit">Import</string>
     <string name="speech_import_loading">Getting the document…</string>
     <string name="speech_import_error_not_docx">This file is not a Word document (.docx). Choose a .docx file or a Google Doc.</string>
     <string name="speech_import_error_too_large">This document is too large to import. Documents up to 20 MB work.</string>

@@ -21,12 +21,15 @@ extension UTType {
     static let wordDocument = UTType("org.openxmlformats.wordprocessingml.document") ?? .data
 }
 
-/// Opens a Word document or a Google Docs link to fill the speech, with loading and failure shown as text.
+/// Quick actions for importing a Word file or a Google Docs link, with inline status.
 struct SpeechDocumentSection: View {
     @Binding var link: String
     let status: SpeechDocumentStatus
     let onOpenDocument: () -> Void
     let onSubmitLink: () -> Void
+
+    @State private var showLinkInput = false
+    @State private var wasLoading = false
 
     private var canSubmitLink: Bool {
         status != .loading && !link.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -34,25 +37,31 @@ struct SpeechDocumentSection: View {
 
     var body: some View {
         Section {
-            Text("speech_import.document_help")
             Button(action: onOpenDocument) {
                 Label("speech_import.open_document", systemImage: "doc.text")
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             }
             .disabled(status == .loading)
-            TextField(NSLocalizedString("speech_import.link", comment: ""), text: $link)
-                .keyboardType(.URL)
-                .textContentType(.URL)
-                .textInputAutocapitalization(.never)
-                .autocorrectionDisabled()
-                .submitLabel(.go)
-                .onSubmit { if canSubmitLink { onSubmitLink() } }
-                .disabled(status == .loading)
-            Button(action: onSubmitLink) {
-                Label("speech_import.link_submit", systemImage: "link")
+            Button {
+                showLinkInput.toggle()
+            } label: {
+                Label("speech_import.google_docs", systemImage: "link")
                     .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             }
-            .disabled(!canSubmitLink)
+            .disabled(status == .loading)
+            if showLinkInput {
+                TextField(NSLocalizedString("speech_import.link", comment: ""), text: $link)
+                    .keyboardType(.URL)
+                    .textContentType(.URL)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    .submitLabel(.go)
+                    .onSubmit { if canSubmitLink { onSubmitLink() } }
+                    .disabled(status == .loading)
+                Button("speech_import.link_submit", action: onSubmitLink)
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                    .disabled(!canSubmitLink)
+            }
             switch status {
             case .idle:
                 EmptyView()
@@ -76,9 +85,24 @@ struct SpeechDocumentSection: View {
                 }
             }
         } footer: {
-            Text("speech_import.link_hint")
+            if showLinkInput {
+                Text("speech_import.link_hint")
+            }
+        }
+        .onAppear {
+            if !link.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                showLinkInput = true
+            }
         }
         .onChange(of: status) { _, newStatus in
+            if newStatus == .loading {
+                wasLoading = true
+            } else {
+                if wasLoading && newStatus == .idle {
+                    showLinkInput = false
+                }
+                wasLoading = false
+            }
             if case .failed(let failure) = newStatus {
                 UIAccessibility.post(notification: .announcement, argument: failure.message)
             }
@@ -90,11 +114,11 @@ private extension SpeechDocumentFailure {
     /// Why the document could not be read, and what to do about it.
     var message: String {
         switch self {
-        case .notDocx: return NSLocalizedString("speech_import.error.not_docx", comment: "")
-        case .tooLarge: return NSLocalizedString("speech_import.error.too_large", comment: "")
-        case .noText: return NSLocalizedString("speech_import.error.no_text", comment: "")
-        case .notGoogleDocsLink: return NSLocalizedString("speech_import.error.not_google_docs", comment: "")
-        case .notSharedPublicly: return NSLocalizedString("speech_import.error.not_shared", comment: "")
+        case .notdocx: return NSLocalizedString("speech_import.error.not_docx", comment: "")
+        case .toolarge: return NSLocalizedString("speech_import.error.too_large", comment: "")
+        case .notext: return NSLocalizedString("speech_import.error.no_text", comment: "")
+        case .notgoogledocslink: return NSLocalizedString("speech_import.error.not_google_docs", comment: "")
+        case .notsharedpublicly: return NSLocalizedString("speech_import.error.not_shared", comment: "")
         case .network: return NSLocalizedString("speech_import.error.network", comment: "")
         default: return NSLocalizedString("speech_import.error.unreadable", comment: "")
         }

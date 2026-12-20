@@ -550,7 +550,7 @@
 
 // Speech import
 "speech_import.title" = "Rede importieren";
-"speech_import.help" = "Füge deinen Redetext ein. Eine Leerzeile beginnt eine neue Schaltfläche; entferne eine Leerzeile, um Absätze zusammenzuführen. Markdown-Überschriften benennen Seiten und werden nicht vorgelesen. Tippe auf eine Schaltfläche, um den vollständigen Absatz vorzulesen.";
+"speech_import.help" = "Leerzeile = neue Schaltfläche. # Überschrift = neue Seite.";
 "speech_import.name" = "Name der Rede";
 "speech_import.text" = "Redetext";
 "speech_import.count" = "Absätze pro Seite: %d";
@@ -561,11 +561,11 @@
 "speech_import.error" = "Die Rede konnte nicht importiert werden. Dein Text ist noch vorhanden. Versuche es erneut.";
 "speech_import.previous" = "Zurück";
 "speech_import.next" = "Weiter";
-"speech_import.document_help" = "Du kannst den Text auch aus einem Word-Dokument oder einem Google-Docs-Link übernehmen. Überschriften werden zu Seitennamen.";
-"speech_import.open_document" = "Word-Dokument öffnen …";
+"speech_import.open_document" = "Word-Datei";
+"speech_import.google_docs" = "Google Doc";
 "speech_import.link" = "Google-Docs-Link";
-"speech_import.link_hint" = "Das Dokument muss für „Jeder, der über den Link verfügt“ freigegeben sein.";
-"speech_import.link_submit" = "Über Link importieren";
+"speech_import.link_hint" = "Freigegeben für „Jeder, der über den Link verfügt“.";
+"speech_import.link_submit" = "Importieren";
 "speech_import.loading" = "Dokument wird geladen …";
 "speech_import.error.not_docx" = "Diese Datei ist kein Word-Dokument (.docx). Wähle eine .docx-Datei.";
 "speech_import.error.too_large" = "Dieses Dokument ist zu groß für den Import. Dokumente bis 20 MB funktionieren.";

@@ -342,7 +342,9 @@ fun BoardSetManagerRoot(
         )
     }
 
-    when (val route = state.route) {
+    if (state.showSpeechImport) {
+        SpeechImportDialog(state = state, onAction = viewModel::onAction)
+    } else when (val route = state.route) {
         BoardSetManagerRoute.Library -> BoardSetManagerScreen(
             state = state,
             status = state.status,
@@ -359,10 +361,6 @@ fun BoardSetManagerRoot(
             onOpenSettings = { viewModel.onAction(BoardSetManagerAction.SettingsClicked) },
             hideStatusBar = !state.showSettings,
         )
-    }
-
-    if (state.showSpeechImport) {
-        SpeechImportDialog(state = state, onAction = viewModel::onAction)
     }
 
     if (state.showCreateDialog) {

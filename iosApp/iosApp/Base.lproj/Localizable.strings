@@ -711,7 +711,7 @@
 
 // Speech import
 "speech_import.title" = "Import speech";
-"speech_import.help" = "Paste your speech. A blank line starts a new Button; remove a blank line to merge paragraphs. Markdown headings name Pages and are not spoken. Tap a Button to speak its full paragraph.";
+"speech_import.help" = "Blank line = new Button. # Heading = new Page.";
 "speech_import.name" = "Speech name";
 "speech_import.text" = "Speech text";
 "speech_import.count" = "Paragraphs per Page: %d";
@@ -722,11 +722,11 @@
 "speech_import.error" = "The speech could not be imported. Your text is still here. Try again.";
 "speech_import.previous" = "Previous";
 "speech_import.next" = "Next";
-"speech_import.document_help" = "You can also fill in the text from a Word document or a Google Docs link. Headings become Page names.";
-"speech_import.open_document" = "Open Word document…";
+"speech_import.open_document" = "Word file";
+"speech_import.google_docs" = "Google Doc";
 "speech_import.link" = "Google Docs link";
-"speech_import.link_hint" = "The document must be shared as “Anyone with the link”.";
-"speech_import.link_submit" = "Import from link";
+"speech_import.link_hint" = "Shared as “Anyone with the link”.";
+"speech_import.link_submit" = "Import";
 "speech_import.loading" = "Getting the document…";
 "speech_import.error.not_docx" = "This file is not a Word document (.docx). Choose a .docx file.";
 "speech_import.error.too_large" = "This document is too large to import. Documents up to 20 MB work.";

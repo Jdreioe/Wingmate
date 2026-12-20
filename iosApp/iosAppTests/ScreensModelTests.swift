@@ -41,9 +41,9 @@ final class ScreensModelTests: XCTestCase {
         let model = makeModel(service: service)
         let link = "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOp/edit?usp=sharing"
 
-        service.speechDocumentResult = SpeechDocumentResultFailed(failure: .notSharedPublicly)
+        service.speechDocumentResult = SpeechDocumentResultFailed(failure: .notsharedpublicly)
         let notShared = await model.speechDocument(fromLink: link)
-        XCTAssertEqual(notShared, .failed(.notSharedPublicly))
+        XCTAssertEqual(notShared, .failed(.notsharedpublicly))
 
         service.speechDocumentResult = SpeechDocumentResultImported(title: "Min tale", text: "# Velkommen\n\nHej.")
         let imported = await model.speechDocument(fromLink: link)

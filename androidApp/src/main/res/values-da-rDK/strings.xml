@@ -632,7 +632,7 @@
     <string name="dictionary_advanced_options">Avancerede fonetiske indstillinger</string>
     <string name="update_dismiss">Afvis</string>
     <string name="speech_import_title">Importér tale</string>
-    <string name="speech_import_help">Indsæt din tale. En tom linje starter en ny knap; fjern en tom linje for at samle afsnit. Markdown-overskrifter navngiver sider og læses ikke op. Tryk på en knap for at læse hele afsnittet op.</string>
+    <string name="speech_import_help">Tom linje = ny knap. # Overskrift = ny side.</string>
     <string name="speech_import_name">Talens navn</string>
     <string name="speech_import_text">Taletekst</string>
     <string name="speech_import_count">Afsnit pr. side: %1$d</string>
@@ -643,11 +643,11 @@
     <string name="speech_import_error">Talen kunne ikke importeres. Din tekst er stadig her. Prøv igen.</string>
     <string name="speech_import_previous">Forrige</string>
     <string name="speech_import_next">Næste</string>
-    <string name="speech_import_document_help">Du kan også hente teksten fra et Word-dokument eller et Google Docs-link. Overskrifter bliver til sidenavne.</string>
-    <string name="speech_import_open_document">Åbn Word-dokument…</string>
+    <string name="speech_import_open_document">Word-fil</string>
+    <string name="speech_import_google_docs">Google Docs</string>
     <string name="speech_import_link">Google Docs-link</string>
-    <string name="speech_import_link_hint">Dokumentet skal være delt med “Alle, der har linket”.</string>
-    <string name="speech_import_link_submit">Importér fra link</string>
+    <string name="speech_import_link_hint">Delt med “Alle, der har linket”.</string>
+    <string name="speech_import_link_submit">Importér</string>
     <string name="speech_import_loading">Henter dokumentet…</string>
     <string name="speech_import_error_not_docx">Filen er ikke et Word-dokument (.docx). Vælg en .docx-fil eller et Google-dokument.</string>
     <string name="speech_import_error_too_large">Dokumentet er for stort til at blive importeret. Dokumenter på op til 20 MB virker.</string>
