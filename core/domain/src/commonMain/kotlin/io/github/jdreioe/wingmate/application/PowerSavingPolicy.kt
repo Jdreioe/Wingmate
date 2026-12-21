@@ -45,6 +45,9 @@ object PowerSavingPolicy {
     /** Non-essential animations (pulses, springs, fly-ins) turn off so displays drop to idle refresh. */
     fun allowAnimations(powerSaving: Boolean): Boolean = !powerSaving
 
+    /** Disables periodic text cursor blinking in power saving so idle focused fields render 0 frames/s. */
+    fun allowCursorBlink(powerSaving: Boolean): Boolean = !powerSaving
+
     /** Real-time translucent blur materials turn off during power saving to avoid GPU blur passes. */
     fun allowTranslucentMaterials(powerSaving: Boolean): Boolean = !powerSaving
 

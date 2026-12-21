@@ -5,6 +5,8 @@ import io.github.jdreioe.wingmate.phonecall.WingmateCallBridge
 import io.github.jdreioe.wingmate.phonecall.speaksIntoCall
 import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
@@ -16,8 +18,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.background
@@ -479,6 +484,12 @@ internal fun PhraseScreenContent(
                     // surface stay anchored to the bottom (#299, layout 1).
                     if (!wideTyping) Spacer(modifier = Modifier.weight(1f))
 
+                    val powerSaveMode = LocalPowerSaveMode.current
+                    val animationsEnabled = io.github.jdreioe.wingmate.application.PowerSavingPolicy.allowAnimations(powerSaveMode)
+                    val tonalBorderModifier = if (powerSaveMode) {
+                        Modifier.border(1.5.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+                    } else Modifier
+
                     val speechActive = isSpeechPaused ||
                         communicationState.currentSpeechRequestId != null ||
                         communicationState.queuedSpeechCount > 0
@@ -549,14 +560,19 @@ internal fun PhraseScreenContent(
                             )
                         }
                         val messageLine = with(LocalDensity.current) { messageStyle.lineHeight.toDp() }
-                        val messageHeight by animateDpAsState(
-                            // 24dp: the field's vertical padding.
-                            targetValue = messageLine * (
-                                (if (isImeVisible) 2 else 3) * settings.inputFieldScale.coerceIn(0.75f, 2f)
-                            ).roundToInt().coerceAtLeast(1) + 24.dp,
-                            animationSpec = tween(250),
-                            label = "wide-message-height",
-                        )
+                        val targetMessageHeight = messageLine * (
+                            (if (isImeVisible) 2 else 3) * settings.inputFieldScale.coerceIn(0.75f, 2f)
+                        ).roundToInt().coerceAtLeast(1) + 24.dp
+                        val messageHeight by if (animationsEnabled) {
+                            animateDpAsState(
+                                // 24dp: the field's vertical padding.
+                                targetValue = targetMessageHeight,
+                                animationSpec = tween(250),
+                                label = "wide-message-height",
+                            )
+                        } else {
+                            rememberUpdatedState(targetMessageHeight)
+                        }
                         WideTypingLayout(
                             panelWidth = if (WindowWidth.of(windowSize.width) == WindowWidth.Expanded) 304.dp else 248.dp,
                             message = {
@@ -697,7 +713,7 @@ internal fun PhraseScreenContent(
                     val fullscreenButton: @Composable () -> Unit = {
                         FilledTonalIconButton(
                             onClick = toggleFullscreen,
-                            modifier = Modifier.fillMaxHeight().aspectRatio(1f),
+                            modifier = Modifier.fillMaxHeight().aspectRatio(1f).then(tonalBorderModifier),
                         ) {
                             Icon(
                                 imageVector = if (showFullscreen) Icons.Filled.FullscreenExit else Icons.Filled.Fullscreen,
@@ -710,8 +726,8 @@ internal fun PhraseScreenContent(
                     // Action strip (SSML, Language, Hold) fills it, as in the tray.
                     AnimatedVisibility(
                         visible = isImeVisible && !landscape && typingTemplate != null,
-                        enter = expandVertically(tween(250), expandFrom = Alignment.Bottom) + fadeIn(tween(250)),
-                        exit = shrinkVertically(tween(250), shrinkTowards = Alignment.Bottom) + fadeOut(tween(250)),
+                        enter = if (animationsEnabled) expandVertically(tween(250), expandFrom = Alignment.Bottom) + fadeIn(tween(250)) else EnterTransition.None,
+                        exit = if (animationsEnabled) shrinkVertically(tween(250), shrinkTowards = Alignment.Bottom) + fadeOut(tween(250)) else ExitTransition.None,
                     ) {
                         if (typingTemplate != null) {
                             TypingActionRow(
@@ -728,6 +744,7 @@ internal fun PhraseScreenContent(
                     if (inCall) {
                         FilledTonalButton(
                             onClick = { onAction(PhraseScreenAction.IntroduceInCall) },
+                            border = if (powerSaveMode) BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant) else null,
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 8.dp)
@@ -747,6 +764,10 @@ internal fun PhraseScreenContent(
                                 .background(
                                     MaterialTheme.colorScheme.surfaceVariant,
                                     RoundedCornerShape(12.dp),
+                                )
+                                .then(
+                                    if (powerSaveMode) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(12.dp))
+                                    else Modifier
                                 )
                                 .padding(start = 12.dp, end = 4.dp),
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -801,8 +822,8 @@ internal fun PhraseScreenContent(
                     AnimatedVisibility(
                         visible = inputSurface == TypingInputSurface.Keyboard && !oneRowWhileTyping &&
                             compactPhrases.isNotEmpty() && typingTemplate != null,
-                        enter = expandVertically(tween(250), expandFrom = Alignment.Bottom) + fadeIn(tween(250)),
-                        exit = shrinkVertically(tween(250), shrinkTowards = Alignment.Bottom) + fadeOut(tween(250)),
+                        enter = if (animationsEnabled) expandVertically(tween(250), expandFrom = Alignment.Bottom) + fadeIn(tween(250)) else EnterTransition.None,
+                        exit = if (animationsEnabled) shrinkVertically(tween(250), shrinkTowards = Alignment.Bottom) + fadeOut(tween(250)) else ExitTransition.None,
                     ) {
                         if (typingTemplate != null) {
                             CompactPhraseRow(
@@ -861,7 +882,7 @@ internal fun PhraseScreenContent(
                         val trayOpen = inputSurface == TypingInputSurface.Tray
                         FilledTonalIconButton(
                             onClick = if (trayOpen) showKeyboard else showTray,
-                            modifier = Modifier.size(barButtonSize),
+                            modifier = Modifier.size(barButtonSize).then(tonalBorderModifier),
                         ) {
                             Icon(
                                 imageVector = if (trayOpen) Icons.Filled.Keyboard else Icons.Filled.Add,
@@ -914,7 +935,7 @@ internal fun PhraseScreenContent(
                         if (speechActive) {
                             FilledTonalIconButton(
                                 onClick = stopSpeech,
-                                modifier = Modifier.size(barButtonSize).selectOnTouchDown(settings.selectOnTouchDown, stopSpeech),
+                                modifier = Modifier.size(barButtonSize).then(tonalBorderModifier).selectOnTouchDown(settings.selectOnTouchDown, stopSpeech),
                             ) {
                                 Icon(Icons.Filled.Stop, contentDescription = stringResource(R.string.playback_stop))
                             }
@@ -924,9 +945,21 @@ internal fun PhraseScreenContent(
                             speechPlaying -> pauseSpeech
                             else -> playInput
                         }
+                        val speakColors = if (powerSaveMode) {
+                            IconButtonDefaults.filledIconButtonColors(
+                                containerColor = Color.Black,
+                                contentColor = MaterialTheme.colorScheme.primary,
+                            )
+                        } else {
+                            IconButtonDefaults.filledIconButtonColors()
+                        }
+                        val speakBorder = if (powerSaveMode) {
+                            Modifier.border(2.5.dp, MaterialTheme.colorScheme.primary, CircleShape)
+                        } else Modifier
                         FilledIconButton(
                             onClick = speakAction,
-                            modifier = Modifier.size(speakButtonSize).selectOnTouchDown(settings.selectOnTouchDown, speakAction),
+                            colors = speakColors,
+                            modifier = Modifier.size(speakButtonSize).then(speakBorder).selectOnTouchDown(settings.selectOnTouchDown, speakAction),
                         ) {
                             Icon(
                                 imageVector = when {

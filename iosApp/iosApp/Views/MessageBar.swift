@@ -10,36 +10,40 @@ struct SpeechControls: View {
     let speakSize: CGFloat
     /// Speaks the Message the way the current workspace wants (e.g. a Screen's caching).
     let onSpeak: () -> Void
+    @Environment(\.isPowerSavingMode) private var isPowerSavingMode
 
     var body: some View {
         let paused = model.communication.playback.name == "Paused"
         let playing = model.communication.playback.name == "Playing" || model.communication.playback.name == "Preparing"
+        let animate = PowerSavingPolicy.shared.allowAnimations(powerSaving: isPowerSavingMode)
         HStack(alignment: .bottom, spacing: 8) {
             if paused || playing {
                 Button(action: model.communication.stopSpeech) {
                     Image(systemName: "stop.fill")
                         .font(.system(size: buttonSize * 0.4, weight: .semibold))
                         .frame(width: buttonSize, height: buttonSize)
-                        .background(Circle().fill(Color(.secondarySystemFill)))
+                        .background(Circle().fill(isPowerSavingMode ? Color.black : Color(.secondarySystemFill)))
+                        .overlay(Circle().stroke(isPowerSavingMode ? Color(.separator) : Color.clear, lineWidth: 1.5))
                 }
                 .buttonStyle(CommunicationButtonStyle(touchDown: model.settings.selectOnTouchDown))
                 .accessibilityLabel(Text("playback.stop"))
-                .transition(.scale.combined(with: .opacity))
+                .transition(animate ? .scale.combined(with: .opacity) : .identity)
             }
             Button(action: {
                 if paused { model.communication.resumeSpeech() } else if playing { model.communication.pauseSpeech() } else { onSpeak() }
             }) {
                 Image(systemName: playing ? "pause.fill" : "play.fill")
                     .font(.system(size: speakSize * 0.42, weight: .semibold))
-                    .foregroundStyle(Color.white)
+                    .foregroundStyle(isPowerSavingMode ? Color.accentColor : Color.white)
                     .frame(width: speakSize, height: speakSize)
-                    .background(Circle().fill(Color.accentColor))
+                    .background(Circle().fill(isPowerSavingMode ? Color.black : Color.accentColor))
+                    .overlay(Circle().stroke(isPowerSavingMode ? Color.accentColor : Color.clear, lineWidth: 2.5))
             }
             .buttonStyle(CommunicationButtonStyle(touchDown: model.settings.selectOnTouchDown))
             .accessibilityLabel(Text(LocalizedStringKey(paused ? "playback.resume" : playing ? "playback.pause" : "playback.play")))
             .accessibilityHint(Text(LocalizedStringKey(paused || playing ? "" : "accessibility.playback.play_hint")))
         }
-        .animation(.easeInOut(duration: 0.2), value: paused || playing)
+        .animation(animate ? .easeInOut(duration: 0.2) : nil, value: paused || playing)
     }
 }
 
@@ -51,6 +55,7 @@ struct TypingMessageBar: View {
     let fontSize: CGFloat
     let minHeight: CGFloat
     let iconSize: CGFloat
+    @Environment(\.isPowerSavingMode) private var isPowerSavingMode
 
     private var buttonSize: CGFloat { min(max(iconSize * 1.55, 48), 72) }
     private var speakSize: CGFloat { min(max(iconSize * 1.75, 56), 88) }
@@ -66,7 +71,8 @@ struct TypingMessageBar: View {
                 Image(systemName: messageFocused ? "plus" : "keyboard")
                     .font(.system(size: buttonSize * 0.4, weight: .semibold))
                     .frame(width: buttonSize, height: buttonSize)
-                    .background(Circle().fill(Color(.secondarySystemFill)))
+                    .background(Circle().fill(isPowerSavingMode ? Color.black : Color(.secondarySystemFill)))
+                    .overlay(Circle().stroke(isPowerSavingMode ? Color(.separator) : Color.clear, lineWidth: 1.5))
             }
             .buttonStyle(CommunicationButtonStyle(touchDown: model.settings.selectOnTouchDown))
             .accessibilityLabel(Text(LocalizedStringKey(messageFocused ? "typing.show_screen" : "typing.show_keyboard")))
@@ -100,6 +106,7 @@ struct TypingMessageBar: View {
 struct HeldMessageRow: View {
     @ObservedObject var model: IosViewModel
     let heldText: String
+    @Environment(\.isPowerSavingMode) private var isPowerSavingMode
 
     var body: some View {
         HStack(spacing: 8) {
@@ -120,7 +127,14 @@ struct HeldMessageRow: View {
         .padding(.leading, 12)
         .padding(.trailing, 4)
         .padding(.vertical, 2)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(.secondarySystemFill)))
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(isPowerSavingMode ? Color.black : Color(.secondarySystemFill))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(isPowerSavingMode ? Color(.separator) : Color.clear, lineWidth: 1)
+        )
         .accessibilityElement(children: .contain)
         .accessibilityHidden(model.settings.scanningEnabled && !model.settings.scanPlaybackAreaEnabled)
     }

@@ -268,7 +268,11 @@ internal class PhraseScreenViewModel(
                 }
                 if (communication.isInitialized) selectionRestored = true
                 if (text != previousText) { previousText = text; predict(text) }
-                if (previousRequest != null && communication.currentSpeechRequestId == null) loadHistory()
+                if (previousRequest != null && communication.currentSpeechRequestId == null &&
+                    (state.value.settings.historyVisible || state.value.likelyNextEnabled)
+                ) {
+                    loadHistory()
+                }
                 previousRequest = communication.currentSpeechRequestId
             }
         }

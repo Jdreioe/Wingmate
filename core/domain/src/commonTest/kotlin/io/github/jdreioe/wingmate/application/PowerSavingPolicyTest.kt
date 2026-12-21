@@ -34,6 +34,9 @@ class PowerSavingPolicyTest {
         assertFalse(PowerSavingPolicy.allowAnimations(powerSaving = true))
         assertTrue(PowerSavingPolicy.allowAnimations(powerSaving = false))
 
+        assertFalse(PowerSavingPolicy.allowCursorBlink(powerSaving = true))
+        assertTrue(PowerSavingPolicy.allowCursorBlink(powerSaving = false))
+
         assertFalse(PowerSavingPolicy.allowTranslucentMaterials(powerSaving = true))
         assertTrue(PowerSavingPolicy.allowTranslucentMaterials(powerSaving = false))
 

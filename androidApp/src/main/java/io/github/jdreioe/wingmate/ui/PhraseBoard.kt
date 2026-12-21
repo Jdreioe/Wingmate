@@ -600,11 +600,18 @@ private fun TypingActionButton(
         }
     } else {
         val language = single == ObfButtonActionEffect.ToggleSecondaryLanguage
+        val powerSaveMode = LocalPowerSaveMode.current
         FilledTonalButton(
             onClick = onClick,
             enabled = enabled,
             shape = shape,
             contentPadding = PaddingValues(horizontal = 16.dp),
+            border = if (powerSaveMode) {
+                androidx.compose.foundation.BorderStroke(
+                    width = 1.5.dp,
+                    color = if (language) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.outlineVariant,
+                )
+            } else null,
             colors = if (language) {
                 ButtonDefaults.filledTonalButtonColors(
                     containerColor = MaterialTheme.colorScheme.tertiaryContainer,

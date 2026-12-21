@@ -461,10 +461,11 @@ struct TypingWorkspaceView: View {
                     .font(.title3.weight(.semibold))
                     .lineLimit(1)
             }
-            .foregroundStyle(Color.white)
+            .foregroundStyle(isPowerSavingMode ? Color.accentColor : Color.white)
             .frame(maxWidth: .infinity)
             .frame(height: height)
-            .background(shape.fill(Color.accentColor))
+            .background(shape.fill(isPowerSavingMode ? Color.black : Color.accentColor))
+            .overlay(shape.stroke(isPowerSavingMode ? Color.accentColor : Color.clear, lineWidth: 2.5))
             .contentShape(shape)
         }
         .buttonStyle(CommunicationButtonStyle(touchDown: model.settings.selectOnTouchDown))

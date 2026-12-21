@@ -144,10 +144,12 @@ internal fun SecondaryLanguageTextField(
     // Wrap the plain TextFieldValue with our annotated string for display
     val styledValue = value.copy(annotatedString = annotated)
 
+    val powerSaveMode = LocalPowerSaveMode.current
     Surface(
         modifier = modifier,
         shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
+        border = if (powerSaveMode) androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant) else null,
     ) {
         Box(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
