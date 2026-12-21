@@ -358,7 +358,7 @@ Rectangle {
             }
 
             FormCard.FormHeader {
-                title: inspector.selectedRow >= 0 ? i18n("Selected Button (auto-saves)") : i18n("Button Properties")
+                title: inspector.selectedRow >= 0 ? i18n("Selected Button") : i18n("Button Properties")
             }
 
             FormCard.FormCard {

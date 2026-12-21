@@ -181,6 +181,7 @@ qt_add_qml_module(wingmate-kde
         qml/Main.qml
         qml/components/AacTileButton.qml
         qml/components/ScreenPointer.qml
+        qml/components/ScreenGridEditor.qml
         qml/components/DwellArea.qml
         qml/components/GazeSettingsSection.qml
         qml/components/FittedMenu.qml

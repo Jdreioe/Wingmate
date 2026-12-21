@@ -29,6 +29,9 @@ class WingmateController : public QObject {
     Q_PROPERTY(QVariantMap session READ session NOTIFY sessionChanged)
     Q_PROPERTY(QVariantMap settings READ settings NOTIFY settingsChanged)
     Q_PROPERTY(QVariantMap typing READ typing NOTIFY typingChanged)
+    Q_PROPERTY(bool editingScreen READ editingScreen NOTIFY screenEditChanged)
+    Q_PROPERTY(bool canUndoScreenEdit READ canUndoScreenEdit NOTIFY screenEditChanged)
+    Q_PROPERTY(bool changingScreenEdit READ changingScreenEdit NOTIFY screenEditChanged)
     Q_PROPERTY(bool folderPaused MEMBER m_folderPaused NOTIFY folderPausedChanged)
     Q_PROPERTY(QVariantList cloudDrives MEMBER m_cloudDrives NOTIFY folderSyncChanged)
     Q_PROPERTY(bool syncConnected READ syncConnected NOTIFY folderSyncChanged)
@@ -108,6 +111,9 @@ public:
     QVariantMap session() const { return m_session; }
     QVariantMap settings() const { return m_settings; }
     QVariantMap typing() const { return m_typing; }
+    bool editingScreen() const { return m_editState != EditState::Idle; }
+    bool changingScreenEdit() const { return m_editState == EditState::Transition; }
+    bool canUndoScreenEdit() const { return m_canUndoScreenEdit; }
     QString folderStatus() const { return m_folderStatus; }
     bool syncConnected() const;
     bool folderConnected() const { return m_folderConnected; }
@@ -278,6 +284,9 @@ public:
     Q_INVOKABLE void applyPrediction(const QString& word);
 
     // --- Screens Workspace & Editor ---
+    Q_INVOKABLE void beginScreenEdit();
+    Q_INVOKABLE void undoScreenEdit();
+    Q_INVOKABLE void finishScreenEdit(const QString& decision);
     Q_INVOKABLE void openScreen(const QString& screenId, const QString& boardId = {});
     Q_INVOKABLE void closeActiveScreen(const QString& expectedScreenId = {});
     Q_INVOKABLE void navigateToBoard(const QString& boardId, bool pushToStack = true);
@@ -314,6 +323,9 @@ public:
     // Page grid geometry from the shared keyguard rules: outerMargin, columnGap, rowGap,
     // cellWidth and cellHeight in logical pixels. Null spacing uses the Qt defaults.
     Q_INVOKABLE QVariantMap screenGridLayout(double width, double height, int columns, int rows, const QVariant& cellGapDp, const QVariant& outerMarginDp) const;
+    // Pure, synchronous drag-and-resize placement previews using the shared ObfGrid rules.
+    Q_INVOKABLE QVariantMap previewButtonMove(int fromRow, int fromCol, int toRow, int toCol) const;
+    Q_INVOKABLE QVariantMap previewButtonResize(int row, int col, int rowSpan, int columnSpan) const;
     Q_INVOKABLE void activateScreenButton(const QVariantMap& cell, int start = 0, int end = 0);
     Q_INVOKABLE void toggleButtonHidden(const QString& screenId, const QString& boardId, const QString& buttonId);
     // Bulk visibility for one Page or the whole Screen. Counts arrive as buttonVisibilityLoaded;
@@ -403,6 +415,10 @@ signals:
     void sessionChanged();
     void settingsChanged();
     void typingChanged();
+    void screenEditChanged();
+    void screenEditDecisionNeeded();
+    void screenEditFinished(bool success);
+    void quitRequested();
     void folderPausedChanged();
     void folderSyncChanged();
     void screenEdited();
@@ -469,6 +485,11 @@ signals:
     void accessInputReset();
 
 private:
+    enum class EditState { Idle, Editing, Transition };
+    EditState m_editState = EditState::Idle;
+    bool m_canUndoScreenEdit = false;
+    void changeScreenEdit(const QString& method, const QString& decision = {});
+    void reconcileActiveScreen();
     void speakWithOptions(const QString& text, bool recordHistory, const QString& recordingPath, const QJsonObject& button);
     void requestDirectSpeech(const QString& text, bool recordHistory, const QString& recordingPath, bool visibleInHistory, const QJsonObject& button);
     enum class Pool { Core, Speech, Network };

@@ -195,6 +195,10 @@ void WingmateController::notifyWindowHiddenToTray() {
 }
 
 void WingmateController::requestQuit() {
+    if (editingScreen()) {
+        emit quitRequested();
+        return;
+    }
     if (!m_quitting) {
         m_quitting = true;
         emit quittingChanged();
@@ -817,6 +821,12 @@ QString WingmateController::localizeCoreError(const QString& kind, const QString
     if (rawMessage == QLatin1String("storage_corrupt_blocked")) {
         return i18n("Local data file could not be read and was preserved as a backup. Restore a backup or start fresh before saving changes.");
     }
+    if (rawMessage == QLatin1String("screen_conflict")) {
+        return i18n("Local data changed elsewhere. Your edits are still open. Restart Wingmate to load the newer data.");
+    }
+    if (rawMessage == QLatin1String("screen_edit_active")) {
+        return i18n("Finish editing the Screen before making this change.");
+    }
     if (rawMessage == QLatin1String("editing_locked")) {
         return i18n("Editing is locked. Unlock Editing Access first.");
     }
@@ -964,14 +974,32 @@ void WingmateController::runAsync(const QString& method, const QJsonObject& para
             if (!reply.ok && !reply.errorMessage.isEmpty()) {
                 showBanner(localizeCoreError(reply.errorKind, reply.errorMessage), true);
             }
-            if (onDone) onDone(reply);
-            if (reply.ok && method.startsWith(QStringLiteral("screens."))) {
-                static const QStringList reads = {
+            const QJsonObject payload = reply.data.toObject();
+            const bool isDraftEdit = reply.ok && payload.contains(QStringLiteral("editResult"));
+            if (isDraftEdit) {
+                m_canUndoScreenEdit = payload.value(QStringLiteral("canUndo")).toBool();
+                emit screenEditChanged();
+                CoreReply unwrapped = reply;
+                unwrapped.data = payload.value(QStringLiteral("editResult"));
+                if (onDone) onDone(unwrapped);
+            } else if (onDone) {
+                onDone(reply);
+            }
+            if (reply.ok && !isDraftEdit && method.startsWith(QStringLiteral("screens."))) {
+                static const QStringList nonPublishing = {
                     QStringLiteral("screens.snapshot"), QStringLiteral("screens.list"), QStringLiteral("screens.wordFinder"), QStringLiteral("screens.buttonVisibility"),
                     QStringLiteral("screens.starterCatalog"), QStringLiteral("screens.starterPreview"), QStringLiteral("screens.previewSpeech"),
-                    QStringLiteral("screens.printPages"), QStringLiteral("screens.exportGridset"), QStringLiteral("screens.exportObz")
+                    QStringLiteral("screens.printPages"), QStringLiteral("screens.exportGridset"), QStringLiteral("screens.exportObz"),
+                    QStringLiteral("screens.gridLayout"), QStringLiteral("screens.previewMove"), QStringLiteral("screens.previewResize"),
+                    QStringLiteral("screens.settingsEditor"), QStringLiteral("screens.messageBarActions"),
+                    QStringLiteral("screens.returnAfterSelection"), QStringLiteral("screens.canStayOnCurrentPage"),
+                    QStringLiteral("screens.beginEdit"), QStringLiteral("screens.undoEdit")
                 };
-                if (!reads.contains(method)) emit screenEdited();
+                const bool savedFinish = method == QLatin1String("screens.finishEdit")
+                    && payload.value(QStringLiteral("saved")).toBool();
+                if (savedFinish || (method != QLatin1String("screens.finishEdit") && !nonPublishing.contains(method))) {
+                    emit screenEdited();
+                }
             }
         }, Qt::QueuedConnection);
     }));
@@ -989,6 +1017,38 @@ QVariantMap WingmateController::screenGridLayout(double width, double height, in
         {QStringLiteral("outerMarginDp"), spacing(outerMarginDp)}
     });
     return reply.ok ? reply.data.toObject().toVariantMap() : QVariantMap{};
+}
+
+QVariantMap WingmateController::previewButtonMove(int fromRow, int fromCol, int toRow, int toCol) const {
+    const int rows = qMax(1, m_activeBoardSnapshot.value(QStringLiteral("rows"), 1).toInt());
+    const int cols = qMax(1, m_activeBoardSnapshot.value(QStringLiteral("columns"), 1).toInt());
+    const QJsonArray fields = QJsonArray::fromVariantList(m_activeBoardSnapshot.value(QStringLiteral("fieldItems")).toList());
+    const CoreReply reply = m_core.call(QStringLiteral("screens.previewMove"), {
+        {QStringLiteral("rows"), rows},
+        {QStringLiteral("columns"), cols},
+        {QStringLiteral("fields"), fields},
+        {QStringLiteral("fromRow"), fromRow},
+        {QStringLiteral("fromCol"), fromCol},
+        {QStringLiteral("toRow"), toRow},
+        {QStringLiteral("toCol"), toCol}
+    });
+    return reply.ok ? reply.data.toObject().toVariantMap() : QVariantMap{{QStringLiteral("valid"), false}};
+}
+
+QVariantMap WingmateController::previewButtonResize(int row, int col, int rowSpan, int columnSpan) const {
+    const int rows = qMax(1, m_activeBoardSnapshot.value(QStringLiteral("rows"), 1).toInt());
+    const int cols = qMax(1, m_activeBoardSnapshot.value(QStringLiteral("columns"), 1).toInt());
+    const QJsonArray fields = QJsonArray::fromVariantList(m_activeBoardSnapshot.value(QStringLiteral("fieldItems")).toList());
+    const CoreReply reply = m_core.call(QStringLiteral("screens.previewResize"), {
+        {QStringLiteral("rows"), rows},
+        {QStringLiteral("columns"), cols},
+        {QStringLiteral("fields"), fields},
+        {QStringLiteral("row"), row},
+        {QStringLiteral("col"), col},
+        {QStringLiteral("rowSpan"), rowSpan},
+        {QStringLiteral("columnSpan"), columnSpan}
+    });
+    return reply.ok ? reply.data.toObject().toVariantMap() : QVariantMap{{QStringLiteral("valid"), false}};
 }
 
 QJsonArray WingmateController::queryKRunnerSync(const QString& query) const {
@@ -1135,7 +1195,20 @@ void WingmateController::applyBootstrap(const QJsonObject& obj) {
         emit corruptStoragePathChanged();
     }
 
-    // Reconcile any currently open Screen after restore / fresh-start bootstrap
+    reconcileActiveScreen();
+
+    m_recentFiles.clear();
+    for (const auto& v : obj.value(QStringLiteral("recentFiles")).toArray()) {
+        m_recentFiles.append(v.toString());
+    }
+    emit screensChanged();
+
+    const QString text = m_session.value(QStringLiteral("activeText")).toString();
+    requestPredictions(text);
+}
+
+// A restore, undo or discard can remove the open Page or change the starting Page.
+void WingmateController::reconcileActiveScreen() {
     if (!m_activeScreenId.isEmpty()) {
         bool screenFound = false;
         bool boardFound = false;
@@ -1164,15 +1237,6 @@ void WingmateController::applyBootstrap(const QJsonObject& obj) {
             emit screenInvalidated();
         }
     }
-
-    m_recentFiles.clear();
-    for (const auto& v : obj.value(QStringLiteral("recentFiles")).toArray()) {
-        m_recentFiles.append(v.toString());
-    }
-    emit screensChanged();
-
-    const QString text = m_session.value(QStringLiteral("activeText")).toString();
-    requestPredictions(text);
 }
 
 void WingmateController::applySession(const QJsonValue& val) {
@@ -2012,6 +2076,43 @@ void WingmateController::applyButtonEdit(const QJsonObject& edit) {
 }
 
 // --- Screens ---
+void WingmateController::beginScreenEdit() {
+    if (!editingScreen() && !m_activeScreenId.isEmpty()) changeScreenEdit(QStringLiteral("screens.beginEdit"));
+}
+
+void WingmateController::undoScreenEdit() {
+    if (m_editState == EditState::Editing) changeScreenEdit(QStringLiteral("screens.undoEdit"));
+}
+
+void WingmateController::finishScreenEdit(const QString& decision) {
+    if (m_editState == EditState::Editing) changeScreenEdit(QStringLiteral("screens.finishEdit"), decision);
+}
+
+// Queue behind pending inspector writes so the exit decision always includes the last field.
+void WingmateController::changeScreenEdit(const QString& method, const QString& decision) {
+    const auto previous = m_editState;
+    m_editState = EditState::Transition;
+    emit screenEditChanged();
+    runAsync(method, {{QStringLiteral("boardSetId"), m_activeScreenId}, {QStringLiteral("decision"), decision}},
+             [this, previous, decision](const CoreReply& reply) {
+        const auto data = reply.data.toObject();
+        const bool prompt = data.value(QStringLiteral("needsDecision")).toBool();
+        const bool finished = !decision.isEmpty() && !prompt;
+        m_editState = !reply.ok ? previous : finished ? EditState::Idle : EditState::Editing;
+        if (reply.ok && !prompt) {
+            m_canUndoScreenEdit = data.value(QStringLiteral("canUndo")).toBool();
+            if (data.contains(QStringLiteral("screens"))) {
+                applyScreens(data.value(QStringLiteral("screens")));
+                m_boardStack.clear();
+                reconcileActiveScreen();
+            }
+        }
+        emit screenEditChanged();
+        if (prompt) emit screenEditDecisionNeeded();
+        else if (finished) emit screenEditFinished(reply.ok);
+    });
+}
+
 void WingmateController::openScreen(const QString& screenId, const QString& boardId) {
     QString targetBoard = boardId;
     if (targetBoard.isEmpty()) {
