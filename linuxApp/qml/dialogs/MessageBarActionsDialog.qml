@@ -122,7 +122,8 @@ FormDialog {
     Connections {
         target: wingmate
         function onMessageBarActionsLoaded(loaded) {
-            if (!dlg.opened || dlg.phase !== "loading" || loaded.boardSetId !== dlg.screenId) return
+            // Do not require `opened`: it turns true only after the opening animation, and a reply can be faster.
+            if (dlg.phase !== "loading" || loaded.boardSetId !== dlg.screenId) return
             dlg.editor = loaded
             dlg.draft = loaded.actions === null || loaded.actions === undefined ? null : loaded.actions.slice()
             dlg.phase = "ready"

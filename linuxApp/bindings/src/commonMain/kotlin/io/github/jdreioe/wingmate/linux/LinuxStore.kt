@@ -331,7 +331,9 @@ internal class LinuxStore(
         if (old.boards !== updated.boards || old.boardSets !== updated.boardSets ||
             old.selectedVoice != updated.selectedVoice || old.pronunciations !== updated.pronunciations ||
             old.settings.primaryLanguage != updated.settings.primaryLanguage ||
-            old.settings.speechRate != updated.settings.speechRate || old.settings.ttsEngine != updated.settings.ttsEngine
+            old.settings.speechRate != updated.settings.speechRate || old.settings.ttsEngine != updated.settings.ttsEngine ||
+            // Turning the cache back on starts the preloading that Off skipped.
+            (old.speechCacheLimit == SpeechCacheLimit.Off) != (updated.speechCacheLimit == SpeechCacheLimit.Off)
         ) speechRevision.update { it + 1 }
     }
 

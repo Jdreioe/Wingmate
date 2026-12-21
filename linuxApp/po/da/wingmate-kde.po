@@ -90,6 +90,11 @@ msgstr "Beskedfelt"
 msgid "Mark selected text in secondary language"
 msgstr "Markér markeret tekst på sekundært sprog"
 
+#: linuxApp/qml/components/MessageBar.qml:305
+#, kde-format
+msgid "Mark selected text as %1"
+msgstr "Markér markeret tekst som %1"
+
 #: linuxApp/qml/components/MessageBar.qml:299
 #: linuxApp/src/WingmateController.cpp:190
 #, kde-format

@@ -37,6 +37,8 @@ Rectangle {
     // Background colour string as loaded; re-sent verbatim until the Supporter picks a new colour.
     property string loadedBackgroundColor: ""
     property bool backgroundColorTouched: false
+    property string loadedBorderColor: ""
+    property bool borderColorTouched: false
     // A link the Page picker cannot show (e.g. to a Page outside this Screen) is kept until replaced.
     property string unresolvedLinkedBoardId: ""
     // Ordered Button actions as { raw, kind }. `raw` is saved verbatim (whitespace intact); `kind` comes from
@@ -163,7 +165,9 @@ Rectangle {
         backgroundColorTouched = false
         currentImageUrl = cell && cell.imageUrl ? cell.imageUrl : ""
         selectedButtonId = cell ? cell.buttonId : ""
-        btnBorder.color = cell && cell.borderColor ? Qt.color(cell.borderColor) : "transparent"
+        loadedBorderColor = cell && cell.borderColor ? cell.borderColor : ""
+        btnBorder.color = swatchColor(loadedBorderColor)
+        borderColorTouched = false
         btnShape.currentIndex = Math.max(0, shapeEntries.findIndex(entry => cell && entry.value === cell.shape))
         btnLanguage.text = cell && cell.language ? cell.language : ""
         languageDirty = false
@@ -229,7 +233,7 @@ Rectangle {
             label: btnLabelField.text.trim(),
             vocalization: btnVocField.text.trim(),
             backgroundColor: bgColor,
-            borderColor: btnBorder.borderHex,
+            borderColor: borderColorTouched ? btnBorder.borderHex : loadedBorderColor,
             imageUrl: currentImageUrl.trim(),
             clearImage: currentImageUrl.trim().length === 0,
             wordType: wt,
@@ -422,7 +426,11 @@ Rectangle {
                     objectName: "buttonBorder"
                     text: i18n("Border Color")
                     readonly property string borderHex: color.a > 0 ? color.toString() : ""
-                    onBorderHexChanged: if (!inspector.loadingCell) inspector.saveProperty("borderColor", borderHex)
+                    onBorderHexChanged: {
+                        if (inspector.loadingCell) return
+                        inspector.borderColorTouched = true
+                        inspector.saveProperty("borderColor", borderHex)
+                    }
                 }
                 FormCard.FormButtonDelegate {
                     visible: btnBorder.color.a > 0

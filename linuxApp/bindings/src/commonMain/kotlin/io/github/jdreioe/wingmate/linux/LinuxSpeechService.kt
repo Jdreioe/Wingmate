@@ -476,7 +476,8 @@ internal class LinuxSpeechService(
     override suspend fun cacheSpeech(text: String, voice: Voice?, pitch: Double?, rate: Double?): Boolean {
         currentCoroutineContext().ensureActive()
         val settings = settingsRepository.get()
-        if (settings.ttsEngine == TtsEngine.SYSTEM) return false
+        // Playback reuses nothing while the cache is off, so preloading would only charge the provider twice.
+        if (settings.ttsEngine == TtsEngine.SYSTEM || !cache.keepsNewSpeech()) return false
         val selected = requireNotNull(voice)
         require(!selected.name.isNullOrBlank())
         val normalized = SpeechTextProcessor.normalizeShorthandSsml(text).trim()
