@@ -28,6 +28,8 @@ AudioSpeechEngine::~AudioSpeechEngine() {
 QJsonArray AudioSpeechEngine::discoverSystemVoices() const { return WindowsVoices::installed(); }
 bool AudioSpeechEngine::hasSystemSpeechBackend() const { return !discoverSystemVoices().isEmpty(); }
 bool AudioSpeechEngine::playbackAvailable() const { return true; }
+// Microphone sources are PipeWire names; Windows has none, so personal recording reports failure.
+bool AudioSpeechEngine::isRealPhysicalMicSource(const QString&, const QString&) { return false; }
 quint64 AudioSpeechEngine::nextSpeechRequestId() { return ++m_nextReqId; }
 void AudioSpeechEngine::setThreadSpeechRequestId(quint64 id) { request = id; }
 

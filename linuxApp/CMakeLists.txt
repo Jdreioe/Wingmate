@@ -158,14 +158,13 @@ if(WINGMATE_LINUX_INTEGRATIONS)
         src/TrayManager.cpp
         src/TrayManager.h
     )
-elseif(WIN32)
-    target_link_libraries(wingmate_kde_lib PUBLIC wingmate_windows_audio)
 else()
-    target_sources(wingmate_kde_lib PRIVATE
-        src/DesktopAppearance.cpp
-        src/DesktopAppearance.h
-        src/UnavailableAudio.cpp
-    )
+    target_sources(wingmate_kde_lib PRIVATE src/DesktopAppearance.cpp src/DesktopAppearance.h)
+    if(WIN32)
+        target_link_libraries(wingmate_kde_lib PUBLIC wingmate_windows_audio)
+    else()
+        target_sources(wingmate_kde_lib PRIVATE src/UnavailableAudio.cpp)
+    endif()
 endif()
 
 qt_add_executable(wingmate-kde
