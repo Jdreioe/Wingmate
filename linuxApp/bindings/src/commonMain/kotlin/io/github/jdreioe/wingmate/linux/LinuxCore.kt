@@ -227,7 +227,7 @@ class LinuxCore @JvmOverloads constructor(
                 single<BackupMediaAccess> { store }
                 single<ShareService> { store }
                 single<FilePicker> { fileAccess }
-                single { SettingsStateManager(get(), Dispatchers.Default) }
+                single { SettingsStateManager(get(), dispatcher = Dispatchers.Default) }
                 // Own folder so "Show usage record" reveals only the record.
                 single(named("logDir")) { usageLogDir.toString() }
                 single {

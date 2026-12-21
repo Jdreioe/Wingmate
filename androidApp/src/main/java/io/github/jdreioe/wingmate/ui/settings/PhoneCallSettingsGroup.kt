@@ -15,6 +15,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -27,7 +28,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.hojmoseit.wingmate.R
+import io.github.jdreioe.wingmate.application.PowerSavingPolicy
 import io.github.jdreioe.wingmate.application.SettingsStateManager
 import io.github.jdreioe.wingmate.call.protocol.CallExtensionStatus
 import io.github.jdreioe.wingmate.domain.CallIntroduction
@@ -49,11 +54,25 @@ internal fun PhoneCallSettingsGroup() {
     val bridge = koinInject<WingmateCallBridge>()
     val state by bridge.state.collectAsState()
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val powerSaveMode = LocalPowerSaveMode.current
+    val isConnected = state is CallBridgeState.Connected
 
-    LaunchedEffect(bridge) {
+    DisposableEffect(bridge, lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) bridge.refresh()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        bridge.refresh()
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    LaunchedEffect(bridge, isConnected, powerSaveMode) {
+        if (isConnected) return@LaunchedEffect
+        val pollIntervalMillis = PowerSavingPolicy.callBridgePollIntervalMillis(powerSaveMode)
         while (true) {
+            delay(pollIntervalMillis)
             bridge.refresh()
-            delay(2_000)
         }
     }
 

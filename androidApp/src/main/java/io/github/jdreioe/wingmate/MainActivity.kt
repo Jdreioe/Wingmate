@@ -235,7 +235,14 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         io.github.jdreioe.wingmate.infrastructure.AndroidCustomTabsOAuthBrowser.onHostResumed()
-        // Remote Screens: sync when the app comes back (throttled in shared code).
+        runCatching {
+            val powerManager = getSystemService(POWER_SERVICE) as? android.os.PowerManager
+            if (powerManager != null) {
+                GlobalContext.get().get<io.github.jdreioe.wingmate.application.PowerSavingState>()
+                    .setPowerSaving(powerManager.isPowerSaveMode)
+            }
+        }
+        // Remote Screens: sync when the app comes back (throttled and power-save gated in shared code).
         val remoteActions = runCatching {
             GlobalContext.get().get<io.github.jdreioe.wingmate.application.RemoteScreenActions>()
         }.getOrNull()

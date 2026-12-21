@@ -16,15 +16,18 @@ import io.github.jdreioe.wingmate.domain.Voice
 import io.github.jdreioe.wingmate.domain.fromScreenButton
 import io.github.jdreioe.wingmate.domain.withSmartGrammar
 import io.github.jdreioe.wingmate.domain.obf.BoardSetGraph
+import io.github.jdreioe.wingmate.domain.obf.ButtonActionSlot
 import io.github.jdreioe.wingmate.domain.obf.ObfBoard
 import io.github.jdreioe.wingmate.domain.obf.ObfButton
 import io.github.jdreioe.wingmate.domain.obf.ObfButtonActionEffect
 import io.github.jdreioe.wingmate.domain.obf.ObfMediaUrlLoader
 import io.github.jdreioe.wingmate.domain.obf.ResolvedBoardSettings
+import io.github.jdreioe.wingmate.domain.obf.alternateAction
 import io.github.jdreioe.wingmate.domain.obf.applyBoardReturnBehavior
 import io.github.jdreioe.wingmate.domain.obf.nGramPredictionInsertion
 import io.github.jdreioe.wingmate.domain.obf.parseObfButtonActions
 import io.github.jdreioe.wingmate.domain.obf.printableScreen
+import io.github.jdreioe.wingmate.domain.obf.resolveObfLocalizedString
 import io.github.jdreioe.wingmate.domain.obf.shouldAddBoardSelection
 import io.github.jdreioe.wingmate.domain.obf.shouldSpeakSelectionImmediately
 import io.github.jdreioe.wingmate.platform.ShareService
@@ -158,10 +161,60 @@ internal fun handleWorkspaceButtonClick(
     onMarkButtonSelected: (String) -> Unit,
     onOpenNativeKeyboardDraft: (String) -> Unit,
 ) {
-    // #118: debounce gating lives in ObfButtonItem, which only dispatches accepted activations.
+    handleWorkspaceButtonAction(
+        button = button,
+        slot = ButtonActionSlot.Primary,
+        activeGraph = activeGraph,
+        activeBoard = activeBoard,
+        workspace = workspace,
+        settings = settings,
+        resolvedBoardSettings = resolvedBoardSettings,
+        selectedVoice = selectedVoice,
+        predictionButtonIds = predictionButtonIds,
+        predictionsById = predictionsById,
+        communicationSession = communicationSession,
+        workspaceViewModel = workspaceViewModel,
+        fileStorage = fileStorage,
+        soundPlayer = soundPlayer,
+        mediaUrlLoader = mediaUrlLoader,
+        scope = scope,
+        unsupportedActionTemplate = unsupportedActionTemplate,
+        onMarkButtonSelected = onMarkButtonSelected,
+        onOpenNativeKeyboardDraft = onOpenNativeKeyboardDraft,
+    )
+}
+
+internal fun handleWorkspaceButtonAction(
+    button: ObfButton,
+    slot: ButtonActionSlot,
+    activeGraph: BoardSetGraph,
+    activeBoard: ObfBoard,
+    workspace: BoardWorkspaceState,
+    settings: Settings,
+    resolvedBoardSettings: ResolvedBoardSettings,
+    selectedVoice: Voice?,
+    predictionButtonIds: List<String>,
+    predictionsById: Map<String, String>,
+    communicationSession: CommunicationSession,
+    workspaceViewModel: BoardWorkspaceViewModel,
+    fileStorage: FileStorage,
+    soundPlayer: SoundPlayer,
+    mediaUrlLoader: ObfMediaUrlLoader?,
+    scope: CoroutineScope,
+    unsupportedActionTemplate: String,
+    onMarkButtonSelected: (String) -> Unit,
+    onOpenNativeKeyboardDraft: (String) -> Unit,
+) {
+    val alternate = (slot as? ButtonActionSlot.Alternate)?.let { button.alternateAction(it.trigger) }
+    if (slot is ButtonActionSlot.Alternate && alternate == null) return
+
+    // #118: debounce gating lives in ObfButtonContent, which only dispatches accepted activations.
     onMarkButtonSelected(button.id)
-    workspaceViewModel.onAction(BoardWorkspaceAction.WordFinderButtonActivated(activeBoard.id, button.id))
-    val actions = parseObfButtonActions(button)
+    if (slot is ButtonActionSlot.Primary) {
+        workspaceViewModel.onAction(BoardWorkspaceAction.WordFinderButtonActivated(activeBoard.id, button.id))
+    }
+    val rawActions = alternate?.resolvedActions() ?: button.resolvedActions()
+    val actions = parseObfButtonActions(rawActions)
     if (actions.isNotEmpty()) {
         var navigateHome = false
         for (effect in actions) {
@@ -243,7 +296,7 @@ internal fun handleWorkspaceButtonClick(
                 ObfButtonActionEffect.ToggleSecondaryLanguage -> {
                     workspaceViewModel.onAction(
                         BoardWorkspaceAction.StatusChanged(
-                            unsupportedActionTemplate.replace("%ACTION%", button.action.orEmpty())
+                            unsupportedActionTemplate.replace("%ACTION%", rawActions.firstOrNull().orEmpty())
                         )
                     )
                 }
@@ -264,22 +317,45 @@ internal fun handleWorkspaceButtonClick(
         return
     }
 
-    val linkedBoard = activeGraph.resolveLinkedBoard(button.loadBoard)
+    val linkTarget = if (alternate != null) alternate.loadBoard else button.loadBoard
+    val linkedBoard = activeGraph.resolveLinkedBoard(linkTarget)
     if (linkedBoard != null) {
         workspaceViewModel.onAction(BoardWorkspaceAction.OpenBoard(linkedBoard.id))
         return
     }
 
     val shouldAdd = shouldAddBoardSelection(resolvedBoardSettings.activationBehavior)
-    val literal = MessagePart.fromScreenButton(
-        screenId = activeGraph.boardSet.id,
-        board = activeBoard,
-        button = button,
-        primaryLanguage = settings.primaryLanguage,
-    )
-    val part = if (shouldAdd && resolvedBoardSettings.showMessageBar) {
-        literal?.withSmartGrammar(communicationSession.state.value.activeMessage, activeBoard, button, settings)
-    } else literal
+    val part = if (alternate != null) {
+        val spoken = resolveObfLocalizedString(
+            strings = activeBoard.strings,
+            locale = settings.primaryLanguage,
+            rawValue = alternate.vocalization ?: alternate.label,
+        )?.trim()?.takeIf(String::isNotEmpty)
+        val display = resolveObfLocalizedString(
+            strings = activeBoard.strings,
+            locale = settings.primaryLanguage,
+            rawValue = alternate.label ?: alternate.vocalization,
+        )?.trim()?.takeIf(String::isNotEmpty) ?: spoken
+        if (spoken != null && display != null) {
+            // Alternate text keeps its own display/spoken text instead of inheriting the primary Button's label.
+            MessagePart(
+                displayText = display,
+                spokenText = spoken,
+                languageTag = button.locale,
+                mathMode = button.mathMode,
+            )
+        } else null
+    } else {
+        val literal = MessagePart.fromScreenButton(
+            screenId = activeGraph.boardSet.id,
+            board = activeBoard,
+            button = button,
+            primaryLanguage = settings.primaryLanguage,
+        )
+        if (shouldAdd && resolvedBoardSettings.showMessageBar) {
+            literal?.withSmartGrammar(communicationSession.state.value.activeMessage, activeBoard, button, settings)
+        } else literal
+    }
     if (part != null && shouldAdd) {
         communicationSession.accept(
             CommunicationAction.AppendPart(
@@ -288,9 +364,9 @@ internal fun handleWorkspaceButtonClick(
             )
         )
     }
-    val sound = button.soundId?.let { id ->
-        activeBoard.sounds.firstOrNull { it.id == id }
-    }
+    val sound = if (alternate == null) {
+        button.soundId?.let { id -> activeBoard.sounds.firstOrNull { it.id == id } }
+    } else null
     if (shouldSpeakSelectionImmediately(
             resolvedBoardSettings.speechPolicy ?: settings.speechPolicy,
             resolvedBoardSettings.activationBehavior

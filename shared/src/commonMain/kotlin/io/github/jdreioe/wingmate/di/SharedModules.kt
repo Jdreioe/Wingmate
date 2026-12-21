@@ -23,6 +23,7 @@ import io.github.jdreioe.wingmate.application.InMemorySecureEditingCredentialSto
 import io.github.jdreioe.wingmate.application.NoopFeatureUsageReporter
 import io.github.jdreioe.wingmate.application.ObzExporter
 import io.github.jdreioe.wingmate.application.PhraseUseCase
+import io.github.jdreioe.wingmate.application.PowerSavingState
 import io.github.jdreioe.wingmate.application.PredictionFacade
 import io.github.jdreioe.wingmate.application.PronunciationFacade
 import io.github.jdreioe.wingmate.application.QueuedCommunicationSession
@@ -150,6 +151,7 @@ internal val coreDefaultsModule: Module = module {
     single<SoundPlayer> { NoopSoundPlayer() }
     single<GoogleApiRequestHeaders> { NoGoogleApiRequestHeaders }
     single<AacLogger> { RealAacLogger(get(), getOrNull(named("logDir")), get()) }
+    single { PowerSavingState() }
 }
 
 /** Voice catalogs, cloud speech configuration, and pronunciation dictionary. */
@@ -164,14 +166,14 @@ internal val speechModule: Module = module {
 
 /** App settings state, history export/import, and device-level Editing access. */
 internal val settingsModule: Module = module {
-    single { SettingsStateManager(get()) }
+    single { SettingsStateManager(get(), get()) }
     single { SettingsUseCase(get(), get()) }
     single { UserDataManager(get(), get()) }
     // Explicit constructors: Koin's constructor-reference DSL attempts to inject
     // Kotlin parameters that have default values (iterations/timeout).
     single<EditingAccessStore> { DefaultEditingAccessStore(get()) }
     single { EditingAccessController(get()) }
-    singleOf(::SettingsFacade)
+    single { SettingsFacade(get(), get(), get(), get()) }
 }
 
 /** Typing workspace: Phrases, Categories, Typing Screen, predictions, and symbol search. */
@@ -219,6 +221,7 @@ internal val communicationModule: Module = module {
             scope = get(named("communicationSessionScope")),
             predictionService = get(),
             audioRouter = get(),
+            powerSavingState = get(),
         )
     }
     singleOf(::CommunicationFacade)
@@ -231,7 +234,17 @@ internal val screensModule: Module = module {
     single<ObfMediaUrlLoader> { KtorObfMediaUrlLoader(getOrNull() ?: HttpClient()) }
     singleOf(::ObzExporter)
     single { GridsetExporter() }
-    singleOf(::BoardSetSpeechCacheUseCase) { bind<BoardSpeechCache>() }
+    single {
+        BoardSetSpeechCacheUseCase(
+            boardSetRepository = get(),
+            boardRepository = get(),
+            settingsRepository = get(),
+            voiceRepository = get(),
+            speechService = get(),
+            powerSavingState = get(),
+        )
+    }
+    single<BoardSpeechCache> { get<BoardSetSpeechCacheUseCase>() }
     single {
         BoardSetUseCase(
             boardSetRepository = get(),
@@ -283,6 +296,7 @@ internal val screensModule: Module = module {
             cloudShareStorage = getOrNull() ?: UnsupportedCloudShareScreenStorage,
             cloudDriveFiles = get(),
             settingsRepository = getOrNull(),
+            powerSavingState = get(),
         )
     }
     single {

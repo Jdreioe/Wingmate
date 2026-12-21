@@ -646,21 +646,29 @@ private fun RunMessageBarActionSlot(
         MessageBarAction.DeleteLast -> onDeleteLast
         MessageBarAction.Clear -> onClear
     }
-    val containerColor = if (prominent) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh
+    val powerSaveMode = LocalPowerSaveMode.current
+    val containerColor = when {
+        powerSaveMode -> Color.Black
+        prominent -> MaterialTheme.colorScheme.primary
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh
     }
-    val contentColor = if (prominent) {
-        MaterialTheme.colorScheme.onPrimary
-    } else {
-        MaterialTheme.colorScheme.primary
+    val contentColor = when {
+        powerSaveMode -> MaterialTheme.colorScheme.primary
+        prominent -> MaterialTheme.colorScheme.onPrimary
+        else -> MaterialTheme.colorScheme.primary
     }
+    val borderStroke = if (powerSaveMode) {
+        androidx.compose.foundation.BorderStroke(
+            width = if (prominent) 2.5.dp else 1.5.dp,
+            color = if (prominent) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
+        )
+    } else null
     val iconSize = minOf(width, height) * 0.42f
 
     Surface(
         shape = RoundedCornerShape(12.dp),
         color = containerColor,
+        border = borderStroke,
         modifier = Modifier
             .width(width)
             .height(height)

@@ -4,6 +4,7 @@ import io.github.jdreioe.wingmate.application.FeatureUsageReporter
 import io.github.jdreioe.wingmate.application.InMemorySecureEditingCredentialStorage
 import io.github.jdreioe.wingmate.application.NativeFailure
 import io.github.jdreioe.wingmate.application.NativeFailureKind
+import io.github.jdreioe.wingmate.application.PowerSavingState
 import io.github.jdreioe.wingmate.application.SettingsFacade
 import io.github.jdreioe.wingmate.application.SettingsUseCase
 import io.github.jdreioe.wingmate.domain.PointerEmphasisStyle
@@ -202,15 +203,34 @@ class SettingsFacadeTest {
         assertTrue(facade.unlockEditing("1234"))
     }
 
+    @Test
+    fun powerSavingOptimizationsSettingPersistsAndControlsPowerSavingState() = runBlocking {
+        val powerState = PowerSavingState(initialPowerSaving = true, initialOptimizationsEnabled = true)
+        val facade = facade(powerSavingState = powerState)
+
+        assertTrue(facade.getSettings().powerSavingOptimizationsEnabled)
+        assertTrue(powerState.isPowerSaving.value)
+
+        facade.updatePowerSavingOptimizationsEnabled(false)
+        assertFalse(facade.getSettings().powerSavingOptimizationsEnabled)
+        assertFalse(powerState.isPowerSaving.value)
+
+        facade.updatePowerSavingOptimizationsEnabled(true)
+        assertTrue(facade.getSettings().powerSavingOptimizationsEnabled)
+        assertTrue(powerState.isPowerSaving.value)
+    }
+
     private fun facade(
         settings: SettingsRepository = InMemorySettingsRepository(),
         reporter: FeatureUsageReporter = RecordingFeatureUsageReporter(),
+        powerSavingState: PowerSavingState? = null,
     ): SettingsFacade = SettingsFacade(
         settingsUseCase = SettingsUseCase(settings),
         editingAccess = EditingAccessController(
             DefaultEditingAccessStore(InMemorySecureEditingCredentialStorage())
         ),
         featureUsageReporter = reporter,
+        powerSavingState = powerSavingState,
     )
 
     private class FailingSettingsRepository(private val failure: Exception) : SettingsRepository {

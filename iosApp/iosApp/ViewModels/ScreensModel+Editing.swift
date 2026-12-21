@@ -70,7 +70,8 @@ extension ScreensModel {
         language: String? = nil,
         mathMode: Bool = false,
         recordingPath: String? = nil,
-        clearRecording: Bool = false
+        clearRecording: Bool = false,
+        alternateActions: [AlternateButtonActionInfo]? = nil
     ) async {
         guard let boardId = selectedBoardId else {
             boardStatusMessage = NSLocalizedString("boardset.error.no_board", comment: "")
@@ -82,6 +83,15 @@ extension ScreensModel {
         }
 
         do {
+            let sharedAlternates = (alternateActions ?? []).map { entry in
+                Shared.IosAlternateButtonAction(
+                    trigger: entry.trigger,
+                    label: normalizedOptionalText(entry.label),
+                    vocalization: normalizedOptionalText(entry.vocalization),
+                    linkedBoardId: normalizedOptionalText(entry.linkedBoardId),
+                    actions: entry.actions
+                )
+            }
             _ = try await service.upsertBoardCellButton(
                 boardId: boardId,
                 row: Int32(row),
@@ -101,7 +111,9 @@ extension ScreensModel {
                 language: normalizedOptionalText(language),
                 mathMode: mathMode,
                 recordingPath: normalizedOptionalText(recordingPath),
-                clearRecording: clearRecording
+                clearRecording: clearRecording,
+                applyAlternateActions: alternateActions != nil,
+                alternateActions: sharedAlternates
             )
 
             // refreshBoardCells publishes the board with its cells from one snapshot.

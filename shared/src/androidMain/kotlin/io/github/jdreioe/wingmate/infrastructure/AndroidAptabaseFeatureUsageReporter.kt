@@ -4,6 +4,8 @@ import android.content.Context
 import com.aptabase.Aptabase
 import io.github.jdreioe.wingmate.application.FeatureUsageEventSanitizer
 import io.github.jdreioe.wingmate.application.FeatureUsageReporter
+import io.github.jdreioe.wingmate.application.PowerSavingPolicy
+import io.github.jdreioe.wingmate.application.PowerSavingState
 import io.github.jdreioe.wingmate.application.SettingsStateManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -16,7 +18,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 class AndroidAptabaseFeatureUsageReporter(
     context: Context,
     private val settingsStateManager: SettingsStateManager,
-    appKey: String
+    appKey: String,
+    private val powerSavingState: PowerSavingState? = null,
 ) : FeatureUsageReporter {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
@@ -43,6 +46,7 @@ class AndroidAptabaseFeatureUsageReporter(
 
     override fun report(event: String, metadata: Map<String, String>) {
         if (!configured.get() || !analyticsEnabled.get()) return
+        if (!PowerSavingPolicy.allowFeatureUsageReporting(powerSavingState?.isPowerSaving?.value == true)) return
         runCatching {
             Aptabase.instance.trackEvent(
                 FeatureUsageEventSanitizer.eventName(event),

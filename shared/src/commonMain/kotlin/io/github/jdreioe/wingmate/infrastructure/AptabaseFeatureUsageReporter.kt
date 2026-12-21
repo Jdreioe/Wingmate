@@ -2,6 +2,7 @@ package io.github.jdreioe.wingmate.infrastructure
 
 import io.github.jdreioe.wingmate.application.FeatureUsageEventSanitizer
 import io.github.jdreioe.wingmate.application.FeatureUsageReporter
+import io.github.jdreioe.wingmate.application.PowerSavingPolicy
 import io.ktor.client.HttpClient
 import io.ktor.client.request.header
 import io.ktor.client.request.post
@@ -16,6 +17,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -45,11 +47,13 @@ class AptabaseFeatureUsageReporter(
     private val systemProps: JsonObject,
     consent: Flow<Boolean>,
     dispatcher: CoroutineDispatcher = Dispatchers.Default.limitedParallelism(1),
+    powerSaving: Flow<Boolean> = flowOf(false),
 ) : FeatureUsageReporter {
 
     // The state below is only touched from [scope], which runs one coroutine at a time.
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
     private var enabled = false
+    private var isPowerSaving = false
     private val queue = ArrayList<JsonObject>()
     private var flushJob: Job? = null
     private var sessionId = newSessionId()
@@ -57,6 +61,7 @@ class AptabaseFeatureUsageReporter(
 
     init {
         scope.launch { consent.collect(::applyEnabled) }
+        scope.launch { powerSaving.collect(::applyPowerSaving) }
     }
 
     override fun setEnabled(enabled: Boolean) {
@@ -70,6 +75,7 @@ class AptabaseFeatureUsageReporter(
         val now = Instant.fromEpochMilliseconds(Clock.System.now().toEpochMilliseconds())
         scope.launch {
             if (!enabled || queue.size >= MAX_QUEUED) return@launch
+            if (!PowerSavingPolicy.allowFeatureUsageReporting(isPowerSaving)) return@launch
             queue += eventJson(name, props, now)
             if (flushJob?.isActive != true) flushJob = scope.launch { flushQueue() }
         }
@@ -83,9 +89,18 @@ class AptabaseFeatureUsageReporter(
         }
     }
 
+    private fun applyPowerSaving(value: Boolean) {
+        isPowerSaving = value
+        if (!PowerSavingPolicy.allowFeatureUsageReporting(value)) {
+            flushJob?.cancel()
+        } else if (enabled && queue.isNotEmpty() && flushJob?.isActive != true) {
+            flushJob = scope.launch { flushQueue() }
+        }
+    }
+
     private suspend fun flushQueue() {
         delay(FLUSH_DELAY)
-        while (queue.isNotEmpty()) {
+        while (queue.isNotEmpty() && PowerSavingPolicy.allowFeatureUsageReporting(isPowerSaving)) {
             val batch = queue.take(MAX_BATCH)
             // Events are only appended, and consent off cancels this job before it
             // clears the queue, so the batch is still the head of the queue here.

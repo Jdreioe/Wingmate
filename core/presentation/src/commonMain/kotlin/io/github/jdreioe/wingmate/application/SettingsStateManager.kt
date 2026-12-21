@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
  */
 class SettingsStateManager(
     private val settingsRepository: SettingsRepository,
+    private val powerSavingState: PowerSavingState? = null,
     dispatcher: CoroutineDispatcher = Dispatchers.Main,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + dispatcher)
@@ -27,10 +28,14 @@ class SettingsStateManager(
     init {
         scope.launch {
             try {
-                _settings.value = settingsRepository.get()
+                val loaded = settingsRepository.get()
+                _settings.value = loaded
+                powerSavingState?.setOptimizationsEnabled(loaded.powerSavingOptimizationsEnabled)
             } catch (e: Exception) {
                 // Fall back to default settings if loading fails
-                _settings.value = Settings()
+                val fallback = Settings()
+                _settings.value = fallback
+                powerSavingState?.setOptimizationsEnabled(fallback.powerSavingOptimizationsEnabled)
             }
         }
     }
@@ -42,6 +47,7 @@ class SettingsStateManager(
     suspend fun updateSettings(settings: Settings): Settings {
         val updatedSettings = settingsRepository.update(settings)
         _settings.value = updatedSettings
+        powerSavingState?.setOptimizationsEnabled(updatedSettings.powerSavingOptimizationsEnabled)
         return updatedSettings
     }
     
@@ -62,5 +68,6 @@ class SettingsStateManager(
     /** Applies settings that another trusted startup/restore read already loaded. */
     fun applyLoadedSettings(settings: Settings) {
         _settings.value = settings
+        powerSavingState?.setOptimizationsEnabled(settings.powerSavingOptimizationsEnabled)
     }
 }

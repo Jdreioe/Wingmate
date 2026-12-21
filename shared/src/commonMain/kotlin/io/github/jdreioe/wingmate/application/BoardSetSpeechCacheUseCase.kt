@@ -22,6 +22,7 @@ class BoardSetSpeechCacheUseCase(
     private val settingsRepository: SettingsRepository,
     private val voiceRepository: VoiceRepository,
     private val speechService: SpeechService,
+    private val powerSavingState: PowerSavingState? = null,
 ) : BoardSpeechCache {
     private var online = true
 
@@ -29,22 +30,29 @@ class BoardSetSpeechCacheUseCase(
         online = value
     }
 
+    private fun isPreloadAllowed(): Boolean =
+        online && PowerSavingPolicy.allowBackgroundSpeechPreload(powerSavingState?.isPowerSaving?.value == true)
+
     override suspend fun cacheAll() {
-        if (!online || !usesCloudTts()) return
-        boardSetRepository.listBoardSets().forEach { cacheBoardSet(it.id) }
+        if (!isPreloadAllowed() || !usesCloudTts()) return
+        boardSetRepository.listBoardSets().forEach {
+            if (!isPreloadAllowed()) return
+            cacheBoardSet(it.id)
+        }
     }
 
     suspend fun cacheBoardSet(boardSetId: String) {
-        if (!online || !usesCloudTts()) return
+        if (!isPreloadAllowed() || !usesCloudTts()) return
         val set = boardSetRepository.getBoardSet(boardSetId) ?: return
         val boards = set.boardIds.mapNotNull { boardRepository.getBoard(it) }
         cacheGraph(BoardSetGraph(set, boards))
     }
 
     suspend fun cacheGraph(graph: BoardSetGraph) {
-        if (!online || !usesCloudTts()) return
+        if (!isPreloadAllowed() || !usesCloudTts()) return
         for (board in graph.boards) {
             for (button in board.buttons) {
+                if (!isPreloadAllowed()) return
                 // Re-read saved preferences so disabling preloading also stops an ongoing pass.
                 val currentSet = boardSetRepository.getBoardSet(graph.boardSet.id) ?: return
                 val currentBoard = boardRepository.getBoard(board.id) ?: continue
@@ -55,13 +63,14 @@ class BoardSetSpeechCacheUseCase(
     }
 
     suspend fun cacheField(board: ObfBoard, button: ObfButton) {
+        if (!isPreloadAllowed()) return
         val screen = boardSetRepository.listBoardSets().firstOrNull { board.id in it.boardIds }
         cacheField(board, button, screen?.screenSettings ?: BoardSettingsOverrides())
     }
 
     private suspend fun cacheField(board: ObfBoard, button: ObfButton, screen: BoardSettingsOverrides) {
         if (!(board.pageSettingsOverrides().cacheSpeech ?: screen.cacheSpeech ?: false)) return
-        if (!online || !usesCloudTts()) return
+        if (!isPreloadAllowed() || !usesCloudTts()) return
         if (!button.soundId.isNullOrBlank()) return
         val settings = settingsRepository.get()
         val locale = button.locale ?: board.locale ?: settings.primaryLanguage

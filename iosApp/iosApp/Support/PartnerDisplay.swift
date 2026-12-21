@@ -39,7 +39,8 @@ struct PartnerDisplayPolicy {
         messageText: String,
         hasMessageParts: Bool,
         isSpeakingOrActive: Bool,
-        isFullscreenMessage: Bool
+        isFullscreenMessage: Bool,
+        isPowerSavingMode: Bool = false
     ) -> Bool {
         guard mode != .off else { return false }
         // Never expose onboarding, settings, credentials, PINs, or board editing to a listener.
@@ -50,7 +51,9 @@ struct PartnerDisplayPolicy {
         guard hingePosture != .closed else { return false }
 
         let hasContent = !messageText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || hasMessageParts
-        switch mode {
+        // In Low Power Mode, only light the outward partner display when actively speaking or fullscreen.
+        let effectiveMode: PartnerDisplayMode = (isPowerSavingMode && mode == .whileCommunicating) ? .whenSpeaking : mode
+        switch effectiveMode {
         case .off:
             return false
         case .whenSpeaking:

@@ -203,6 +203,24 @@ final class AppSettingsModelTests: XCTestCase {
         XCTAssertEqual(model.userName, "Alex")
         XCTAssertEqual(model.lastFailureKind, .persistence)
     }
+
+    func testPowerSavingOptimizationsPersistsAndRollsBackOnFailure() async {
+        let service = FakeAppSettingsService()
+        let model = AppSettingsModel(service: service)
+
+        XCTAssertTrue(model.powerSavingOptimizationsEnabled)
+
+        let saved = await model.setPowerSavingOptimizationsEnabled(false).value
+        XCTAssertTrue(saved)
+        XCTAssertFalse(model.powerSavingOptimizationsEnabled)
+        XCTAssertEqual(service.recordedMutations, ["powerSavingOptimizations:false"])
+
+        service.mutationError = FakeSettingsError.storage
+        let failed = await model.setPowerSavingOptimizationsEnabled(true).value
+        XCTAssertFalse(failed)
+        XCTAssertFalse(model.powerSavingOptimizationsEnabled)
+        XCTAssertEqual(model.lastFailureKind, .persistence)
+    }
 }
 
 private enum FakeSettingsError: Error {
@@ -267,6 +285,7 @@ private final class FakeAppSettingsService: AppSettingsService {
     func updateStartupUsesScreens(_ enabled: Bool) async throws { try await record("startupScreens:\(enabled)") }
     func updateStartupBoardSetId(_ id: String?) async throws { try await record("startupBoard:\(id ?? "nil")") }
     func updateUserName(_ userName: String) async throws { try await record("userName:\(userName)") }
+    func updatePowerSavingOptimizationsEnabled(_ enabled: Bool) async throws { try await record("powerSavingOptimizations:\(enabled)") }
 
     func speechPolicySpeaksSelection(policy: String, behavior: String) -> Bool {
         policy != "SentenceOnly" && behavior != "AddOnly"

@@ -183,6 +183,48 @@ final class IosAudioSessionRouterTests: XCTestCase {
         XCTAssertEqual(backend.lastInjectionPreference, .spokenAudio)
         XCTAssertFalse(backend.lastOptions.contains(.duckOthers))
     }
+
+    func testIdleDeactivationReleasesAudioSessionAfterSpeechEnds() {
+        let backend = FakeAudioSessionBackend(outputs: [.builtInSpeaker])
+        let deactivated = expectation(description: "audio session deactivated after idle grace period")
+        backend.onSetActive = { active, options in
+            if !active && options.contains(.notifyOthersOnDeactivation) {
+                deactivated.fulfill()
+            }
+        }
+        let router = IosAudioSessionRouter(
+            backend: backend,
+            hasBuiltInSpeaker: true,
+            dispatchOffMainThread: false,
+            isPowerSavingProvider: { true },
+            idleDeactivationDelayProvider: { _ in 0.02 }
+        )
+
+        router.activateDefaultPlayback(respectActiveOverride: false)
+        XCTAssertEqual(backend.lastActive, true)
+
+        router.restoreRoute()
+        wait(for: [deactivated], timeout: 1.0)
+        XCTAssertEqual(backend.lastActive, false)
+    }
+
+    func testActiveCallPreventsIdleAudioSessionDeactivation() {
+        let backend = FakeAudioSessionBackend(outputs: [.bluetoothA2DP])
+        let router = IosAudioSessionRouter(
+            backend: backend,
+            hasBuiltInSpeaker: true,
+            dispatchOffMainThread: false,
+            isPowerSavingProvider: { true },
+            idleDeactivationDelayProvider: { _ in 0.01 }
+        )
+
+        router.updateCallAudioState(granted: true, callAvailable: true)
+        router.activateDefaultPlayback(respectActiveOverride: false)
+        router.restoreRoute()
+        router.deactivateIfIdle()
+
+        XCTAssertEqual(backend.lastActive, true)
+    }
 }
 
 private enum FakeAudioSessionError: Error {
@@ -196,6 +238,8 @@ private final class FakeAudioSessionBackend: AudioSessionBackend {
     var lastOptions: AVAudioSession.CategoryOptions = []
     var lastOverride: AVAudioSession.PortOverride = .none
     var lastInjectionPreference: AudioMicrophoneInjectionPreference = .none
+    var lastActive: Bool?
+    var onSetActive: ((Bool, AVAudioSession.SetActiveOptions) -> Void)?
     var failSpeakerOverride = false
 
     init(outputs: [AVAudioSession.Port]) {
@@ -219,7 +263,10 @@ private final class FakeAudioSessionBackend: AudioSessionBackend {
         lastOverride = portOverride
     }
 
-    func setActive(_ active: Bool, options: AVAudioSession.SetActiveOptions) throws {}
+    func setActive(_ active: Bool, options: AVAudioSession.SetActiveOptions) throws {
+        lastActive = active
+        onSetActive?(active, options)
+    }
 
     func setPreferredMicrophoneInjection(_ preference: AudioMicrophoneInjectionPreference) throws {
         lastInjectionPreference = preference

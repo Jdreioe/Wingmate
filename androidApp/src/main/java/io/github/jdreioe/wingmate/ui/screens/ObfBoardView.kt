@@ -44,7 +44,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.sp
+import io.github.jdreioe.wingmate.domain.obf.ButtonActionTrigger
 import io.github.jdreioe.wingmate.domain.obf.ObfBoard
+import io.github.jdreioe.wingmate.domain.obf.alternateAction
 import io.github.jdreioe.wingmate.domain.obf.ObfButton
 import io.github.jdreioe.wingmate.domain.obf.ObfGrid
 import io.github.jdreioe.wingmate.domain.obf.ObfImage
@@ -61,6 +63,7 @@ import io.github.jdreioe.wingmate.domain.obf.fieldFontScale
 import io.github.jdreioe.wingmate.domain.obf.ResolvedBoardSettings
 import io.github.jdreioe.wingmate.domain.obf.GridFieldSpan
 import io.github.jdreioe.wingmate.domain.obf.resolveBoardSettings
+import io.github.jdreioe.wingmate.application.PowerSavingPolicy
 import io.github.jdreioe.wingmate.application.SelectionDebouncer
 import io.github.jdreioe.wingmate.application.touchExitIsActive
 import kotlinx.coroutines.Job
@@ -239,6 +242,8 @@ internal data class ObfBoardUiState(
     val allowTouchExit: Boolean = true,
     val settings: Settings = Settings(),
     val focusedCell: Pair<Int, Int>? = null,
+    val availableBoards: List<ObfBoard> = emptyList(),
+    val isTouchExplorationEnabled: Boolean = false,
 )
 
 /** Platform services are resolved once at the root, never by individual Buttons. */
@@ -328,6 +333,8 @@ fun ObfBoardView(
     board: ObfBoard,
     onButtonClick: (ObfButton) -> Unit,
     onButtonLongClick: ((ObfButton) -> Unit)? = null,
+    onButtonAlternateAction: ((ObfButton, ButtonActionTrigger) -> Unit)? = null,
+    availableBoards: List<ObfBoard> = emptyList(),
     modifier: Modifier = Modifier,
     extractedImages: Map<String, ByteArray> = emptyMap(),
     isEditMode: Boolean = false,
@@ -372,6 +379,7 @@ fun ObfBoardView(
 ) {
     val settings by rememberReactiveSettings()
     val feedback = rememberBoardFeedback()
+    val touchExplorationEnabled = rememberIsTouchExplorationEnabled()
     var focusRow by rememberSaveable(board.id) { mutableStateOf<Int?>(null) }
     var focusColumn by rememberSaveable(board.id) { mutableStateOf<Int?>(null) }
     ObfBoardContent(
@@ -401,9 +409,12 @@ fun ObfBoardView(
             scrollingMinimumCellHeight = scrollingMinimumCellHeight,
             settings = settings,
             focusedCell = focusRow?.let { row -> focusColumn?.let { column -> row to column } },
+            availableBoards = availableBoards,
+            isTouchExplorationEnabled = touchExplorationEnabled,
         ),
         onButtonClick = onButtonClick,
         onButtonLongClick = onButtonLongClick,
+        onButtonAlternateAction = onButtonAlternateAction,
         onSpeakSentence = onSpeakSentence,
         onDeleteLast = onDeleteLast,
         onClearSentence = onClearSentence,
@@ -428,6 +439,7 @@ internal fun ObfBoardContent(
     state: ObfBoardUiState,
     onButtonClick: (ObfButton) -> Unit,
     onButtonLongClick: ((ObfButton) -> Unit)? = null,
+    onButtonAlternateAction: ((ObfButton, ButtonActionTrigger) -> Unit)? = null,
     onSpeakSentence: () -> Unit = {},
     onDeleteLast: () -> Unit = {},
     onClearSentence: () -> Unit = {},
@@ -469,14 +481,17 @@ internal fun ObfBoardContent(
     val scrollingMaximumCellHeight = state.scrollingMaximumCellHeight
     val settings = state.settings
     val focusedCell = state.focusedCell
+    val powerSaveMode = LocalPowerSaveMode.current
 
-    val boardBackground = if (settings.highContrastMode) {
-        MaterialTheme.colorScheme.background
-    } else {
-        parseObfColorOrNull(board.backgroundColor) ?: MaterialTheme.colorScheme.background
+    val boardBackground = when {
+        powerSaveMode -> Color.Black
+        settings.highContrastMode -> MaterialTheme.colorScheme.background
+        else -> parseObfColorOrNull(board.backgroundColor) ?: MaterialTheme.colorScheme.background
     }
-    // High contrast keeps a plain background so Buttons stay legible.
-    val pageBackgroundImage = state.backgroundImage.takeUnless { settings.highContrastMode }
+    // High contrast and power saving keep a plain background so Buttons stay legible and OLED pixels stay off.
+    val pageBackgroundImage = state.backgroundImage.takeIf {
+        PowerSavingPolicy.allowPageBackgroundImage(powerSaveMode, settings.highContrastMode)
+    }
     val backgroundFit = board.backgroundImage?.fit ?: PageBackgroundFit.Fill
     val effectiveBoardSettings = boardSettings ?: resolveBoardSettings(
         appShowLabels = settings.showLabels,
@@ -566,7 +581,12 @@ internal fun ObfBoardContent(
                             highlightedButtonId,
                             guidedButtonId,
                             guidedButtonDescription,
-                            onButtonLongClick, settings, feedback
+                            onButtonLongClick,
+                            onButtonAlternateAction,
+                            state.availableBoards,
+                            state.isTouchExplorationEnabled,
+                            settings,
+                            feedback
                         )
                     }
                 }
@@ -587,7 +607,12 @@ internal fun ObfBoardContent(
                     highlightedButtonId,
                     guidedButtonId,
                     guidedButtonDescription,
-                    onButtonLongClick, settings, feedback
+                    onButtonLongClick,
+                    onButtonAlternateAction,
+                    state.availableBoards,
+                    state.isTouchExplorationEnabled,
+                    settings,
+                    feedback
                 )
             }
         }
@@ -670,6 +695,28 @@ internal fun ObfBoardContent(
                                 }
                                 Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.Spacebar -> {
                                     activateFocused(); true
+                                }
+                                Key.Menu -> {
+                                    val button = focusedCell?.let { buttonAtCell(it.first, it.second) }
+                                    if (button != null && onButtonAlternateAction != null &&
+                                        button.alternateAction(ButtonActionTrigger.SecondaryClick) != null
+                                    ) {
+                                        onButtonAlternateAction(button, ButtonActionTrigger.SecondaryClick)
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                }
+                                Key.F10 -> {
+                                    val button = focusedCell?.let { buttonAtCell(it.first, it.second) }
+                                    if (event.isShiftPressed && button != null && onButtonAlternateAction != null &&
+                                        button.alternateAction(ButtonActionTrigger.SecondaryClick) != null
+                                    ) {
+                                        onButtonAlternateAction(button, ButtonActionTrigger.SecondaryClick)
+                                        true
+                                    } else {
+                                        false
+                                    }
                                 }
                                 else -> false
                             }
@@ -855,7 +902,13 @@ internal fun ObfBoardContent(
                                             onCellClick?.invoke(item.row, item.column, button)
                                                 ?: onButtonClick(button)
                                         },
+                                        onAlternateAction = onButtonAlternateAction?.let { cb ->
+                                            { trigger -> cb(button, trigger) }
+                                        },
                                         onLongClick = onButtonLongClick?.let { callback -> { callback(button) } },
+                                        isTouchExitActive = effectiveTouchExitActive,
+                                        isTouchExplorationEnabled = state.isTouchExplorationEnabled,
+                                        availableBoards = state.availableBoards,
                                         isEditMode = isEditMode,
                                         isMaskMode = isMaskMode,
                                         isTemporarilyRevealed = button.hidden && !isEditMode && showHiddenButtons,
@@ -935,7 +988,12 @@ internal fun ObfBoardContent(
                                             image?.path?.let { path -> extractedImages[path] }
                                         },
                                         onClick = { onButtonClick(button) },
+                                        onAlternateAction = onButtonAlternateAction?.let { cb ->
+                                            { trigger -> cb(button, trigger) }
+                                        },
                                         onLongClick = onButtonLongClick?.let { cb -> ({ cb(button) }) },
+                                        isTouchExplorationEnabled = state.isTouchExplorationEnabled,
+                                        availableBoards = state.availableBoards,
                                         isEditMode = isEditMode,
                                         isMaskMode = isMaskMode,
                                         isTemporarilyRevealed = button.hidden && !isEditMode && showHiddenButtons,

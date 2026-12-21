@@ -4,6 +4,7 @@ import AVFoundation
 import UIKit
 
 struct ContentView: View {
+    var systemLowPowerMode: Bool = ProcessInfo.processInfo.isLowPowerModeEnabled
     @StateObject private var model = IosViewModel()
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var cloudShares = CloudKitScreenShareService.shared
@@ -35,6 +36,10 @@ struct ContentView: View {
     @AppStorage("ui_playIconSize") private var uiPlayIconSize: Double = 36
     @AppStorage("partner_display_mode") private var partnerDisplayModeRaw: String = PartnerDisplayMode.whileCommunicating.rawValue
 
+    private var isPowerSavingMode: Bool {
+        systemLowPowerMode && model.settings.powerSavingOptimizationsEnabled
+    }
+
     private var shouldShowWelcomeFlow: Bool {
         showWelcomeFlow || !hasCompletedWelcome
     }
@@ -47,6 +52,20 @@ struct ContentView: View {
         showSettingsPanel || showVoiceSheet || showLanguageSheet || showSecondaryLanguageSheet
             || showAddCategory || showAddPhrase || showUiSizeSheet || showPronunciationSheet
             || editingPhrase != nil
+    }
+
+    private struct DwellLoopKey: Equatable {
+        let enabled: Bool
+        let needsTick: Bool
+        let powerSaving: Bool
+    }
+
+    private var dwellLoopKey: DwellLoopKey {
+        DwellLoopKey(
+            enabled: model.settings.dwellToSelectMillis > 0,
+            needsTick: model.settings.needsDwellTick,
+            powerSaving: isPowerSavingMode
+        )
     }
 
     private var shouldShowPartnerDisplay: Bool {
@@ -62,8 +81,17 @@ struct ContentView: View {
             messageText: model.communication.input,
             hasMessageParts: !model.communication.messageParts.isEmpty,
             isSpeakingOrActive: isSpeakingOrActive,
-            isFullscreenMessage: isMessageFullscreen
+            isFullscreenMessage: isMessageFullscreen,
+            isPowerSavingMode: isPowerSavingMode
         )
+    }
+
+    private func runOptionalAnimation(_ animation: Animation, _ body: () -> Void) {
+        if PowerSavingPolicy.shared.allowAnimations(powerSaving: isPowerSavingMode) {
+            withAnimation(animation, body)
+        } else {
+            body()
+        }
     }
 
     @ViewBuilder
@@ -73,7 +101,7 @@ struct ContentView: View {
                 model: model,
                 isEditingScreen: $isEditingScreen
             ) {
-                withAnimation(.spring(response: 0.45, dampingFraction: 0.85, blendDuration: 0.1)) {
+                runOptionalAnimation(.spring(response: 0.45, dampingFraction: 0.85, blendDuration: 0.1)) {
                     showSettingsPanel = true
                 }
             }
@@ -168,7 +196,7 @@ struct ContentView: View {
                         }
                     }
                 }
-                .background(Color(.systemBackground))
+                .background(isPowerSavingMode ? Color.black : Color(.systemBackground))
                 .navigationTitle(Text(LocalizedStringKey(model.boardModeEnabled ? "symbol.workspace.title" : "app.title")))
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
@@ -187,7 +215,7 @@ struct ContentView: View {
 
                         ToolbarItem(placement: .topBarTrailing) {
                             Button(action: {
-                                withAnimation(.easeInOut(duration: 0.2)) {
+                                runOptionalAnimation(.easeInOut(duration: 0.2)) {
                                     model.boardModeEnabled.toggle()
                                 }
                             }) {
@@ -199,7 +227,7 @@ struct ContentView: View {
 
                         ToolbarItem(placement: .topBarTrailing) {
                             Button(action: {
-                                withAnimation(.spring(response: 0.45, dampingFraction: 0.85, blendDuration: 0.1)) {
+                                runOptionalAnimation(.spring(response: 0.45, dampingFraction: 0.85, blendDuration: 0.1)) {
                                     showSettingsPanel = true
                                 }
                             }) {
@@ -235,14 +263,14 @@ struct ContentView: View {
                 // An accepted iCloud share link opens in the Screens workspace.
                 if share != nil { model.boardModeEnabled = true }
             }
-            .task {
+            .task(id: dwellLoopKey) {
+                guard dwellLoopKey.enabled, dwellLoopKey.needsTick else { return }
+                let intervalNs = UInt64(
+                    PowerSavingPolicy.shared.dwellTickIntervalMillis(powerSaving: dwellLoopKey.powerSaving)
+                ) * 1_000_000
                 while !Task.isCancelled {
-                    if model.settings.dwellToSelectMillis > 0 {
-                        model.settings.tickAccessInput()
-                        try? await Task.sleep(nanoseconds: 16_000_000)
-                    } else {
-                        try? await Task.sleep(nanoseconds: 200_000_000)
-                    }
+                    model.settings.tickAccessInput()
+                    try? await Task.sleep(nanoseconds: intervalNs)
                 }
             }
             .overlay(alignment: .bottomTrailing) {
@@ -272,22 +300,39 @@ struct ContentView: View {
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 12)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .background {
+                        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+                        if PowerSavingPolicy.shared.allowTranslucentMaterials(powerSaving: isPowerSavingMode) {
+                            shape.fill(.regularMaterial)
+                        } else {
+                            shape.fill(Color.black)
+                        }
+                    }
                     .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(Color.accentColor, lineWidth: 2))
                     .padding(.bottom, 84)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(
+                        PowerSavingPolicy.shared.allowAnimations(powerSaving: isPowerSavingMode)
+                            ? .move(edge: .bottom).combined(with: .opacity)
+                            : .identity
+                    )
                     .accessibilityAddTraits(.updatesFrequently)
                 }
             }
             .task(id: model.settings.inputIsPaused) {
                 if model.settings.inputIsPaused {
-                    withAnimation(.easeInOut(duration: 0.2)) { restBannerVisible = true }
+                    runOptionalAnimation(.easeInOut(duration: 0.2)) { restBannerVisible = true }
                     try? await Task.sleep(nanoseconds: 10_000_000_000)
-                    withAnimation(.easeInOut(duration: 0.2)) { restBannerVisible = false }
+                    runOptionalAnimation(.easeInOut(duration: 0.2)) { restBannerVisible = false }
                 } else {
-                    withAnimation(.easeInOut(duration: 0.2)) { restBannerVisible = false }
+                    runOptionalAnimation(.easeInOut(duration: 0.2)) { restBannerVisible = false }
                 }
             }
+        }
+        .environment(\.isPowerSavingMode, isPowerSavingMode)
+        .preferredColorScheme(isPowerSavingMode ? .dark : nil)
+        .background(isPowerSavingMode ? Color.black : Color(.systemBackground))
+        .onChange(of: model.settings.powerSavingOptimizationsEnabled) { _, enabled in
+            IosDiBridge().powerSavingState().setOptimizationsEnabled(enabled: enabled)
         }
     }
 

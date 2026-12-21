@@ -1,2 +1,3 @@
-• Fixed Google Drive and OneDrive sign-in and sync in Settings → Sync on iOS.
-• Pick your built-in iOS System voice directly in Wingmate during setup.
+• Low Power Mode optimizations cut battery use with OLED-black screens, fewer animations, and paused background sync (toggle in Settings → General → Power).
+• Alternate Button actions on multi-tap, hold, and secondary click, plus English & Danish word-form suggestions.
+• New visual Screen templates, speech import from Word or public Google Docs, Speak into calls and apps, and iPad keyboard predictions.

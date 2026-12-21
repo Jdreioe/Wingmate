@@ -2,6 +2,17 @@ import SwiftUI
 import CloudKit
 import Shared
 
+private struct PowerSavingModeKey: EnvironmentKey {
+    static let defaultValue: Bool = false
+}
+
+extension EnvironmentValues {
+    var isPowerSavingMode: Bool {
+        get { self[PowerSavingModeKey.self] }
+        set { self[PowerSavingModeKey.self] = newValue }
+    }
+}
+
 @main
 struct iOSApp: App {
     @State private var lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
@@ -12,19 +23,27 @@ struct iOSApp: App {
         // Start dependency injection before any view can resolve a facade. Koin only
         // registers definitions here; singletons are still created on first use.
         IosViewModel.startDependencies()
+        let powerState = IosDiBridge().powerSavingState()
+        powerState.setSystemPowerSaving(enabled: ProcessInfo.processInfo.isLowPowerModeEnabled)
+        powerState.setAppInForeground(inForeground: true)
     }
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
-                .preferredColorScheme(lowPowerMode ? .dark : nil)
-                .background(lowPowerMode ? Color.black : Color(.systemBackground))
+            ContentView(systemLowPowerMode: lowPowerMode)
                 .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
-                    lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
+                    let enabled = ProcessInfo.processInfo.isLowPowerModeEnabled
+                    lowPowerMode = enabled
+                    IosDiBridge().powerSavingState().setSystemPowerSaving(enabled: enabled)
                 }
                 .onChange(of: scenePhase) { _, phase in
-                    if phase == .active {
-                        lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
+                    let inForeground = phase == .active
+                    let powerState = IosDiBridge().powerSavingState()
+                    powerState.setAppInForeground(inForeground: inForeground)
+                    if inForeground {
+                        let enabled = ProcessInfo.processInfo.isLowPowerModeEnabled
+                        lowPowerMode = enabled
+                        powerState.setSystemPowerSaving(enabled: enabled)
                     }
                 }
         }

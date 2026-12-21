@@ -62,6 +62,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import io.github.jdreioe.wingmate.domain.obf.AlternateButtonAction
 import io.github.jdreioe.wingmate.domain.obf.ObfBoard
 import io.github.jdreioe.wingmate.domain.obf.ObfButtonShape
 import io.github.jdreioe.wingmate.domain.obf.ObfKeyboardLayout
@@ -825,6 +826,7 @@ internal fun EditBoardCellDialog(
     initialLinkedBoardId: String? = null,
     initialAction: String? = null,
     initialActions: List<String> = emptyList(),
+    initialAlternateActions: List<AlternateButtonAction> = emptyList(),
     hasExistingValue: Boolean,
     onDismiss: () -> Unit,
     onSave: (
@@ -840,7 +842,8 @@ internal fun EditBoardCellDialog(
         action: String?,
         actions: List<String>,
         shape: ObfButtonShape,
-        wordType: WordType?
+        wordType: WordType?,
+        alternateActions: List<AlternateButtonAction>,
     ) -> Unit,
     onClearCell: () -> Unit
 ) {
@@ -879,6 +882,7 @@ internal fun EditBoardCellDialog(
                 .distinct()
         )
     }
+    var alternateActions by remember { mutableStateOf(initialAlternateActions) }
 
     fun toggleAction(value: String) {
         actions = if (value in actions) actions - value else actions + value
@@ -1310,6 +1314,12 @@ internal fun EditBoardCellDialog(
                         }
                     }
                 }
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+                AlternateActionsEditorSection(
+                    alternateActions = alternateActions,
+                    availableBoards = availableBoards,
+                    onAlternateActionsChange = { alternateActions = it },
+                )
             }
         },
         confirmButton = {
@@ -1334,7 +1344,8 @@ TextButton(
                                 normalized.singleOrNull(),
                                 if (normalized.size > 1) normalized else emptyList(),
                                 shape,
-                                wordType
+                                wordType,
+                                alternateActions,
                             )
                         },
                 enabled = label.isNotBlank() && (!opensPage || linkedBoardId != null)

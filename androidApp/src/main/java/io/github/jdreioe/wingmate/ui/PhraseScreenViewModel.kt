@@ -142,6 +142,7 @@ internal interface PhraseScreenOperations {
     suspend fun requiresUnlock(): Boolean
     fun predictions(text: String): Flow<PredictionResult>
     fun report(name: String, vararg properties: Pair<String, String>)
+    fun isPowerSaving(): Boolean = false
 }
 
 internal class DefaultPhraseScreenOperations(
@@ -156,6 +157,7 @@ internal class DefaultPhraseScreenOperations(
     private val editingAccess: EditingAccessController?,
     private val prediction: TextPredictionService?,
     private val reporter: FeatureUsageReporter,
+    private val powerSavingState: PowerSavingState? = null,
 ) : PhraseScreenOperations {
     override val communication = session.state
     override val settings = settingsManager.settings
@@ -190,6 +192,7 @@ internal class DefaultPhraseScreenOperations(
     override suspend fun requiresUnlock() = editingAccess?.requiresUnlock() == true
     override fun predictions(text: String) = prediction?.predictions(text, 5, 4) ?: flowOf(PredictionResult())
     override fun report(name: String, vararg properties: Pair<String, String>) { reporter.reportEvent(name, *properties) }
+    override fun isPowerSaving(): Boolean = powerSavingState?.isPowerSaving?.value == true
 }
 
 internal class PhraseScreenViewModel(
@@ -265,7 +268,11 @@ internal class PhraseScreenViewModel(
                 }
                 if (communication.isInitialized) selectionRestored = true
                 if (text != previousText) { previousText = text; predict(text) }
-                if (previousRequest != null && communication.currentSpeechRequestId == null) loadHistory()
+                if (previousRequest != null && communication.currentSpeechRequestId == null &&
+                    (state.value.settings.historyVisible || state.value.likelyNextEnabled)
+                ) {
+                    loadHistory()
+                }
                 previousRequest = communication.currentSpeechRequestId
             }
         }
@@ -646,7 +653,7 @@ internal class PhraseScreenViewModel(
         _state.update { it.copy(predictions = PredictionResult()) }
         if (text.isBlank()) return
         predictionJob = viewModelScope.launch {
-            delay(250)
+            delay(PowerSavingPolicy.predictionDebounceMillis(operations.isPowerSaving()))
             try { operations.predictions(text).collect { predictions -> _state.update { it.copy(predictions = predictions) } } }
             catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { /* Predictions are optional; typing remains available. */ }
