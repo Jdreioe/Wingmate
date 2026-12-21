@@ -263,6 +263,7 @@ final class AppSettingsModel: ObservableObject {
     @Published private(set) var inputIsPaused: Bool = false
     @Published private(set) var accessTargetId: String? = nil
     @Published private(set) var accessDwellProgress: Double = 0
+    @Published private(set) var needsDwellTick: Bool = false
 
     // Privacy & startup
     @Published private(set) var usageLoggingEnabled: Bool = false
@@ -920,6 +921,7 @@ final class AppSettingsModel: ObservableObject {
         let state = accessInput.state
         if inputIsPaused != state.isPaused { inputIsPaused = state.isPaused }
         if accessTargetId != state.currentTargetId { accessTargetId = state.currentTargetId }
+        if needsDwellTick != state.needsDwellTick { needsDwellTick = state.needsDwellTick }
         let newProgress = Double(state.dwellProgress)
         if abs(accessDwellProgress - newProgress) > 0.001 { accessDwellProgress = newProgress }
         if let activation = effect as? AccessInputEffectActivate,

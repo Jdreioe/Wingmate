@@ -273,6 +273,16 @@ extension SymbolBoardWorkspaceView {
         sourceCellId: String
     ) {
         guard !displayText.isEmpty else { return }
+        if !PowerSavingPolicy.shared.allowAnimations(powerSaving: isPowerSavingMode) {
+            model.communication.appendScreenPart(
+                text: displayText,
+                buttonId: "",
+                pageId: pageId,
+                languageTag: languageTag,
+                mathMode: mathMode
+            )
+            return
+        }
         var placement = Transaction()
         placement.disablesAnimations = true
         var tokenId = ""
@@ -327,6 +337,15 @@ extension SymbolBoardWorkspaceView {
         guard let cell else { return }
         let text = textOverride ?? trimmed(cell.vocalization) ?? trimmed(cell.label)
         guard let text, !text.isEmpty else { return }
+
+        if !PowerSavingPolicy.shared.allowAnimations(powerSaving: isPowerSavingMode) {
+            let useGrammar = textOverride == nil && model.settings.smartGrammarEnabled && model.screens.boardMessageBarVisible
+            model.communication.appendScreenPart(
+                text: text, buttonId: cell.buttonId, pageId: pageId, languageTag: cell.language,
+                mathMode: cell.mathMode, vocabularyPage: useGrammar ? model.screens.selectedBoard : nil
+            )
+            return
+        }
 
         // The new token first renders on top of the tapped cell, then flies to its
         // place in the message bar on the very next frame.

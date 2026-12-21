@@ -141,6 +141,7 @@ struct ScreensMessageBar: View {
     var onSpeakPart: ((Int) -> Void)? = nil
 
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @Environment(\.isPowerSavingMode) private var isPowerSavingMode
 
     private var buttonSize: CGFloat { min(max(iconSize * 1.55, 48), 72) }
     private var speakSize: CGFloat { min(max(iconSize * 1.75, 56), 88) }
@@ -161,15 +162,33 @@ struct ScreensMessageBar: View {
                         }
                     }
                     .padding(8)
-                    .animation(.spring(response: 0.38, dampingFraction: 0.82), value: tokens.map(\.id))
+                    .animation(
+                        PowerSavingPolicy.shared.allowAnimations(powerSaving: isPowerSavingMode)
+                            ? .spring(response: 0.38, dampingFraction: 0.82)
+                            : nil,
+                        value: tokens.map(\.id)
+                    )
                 }
                 .onChange(of: tokens.count) { _, _ in
                     // Keep the newest Button in view.
-                    if let last = tokens.last { withAnimation { reader.scrollTo(last.id, anchor: .trailing) } }
+                    if let last = tokens.last {
+                        if PowerSavingPolicy.shared.allowAnimations(powerSaving: isPowerSavingMode) {
+                            withAnimation { reader.scrollTo(last.id, anchor: .trailing) }
+                        } else {
+                            reader.scrollTo(last.id, anchor: .trailing)
+                        }
+                    }
                 }
             }
             .frame(maxWidth: .infinity, minHeight: barHeight, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(.secondarySystemFill)))
+            .background(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .fill(isPowerSavingMode ? Color.black : Color(.secondarySystemFill))
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 16, style: .continuous)
+                    .stroke(isPowerSavingMode ? Color(.separator) : Color.clear, lineWidth: 1)
+            )
             .accessibilityElement(children: .contain)
             .accessibilityLabel(Text("screens.message_bar"))
 
@@ -216,18 +235,28 @@ struct ScreensMessageBar: View {
         .padding(.leading, 10)
         .padding(.trailing, 2)
         .frame(minHeight: isLarge ? 96 : 44)
-        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(Color(.tertiarySystemBackground)))
+        .background(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .fill(isPowerSavingMode ? Color.black : Color(.tertiarySystemBackground))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
+                .stroke(isPowerSavingMode ? Color(.separator) : Color.clear, lineWidth: 1)
+        )
 
         // One view whether or not it is flying in from a Button, so it is not
         // rebuilt when the fly-in ends. Only the flying token shares an id with a cell.
+        let tokenTransition: AnyTransition = PowerSavingPolicy.shared.allowAnimations(powerSaving: isPowerSavingMode)
+            ? .move(edge: .trailing).combined(with: .opacity)
+            : .identity
         if let animationNamespace {
             let flying = animatedTokenId == token.id
             chip
                 .matchedGeometryEffect(id: flying ? token.id : "chip-\(token.id)", in: animationNamespace, isSource: false)
                 .zIndex(flying ? 2 : 0)
-                .transition(.move(edge: .trailing).combined(with: .opacity))
+                .transition(tokenTransition)
         } else {
-            chip.transition(.move(edge: .trailing).combined(with: .opacity))
+            chip.transition(tokenTransition)
         }
     }
 }

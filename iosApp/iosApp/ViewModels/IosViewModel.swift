@@ -88,7 +88,9 @@ final class IosViewModel: ObservableObject {
     func start() async {
         Self.startDependencies()
         callAudio.refresh()
-        SystemTtsManager.shared.warmUpVoices()
+        if PowerSavingPolicy.shared.allowStartupWarmUp(powerSaving: ProcessInfo.processInfo.isLowPowerModeEnabled) {
+            SystemTtsManager.shared.warmUpVoices()
+        }
         communication.startObserving()
 
         // Load selected voice and languages for welcome gating and UI.

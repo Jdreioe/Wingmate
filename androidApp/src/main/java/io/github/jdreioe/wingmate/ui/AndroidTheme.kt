@@ -19,11 +19,19 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import io.github.jdreioe.wingmate.application.PowerSavingState
+import org.koin.core.context.GlobalContext
+
+/** Whether Android system Battery Saver is currently active for the current composition. */
+val LocalPowerSaveMode = staticCompositionLocalOf { false }
 
 @Composable
 fun AppTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val powerSaveMode = rememberPowerSaveMode()
+    SideEffect {
+        runCatching { GlobalContext.getOrNull()?.getOrNull<PowerSavingState>()?.setPowerSaving(powerSaveMode) }
+    }
     val useDarkTheme = powerSaveMode || isSystemInDarkTheme()
     val view = LocalView.current
     SideEffect {
@@ -63,15 +71,25 @@ fun AppTheme(content: @Composable () -> Unit) {
         )
     }
 
-    MaterialTheme(
-        colorScheme = if (powerSaveMode) colorScheme.copy(
-            background = Color.Black,
-            surface = Color.Black,
-            surfaceDim = Color.Black,
-            surfaceContainerLowest = Color.Black,
-        ) else colorScheme,
-        content = content
-    )
+    CompositionLocalProvider(LocalPowerSaveMode provides powerSaveMode) {
+        MaterialTheme(
+            colorScheme = if (powerSaveMode) colorScheme.copy(
+                background = Color.Black,
+                surface = Color.Black,
+                surfaceDim = Color.Black,
+                surfaceBright = Color(0xFF0A0A0A),
+                surfaceContainerLowest = Color.Black,
+                surfaceContainerLow = Color.Black,
+                surfaceContainer = Color.Black,
+                surfaceContainerHigh = Color(0xFF080808),
+                surfaceContainerHighest = Color(0xFF0F0F0F),
+                surfaceVariant = Color(0xFF0A0A0A),
+                surfaceTint = Color.Transparent,
+                outlineVariant = Color(0xFF2C2C2E),
+            ) else colorScheme,
+            content = content
+        )
+    }
 }
 
 /** System state only; refresh on resume as well as when Battery Saver changes. */

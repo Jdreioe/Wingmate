@@ -31,6 +31,7 @@ class SettingsFacade(
     private val editingAccess: EditingAccessController,
     private val aacLogger: AacLogger,
     private val featureUsageReporter: FeatureUsageReporter,
+    private val powerSavingState: PowerSavingState? = null,
 ) {
     @Throws(NativeFailure::class, CancellationException::class)
     suspend fun getSettings(): Settings = nativeCall { settingsUseCase.get() }
@@ -201,6 +202,8 @@ class SettingsFacade(
     @Throws(NativeFailure::class, CancellationException::class)
     suspend fun disableEditingAccess(code: String): Boolean = nativeCall { editingAccess.disable(code) }
     fun lockEditingAccess() = editingAccess.lock()
+    fun setPowerSavingMode(enabled: Boolean) { powerSavingState?.setPowerSaving(enabled) }
+    fun setAppInForeground(inForeground: Boolean) { powerSavingState?.setAppInForeground(inForeground) }
     @Throws(NativeFailure::class, CancellationException::class)
     suspend fun recoverEditingAccess() = nativeCall { editingAccess.recover() }
 }

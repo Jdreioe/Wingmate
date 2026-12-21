@@ -17,6 +17,7 @@ import io.github.jdreioe.wingmate.domain.SpeechService
 import io.github.jdreioe.wingmate.domain.VoiceRepository
 import io.github.jdreioe.wingmate.application.FeatureUsageReporter
 import io.github.jdreioe.wingmate.infrastructure.AptabaseEndpoint
+import io.github.jdreioe.wingmate.application.PowerSavingState
 import io.github.jdreioe.wingmate.application.SettingsStateManager
 import io.github.jdreioe.wingmate.infrastructure.AptabaseFeatureUsageReporter
 import io.github.jdreioe.wingmate.infrastructure.iosAptabaseSystemProps
@@ -150,6 +151,7 @@ private fun iosModule(
                     endpoint = aptabaseEndpoint,
                     systemProps = systemProps,
                     consent = get<SettingsStateManager>().settings.map { it.featureUsageReportingEnabled },
+                    powerSaving = get<PowerSavingState>().isPowerSaving,
                 )
             }
         }
@@ -178,6 +180,7 @@ class IosDiBridge {
     fun backupFacade(): BackupSharingFacade = KoinPlatform.getKoin().get()
     fun speechFacade(): SpeechFacade = KoinPlatform.getKoin().get()
     fun settingsFacade(): SettingsFacade = KoinPlatform.getKoin().get()
+    fun powerSavingState(): PowerSavingState = KoinPlatform.getKoin().get()
     fun boardsFacade(): BoardsFacade = KoinPlatform.getKoin().get()
     fun remoteScreenActions(): RemoteScreenActions = KoinPlatform.getKoin().get()
     fun registerLinkedRemoteFile(urlString: String, displayName: String? = null): LinkedFileHandle {

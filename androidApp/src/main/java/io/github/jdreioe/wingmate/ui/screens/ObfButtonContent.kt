@@ -138,6 +138,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ColorMatrix
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.animation.core.*
@@ -155,6 +157,8 @@ import io.github.jdreioe.wingmate.domain.CommunicationAction
 import io.github.jdreioe.wingmate.domain.CommunicationSession
 import io.github.jdreioe.wingmate.domain.MessagePart
 import io.github.jdreioe.wingmate.domain.obf.resolvedBackgroundColor
+import io.github.jdreioe.wingmate.application.PowerSavingColorPolicy
+import io.github.jdreioe.wingmate.application.PowerSavingPolicy
 import io.github.jdreioe.wingmate.application.VoiceUseCase
 import org.koin.compose.koinInject
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -326,13 +330,20 @@ internal fun ObfButtonContent(
     
     // Page links navigate immediately; pulsing the outgoing button makes the
     // destination page appear to animate as the grid composition is reused.
-    val animateSelection = button.loadBoard == null
+    val powerSaveMode = LocalPowerSaveMode.current
+    val animationsEnabled = PowerSavingPolicy.allowAnimations(powerSaveMode)
+    val animateSelection = button.loadBoard == null && animationsEnabled
     var isSelected by remember(button.id) { mutableStateOf(false) }
-    val scale by animateFloatAsState(
-        targetValue = if (isSelected) 1.1f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
-        finishedListener = { isSelected = false }
-    )
+    val scale by if (animationsEnabled) {
+        animateFloatAsState(
+            targetValue = if (isSelected) 1.1f else 1f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+            finishedListener = { isSelected = false },
+            label = "button-selection-scale",
+        )
+    } else {
+        remember { mutableFloatStateOf(1f) }
+    }
 
     val accessHost = LocalAccessInputHost.current
     val accessTargetId = "board:${button.id}"
@@ -438,23 +449,46 @@ internal fun ObfButtonContent(
         locale,
         displayLabel
     )
-    val bgColor = if (settings.highContrastMode) {
-        highContrastContainer
-    } else {
-        resolvedBackgroundColor?.let { runCatching { parseHexToColor(it) }.getOrNull() }
+    val powerSavingColors = remember(powerSaveMode, settings.highContrastMode, resolvedBackgroundColor, button.borderColor, button.loadBoard, isHomeLink) {
+        if (powerSaveMode && !settings.highContrastMode) {
+            PowerSavingColorPolicy.resolveButtonColors(
+                resolvedBackgroundHex = resolvedBackgroundColor,
+                explicitBorderHex = button.borderColor,
+                isPageLink = button.loadBoard != null || isHomeLink,
+            )
+        } else {
+            null
+        }
+    }
+    val bgColor = when {
+        settings.highContrastMode -> highContrastContainer
+        powerSavingColors != null -> Color.Black
+        else -> resolvedBackgroundColor?.let { runCatching { parseHexToColor(it) }.getOrNull() }
             ?: MaterialTheme.colorScheme.surfaceContainerHigh
     }
     
-    val borderColor = if (settings.highContrastMode) {
-        highContrastContent
-    } else {
-        button.borderColor?.let { runCatching { parseHexToColor(it) }.getOrNull() }
+    val borderColor = when {
+        settings.highContrastMode -> highContrastContent
+        powerSavingColors != null -> runCatching { parseHexToColor(powerSavingColors.borderHex) }.getOrNull()
+            ?: Color(0xFF6E6E73)
+        else -> button.borderColor?.let { runCatching { parseHexToColor(it) }.getOrNull() }
     }
     
     val contentColor = when {
         settings.highContrastMode -> highContrastContent
+        powerSavingColors != null -> runCatching { parseHexToColor(powerSavingColors.contentHex) }.getOrNull()
+            ?: Color(0xFFF5F5F5)
         resolvedBackgroundColor != null -> contrastingContentColor(bgColor, backdrop = MaterialTheme.colorScheme.background)
         else -> MaterialTheme.colorScheme.onSurface
+    }
+    val symbolColorFilter = remember(powerSaveMode, settings.highContrastMode) {
+        if (powerSaveMode && !settings.highContrastMode) {
+            ColorFilter.colorMatrix(
+                ColorMatrix(PowerSavingPolicy.symbolColorMatrixValues())
+            )
+        } else {
+            null
+        }
     }
     val buttonShape = button.shape.toShape()
 
@@ -697,7 +731,12 @@ internal fun ObfButtonContent(
         colors = CardDefaults.elevatedCardColors(containerColor = bgColor),
         elevation = CardDefaults.elevatedCardElevation(defaultElevation = 0.dp),
         border = if (borderColor != null || settings.highContrastMode) {
-             androidx.compose.foundation.BorderStroke(if (settings.highContrastMode) 3.dp else 2.dp, borderColor ?: highContrastContent)
+            val borderWidth = when {
+                settings.highContrastMode -> 3.dp
+                powerSavingColors != null -> 2.5.dp
+                else -> 2.dp
+            }
+            androidx.compose.foundation.BorderStroke(borderWidth, borderColor ?: highContrastContent)
         } else null,
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -861,7 +900,8 @@ internal fun ObfButtonContent(
                             model = imageModel,
                             // The label above already names the Button.
                             contentDescription = null,
-                            modifier = Modifier.weight(1f).fillMaxWidth().padding(2.dp).clip(buttonShape)
+                            modifier = Modifier.weight(1f).fillMaxWidth().padding(2.dp).clip(buttonShape),
+                            colorFilter = symbolColorFilter,
                         )
                     }
                 } else {
@@ -879,7 +919,8 @@ internal fun ObfButtonContent(
                                 model = imageModel,
                                 // Only symbol-only Buttons need the image to carry their name.
                                 contentDescription = if (showLbl) null else displayLabel,
-                                modifier = Modifier.weight(1f).fillMaxWidth().padding(2.dp).clip(buttonShape)
+                                modifier = Modifier.weight(1f).fillMaxWidth().padding(2.dp).clip(buttonShape),
+                                colorFilter = symbolColorFilter,
                             )
                         }
                     }
@@ -952,16 +993,21 @@ internal fun ObfButtonContent(
                 }
             }
             if (isGuidedHighlighted) {
-                val guidedPulse = rememberInfiniteTransition(label = "word-finder-guidance")
-                val pulseAlpha by guidedPulse.animateFloat(
-                    initialValue = 0.65f,
-                    targetValue = 1f,
-                    animationSpec = infiniteRepeatable(
-                        animation = tween(durationMillis = 700, easing = FastOutSlowInEasing),
-                        repeatMode = RepeatMode.Reverse,
-                    ),
-                    label = "word-finder-alpha",
-                )
+                val pulseAlpha = if (animationsEnabled) {
+                    val guidedPulse = rememberInfiniteTransition(label = "word-finder-guidance")
+                    val animatedAlpha by guidedPulse.animateFloat(
+                        initialValue = 0.65f,
+                        targetValue = 1f,
+                        animationSpec = infiniteRepeatable(
+                            animation = tween(durationMillis = 700, easing = FastOutSlowInEasing),
+                            repeatMode = RepeatMode.Reverse,
+                        ),
+                        label = "word-finder-alpha",
+                    )
+                    animatedAlpha
+                } else {
+                    1f
+                }
                 val ringColor = if (settings.highContrastMode) highContrastContent else MaterialTheme.colorScheme.tertiary
                 Box(
                     modifier = Modifier
@@ -1097,13 +1143,15 @@ internal fun BoardSymbolImage(
     bitmap: ImageBitmap?,
     model: String?,
     contentDescription: String?,
-    modifier: Modifier
+    modifier: Modifier,
+    colorFilter: ColorFilter? = null,
 ) {
     if (bitmap != null) {
         Image(
             bitmap = bitmap,
             contentDescription = contentDescription,
             contentScale = ContentScale.Fit,
+            colorFilter = colorFilter,
             modifier = modifier
         )
     } else if (!model.isNullOrBlank()) {
@@ -1111,6 +1159,7 @@ internal fun BoardSymbolImage(
             model = model,
             contentDescription = contentDescription,
             contentScale = ContentScale.Fit,
+            colorFilter = colorFilter,
             modifier = modifier
         )
     } else {

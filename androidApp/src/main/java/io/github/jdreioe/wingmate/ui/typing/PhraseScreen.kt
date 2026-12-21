@@ -109,6 +109,7 @@ fun PhraseScreen(
             saidRepository = koin.get(), voices = koin.get(), editingAccess = koin.getOrNull(),
             prediction = if (BuildConfig.DEBUG) koin.getOrNull<TextPredictionService>() else null,
             reporter = koin.get(),
+            powerSavingState = koin.getOrNull(),
         )
     }
     val factory = remember(operations) {

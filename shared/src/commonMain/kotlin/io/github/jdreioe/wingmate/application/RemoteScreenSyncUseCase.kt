@@ -33,6 +33,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -89,6 +91,7 @@ class RemoteScreenSyncUseCase(
     private val cloudShareStorage: CloudShareScreenStorage = UnsupportedCloudShareScreenStorage,
     private val cloudDriveFiles: CloudDriveFiles? = null,
     private val settingsRepository: SettingsRepository? = null,
+    private val powerSavingState: PowerSavingState? = null,
 ) {
     private val mutex = Mutex()
     private val scheduleMutex = Mutex()
@@ -171,7 +174,11 @@ class RemoteScreenSyncUseCase(
             scheduleMutex.withLock {
                 pendingPushJobs.remove(boardSetId)?.cancel()
                 pendingPushJobs[boardSetId] = scope.launch {
-                    delay(delayMillis)
+                    val effectiveDelay = PowerSavingPolicy.autoPushDebounceMillis(
+                        powerSaving = powerSavingState?.isPowerSaving?.value == true,
+                        defaultMillis = delayMillis,
+                    )
+                    delay(effectiveDelay)
                     if (link != null) {
                         sync(boardSetId, automatic = true)
                     } else {
@@ -187,13 +194,31 @@ class RemoteScreenSyncUseCase(
         val scope = backgroundScope ?: return null
         if (periodicJob?.isActive == true) return periodicJob
         periodicJob = scope.launch {
-            syncAllAutomatic(minIntervalMillis = 0L, force = true)
+            if (isPeriodicSyncAllowed()) {
+                syncAllAutomatic(minIntervalMillis = 0L, force = true)
+            }
             while (isActive) {
+                awaitPeriodicSyncAllowed()
                 delay(intervalMillis)
-                syncAllAutomatic(minIntervalMillis = intervalMillis / 2, force = false)
+                if (isPeriodicSyncAllowed()) {
+                    syncAllAutomatic(minIntervalMillis = intervalMillis / 2, force = false)
+                }
             }
         }
         return periodicJob
+    }
+
+    private fun isPeriodicSyncAllowed(): Boolean = PowerSavingPolicy.allowPeriodicAutoSync(
+        powerSaving = powerSavingState?.isPowerSaving?.value == true,
+        appInForeground = powerSavingState?.isAppInForeground?.value != false,
+    )
+
+    private suspend fun awaitPeriodicSyncAllowed() {
+        val state = powerSavingState ?: return
+        if (isPeriodicSyncAllowed()) return
+        combine(state.isPowerSaving, state.isAppInForeground) { powerSaving, appInForeground ->
+            PowerSavingPolicy.allowPeriodicAutoSync(powerSaving, appInForeground)
+        }.first { it }
     }
 
     /**
@@ -204,6 +229,9 @@ class RemoteScreenSyncUseCase(
         minIntervalMillis: Long = DEFAULT_AUTO_SYNC_THROTTLE_MS,
         force: Boolean = false,
     ): List<RemoteSyncOutcome> {
+        if (!PowerSavingPolicy.allowAutomaticSync(powerSavingState?.isPowerSaving?.value == true, force)) {
+            return emptyList()
+        }
         val outcomes = mutableListOf<RemoteSyncOutcome>()
         val linked = runCatching {
             boardSetRepository.listBoardSets().filter { it.remoteLink != null }
