@@ -477,12 +477,15 @@ private slots:
         QTRY_VERIFY(!controller.activeBoardId().isEmpty());
         auto* root = engine.rootObjects().first();
         auto* page = root->property("activePage").value<QObject*>();
-        QVERIFY(page && page->setProperty("editMode", true));
+        QVERIFY(page);
+        controller.beginScreenEdit();
+        QTRY_VERIFY(page->property("editMode").toBool() && !controller.changingScreenEdit());
         QTRY_VERIFY(controller.property("folderPaused").toBool());
         controller.refreshFolder();
         QVERIFY(!controller.folderSyncing());
         QVERIFY(!QFileInfo::exists(file));
-        QVERIFY(page->setProperty("editMode", false));
+        controller.finishScreenEdit(QStringLiteral("check"));
+        QTRY_VERIFY(!page->property("editMode").toBool());
         QTRY_VERIFY(QFileInfo::exists(file) && !controller.folderSyncing());
         QVERIFY(QFile::setPermissions(file, QFileDevice::ReadOwner));
         if (!QFileInfo(file).isWritable()) {
@@ -857,7 +860,8 @@ private slots:
         QVERIFY(page);
         auto* dialog = page->findChild<QObject*>(QStringLiteral("buttonVisibilityDialog"));
         QVERIFY(dialog);
-        page->setProperty("editMode", true);
+        controller.beginScreenEdit();
+        QTRY_VERIFY(page->property("editMode").toBool() && !controller.changingScreenEdit());
         const auto openDialog = [&](const QString& scope) {
             QVERIFY(QMetaObject::invokeMethod(page, "openButtonVisibility", Q_ARG(QVariant, scope)));
             QTRY_COMPARE(dialog->property("phase").toString(), QStringLiteral("ready"));
@@ -895,7 +899,8 @@ private slots:
         QCOMPARE(activeText(), QString());
 
         // Outside Edit a fully hidden Page explains itself and still offers Edit Page.
-        page->setProperty("editMode", false);
+        controller.finishScreenEdit(QStringLiteral("save"));
+        QTRY_VERIFY(!page->property("editMode").toBool());
         auto* empty = findNamed(page, QStringLiteral("emptyPageMessage"));
         QVERIFY(empty);
         QTRY_VERIFY(empty->property("visible").toBool());
@@ -2441,7 +2446,8 @@ fi
         QTRY_VERIFY(!controller.activeBoardId().isEmpty());
         auto* page = window->property("activePage").value<QQuickItem*>();
         QVERIFY(page);
-        page->setProperty("editMode", true);
+        controller.beginScreenEdit();
+        QTRY_VERIFY(page->property("editMode").toBool() && !controller.changingScreenEdit());
         auto tile = [&] { return screenTile(page, 0, 0); };
         QTRY_VERIFY(tile() && tile()->isVisible());
         clickTile(tile());
@@ -2464,7 +2470,8 @@ fi
         QVERIFY(QMetaObject::invokeMethod(language, "textEdited"));
         QVERIFY(QMetaObject::invokeMethod(language, "editingFinished"));
         QTRY_VERIFY(tile() && cellData(tile()).value("language").toString() == "da-DK");
-        page->setProperty("editMode", false);
+        controller.finishScreenEdit(QStringLiteral("save"));
+        QTRY_VERIFY(!page->property("editMode").toBool());
         QTRY_VERIFY(tile() && tile()->width() > 0);
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
                           tile()->mapToScene(QPointF(tile()->width() - 3, tile()->height() - 3)).toPoint());
@@ -3331,7 +3338,8 @@ fi
             return raws;
         };
 
-        page->setProperty("editMode", true);
+        controller.beginScreenEdit();
+        QTRY_VERIFY(page->property("editMode").toBool() && !controller.changingScreenEdit());
         QVERIFY(QMetaObject::invokeMethod(page, "selectCellForEdit", Q_ARG(QVariant, 0), Q_ARG(QVariant, 0)));
         QCOMPARE(inspectorActions(), imported);
         QCOMPARE(inspector->property("actionItems").toList().first().toMap().value(QStringLiteral("kind")).toString(),
@@ -3777,6 +3785,327 @@ fi
         // Real-mic mixing defaults to enabled so Wingmate Virtual Mic carries both real voice and TTS
         AudioSpeechEngine audio;
         QVERIFY(audio.callMixRealMic());
+    }
+
+    void screenExitWaitsForInspectorEditsAndResumesOnlyAfterDecision() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{QStringLiteral("welcomeFlowCompleted"), true}});
+        QTRY_VERIFY(controller.settings().value(QStringLiteral("welcomeFlowCompleted")).toBool());
+
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().first());
+        QVERIFY(window);
+        auto* dialog = window->findChild<QObject*>(QStringLiteral("screenEditDecision"));
+        QVERIFY(dialog);
+        controller.createScreen(QStringLiteral("Fixture"), 2, 2, QStringLiteral("Home"));
+        QTRY_VERIFY(!controller.activeBoardId().isEmpty());
+        controller.beginScreenEdit();
+        QTRY_VERIFY(controller.editingScreen() && !controller.changingScreenEdit());
+
+        controller.renamePage(controller.activeScreenId(), controller.activeBoardId(), QStringLiteral("Draft"));
+        QTRY_VERIFY(controller.canUndoScreenEdit());
+        QVERIFY(QMetaObject::invokeMethod(window, "openTypingWorkspace"));
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        QCOMPARE(window->property("currentWorkspace").toString(), QStringLiteral("screens"));
+        QVERIFY(QMetaObject::invokeMethod(dialog, "reject"));
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+        QVERIFY(controller.canUndoScreenEdit());
+
+        QVERIFY(!window->close());
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        QVERIFY(window->isVisible());
+        QVERIFY(QMetaObject::invokeMethod(dialog, "reject"));
+        QTRY_VERIFY(!dialog->property("visible").toBool());
+
+        controller.undoScreenEdit();
+        QTRY_VERIFY(!controller.changingScreenEdit() && !controller.canUndoScreenEdit());
+        QVERIFY(QMetaObject::invokeMethod(window, "openTypingWorkspace"));
+        QTRY_COMPARE(window->property("currentWorkspace").toString(), QStringLiteral("typing"));
+        QVERIFY(!dialog->property("visible").toBool());
+        QVERIFY(!controller.editingScreen());
+    }
+
+    void dragMoveAndResizeFollowSharedRulesPreserveSelectionAndUndo() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{QStringLiteral("welcomeFlowCompleted"), true}});
+        QTRY_VERIFY(controller.settings().value(QStringLiteral("welcomeFlowCompleted")).toBool());
+
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        auto* window = qobject_cast<QQuickWindow*>(engine.rootObjects().value(0));
+        QVERIFY(window);
+        QVERIFY(QTest::qWaitForWindowExposed(window));
+
+        controller.createScreen(QStringLiteral("DragGrid"), 3, 3, QStringLiteral("Home"));
+        QTRY_VERIFY(!controller.activeBoardId().isEmpty());
+        const QString screenId = controller.activeScreenId();
+        const QString homeId = controller.activeBoardId();
+
+        controller.upsertButtonMap({
+            {QStringLiteral("boardId"), homeId},
+            {QStringLiteral("row"), 0},
+            {QStringLiteral("col"), 0},
+            {QStringLiteral("label"), QStringLiteral("Wide")},
+            {QStringLiteral("rowSpan"), 1},
+            {QStringLiteral("columnSpan"), 2}
+        });
+        controller.upsertButtonMap({
+            {QStringLiteral("boardId"), homeId},
+            {QStringLiteral("row"), 1},
+            {QStringLiteral("col"), 1},
+            {QStringLiteral("label"), QStringLiteral("Blocker")}
+        });
+
+        auto findFieldByLabel = [&]() -> std::function<QVariantMap(const QString&)> {
+            return [&](const QString& label) -> QVariantMap {
+                const QVariantList cells = controller.activeBoardSnapshot().value(QStringLiteral("cells")).toList();
+                const QVariantList fields = controller.activeBoardSnapshot().value(QStringLiteral("fieldItems")).toList();
+                for (const QVariant& cv : cells) {
+                    const QVariantMap cm = cv.toMap();
+                    if (cm.value(QStringLiteral("label")).toString() == label) {
+                        const QString id = cm.value(QStringLiteral("buttonId")).toString();
+                        for (const QVariant& fv : fields) {
+                            const QVariantMap fm = fv.toMap();
+                            if (fm.value(QStringLiteral("buttonId")).toString() == id) return fm;
+                        }
+                    }
+                }
+                return {};
+            };
+        }();
+
+        QTRY_VERIFY(!findFieldByLabel(QStringLiteral("Wide")).isEmpty() && !findFieldByLabel(QStringLiteral("Blocker")).isEmpty());
+        const QString wideId = findFieldByLabel(QStringLiteral("Wide")).value(QStringLiteral("buttonId")).toString();
+        const QString blockerId = findFieldByLabel(QStringLiteral("Blocker")).value(QStringLiteral("buttonId")).toString();
+        QVERIFY(!wideId.isEmpty() && !blockerId.isEmpty());
+
+        auto* page = window->property("activePage").value<QQuickItem*>();
+        QVERIFY(page);
+        controller.beginScreenEdit();
+        QTRY_VERIFY(page->property("editMode").toBool() && !controller.changingScreenEdit());
+
+        auto* grid = page->findChild<QQuickItem*>(QStringLiteral("screenGrid"));
+        auto* editor = page->findChild<QQuickItem*>(QStringLiteral("screenGridEditor"));
+        auto* preview = page->findChild<QQuickItem*>(QStringLiteral("gridDragPreview"));
+        auto* rightHandle = page->findChild<QQuickItem*>(QStringLiteral("resizeHandleRight"));
+        auto* bottomHandle = page->findChild<QQuickItem*>(QStringLiteral("resizeHandleBottom"));
+        auto* cornerHandle = page->findChild<QQuickItem*>(QStringLiteral("resizeHandleCorner"));
+        QVERIFY(grid && editor && preview && rightHandle && bottomHandle && cornerHandle);
+
+        auto cellCenterInScene = [&](int row, int col) -> QPoint {
+            const double margin = grid->property("outerMargin").toDouble();
+            const double cGap = grid->property("columnGap").toDouble();
+            const double rGap = grid->property("rowGap").toDouble();
+            const double cw = grid->property("cellW").toDouble();
+            const double ch = grid->property("cellH").toDouble();
+            const QPointF local(margin + col * (cw + cGap) + cw * 0.5, margin + row * (ch + rGap) + ch * 0.5);
+            return grid->mapToScene(local).toPoint();
+        };
+
+        // 1. Valid drag move of Wide (1x2) from (0,0) to (2,0); selection preserved by buttonId; no speech; 1 undo step.
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, cellCenterInScene(0, 0));
+        QTest::mouseMove(window, cellCenterInScene(2, 0));
+        QTRY_VERIFY(editor->property("dragActive").toBool());
+        QVERIFY(editor->property("previewValid").toBool());
+        QCOMPARE(editor->property("previewRow").toInt(), 2);
+        QCOMPARE(editor->property("previewCol").toInt(), 0);
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, cellCenterInScene(2, 0));
+        QTRY_COMPARE(findFieldByLabel(QStringLiteral("Wide")).value(QStringLiteral("row")).toInt(), 2);
+        QCOMPARE(findFieldByLabel(QStringLiteral("Wide")).value(QStringLiteral("column")).toInt(), 0);
+        QCOMPARE(findFieldByLabel(QStringLiteral("Wide")).value(QStringLiteral("columnSpan")).toInt(), 2);
+        QCOMPARE(page->property("selectedButtonId").toString(), wideId);
+        QCOMPARE(page->property("selectedRow").toInt(), 2);
+        QCOMPARE(page->property("selectedCol").toInt(), 0);
+        QVERIFY(controller.session().value(QStringLiteral("activeText")).toString().isEmpty());
+        QVERIFY(controller.canUndoScreenEdit());
+
+        controller.undoScreenEdit();
+        QTRY_COMPARE(findFieldByLabel(QStringLiteral("Wide")).value(QStringLiteral("row")).toInt(), 0);
+        QCOMPARE(page->property("selectedButtonId").toString(), wideId);
+        QCOMPARE(page->property("selectedRow").toInt(), 0);
+        QVERIFY(!controller.canUndoScreenEdit());
+
+        // 2. Invalid occupied drop: dragging Wide (1x2) onto (1,0) overlaps Blocker at (1,1) -> rejected.
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, cellCenterInScene(0, 0));
+        QTest::mouseMove(window, cellCenterInScene(1, 0));
+        QTRY_VERIFY(editor->property("dragActive").toBool());
+        QVERIFY(!editor->property("previewValid").toBool());
+        QCOMPARE(editor->property("previewReason").toString(), QStringLiteral("occupied"));
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, cellCenterInScene(1, 0));
+        QTest::qWait(80);
+        QCOMPARE(findFieldByLabel(QStringLiteral("Wide")).value(QStringLiteral("row")).toInt(), 0);
+        QCOMPARE(findFieldByLabel(QStringLiteral("Blocker")).value(QStringLiteral("row")).toInt(), 1);
+        QCOMPARE(findFieldByLabel(QStringLiteral("Blocker")).value(QStringLiteral("column")).toInt(), 1);
+        QVERIFY(!controller.canUndoScreenEdit());
+
+        // 3. Invalid out-of-bounds drop: dragging Wide (1x2) to col 2 -> rejected.
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, cellCenterInScene(0, 0));
+        QTest::mouseMove(window, cellCenterInScene(0, 2));
+        QTRY_VERIFY(editor->property("dragActive").toBool());
+        QVERIFY(!editor->property("previewValid").toBool());
+        QCOMPARE(editor->property("previewReason").toString(), QStringLiteral("bounds"));
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, cellCenterInScene(0, 2));
+        QTest::qWait(80);
+        QCOMPARE(findFieldByLabel(QStringLiteral("Wide")).value(QStringLiteral("column")).toInt(), 0);
+        QVERIFY(!controller.canUndoScreenEdit());
+
+        // 4. Cancelled drag via cancelDrag() / Escape: releasing afterward commits nothing.
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, cellCenterInScene(0, 0));
+        QTest::mouseMove(window, cellCenterInScene(2, 0));
+        QTRY_VERIFY(editor->property("dragActive").toBool());
+        QVERIFY(QMetaObject::invokeMethod(editor, "cancelDrag"));
+        QTRY_VERIFY(!editor->property("dragActive").toBool());
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, cellCenterInScene(2, 0));
+        QTest::qWait(80);
+        QCOMPARE(findFieldByLabel(QStringLiteral("Wide")).value(QStringLiteral("row")).toInt(), 0);
+        QVERIFY(!controller.canUndoScreenEdit());
+
+        // 5. Visible resize handles: resize Wide horizontally 1x2 -> 1x3, verify 1 undo step, and reject occupied vertical resize.
+        QTRY_VERIFY(rightHandle->isVisible() && bottomHandle->isVisible() && cornerHandle->isVisible());
+        const QPoint rightHandleCenter = rightHandle->mapToScene(QPointF(rightHandle->width() * 0.5, rightHandle->height() * 0.5)).toPoint();
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, rightHandleCenter);
+        QTest::mouseMove(window, cellCenterInScene(0, 2));
+        QTRY_VERIFY(editor->property("dragActive").toBool());
+        QCOMPARE(editor->property("dragMode").toString(), QStringLiteral("resize"));
+        QVERIFY(editor->property("previewValid").toBool());
+        QCOMPARE(editor->property("previewColSpan").toInt(), 3);
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, cellCenterInScene(0, 2));
+        QTRY_COMPARE(findFieldByLabel(QStringLiteral("Wide")).value(QStringLiteral("columnSpan")).toInt(), 3);
+        QCOMPARE(page->property("selectedButtonId").toString(), wideId);
+        QVERIFY(controller.canUndoScreenEdit());
+
+        controller.undoScreenEdit();
+        QTRY_COMPARE(findFieldByLabel(QStringLiteral("Wide")).value(QStringLiteral("columnSpan")).toInt(), 2);
+        QVERIFY(!controller.canUndoScreenEdit());
+
+        const QPoint bottomHandleCenter = bottomHandle->mapToScene(QPointF(bottomHandle->width() * 0.5, bottomHandle->height() * 0.5)).toPoint();
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, bottomHandleCenter);
+        QTest::mouseMove(window, cellCenterInScene(1, 0));
+        QTRY_VERIFY(editor->property("dragActive").toBool());
+        QVERIFY(!editor->property("previewValid").toBool());
+        QCOMPARE(editor->property("previewReason").toString(), QStringLiteral("occupied"));
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, cellCenterInScene(1, 0));
+        QTest::qWait(80);
+        QCOMPARE(findFieldByLabel(QStringLiteral("Wide")).value(QStringLiteral("rowSpan")).toInt(), 1);
+        QCOMPARE(findFieldByLabel(QStringLiteral("Blocker")).value(QStringLiteral("row")).toInt(), 1);
+
+        // 6. Scrolled Page drag: resize Page to 12x3, scroll to bottom, drag Button from (10,0) to (11,1).
+        controller.resizePage(screenId, homeId, 12, 3);
+        QTRY_COMPARE(controller.activeBoardSnapshot().value(QStringLiteral("rows")).toInt(), 12);
+        controller.upsertButtonMap({
+            {QStringLiteral("boardId"), homeId},
+            {QStringLiteral("row"), 10},
+            {QStringLiteral("col"), 0},
+            {QStringLiteral("label"), QStringLiteral("Deep")}
+        });
+        QTRY_VERIFY(!findFieldByLabel(QStringLiteral("Deep")).isEmpty());
+        auto* flickable = page->findChild<QQuickItem*>(QStringLiteral("screenGridFlickable"));
+        QVERIFY(flickable);
+        QTRY_VERIFY(flickable->property("contentHeight").toDouble() > flickable->property("height").toDouble());
+        flickable->setProperty("contentY", flickable->property("contentHeight").toDouble() - flickable->property("height").toDouble());
+        QTest::qWait(30);
+        const QPoint deepFrom = cellCenterInScene(10, 0);
+        const QPoint deepTo = cellCenterInScene(11, 1);
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, deepFrom);
+        QTest::mouseMove(window, deepTo);
+        QTRY_VERIFY(editor->property("dragActive").toBool());
+        QVERIFY(editor->property("previewValid").toBool());
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, deepTo);
+        QTRY_COMPARE(findFieldByLabel(QStringLiteral("Deep")).value(QStringLiteral("row")).toInt(), 11);
+        QCOMPARE(findFieldByLabel(QStringLiteral("Deep")).value(QStringLiteral("column")).toInt(), 1);
+
+        // 7. Equivalence with inspector operations: compare saved drag layout against moveCell + resizeCell.
+        controller.finishScreenEdit(QStringLiteral("discard"));
+        QTRY_VERIFY(!controller.editingScreen());
+        controller.beginScreenEdit();
+        QTRY_VERIFY(controller.editingScreen() && !controller.changingScreenEdit());
+        // Drag Wide (0,0) -> (2,0) then resize to 1x3 and Save.
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, cellCenterInScene(0, 0));
+        QTest::mouseMove(window, cellCenterInScene(2, 0));
+        QTRY_VERIFY(editor->property("dragActive").toBool());
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, cellCenterInScene(2, 0));
+        QTRY_COMPARE(findFieldByLabel(QStringLiteral("Wide")).value(QStringLiteral("row")).toInt(), 2);
+        const QPoint movedRightHandle = rightHandle->mapToScene(QPointF(rightHandle->width() * 0.5, rightHandle->height() * 0.5)).toPoint();
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, movedRightHandle);
+        QTest::mouseMove(window, cellCenterInScene(2, 2));
+        QTRY_VERIFY(editor->property("dragActive").toBool());
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, cellCenterInScene(2, 2));
+        QTRY_COMPARE(findFieldByLabel(QStringLiteral("Wide")).value(QStringLiteral("columnSpan")).toInt(), 3);
+        controller.finishScreenEdit(QStringLiteral("save"));
+        QTRY_VERIFY(!controller.editingScreen());
+        const QVariantList dragSavedFields = controller.activeBoardSnapshot().value(QStringLiteral("fieldItems")).toList();
+
+        // Now recreate the same initial Page and apply inspector moveCell + resizeCell.
+        controller.createScreen(QStringLiteral("InspectorGrid"), 3, 3, QStringLiteral("Home"));
+        QTRY_VERIFY(controller.activeBoardId() != homeId);
+        const QString inspBoardId = controller.activeBoardId();
+        controller.upsertButtonMap({
+            {QStringLiteral("boardId"), inspBoardId},
+            {QStringLiteral("row"), 0},
+            {QStringLiteral("col"), 0},
+            {QStringLiteral("label"), QStringLiteral("Wide")},
+            {QStringLiteral("rowSpan"), 1},
+            {QStringLiteral("columnSpan"), 2}
+        });
+        controller.upsertButtonMap({
+            {QStringLiteral("boardId"), inspBoardId},
+            {QStringLiteral("row"), 1},
+            {QStringLiteral("col"), 1},
+            {QStringLiteral("label"), QStringLiteral("Blocker")}
+        });
+        QTRY_VERIFY(!findFieldByLabel(QStringLiteral("Wide")).isEmpty() && !findFieldByLabel(QStringLiteral("Blocker")).isEmpty());
+        controller.beginScreenEdit();
+        QTRY_VERIFY(controller.editingScreen() && !controller.changingScreenEdit());
+        controller.moveCell(inspBoardId, 0, 0, 2, 0);
+        QTRY_COMPARE(findFieldByLabel(QStringLiteral("Wide")).value(QStringLiteral("row")).toInt(), 2);
+        controller.resizeCell(inspBoardId, 2, 0, 1, 3);
+        QTRY_COMPARE(findFieldByLabel(QStringLiteral("Wide")).value(QStringLiteral("columnSpan")).toInt(), 3);
+        controller.finishScreenEdit(QStringLiteral("save"));
+        QTRY_VERIFY(!controller.editingScreen());
+        const QVariantList inspectorSavedFields = controller.activeBoardSnapshot().value(QStringLiteral("fieldItems")).toList();
+
+        auto layoutSignature = [](const QVariantList& fields) {
+            QStringList sig;
+            for (const QVariant& fv : fields) {
+                const QVariantMap fm = fv.toMap();
+                sig << QStringLiteral("%1,%2:%3x%4:%5")
+                           .arg(fm.value(QStringLiteral("row")).toInt())
+                           .arg(fm.value(QStringLiteral("column")).toInt())
+                           .arg(fm.value(QStringLiteral("rowSpan")).toInt())
+                           .arg(fm.value(QStringLiteral("columnSpan")).toInt())
+                           .arg(fm.value(QStringLiteral("buttonId")).toString().isEmpty() ? 0 : 1);
+            }
+            return sig;
+        };
+        QCOMPARE(layoutSignature(dragSavedFields), layoutSignature(inspectorSavedFields));
+
+        // 8. Editing access lock disables direct manipulation and hides resize handles.
+        auto* currentPage = window->property("activePage").value<QQuickItem*>();
+        QVERIFY(currentPage);
+        auto* currentRightHandle = currentPage->findChild<QQuickItem*>(QStringLiteral("resizeHandleRight"));
+        QVERIFY(currentRightHandle);
+        controller.beginScreenEdit();
+        QTRY_VERIFY(controller.editingScreen() && !controller.changingScreenEdit());
+        QVERIFY(QMetaObject::invokeMethod(currentPage, "selectCellForEdit", Q_ARG(QVariant, 2), Q_ARG(QVariant, 0)));
+        QTRY_VERIFY(currentRightHandle->isVisible());
+        controller.setEditingPin(QStringLiteral("2468"));
+        QTRY_VERIFY(controller.editingAccess().value(QStringLiteral("enabled")).toBool());
+        controller.lockEditing();
+        QTRY_VERIFY(!controller.editingAccess().value(QStringLiteral("unlocked")).toBool());
+        QTRY_VERIFY(!currentPage->property("canDirectEdit").toBool());
+        QTRY_VERIFY(!currentRightHandle->isVisible());
+        controller.finishScreenEdit(QStringLiteral("discard"));
+        QTRY_VERIFY(!controller.editingScreen());
     }
 };
 

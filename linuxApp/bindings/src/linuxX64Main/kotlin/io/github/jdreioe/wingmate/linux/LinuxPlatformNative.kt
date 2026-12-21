@@ -169,3 +169,14 @@ internal actual fun publishPackage(staged: String, target: String, replace: Bool
         ) == 0L)
     }
 }
+
+internal actual fun withStateLock(path: String, action: () -> Unit) {
+    val fd = open(path, platform.posix.O_CREAT or platform.posix.O_RDWR, 384)
+    check(fd >= 0)
+    try {
+        check(platform.posix.lockf(fd, platform.posix.F_LOCK, 0) == 0)
+        action()
+    } finally {
+        close(fd)
+    }
+}
