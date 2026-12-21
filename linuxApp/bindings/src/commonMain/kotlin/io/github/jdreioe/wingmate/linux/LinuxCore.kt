@@ -188,6 +188,24 @@ class LinuxCore @JvmOverloads constructor(
     private val providers = if (remoteStorage != null) RemoteStorageKind.entries.filter { it.isCloudDrive }
         else cloud?.providers.orEmpty()
     private val screenMutex = Mutex()
+    /** Screen calls that change nothing, so they run without [screenMutex]. */
+    private val screenReads = setOf(
+        "screens.list",
+        "screens.snapshot",
+        "screens.returnAfterSelection",
+        "screens.canStayOnCurrentPage",
+        "screens.wordFinder",
+        "screens.gridLayout",
+        "screens.previewMove",
+        "screens.previewResize",
+        "screens.messageBarActions",
+        "screens.buttonVisibility",
+        "screens.settingsEditor",
+        "screens.previewSpeech",
+        "screens.starterCatalog",
+        "screens.starterPreview",
+        "screens.printPages",
+    )
     private val exportMutex = Mutex()
     @Volatile private var systemVoices: List<Voice> = emptyList()
     @Volatile private var lastClearedMessage: Message? = null
@@ -357,14 +375,12 @@ class LinuxCore @JvmOverloads constructor(
                 cloud?.cancel()
                 return@runBlocking buildJsonObject {}
             }
-            // Keep navigation and communication responsive while the sync worker checks storage.
-            val screenWrite = action.startsWith("screens.") &&
-                action != "screens.snapshot" &&
-                action != "screens.wordFinder" &&
-                action != "screens.gridLayout" &&
-                action != "screens.previewMove" &&
-                action != "screens.previewResize"
-            if (screenWrite || action.startsWith("sync.") || action.startsWith("backup.")) {
+            // A sync holds this lock through its network calls, and one worker thread runs both
+            // communication and Screen calls. Anything that only reads must not wait for it.
+            val screenWrite = action.startsWith("screens.") && action !in screenReads
+            // Sign-in takes the lock itself, once the person is done in the browser.
+            val screenSync = action.startsWith("sync.") && action != "sync.authorize"
+            if (screenWrite || screenSync || action.startsWith("backup.")) {
                 screenMutex.withLock { dispatch(action, params) }
             } else dispatch(action, params)
         }
@@ -876,87 +892,98 @@ class LinuxCore @JvmOverloads constructor(
             }
         }
 
-        "sync.authorize", "sync.remove", "sync.connect", "sync.disconnect", "sync.refresh", "sync.resolve" -> {
+        "sync.authorize" -> {
+            stateMutex.withLock { requireEditingUnlocked() }
+            val signIn = runCatching {
+                val kind = requireNotNull(RemoteStorageKind.fromWireValue(p.str("provider")))
+                checkNotNull(cloud).signIn(kind) { stateMutex.withLock { requireEditingUnlocked() } }
+            }
+            screenMutex.withLock { syncScreens(method, p, signIn) }
+        }
+        "sync.remove", "sync.connect", "sync.disconnect", "sync.refresh", "sync.resolve" -> {
             if (method != "sync.refresh") stateMutex.withLock { requireEditingUnlocked() }
-            val before = store.listBoardSets()
-            val sync = koin.get<RemoteScreenSyncUseCase>()
-            val active = p.str("activeId").ifBlank { stateMutex.withLock { screenEdit?.original?.boardSet?.id.orEmpty() } }
-            cloud?.activeId = active
-            cloud?.deferred = false
-            val status = try {
-                var cancelled = false
-                when (method) {
-                    "sync.authorize" -> {
-                        val kind = requireNotNull(RemoteStorageKind.fromWireValue(p.str("provider")))
-                        cancelled = !checkNotNull(cloud).connect(sync, kind) {
-                            stateMutex.withLock { requireEditingUnlocked() }
-                        }
-                    }
-                    "sync.remove" -> {
-                        val drive = store.drives.single { it.id == p.str("id") }
-                        sync.removeConnection(drive.id)
-                    }
-                    "sync.connect" -> folderSync.connect(p.str("path"))
-                    "sync.disconnect" -> store.setFolder(store.folder?.copy(enabled = false))
-                }
-                if (cancelled) FolderStatus.Cancelled
-                else if (method == "sync.resolve") resolveConflict(sync, p, active)
-                else folderSync.refresh(sync, active, providers)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                FolderStatus.Failed
-            }
-            val connected = store.folder?.enabled == true
-            val conflicts = kotlinx.serialization.json.buildJsonArray {
-                for (set in store.listBoardSets()) {
-                    val link = set.remoteLink?.takeIf { it.hasConflict } ?: continue
-                    val folder = link.kind == RemoteStorageKind.LINKED_FILE
-                    if (folder && !connected || !folder && link.kind !in providers) continue
-                    val review = try {
-                        if (folder) folderSync.prepare(active)
-                        sync.reviewConflict(set.id)
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        null // The persisted conflict remains visible while offline.
-                    }
-                    add(buildJsonObject {
-                        put("id", set.id)
-                        put("name", set.name)
-                        put("writable", review != null && link.isWritable && (!folder || folderSync.writable(link.location)))
-                        put("revision", review?.revision.orEmpty())
-                        put("localHash", review?.localHash.orEmpty())
-                    })
-                }
-            }
-            buildJsonObject {
-                put("connected", connected)
-                put("drives", kotlinx.serialization.json.buildJsonArray {
-                    for (kind in cloud?.providers.orEmpty()) {
-                        val drive = store.drives.singleOrNull { it.kind == kind }
-                        add(buildJsonObject {
-                            put("provider", kind.wireValue)
-                            put("id", drive?.id.orEmpty())
-                            put("primary", !connected && drive != null && drive == store.drives.firstOrNull { it.kind in providers })
-                            put("screens", store.listBoardSets().filter {
-                                it.remoteLink?.kind == kind
-                            }.joinToString { it.name })
-                        })
-                    }
-                })
-                put("conflicts", conflicts)
-                put("status", when {
-                    conflicts.isNotEmpty() && status == FolderStatus.Disconnected -> FolderStatus.Conflict
-                    cloud?.deferred == true && status == FolderStatus.Synced -> FolderStatus.Deferred
-                    else -> status
-                }.name)
-                if (before != store.listBoardSets()) put("screens", json.encodeToJsonElement(listScreenSummaries()))
-            }
+            syncScreens(method, p)
         }
 
         // Keep each suspend state machine below the JVM method size limit.
         else -> dispatchScreens(method, p)
+    }
+
+    /** Call with [screenMutex] held. [signIn] is the outcome of a "sync.authorize" sign-in, null when cancelled. */
+    private suspend fun syncScreens(method: String, p: JsonObject, signIn: Result<DriveGrant?>? = null): JsonElement {
+        val before = store.listBoardSets()
+        val sync = koin.get<RemoteScreenSyncUseCase>()
+        val active = p.str("activeId").ifBlank { stateMutex.withLock { screenEdit?.original?.boardSet?.id.orEmpty() } }
+        cloud?.activeId = active
+        cloud?.deferred = false
+        val status = try {
+            var cancelled = false
+            when (method) {
+                "sync.authorize" -> {
+                    val grant = checkNotNull(signIn).getOrThrow()
+                    if (grant == null) cancelled = true else checkNotNull(cloud).connect(sync, grant)
+                }
+                "sync.remove" -> {
+                    val drive = store.drives.single { it.id == p.str("id") }
+                    sync.removeConnection(drive.id)
+                }
+                "sync.connect" -> folderSync.connect(p.str("path"))
+                "sync.disconnect" -> store.setFolder(store.folder?.copy(enabled = false))
+            }
+            if (cancelled) FolderStatus.Cancelled
+            else if (method == "sync.resolve") resolveConflict(sync, p, active)
+            else folderSync.refresh(sync, active, providers)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            FolderStatus.Failed
+        }
+        val connected = store.folder?.enabled == true
+        val conflicts = kotlinx.serialization.json.buildJsonArray {
+            for (set in store.listBoardSets()) {
+                val link = set.remoteLink?.takeIf { it.hasConflict } ?: continue
+                val folder = link.kind == RemoteStorageKind.LINKED_FILE
+                if (folder && !connected || !folder && link.kind !in providers) continue
+                val review = try {
+                    if (folder) folderSync.prepare(active)
+                    sync.reviewConflict(set.id)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    null // The persisted conflict remains visible while offline.
+                }
+                add(buildJsonObject {
+                    put("id", set.id)
+                    put("name", set.name)
+                    put("writable", review != null && link.isWritable && (!folder || folderSync.writable(link.location)))
+                    put("revision", review?.revision.orEmpty())
+                    put("localHash", review?.localHash.orEmpty())
+                })
+            }
+        }
+        return buildJsonObject {
+            put("connected", connected)
+            put("drives", kotlinx.serialization.json.buildJsonArray {
+                for (kind in cloud?.providers.orEmpty()) {
+                    val drive = store.drives.singleOrNull { it.kind == kind }
+                    add(buildJsonObject {
+                        put("provider", kind.wireValue)
+                        put("id", drive?.id.orEmpty())
+                        put("primary", !connected && drive != null && drive == store.drives.firstOrNull { it.kind in providers })
+                        put("screens", store.listBoardSets().filter {
+                            it.remoteLink?.kind == kind
+                        }.joinToString { it.name })
+                    })
+                }
+            })
+            put("conflicts", conflicts)
+            put("status", when {
+                conflicts.isNotEmpty() && status == FolderStatus.Disconnected -> FolderStatus.Conflict
+                cloud?.deferred == true && status == FolderStatus.Synced -> FolderStatus.Deferred
+                else -> status
+            }.name)
+            if (before != store.listBoardSets()) put("screens", json.encodeToJsonElement(listScreenSummaries()))
+        }
     }
 
     private suspend fun dispatchScreens(method: String, p: JsonObject): JsonElement = when (method) {

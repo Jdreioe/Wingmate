@@ -7,6 +7,11 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.*
 import io.ktor.http.content.OutgoingContent
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.json.*
 import okio.FileSystem
 import okio.Path.Companion.toPath
@@ -32,12 +37,15 @@ class LinuxCloudSyncTest {
         }
         var denied = true
         var cancel: (() -> Unit)? = null
+        var duringSignIn: (() -> Unit)? = null
+        var duringRequest: (() -> Unit)? = null
         val browser = object : OAuthBrowser {
             override suspend fun authorize(redirectUriTemplate: String, authorizeUrlFor: (String) -> String): OAuthRedirect {
                 cancel?.let {
                     it()
                     kotlinx.coroutines.awaitCancellation()
                 }
+                duringSignIn?.invoke()
                 val state = Url(authorizeUrlFor(redirectUriTemplate)).parameters["state"]
                 val outcome = if (denied) "error=access_denied" else "code=temporary"
                 return OAuthRedirect(redirectUriTemplate, "$redirectUriTemplate?state=$state&$outcome")
@@ -57,6 +65,7 @@ class LinuxCloudSyncTest {
         }
         val http = HttpClient(MockEngine { request ->
             requests++
+            if (secrets.isNotEmpty()) duringRequest?.invoke() // Saved credentials mean the sync itself has begun.
             val path = request.url.encodedPath
             when {
                 expired -> respond("{}", HttpStatusCode.Unauthorized)
@@ -91,16 +100,44 @@ class LinuxCloudSyncTest {
         fun JsonObject.status() = getValue("status").jsonPrimitive.content
         fun JsonObject.drive() = getValue("drives").jsonArray.single().jsonObject
         fun screen() = call("screens.list").jsonArray.single().jsonObject.getValue("boardSet").jsonObject
+        // Runs on another thread, as the desktop worker does, so a call that waits for the sync fails here.
+        fun callsWithoutWaiting(vararg calls: Pair<String, String>) {
+            val worker = CoroutineScope(Dispatchers.Default)
+            for ((method, params) in calls) {
+                val reply = worker.async { call(method, params) }
+                assertNotNull(runBlocking { withTimeoutOrNull(5_000) { reply.await() } }, "$method waited for the sync")
+            }
+        }
         try {
             call("screens.create", """{"name":"Shapes"}""")
             val localId = screen().getValue("id")
+            val page = screen().getValue("rootBoardId")
+            val communication = arrayOf(
+                "screens.returnAfterSelection" to """{"boardId":$page,"boardStack":[]}""",
+                "screens.canStayOnCurrentPage" to """{"boardId":$page,"boardStack":[]}""",
+                "screens.snapshot" to """{"boardId":$page}""",
+                "screens.list" to "{}",
+            )
             cancel = { call("cloud.cancel") }
             assertEquals("Cancelled", sync("authorize").status())
             cancel = null
             assertEquals("Cancelled", sync("authorize").status())
             assertTrue(secrets.isEmpty())
             denied = false
+            // Buttons keep working while the browser is open and while Screens upload.
+            var checks = 0
+            duringSignIn = {
+                callsWithoutWaiting(*communication, "screens.rename" to """{"boardSetId":$localId,"name":"Shapes"}""")
+                checks++
+            }
+            duringRequest = {
+                duringRequest = null
+                callsWithoutWaiting(*communication)
+                checks++
+            }
             val connected = sync("authorize")
+            duringSignIn = null
+            assertEquals(2, checks)
             assertEquals("Synced", connected.status())
             assertEquals("Shapes", connected.drive().getValue("screens").jsonPrimitive.content)
             assertEquals(1, revision)

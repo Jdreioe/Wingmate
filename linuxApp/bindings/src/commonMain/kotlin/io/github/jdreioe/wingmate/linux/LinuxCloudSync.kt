@@ -12,6 +12,15 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.job
 import kotlin.concurrent.Volatile
 
+/** A finished sign-in that is not saved yet. */
+internal class DriveGrant(
+    val kind: RemoteStorageKind,
+    val secret: String,
+    val identity: String,
+    val folderLocation: String,
+    val folderName: String,
+)
+
 /** Keep account material and provider operations on the Kotlin side of the Qt bridge. */
 internal class LinuxCloudSync(
     http: HttpClient,
@@ -47,10 +56,10 @@ internal class LinuxCloudSync(
         authorization?.cancel()
     }
 
-    suspend fun connect(sync: RemoteScreenSyncUseCase, kind: RemoteStorageKind, checkAccess: suspend () -> Unit): Boolean {
+    /** Waits for the person to finish in their browser, so never call it while holding a lock. Null when cancelled. */
+    suspend fun signIn(kind: RemoteStorageKind, checkAccess: suspend () -> Unit): DriveGrant? {
         require(kind in providers && credentials.isSupported)
-        val current = store.drives.singleOrNull { it.kind == kind }
-        val (secret, handle, identity) = try {
+        return try {
             coroutineScope {
                 authorization = coroutineContext.job
                 val secret = signIn.signIn(kind) ?: return@coroutineScope null
@@ -64,21 +73,24 @@ internal class LinuxCloudSync(
                 // Graph folder paths are identical across accounts.
                 val identity = if (kind == RemoteStorageKind.ONEDRIVE) microsoft.driveId(secret) else folder.location
                 checkAccess()
-                Triple(secret, folder, identity)
-            } ?: return false
+                DriveGrant(kind, secret, identity, folder.location, folder.displayName)
+            }
         } catch (cancelled: CancellationException) {
             currentCoroutineContext().ensureActive()
-            return false
+            null
         } finally {
             authorization = null
         }
+    }
+
+    suspend fun connect(sync: RemoteScreenSyncUseCase, grant: DriveGrant) {
+        val current = store.drives.singleOrNull { it.kind == grant.kind }
         if (current == null) {
-            sync.addCloudConnection(kind, secret, identity, handle.location, handle.displayName)
+            sync.addCloudConnection(grant.kind, grant.secret, grant.identity, grant.folderLocation, grant.folderName)
         } else {
-            check(current.accountLabel == identity)
-            credentials.write(checkNotNull(current.credentialId), secret)
+            check(current.accountLabel == grant.identity)
+            credentials.write(checkNotNull(current.credentialId), grant.secret)
         }
-        return true
     }
 
     private fun storage(link: RemoteScreenLink): RemoteScreenStorage {
