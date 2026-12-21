@@ -336,6 +336,9 @@
 "settings.general.startup_screen" = "Screen to Open";
 "settings.general.screen_library" = "Screen Library";
 "settings.general.startup.footer" = "Choose which communication mode Wingmate opens after startup.";
+"settings.general.power" = "Power";
+"settings.general.power_saving" = "Power Saving Optimizations";
+"settings.general.power_saving.footer" = "Reduce battery use in Low Power Mode with an OLED-black layout, fewer animations, and paused background sync. Your selected voice is unchanged.";
 "settings.general.analytics" = "Feature Usage Reporting";
 "settings.general.analytics.footer" = "Share anonymous feature-use events. Phrase text, keys, file paths, and screen content are never reported.";
 "settings.privacy.local_data" = "Local data";

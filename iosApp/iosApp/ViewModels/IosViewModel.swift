@@ -88,7 +88,7 @@ final class IosViewModel: ObservableObject {
     func start() async {
         Self.startDependencies()
         callAudio.refresh()
-        if PowerSavingPolicy.shared.allowStartupWarmUp(powerSaving: ProcessInfo.processInfo.isLowPowerModeEnabled) {
+        if PowerSavingPolicy.shared.allowStartupWarmUp(powerSaving: IosDiBridge().isPowerSavingActive()) {
             SystemTtsManager.shared.warmUpVoices()
         }
         communication.startObserving()

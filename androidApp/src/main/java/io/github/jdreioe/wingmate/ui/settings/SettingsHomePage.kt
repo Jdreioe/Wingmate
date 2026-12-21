@@ -187,6 +187,10 @@ internal fun SettingsHomePage(
                 stringResource(R.string.backup_title),
                 stringResource(R.string.backup_create),
                 stringResource(R.string.backup_restore),
+                stringResource(R.string.ui_settings_power_title),
+                stringResource(R.string.ui_settings_power_saving_title),
+                stringResource(R.string.ui_settings_power_saving_desc),
+                "power", "battery", "power saving", "battery saver", "oled",
                 "startup", "arasaac", "offline",
                 "welcome", "boards", "screens", "backup", "restore"
             )
@@ -418,6 +422,18 @@ internal fun SettingsHomePage(
             )
         ),
         // General
+        SettingsCategoryItem(
+            tab = SettingsTab.General,
+            title = stringResource(R.string.ui_settings_power_saving_title),
+            subtitle = stringResource(R.string.ui_settings_power_saving_desc),
+            icon = Icons.Filled.Storage,
+            iconContainerColor = Color(0xFFA9D49A),
+            iconColor = Color(0xFF1D4E18),
+            keywords = listOf(
+                stringResource(R.string.ui_settings_power_title),
+                "power", "battery", "power saving", "battery saver", "oled"
+            )
+        ),
         SettingsCategoryItem(
             tab = SettingsTab.General,
             title = stringResource(R.string.backup_title),

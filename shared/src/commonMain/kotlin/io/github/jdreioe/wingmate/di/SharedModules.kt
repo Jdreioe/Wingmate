@@ -166,7 +166,7 @@ internal val speechModule: Module = module {
 
 /** App settings state, history export/import, and device-level Editing access. */
 internal val settingsModule: Module = module {
-    singleOf(::SettingsStateManager)
+    single { SettingsStateManager(get(), get()) }
     single { SettingsUseCase(get(), get()) }
     single { UserDataManager(get(), get()) }
     // Explicit constructors: Koin's constructor-reference DSL attempts to inject

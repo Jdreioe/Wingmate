@@ -14,6 +14,8 @@ import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import io.github.jdreioe.wingmate.application.PowerSavingPolicy
+import io.github.jdreioe.wingmate.application.PowerSavingState
+import org.koin.core.context.GlobalContext
 import io.github.jdreioe.wingmate.ui.AppTheme
 import io.github.jdreioe.wingmate.ui.FullScreenDisplay
 
@@ -34,8 +36,10 @@ class ExternalDisplayPresentation(
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        // Keep external screen awake unless system power saving is active.
-        val powerSaveMode = (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isPowerSaveMode == true
+        // Keep external screen awake unless Wingmate power-saving optimizations are active.
+        val powerSaveMode = runCatching {
+            GlobalContext.getOrNull()?.getOrNull<PowerSavingState>()?.isPowerSaving?.value
+        }.getOrNull() ?: ((context.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isPowerSaveMode == true)
         if (PowerSavingPolicy.keepExternalScreenOn(powerSaveMode)) {
             window?.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         }

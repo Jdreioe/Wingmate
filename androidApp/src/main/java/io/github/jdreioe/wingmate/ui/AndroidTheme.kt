@@ -20,19 +20,35 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.jdreioe.wingmate.application.PowerSavingPolicy
 import io.github.jdreioe.wingmate.application.PowerSavingState
+import io.github.jdreioe.wingmate.application.SettingsStateManager
 import org.koin.core.context.GlobalContext
 
-/** Whether Android system Battery Saver is currently active for the current composition. */
+/** Whether Wingmate power-saving optimizations are currently active for the current composition. */
 val LocalPowerSaveMode = staticCompositionLocalOf { false }
 
 @Composable
 fun AppTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
-    val powerSaveMode = rememberPowerSaveMode()
+    val systemPowerSaveMode = rememberPowerSaveMode()
+    val settingsStateManager = remember {
+        runCatching { GlobalContext.getOrNull()?.getOrNull<SettingsStateManager>() }.getOrNull()
+    }
+    val optimizationsEnabled = if (settingsStateManager != null) {
+        settingsStateManager.settings.collectAsStateWithLifecycle().value.powerSavingOptimizationsEnabled
+    } else {
+        true
+    }
+    val powerSaveMode = systemPowerSaveMode && optimizationsEnabled
     SideEffect {
-        runCatching { GlobalContext.getOrNull()?.getOrNull<PowerSavingState>()?.setPowerSaving(powerSaveMode) }
+        runCatching {
+            GlobalContext.getOrNull()?.getOrNull<PowerSavingState>()?.apply {
+                setSystemPowerSaving(systemPowerSaveMode)
+                setOptimizationsEnabled(optimizationsEnabled)
+            }
+        }
     }
     val useDarkTheme = powerSaveMode || isSystemInDarkTheme()
     val view = LocalView.current

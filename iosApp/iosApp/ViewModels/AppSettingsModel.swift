@@ -55,6 +55,7 @@ struct AppSettingsSnapshot: Equatable {
     var historyVisible: Bool = true
     var likelyNextPageEnabled: Bool = false
     var userName: String = ""
+    var powerSavingOptimizationsEnabled: Bool = true
 }
 
 /// Protocol seam around `Shared.SettingsFacade` so `AppSettingsModel` can be unit-tested
@@ -101,6 +102,7 @@ protocol AppSettingsService {
     func updateStartupUsesScreens(_ enabled: Bool) async throws
     func updateStartupBoardSetId(_ id: String?) async throws
     func updateUserName(_ userName: String) async throws
+    func updatePowerSavingOptimizationsEnabled(_ enabled: Bool) async throws
     func speechPolicySpeaksSelection(policy: String, behavior: String) -> Bool
 }
 
@@ -158,7 +160,8 @@ struct SharedAppSettingsService: AppSettingsService {
             featureUsageReportingEnabled: settings.featureUsageReportingEnabled,
             historyVisible: settings.historyVisible,
             likelyNextPageEnabled: settings.likelyNextPageEnabled,
-            userName: settings.userName
+            userName: settings.userName,
+            powerSavingOptimizationsEnabled: settings.powerSavingOptimizationsEnabled
         )
     }
 
@@ -202,6 +205,7 @@ struct SharedAppSettingsService: AppSettingsService {
     func updateStartupUsesScreens(_ enabled: Bool) async throws { try await resolveFacade().updateStartupUsesScreens(enabled: enabled) }
     func updateStartupBoardSetId(_ id: String?) async throws { try await resolveFacade().updateStartupBoardSetId(id: id) }
     func updateUserName(_ userName: String) async throws { try await resolveFacade().updateUserName(userName: userName) }
+    func updatePowerSavingOptimizationsEnabled(_ enabled: Bool) async throws { try await resolveFacade().updatePowerSavingOptimizationsEnabled(enabled: enabled) }
 
     func speechPolicySpeaksSelection(policy: String, behavior: String) -> Bool {
         resolveFacade().speechPolicySpeaksSelection(policy: policy, behavior: behavior)
@@ -273,6 +277,7 @@ final class AppSettingsModel: ObservableObject {
     @Published private(set) var startupUsesScreens: Bool = false
     @Published private(set) var startupBoardSetId: String? = nil
     @Published private(set) var userName: String = ""
+    @Published private(set) var powerSavingOptimizationsEnabled: Bool = true
     @Published private(set) var lastFailureKind: NativeFailureKind? = nil
 
     private let service: any AppSettingsService
@@ -394,6 +399,7 @@ final class AppSettingsModel: ObservableObject {
         startupUsesScreens = snapshot.startupUsesScreens
         startupBoardSetId = snapshot.startupBoardSetId
         userName = snapshot.userName
+        powerSavingOptimizationsEnabled = snapshot.powerSavingOptimizationsEnabled
     }
 
     // MARK: - Settings mutations (per-key cancellation + rollback on failure)
@@ -815,6 +821,18 @@ final class AppSettingsModel: ObservableObject {
         userName = trimmed
         return persistSetting(key: "userName", rollback: { self.userName = previous }) {
             try await $0.updateUserName(trimmed)
+        }
+    }
+
+    @discardableResult
+    func setPowerSavingOptimizationsEnabled(_ enabled: Bool) -> Task<Bool, Never> {
+        let previous = powerSavingOptimizationsEnabled
+        powerSavingOptimizationsEnabled = enabled
+        return persistSetting(
+            key: "powerSavingOptimizationsEnabled",
+            rollback: { self.powerSavingOptimizationsEnabled = previous }
+        ) {
+            try await $0.updatePowerSavingOptimizationsEnabled(enabled)
         }
     }
 

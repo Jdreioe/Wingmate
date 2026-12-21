@@ -170,4 +170,28 @@ class PowerSavingPolicyTest {
         controller.targetExited("btn-1", nowMillis = 1_600)
         assertFalse(controller.state.needsDwellTick)
     }
+
+    @Test
+    fun powerSavingStateRequiresBothSystemPowerSavingAndOptInPreference() {
+        val state = PowerSavingState(initialPowerSaving = false, initialOptimizationsEnabled = true)
+        assertFalse(state.isPowerSaving.value)
+
+        state.setSystemPowerSaving(true)
+        assertTrue(state.isSystemPowerSaving.value)
+        assertTrue(state.optimizationsEnabled.value)
+        assertTrue(state.isPowerSaving.value)
+
+        // Turning off the Power setting disables optimizations even while OS Battery Saver is active.
+        state.setOptimizationsEnabled(false)
+        assertTrue(state.isSystemPowerSaving.value)
+        assertFalse(state.optimizationsEnabled.value)
+        assertFalse(state.isPowerSaving.value)
+
+        // Turning it back on restores power saving while OS Battery Saver is still active.
+        state.setOptimizationsEnabled(true)
+        assertTrue(state.isPowerSaving.value)
+
+        state.setSystemPowerSaving(false)
+        assertFalse(state.isPowerSaving.value)
+    }
 }

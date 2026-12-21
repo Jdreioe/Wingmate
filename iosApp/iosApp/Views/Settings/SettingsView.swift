@@ -75,7 +75,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         case .accessibility: keywords = "accessibility scanning dwell hold feedback sound logging"
         case .sync: keywords = "sync icloud google drive onedrive folder remote screens backup cloud"
         case .privacy: keywords = "privacy history cache analytics reporting logging data"
-        case .general: keywords = "general startup screens keyboard setup"
+        case .general: keywords = "general power battery low power saving oled startup screens keyboard setup"
         case .pronunciation: keywords = "pronunciation dictionary phoneme ipa words"
         }
         return title.contains(query) || keywords.contains(query)

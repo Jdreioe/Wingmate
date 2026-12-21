@@ -4,9 +4,9 @@ import AVFoundation
 import UIKit
 
 struct ContentView: View {
+    var systemLowPowerMode: Bool = ProcessInfo.processInfo.isLowPowerModeEnabled
     @StateObject private var model = IosViewModel()
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.isPowerSavingMode) private var isPowerSavingMode
     @ObservedObject private var cloudShares = CloudKitScreenShareService.shared
     @State private var showVoiceSheet = false
     @State private var showLanguageSheet = false
@@ -35,6 +35,10 @@ struct ContentView: View {
     @AppStorage("ui_chipFontSize") private var uiChipFontSize: Double = 18
     @AppStorage("ui_playIconSize") private var uiPlayIconSize: Double = 36
     @AppStorage("partner_display_mode") private var partnerDisplayModeRaw: String = PartnerDisplayMode.whileCommunicating.rawValue
+
+    private var isPowerSavingMode: Bool {
+        systemLowPowerMode && model.settings.powerSavingOptimizationsEnabled
+    }
 
     private var shouldShowWelcomeFlow: Bool {
         showWelcomeFlow || !hasCompletedWelcome
@@ -323,6 +327,12 @@ struct ContentView: View {
                     runOptionalAnimation(.easeInOut(duration: 0.2)) { restBannerVisible = false }
                 }
             }
+        }
+        .environment(\.isPowerSavingMode, isPowerSavingMode)
+        .preferredColorScheme(isPowerSavingMode ? .dark : nil)
+        .background(isPowerSavingMode ? Color.black : Color(.systemBackground))
+        .onChange(of: model.settings.powerSavingOptimizationsEnabled) { _, enabled in
+            IosDiBridge().powerSavingState().setOptimizationsEnabled(enabled: enabled)
         }
     }
 

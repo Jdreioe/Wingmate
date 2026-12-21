@@ -13,6 +13,7 @@ import com.hojmoseit.wingmate.BuildConfig
 import io.github.jdreioe.wingmate.application.PowerSavingPolicy
 import io.github.jdreioe.wingmate.application.PowerSavingState
 import io.github.jdreioe.wingmate.application.RemoteScreenActions
+import io.github.jdreioe.wingmate.application.SettingsStateManager
 import io.github.jdreioe.wingmate.domain.BoardRepository
 import io.github.jdreioe.wingmate.domain.BoardSetRepository
 import io.github.jdreioe.wingmate.infrastructure.CallAudioSink
@@ -47,16 +48,20 @@ class WingmateApplication : Application() {
         }
 
         // Keep shared background work (auto-sync, speech preloading, telemetry) aligned with
-        // Battery Saver and foreground visibility so backgrounded/low-battery states do not wake the radio.
+        // Battery Saver, user opt-in setting, and foreground visibility so backgrounded/low-battery states do not wake the radio.
         runCatching {
             val powerSavingState = GlobalContext.get().get<PowerSavingState>()
+            val settingsStateManager = GlobalContext.get().get<SettingsStateManager>()
+            powerSavingState.setOptimizationsEnabled(
+                settingsStateManager.getCurrentSettings().powerSavingOptimizationsEnabled
+            )
             val powerManager = getSystemService(Context.POWER_SERVICE) as PowerManager
-            powerSavingState.setPowerSaving(powerManager.isPowerSaveMode)
+            powerSavingState.setSystemPowerSaving(powerManager.isPowerSaveMode)
             ContextCompat.registerReceiver(
                 this,
                 object : BroadcastReceiver() {
                     override fun onReceive(context: Context?, intent: Intent?) {
-                        powerSavingState.setPowerSaving(powerManager.isPowerSaveMode)
+                        powerSavingState.setSystemPowerSaving(powerManager.isPowerSaveMode)
                     }
                 },
                 IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
@@ -66,7 +71,7 @@ class WingmateApplication : Application() {
                 override fun onActivityStarted(activity: Activity) {
                     startedActivityCount += 1
                     powerSavingState.setAppInForeground(true)
-                    powerSavingState.setPowerSaving(powerManager.isPowerSaveMode)
+                    powerSavingState.setSystemPowerSaving(powerManager.isPowerSaveMode)
                 }
 
                 override fun onActivityStopped(activity: Activity) {

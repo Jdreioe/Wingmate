@@ -181,6 +181,8 @@ class IosDiBridge {
     fun speechFacade(): SpeechFacade = KoinPlatform.getKoin().get()
     fun settingsFacade(): SettingsFacade = KoinPlatform.getKoin().get()
     fun powerSavingState(): PowerSavingState = KoinPlatform.getKoin().get()
+    fun isPowerSavingActive(): Boolean =
+        KoinPlatform.getKoinOrNull()?.getOrNull<PowerSavingState>()?.isPowerSaving?.value ?: false
     fun boardsFacade(): BoardsFacade = KoinPlatform.getKoin().get()
     fun remoteScreenActions(): RemoteScreenActions = KoinPlatform.getKoin().get()
     fun registerLinkedRemoteFile(urlString: String, displayName: String? = null): LinkedFileHandle {

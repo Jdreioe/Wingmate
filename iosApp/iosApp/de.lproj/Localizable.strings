@@ -422,6 +422,9 @@
 "settings.general.startup_screen" = "Zu öffnender Bildschirm";
 "settings.general.screen_library" = "Bildschirmübersicht";
 "settings.general.startup.footer" = "Wähle, welchen Kommunikationsmodus Wingmate beim Start öffnet.";
+"settings.general.power" = "Energie";
+"settings.general.power_saving" = "Energiespar-Optimierungen";
+"settings.general.power_saving.footer" = "Reduziert den Akkuverbrauch im Stromsparmodus mit tiefschwarzem OLED-Layout, weniger Animationen und pausierter Hintergrundsynchronisierung. Deine gewählte Stimme bleibt unverändert.";
 "settings.general.analytics" = "Nutzungsberichte";
 "settings.general.analytics.footer" = "Teile anonyme Funktionsereignisse. Texte, Schlüssel, Dateipfade und Bildschirminhalte werden nie übertragen.";
 "settings.privacy.local_data" = "Lokale Daten";

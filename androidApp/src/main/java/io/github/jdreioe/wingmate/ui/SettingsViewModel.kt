@@ -176,6 +176,7 @@ internal sealed interface SettingsAction {
 
     data class StartupModeChanged(val mode: StartupMode) : SettingsAction
     data class StartupBoardSetChanged(val boardSetId: String?) : SettingsAction
+    data class PowerSavingOptimizationsChanged(val checked: Boolean) : SettingsAction
     data object DownloadArasaacClicked : SettingsAction
 
     data object CreateBackupClicked : SettingsAction
@@ -598,6 +599,9 @@ internal class SettingsViewModel(
             }
             is SettingsAction.StartupBoardSetChanged -> persist {
                 it.copy(startupBoardSetId = action.boardSetId)
+            }
+            is SettingsAction.PowerSavingOptimizationsChanged -> persist {
+                it.copy(powerSavingOptimizationsEnabled = action.checked)
             }
             SettingsAction.DownloadArasaacClicked -> downloadArasaacSymbols()
 

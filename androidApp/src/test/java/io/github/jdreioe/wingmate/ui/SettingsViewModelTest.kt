@@ -362,6 +362,23 @@ class SettingsViewModelTest {
         assertFalse(operations.settings.routeAuditoryPreviewToHeadphones)
     }
 
+    @Test
+    fun `power saving optimizations toggle persists and defaults to enabled`() = runTest {
+        val operations = FakeSettingsOperations()
+        val viewModel = SettingsViewModel(SavedStateHandle(), operations)
+        viewModel.onAction(SettingsAction.Initialize)
+
+        assertTrue(viewModel.state.value.settings.powerSavingOptimizationsEnabled)
+
+        viewModel.onAction(SettingsAction.PowerSavingOptimizationsChanged(false))
+        assertFalse(viewModel.state.value.settings.powerSavingOptimizationsEnabled)
+        assertFalse(operations.settings.powerSavingOptimizationsEnabled)
+
+        viewModel.onAction(SettingsAction.PowerSavingOptimizationsChanged(true))
+        assertTrue(viewModel.state.value.settings.powerSavingOptimizationsEnabled)
+        assertTrue(operations.settings.powerSavingOptimizationsEnabled)
+    }
+
     private fun boardSet(id: String) = ObfBoardSet(
         id = id,
         name = "Set $id",

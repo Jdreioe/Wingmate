@@ -24,20 +24,17 @@ struct iOSApp: App {
         // registers definitions here; singletons are still created on first use.
         IosViewModel.startDependencies()
         let powerState = IosDiBridge().powerSavingState()
-        powerState.setPowerSaving(enabled: ProcessInfo.processInfo.isLowPowerModeEnabled)
+        powerState.setSystemPowerSaving(enabled: ProcessInfo.processInfo.isLowPowerModeEnabled)
         powerState.setAppInForeground(inForeground: true)
     }
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
-                .environment(\.isPowerSavingMode, lowPowerMode)
-                .preferredColorScheme(lowPowerMode ? .dark : nil)
-                .background(lowPowerMode ? Color.black : Color(.systemBackground))
+            ContentView(systemLowPowerMode: lowPowerMode)
                 .onReceive(NotificationCenter.default.publisher(for: .NSProcessInfoPowerStateDidChange)) { _ in
                     let enabled = ProcessInfo.processInfo.isLowPowerModeEnabled
                     lowPowerMode = enabled
-                    IosDiBridge().powerSavingState().setPowerSaving(enabled: enabled)
+                    IosDiBridge().powerSavingState().setSystemPowerSaving(enabled: enabled)
                 }
                 .onChange(of: scenePhase) { _, phase in
                     let inForeground = phase == .active
@@ -46,7 +43,7 @@ struct iOSApp: App {
                     if inForeground {
                         let enabled = ProcessInfo.processInfo.isLowPowerModeEnabled
                         lowPowerMode = enabled
-                        powerState.setPowerSaving(enabled: enabled)
+                        powerState.setSystemPowerSaving(enabled: enabled)
                     }
                 }
         }

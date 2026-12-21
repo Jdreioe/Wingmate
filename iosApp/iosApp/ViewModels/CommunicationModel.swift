@@ -927,7 +927,7 @@ final class CommunicationModel: ObservableObject {
         }
         predictionJob = Task { [weak self] in
             let debounceNs = UInt64(
-                PowerSavingPolicy.shared.predictionDebounceMillis(powerSaving: ProcessInfo.processInfo.isLowPowerModeEnabled)
+                PowerSavingPolicy.shared.predictionDebounceMillis(powerSaving: IosDiBridge().isPowerSavingActive())
             ) * 1_000_000
             do {
                 try await Task.sleep(nanoseconds: debounceNs)

@@ -72,7 +72,9 @@ final class SystemAudioSessionBackend: AudioSessionBackend {
 /// calls, while private auditory-fishing previews always force `.none` so previews never leak
 /// into a call.
 final class IosAudioSessionRouter: NSObject, SpeechAudioRouter {
-    static let shared = IosAudioSessionRouter()
+    static let shared = IosAudioSessionRouter(
+        isPowerSavingProvider: { IosDiBridge().isPowerSavingActive() }
+    )
     static let duckedPreviewVolume: Float = 0.55
 
     static let privateOutputPortTypes: Set<AVAudioSession.Port> = [
