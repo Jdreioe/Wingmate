@@ -1,0 +1,4 @@
+• Power Saving Mode optimizations cut battery use with OLED-black screens, fewer animations, no blinking cursor, and paused background sync (toggle in Settings → Power).
+• Alternate Button actions on multi-tap, hold, and secondary click.
+• New visual Screen templates and speech import from Word or public Google Docs.
+• English & Danish word-form suggestions, TalkBack dwell fix, and Gridset import guidance.
