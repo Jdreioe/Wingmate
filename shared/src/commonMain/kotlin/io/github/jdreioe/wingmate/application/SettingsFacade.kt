@@ -1,6 +1,5 @@
 package io.github.jdreioe.wingmate.application
 
-import io.github.jdreioe.wingmate.domain.AacLogger
 import io.github.jdreioe.wingmate.domain.PointerEmphasisStyle
 import io.github.jdreioe.wingmate.domain.Settings
 import io.github.jdreioe.wingmate.domain.SpeechPolicy
@@ -29,7 +28,6 @@ data class IosSettingsFlags(
 class SettingsFacade(
     private val settingsUseCase: SettingsUseCase,
     private val editingAccess: EditingAccessController,
-    private val aacLogger: AacLogger,
     private val featureUsageReporter: FeatureUsageReporter,
     private val powerSavingState: PowerSavingState? = null,
 ) {
@@ -152,10 +150,7 @@ class SettingsFacade(
     suspend fun updateBoardShowSpeakButton(enabled: Boolean) = updateSettings { it.copy(boardShowSpeakButton = enabled) }
 
     @Throws(NativeFailure::class, CancellationException::class)
-    suspend fun updateUsageLoggingEnabled(enabled: Boolean) {
-        updateSettings { it.copy(usageLoggingEnabled = enabled) }
-        nativeCall { aacLogger.setEnabled(enabled) }
-    }
+    suspend fun updateUsageLoggingEnabled(enabled: Boolean) = updateSettings { it.copy(usageLoggingEnabled = enabled) }
 
     @Throws(NativeFailure::class, CancellationException::class)
     suspend fun updateHistoryVisible(visible: Boolean) = updateSettings { it.copy(historyVisible = visible) }

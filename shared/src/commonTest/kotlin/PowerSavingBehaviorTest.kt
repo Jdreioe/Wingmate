@@ -9,7 +9,6 @@ import io.github.jdreioe.wingmate.application.PowerSavingState
 import io.github.jdreioe.wingmate.application.RemoteScreenSyncUseCase
 import io.github.jdreioe.wingmate.application.SettingsFacade
 import io.github.jdreioe.wingmate.application.SettingsUseCase
-import io.github.jdreioe.wingmate.domain.AacLogger
 import io.github.jdreioe.wingmate.domain.Settings
 import io.github.jdreioe.wingmate.domain.SpeechSegment
 import io.github.jdreioe.wingmate.domain.SpeechService
@@ -217,7 +216,6 @@ class PowerSavingBehaviorTest {
             editingAccess = EditingAccessController(
                 DefaultEditingAccessStore(InMemorySecureEditingCredentialStorage())
             ),
-            aacLogger = DummyAacLogger(),
             featureUsageReporter = NoopFeatureUsageReporter(),
             powerSavingState = powerState,
         )
@@ -274,11 +272,5 @@ class PowerSavingBehaviorTest {
         override suspend fun pickFile(title: String, extensions: List<String>): String? = null
         override suspend fun readFileAsText(path: String): String? = null
         override suspend fun openArchive(path: String): ArchiveReader? = null
-    }
-
-    private class DummyAacLogger : AacLogger {
-        override fun logButtonClick(label: String, boardId: String?, phraseId: String?) = Unit
-        override fun logSentenceSpeak(sentence: String) = Unit
-        override fun setEnabled(enabled: Boolean) = Unit
     }
 }

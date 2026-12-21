@@ -1,0 +1,51 @@
+package = wingmate.cloud
+headers = sys/socket.h netinet/in.h arpa/inet.h unistd.h dlfcn.h stdlib.h string.h
+headerFilter = wingmate_cloud.h
+
+---
+static int loopback(int *port) {
+    struct sockaddr_in addr = {0};
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    int fd = socket(AF_INET, SOCK_STREAM | SOCK_CLOEXEC | SOCK_NONBLOCK, 0);
+    if (fd < 0) return -1;
+    socklen_t len = sizeof(addr);
+    if (bind(fd, (struct sockaddr *)&addr, len) || listen(fd, 4) ||
+        getsockname(fd, (struct sockaddr *)&addr, &len)) {
+        close(fd);
+        return -1;
+    }
+    *port = ntohs(addr.sin_port);
+    return fd;
+}
+
+// Optional runtime dependency. Use libsecret's variadic attribute API without a
+// build-host GLib dependency in the Kotlin/Native sysroot.
+static char *drive_secret(const char *id, const char *value, int removeEntry) {
+    void *lib = dlopen("libsecret-1.so.0", RTLD_NOW | RTLD_LOCAL | RTLD_NODELETE);
+    if (!lib) return NULL;
+    void *(*schema_new)(const char *, int, ...) = dlsym(lib, "secret_schema_new");
+    void (*unref)(void *) = dlsym(lib, "secret_schema_unref");
+    char *(*lookup)(void *, void *, void *, ...) = dlsym(lib, "secret_password_lookup_sync");
+    int (*store)(void *, const char *, const char *, const char *, void *, void *, ...) = dlsym(lib, "secret_password_store_sync");
+    int (*clear)(void *, void *, void *, ...) = dlsym(lib, "secret_password_clear_sync");
+    void (*release)(char *) = dlsym(lib, "secret_password_free");
+    if (!schema_new || !unref || !lookup || !store || !clear || !release) return NULL;
+    void *schema = schema_new("com.hojmoseit.wingmate.ScreenSync", 0, "connection", 0, NULL);
+    if (!schema) return NULL;
+    char *result = NULL;
+    if (removeEntry) {
+        if (clear(schema, NULL, NULL, "connection", id, NULL)) result = strdup("ok");
+    } else if (value) {
+        if (store(schema, NULL, "Wingmate Screen Sync", value, NULL, NULL, "connection", id, NULL)) result = strdup("ok");
+    } else {
+        char *password = lookup(schema, NULL, NULL, "connection", id, NULL);
+        if (password) {
+            result = strdup(password);
+            release(password);
+        }
+    }
+    unref(schema);
+    dlclose(lib);
+    return result;
+}

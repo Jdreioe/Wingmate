@@ -173,7 +173,7 @@ internal val settingsModule: Module = module {
     // Kotlin parameters that have default values (iterations/timeout).
     single<EditingAccessStore> { DefaultEditingAccessStore(get()) }
     single { EditingAccessController(get()) }
-    single { SettingsFacade(get(), get(), get(), get(), get()) }
+    single { SettingsFacade(get(), get(), get(), get()) }
 }
 
 /** Typing workspace: Phrases, Categories, Typing Screen, predictions, and symbol search. */

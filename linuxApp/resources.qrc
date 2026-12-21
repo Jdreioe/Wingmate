@@ -1,0 +1,5 @@
+<RCC>
+    <qresource prefix="/icons">
+        <file alias="io.github.jdreioe.wingmate.svg">data/io.github.jdreioe.wingmate.svg</file>
+    </qresource>
+</RCC>

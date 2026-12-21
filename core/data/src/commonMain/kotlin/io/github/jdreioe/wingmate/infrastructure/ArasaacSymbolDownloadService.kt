@@ -21,15 +21,16 @@ data class ArasaacDownloadProgress(
 
 /** Downloads the public ARASAAC catalogue into the platform's persistent image store. */
 class ArasaacSymbolDownloadService(
-    private val imageCacher: ImageCacher
+    private val imageCacher: ImageCacher,
+    private val client: HttpClient,
 ) {
-    private val client = HttpClient {
+    constructor(imageCacher: ImageCacher) : this(imageCacher, HttpClient {
         install(HttpTimeout) {
             requestTimeoutMillis = 60_000
             connectTimeoutMillis = 15_000
             socketTimeoutMillis = 60_000
         }
-    }
+    })
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun cachedCount(): Int = imageCacher.cachedArasaacSymbolCount()

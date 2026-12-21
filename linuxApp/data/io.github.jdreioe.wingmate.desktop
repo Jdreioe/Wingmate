@@ -1,0 +1,15 @@
+[Desktop Entry]
+Type=Application
+Name=Wingmate
+Name[da]=Wingmate
+GenericName=Augmentative and Alternative Communication
+GenericName[da]=Alternativ og supplerende kommunikation
+Comment=Local-first AAC communication app for KDE Plasma
+Comment[da]=Lokal-først ASK-kommunikationsapp til KDE Plasma
+Exec=wingmate-kde
+Icon=io.github.jdreioe.wingmate
+Terminal=false
+Categories=Qt;KDE;Utility;Accessibility;
+Keywords=AAC;speech;voice;communication;TTS;accessibility;
+StartupNotify=true
+SingleMainWindow=true

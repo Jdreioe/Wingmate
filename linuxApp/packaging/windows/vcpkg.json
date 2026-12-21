@@ -1,0 +1,11 @@
+{
+  "name": "wingmate-windows-deps",
+  "version-string": "1",
+  "description": "libintl, msgfmt and zlib for KDE Frameworks and translations in the Windows installer build",
+  "builtin-baseline": "4702e381dbbd9b54d3f7e1eb565cd8981c1814cd",
+  "dependencies": [
+    "gettext-libintl",
+    { "name": "gettext", "features": ["tools"] },
+    "zlib"
+  ]
+}

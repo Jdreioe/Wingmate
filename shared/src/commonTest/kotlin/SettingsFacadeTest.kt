@@ -7,7 +7,6 @@ import io.github.jdreioe.wingmate.application.NativeFailureKind
 import io.github.jdreioe.wingmate.application.PowerSavingState
 import io.github.jdreioe.wingmate.application.SettingsFacade
 import io.github.jdreioe.wingmate.application.SettingsUseCase
-import io.github.jdreioe.wingmate.domain.AacLogger
 import io.github.jdreioe.wingmate.domain.PointerEmphasisStyle
 import io.github.jdreioe.wingmate.domain.Settings
 import io.github.jdreioe.wingmate.domain.SettingsRepository
@@ -140,14 +139,12 @@ class SettingsFacadeTest {
 
     @Test
     fun featureReportersAreToggledWithTheirSettings() = runBlocking {
-        val logger = RecordingAacLogger()
         val reporter = RecordingFeatureUsageReporter()
-        val facade = facade(logger = logger, reporter = reporter)
+        val facade = facade(reporter = reporter)
 
         facade.updateUsageLoggingEnabled(true)
         facade.updateFeatureUsageReportingEnabled(true)
 
-        assertEquals(listOf(true), logger.setEnabledCalls)
         assertEquals(listOf(true), reporter.setEnabledCalls)
         assertTrue(facade.getSettings().usageLoggingEnabled)
         assertTrue(facade.getSettings().featureUsageReportingEnabled)
@@ -225,7 +222,6 @@ class SettingsFacadeTest {
 
     private fun facade(
         settings: SettingsRepository = InMemorySettingsRepository(),
-        logger: AacLogger = RecordingAacLogger(),
         reporter: FeatureUsageReporter = RecordingFeatureUsageReporter(),
         powerSavingState: PowerSavingState? = null,
     ): SettingsFacade = SettingsFacade(
@@ -233,7 +229,6 @@ class SettingsFacadeTest {
         editingAccess = EditingAccessController(
             DefaultEditingAccessStore(InMemorySecureEditingCredentialStorage())
         ),
-        aacLogger = logger,
         featureUsageReporter = reporter,
         powerSavingState = powerSavingState,
     )
@@ -241,15 +236,6 @@ class SettingsFacadeTest {
     private class FailingSettingsRepository(private val failure: Exception) : SettingsRepository {
         override suspend fun get(): Settings = throw failure
         override suspend fun update(settings: Settings): Settings = throw failure
-    }
-
-    private class RecordingAacLogger : AacLogger {
-        val setEnabledCalls = mutableListOf<Boolean>()
-        override fun logButtonClick(label: String, boardId: String?, phraseId: String?) = Unit
-        override fun logSentenceSpeak(sentence: String) = Unit
-        override fun setEnabled(enabled: Boolean) {
-            setEnabledCalls += enabled
-        }
     }
 
     private class RecordingFeatureUsageReporter : FeatureUsageReporter {

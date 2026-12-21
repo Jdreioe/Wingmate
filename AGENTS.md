@@ -15,6 +15,7 @@ See `docs/ARCHITECTURE.md` for the module/feature-to-file map, `CONTEXT.md`-to-l
 - Shared Kotlin: `./gradlew jvmTest` (single test: `./gradlew :shared:jvmTest --tests "*TestName*"`)
 - Android: `bash ci_scripts/verify_android.sh` (build, lint, unit tests and jvmTest); unit tests only: `./gradlew :androidApp:testDebugUnitTest`; UI tests need an emulator: `./gradlew :androidApp:connectedDebugAndroidTest`
 - iOS (macOS only): `bash ci_scripts/verify_ios.sh` (compile-only without booting a simulator: `WINGMATE_IOS_BUILD_ONLY=1 bash ci_scripts/verify_ios.sh`)
+- Windows installer (Windows only): see `docs/WINDOWS_INSTALLER.md`; `python3 linuxApp/packaging/windows/package.py deps` also runs on Linux to check the KDE pins
 - Worker: `npm test && npm run check` in `infra/opensymbols-proxy`
 - Wingmate Call: `./gradlew :callProtocol:testDebugUnitTest :callExtension:testDebugUnitTest :callExtension:lintDebug`
 

@@ -228,13 +228,14 @@ class RemoteScreenSyncUseCase(
     suspend fun syncAllAutomatic(
         minIntervalMillis: Long = DEFAULT_AUTO_SYNC_THROTTLE_MS,
         force: Boolean = false,
+        includeKind: (RemoteStorageKind) -> Boolean = { true },
     ): List<RemoteSyncOutcome> {
         if (!PowerSavingPolicy.allowAutomaticSync(powerSavingState?.isPowerSaving?.value == true, force)) {
             return emptyList()
         }
         val outcomes = mutableListOf<RemoteSyncOutcome>()
         val linked = runCatching {
-            boardSetRepository.listBoardSets().filter { it.remoteLink != null }
+            boardSetRepository.listBoardSets().filter { it.remoteLink?.kind?.let(includeKind) == true }
         }.getOrDefault(emptyList())
         for (set in linked) {
             val nowMs = now()
@@ -243,7 +244,7 @@ class RemoteScreenSyncUseCase(
             lastAutoSyncAttemptAt[set.id] = nowMs
             outcomes += sync(set.id, automatic = true)
         }
-        val connections = enabledConnections()
+        val connections = enabledConnections().filter { includeKind(it.kind) }
         if (connections.isNotEmpty()) {
             val nowMs = now()
             if (force || nowMs - lastConnectionsSyncAt >= minIntervalMillis) {
@@ -270,7 +271,7 @@ class RemoteScreenSyncUseCase(
     }
 
     /** Registers a Google Drive or OneDrive sync connection pointing at its `Wingmate` folder. */
-    internal suspend fun addCloudConnection(
+    suspend fun addCloudConnection(
         kind: RemoteStorageKind,
         secret: String,
         accountLabel: String?,
@@ -337,7 +338,7 @@ class RemoteScreenSyncUseCase(
     }
 
     /** Removes a Sync connection from Settings, deletes its credential/bookmark, and unlinks its Screens. */
-    internal suspend fun removeConnection(connectionId: String) = mutex.withLock {
+    suspend fun removeConnection(connectionId: String) = mutex.withLock {
         val repo = settingsRepository ?: return@withLock
         val current = repo.get()
         val target = current.syncConnections.firstOrNull { it.id == connectionId } ?: return@withLock
@@ -379,7 +380,10 @@ class RemoteScreenSyncUseCase(
         // 1. Auto-pull newly discovered .obz Screens from every connected folder.
         for (conn in connections) {
             val secret = conn.credentialId?.let { runCatching { credentials.read(it) }.getOrNull() }
-            if (conn.kind.isCloudDrive && secret == null) continue
+            if (conn.kind.isCloudDrive && secret == null) {
+                outcomes += RemoteSyncOutcome.Error(null, RemoteStorageErrorCode.UNAUTHORIZED, "Sign in again")
+                continue
+            }
             val files = runCatching {
                 when {
                     conn.kind.isCloudDrive -> cloudDriveFiles?.listScreenFiles(
@@ -391,7 +395,12 @@ class RemoteScreenSyncUseCase(
                         linkedFileStorage.listFolderScreenFiles(conn.folderLocation)
                     else -> emptyList()
                 }
-            }.getOrNull() ?: continue
+            }.getOrElse { error ->
+                if (error is CancellationException) throw error
+                val code = (error as? RemoteStorageException)?.code ?: RemoteStorageErrorCode.IO_ERROR
+                outcomes += RemoteSyncOutcome.Error(null, code, "Could not list Screens")
+                null
+            } ?: continue
 
             knownNamesByConnection[conn.id] = files.mapTo(mutableSetOf()) { it.name.lowercase() }
             val existingLocations = runCatching {
@@ -409,7 +418,7 @@ class RemoteScreenSyncUseCase(
         val primary = connections.firstOrNull() ?: return outcomes
         val primarySecret = primary.credentialId?.let { runCatching { credentials.read(it) }.getOrNull() }
         if (primary.kind.isCloudDrive && primarySecret == null) return outcomes
-        val usedNames = knownNamesByConnection[primary.id] ?: mutableSetOf()
+        val usedNames = knownNamesByConnection[primary.id] ?: return outcomes
         val unlinkedUserScreens = runCatching {
             boardSetRepository.listBoardSets().filter { it.kind == ScreenKind.User && it.remoteLink == null }
         }.getOrDefault(emptyList())
@@ -576,6 +585,9 @@ class RemoteScreenSyncUseCase(
         RemoteSyncOutcome.Disconnected(updated)
     }
 
+    /** Check an individual linked Screen when its provider is available independently of a folder. */
+    suspend fun syncAutomatic(boardSetId: String): RemoteSyncOutcome = sync(boardSetId, automatic = true)
+
     internal suspend fun sync(boardSetId: String, automatic: Boolean = false): RemoteSyncOutcome = guarded(boardSetId) {
         val set = requireScreen(boardSetId)
         val link = requireLink(set)
@@ -634,18 +646,41 @@ class RemoteScreenSyncUseCase(
         }
     }
 
+    /** Identifies both copies shown for review, without exposing credentials or storage paths. */
+    data class ConflictReview(val revision: String, val localHash: String)
+
+    suspend fun reviewConflict(boardSetId: String): ConflictReview = mutex.withLock {
+        val link = requireLink(requireScreen(boardSetId))
+        require(link.hasConflict)
+        val meta = storage.head(link, readCredential(link))
+        check(meta.exists)
+        ConflictReview(checkNotNull(meta.revision), checkNotNull(boardSetUseCase.screenFingerprint(boardSetId)))
+    }
+
+    /** The caller must authorize Editing and discard staged imports if the review becomes stale. */
+    suspend fun resolveReviewedConflict(
+        boardSetId: String,
+        resolution: RemoteConflictResolution,
+        review: ConflictReview,
+    ): RemoteSyncOutcome = resolveConflict(boardSetId, resolution, review)
+
     internal suspend fun resolveConflict(
         boardSetId: String,
         resolution: RemoteConflictResolution,
+        review: ConflictReview? = null,
     ): RemoteSyncOutcome = guarded(boardSetId) {
         val set = requireScreen(boardSetId)
         val link = requireLink(set)
         if (!link.hasConflict) fail(RemoteStorageErrorCode.INVALID_CONFIGURATION, "This Screen has no conflict to resolve")
         val secret = readCredential(link)
+        fun changed() = RemoteSyncOutcome.Conflict(set, "The Screen changed again. Review both copies.")
+        if (review != null && boardSetUseCase.screenFingerprint(set.id) != review.localHash) return@guarded changed()
         val outcome = when (resolution) {
             RemoteConflictResolution.USE_REMOTE -> {
                 val fingerprint = boardSetUseCase.screenFingerprint(set.id)
-                pull(set, storage.download(link, secret), fingerprint, allowLocked = true)
+                val remote = storage.download(link, secret)
+                if (review != null && remote.revision != review.revision) return@guarded changed()
+                pull(set, remote, fingerprint, allowLocked = true)
             }
             RemoteConflictResolution.KEEP_LOCAL -> {
                 if (!link.isWritable) fail(RemoteStorageErrorCode.READ_ONLY, "This remote link is read-only")
@@ -654,10 +689,12 @@ class RemoteScreenSyncUseCase(
                     meta.revision ?: storage.download(link, secret).revision
                         ?: fail(RemoteStorageErrorCode.CONFLICT, "The storage provider did not supply a file revision")
                 } else null
+                if (review != null && revision != review.revision) return@guarded changed()
                 push(set, secret, revision)
             }
             RemoteConflictResolution.SAVE_REMOTE_AS_COPY -> {
                 val remote = storage.download(link, secret)
+                if (review != null && remote.revision != review.revision) return@guarded changed()
                 val copy = import(remote.bytes).boardSet
                 val renamed = boardSetUseCase.renameBoardSet(copy.id, "${copy.name} (remote copy)") ?: copy
                 // Keep lastSyncedLocalHash as null so local edits remain marked dirty and can
@@ -675,6 +712,11 @@ class RemoteScreenSyncUseCase(
                 cache(renamed.id)
                 RemoteSyncOutcome.CopiedRemote(updated, renamed)
             }
+        }
+        // A desktop import is staged until this final check, including archive and media processing.
+        if (review != null && resolution != RemoteConflictResolution.KEEP_LOCAL) {
+            val latest = storage.head(link, secret)
+            if (!latest.exists || latest.revision != review.revision) return@guarded changed()
         }
         bumpVersion()
         outcome

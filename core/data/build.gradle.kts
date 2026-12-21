@@ -21,6 +21,7 @@ kotlin {
     iosX64()
     iosArm64()
     iosSimulatorArm64()
+    linuxX64()
 
     sourceSets {
         val commonMain by getting {
@@ -71,6 +72,12 @@ kotlin {
         val iosMain by getting {
             dependencies {
                 implementation(libs.ktor.client.darwin)
+            }
+        }
+
+        val linuxX64Main by getting {
+            dependencies {
+                implementation(libs.ktor.client.curl)
             }
         }
     }

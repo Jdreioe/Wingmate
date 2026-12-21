@@ -1,0 +1,21 @@
+[Desktop Entry]
+Name=Wingmate Speech & Phrases
+Name[da]=Wingmate Tale & Sætninger
+Comment=Speak text immediately or recall Wingmate phrases and Screen words from KRunner
+Comment[da]=Tal tekst med det samme eller find Wingmate-sætninger og skærmord fra KRunner
+Type=Service
+Icon=io.github.jdreioe.wingmate
+X-KDE-PluginInfo-Author=Wingmate
+X-KDE-PluginInfo-Name=wingmate-krunner
+X-KDE-PluginInfo-Version=1.0
+X-KDE-PluginInfo-License=MIT
+X-KDE-PluginInfo-EnabledByDefault=true
+X-Plasma-API=DBus
+X-Plasma-API-Minimum-Version=2.0
+X-Plasma-DBusRunner-Service=io.github.jdreioe.wingmate
+X-Plasma-DBusRunner-Path=/KRunner
+X-Plasma-Request-Actions-Once=true
+X-Plasma-Runner-Min-Letter-Count=2
+X-Plasma-Runner-Match-Regex=(?i)^(say|speak|wm|wingmate)( |:|$)
+X-Plasma-Runner-Syntaxes=say :q:,wm :q:
+X-Plasma-Runner-Syntax-Descriptions=Speak :q: aloud with Wingmate,Search Wingmate phrases and Screen words for :q:

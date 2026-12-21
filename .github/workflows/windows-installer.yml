@@ -1,0 +1,133 @@
+name: Windows installer
+# Builds the unsigned x64 installer, then installs, launches, upgrades and uninstalls it on the
+# runner. See docs/WINDOWS_INSTALLER.md.
+on:
+  pull_request:
+    paths:
+      - 'linuxApp/**'
+      - 'shared/**'
+      - 'core/**'
+      - 'feature/communication/**'
+      - '.github/workflows/windows-installer.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # KDE Frameworks 6.33 says it needs Qt 6.10 but calls Qt 6.11 API.
+  QT_VERSION: '6.11.3'
+  # aqtinstall 3.3 cannot read the Windows repository layout Qt 6.11
+  # introduced. The fix (miurahr/aqtinstall#1000) is on master, unreleased.
+  AQT_SOURCE: git+https://github.com/miurahr/aqtinstall.git@4c759852b1108cc801d8e24979136b895b5155d4
+  INNO_SETUP_VERSION: '6.7.1'
+
+jobs:
+  installer:
+    runs-on: windows-2022
+    timeout-minutes: 150
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: win64_msvc2022_64
+          modules: qtmultimedia qtshadertools
+          aqtsource: ${{ env.AQT_SOURCE }}
+          cache: true
+      - uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Paths
+        run: |
+          $vcpkg = "$env:RUNNER_TEMP\vcpkg"
+          "WM_VCPKG=$vcpkg\x64-windows" >> $env:GITHUB_ENV
+          "WM_VCPKG_ROOT=$vcpkg" >> $env:GITHUB_ENV
+          "WM_KDE=$env:RUNNER_TEMP\kde" >> $env:GITHUB_ENV
+          "WM_APP=$env:RUNNER_TEMP\app" >> $env:GITHUB_ENV
+          "WM_STAGE=$env:RUNNER_TEMP\stage" >> $env:GITHUB_ENV
+          "WM_OUT=$env:RUNNER_TEMP\installer" >> $env:GITHUB_ENV
+          $version = (Select-String -Path linuxApp/CMakeLists.txt -Pattern 'project\(wingmate-kde VERSION ([0-9.]+)').Matches[0].Groups[1].Value
+          "WM_VERSION=$version.${{ github.run_number }}" >> $env:GITHUB_ENV
+
+      # Pinned sources make the KDE prefix reproducible, so it is cached across runs. It is saved
+      # right after it builds, so a later failing step doesn't cost the next run an hour.
+      - id: deps-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ${{ runner.temp }}\vcpkg
+            ${{ runner.temp }}\kde
+          key: windows-kde-${{ env.QT_VERSION }}-${{ hashFiles('linuxApp/packaging/windows/package.py', 'linuxApp/packaging/windows/vcpkg.json') }}
+
+      - name: libintl, msgfmt and zlib
+        run: |
+          $baseline = (Get-Content linuxApp/packaging/windows/vcpkg.json | ConvertFrom-Json).'builtin-baseline'
+          git -C "$env:VCPKG_INSTALLATION_ROOT" fetch --quiet origin $baseline
+          & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install --triplet x64-windows `
+            --x-manifest-root=linuxApp/packaging/windows --x-install-root="$env:WM_VCPKG_ROOT"
+          "$env:WM_VCPKG\tools\gettext\bin" >> $env:GITHUB_PATH
+          "$env:WM_VCPKG\bin" >> $env:GITHUB_PATH
+
+      - name: KDE Frameworks
+        run: |
+          $env:CMAKE_PREFIX_PATH = "$env:QT_ROOT_DIR;$env:WM_VCPKG"
+          python linuxApp/packaging/windows/package.py deps --prefix "$env:WM_KDE" --work "$env:RUNNER_TEMP\kde-work"
+
+      - if: steps.deps-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ${{ runner.temp }}\vcpkg
+            ${{ runner.temp }}\kde
+          key: ${{ steps.deps-cache.outputs.cache-primary-key }}
+
+      - name: Kotlin core
+        run: .\gradlew.bat --max-workers=2 :linuxApp:bindings:desktopJvmBundle
+
+      - name: Desktop app
+        run: |
+          cmake -S linuxApp -B build/windows-app -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF `
+            -DWINGMATE_BUNDLED_JVM=ON "-DCMAKE_PREFIX_PATH=$env:QT_ROOT_DIR;$env:WM_KDE;$env:WM_VCPKG"
+          cmake --build build/windows-app --parallel
+          cmake --install build/windows-app --prefix "$env:WM_APP"
+
+      - name: Stage
+        run: |
+          python linuxApp/packaging/windows/package.py stage --app "$env:WM_APP" --kde "$env:WM_KDE" `
+            --vcpkg "$env:WM_VCPKG" --jdk "$env:JAVA_HOME" `
+            --core linuxApp/bindings/build/desktop/bundle/core --out "$env:WM_STAGE"
+
+      - name: Installer
+        run: |
+          choco install innosetup --version $env:INNO_SETUP_VERSION --yes --no-progress
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q "/DAppVersion=$env:WM_VERSION" `
+            "/DStageDir=$env:WM_STAGE" "/DOutputDir=$env:WM_OUT" linuxApp\packaging\windows\wingmate.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      - name: Install, launch, upgrade and uninstall
+        run: |
+          $installer = Get-ChildItem "$env:WM_OUT\*.exe" | Select-Object -First 1
+          pwsh -NoProfile -ExecutionPolicy Bypass -File linuxApp/packaging/windows/verify-installer.ps1 -Installer $installer.FullName
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      # Unsigned test build. Contains no profile, logs or credentials.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wingmate-${{ env.WM_VERSION }}-windows-x64-unsigned
+          path: ${{ env.WM_OUT }}\*.exe
+          retention-days: 14
+          if-no-files-found: error

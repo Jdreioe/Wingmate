@@ -1,0 +1,3548 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: wingmate-kde 1.12.0\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-15 15:07+0100\n"
+"PO-Revision-Date: 2026-12-08 13:20+0100\n"
+"Last-Translator: Wingmate Contributors\n"
+"Language-Team: Danish\n"
+"Language: da\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: linuxApp/qml/components/AacTileButton.qml:120
+#, kde-format
+msgid "Empty cell"
+msgstr "Tom celle"
+
+#: linuxApp/qml/components/AacTileButton.qml:120
+#, kde-format
+msgid "Button"
+msgstr "Knap"
+
+#: linuxApp/qml/components/AacTileButton.qml:121
+#, kde-format
+msgid "Opens Page"
+msgstr "Åbner side"
+
+#: linuxApp/qml/components/AacTileButton.qml:209
+#, kde-format
+msgid "+ Button"
+msgstr "+ Knap"
+
+#: linuxApp/qml/components/MessageBar.qml:93
+#: linuxApp/qml/components/MessageBar.qml:197
+#, kde-format
+msgid "Held message: \"%1\""
+msgstr "Besked på hold: \"%1\""
+
+#: linuxApp/qml/components/MessageBar.qml:139
+#, kde-format
+msgid "Cloud voice unavailable — spoke using the Linux system voice instead."
+msgstr "Skystemme utilgængelig — oplæste med Linux-systemstemmen i stedet."
+
+#: linuxApp/qml/components/MessageBar.qml:142
+#, kde-format
+msgid "Speech playback failed. Your message was kept."
+msgstr "Afspilning af tale mislykkedes. Din besked blev beholdt."
+
+#: linuxApp/qml/components/MessageBar.qml:145
+#, kde-format
+msgid "Your message could not be saved locally."
+msgstr "Din besked kunne ikke gemmes lokalt."
+
+#: linuxApp/qml/components/MessageBar.qml:147
+#, kde-format
+msgid "A communication error occurred."
+msgstr "Der opstod en kommunikationsfejl."
+
+#: linuxApp/qml/components/MessageBar.qml:154
+#, kde-format
+msgid "Retry"
+msgstr "Prøv igen"
+
+#: linuxApp/qml/components/MessageBar.qml:162 linuxApp/qml/Main.qml:594
+#, kde-format
+msgid "Dismiss"
+msgstr "Afvis"
+
+#: linuxApp/qml/components/MessageBar.qml:202
+#: linuxApp/qml/components/MessageBar.qml:345
+#: linuxApp/src/WingmateController.cpp:206
+#, kde-format
+msgid "Swap"
+msgstr "Byt"
+
+#: linuxApp/qml/components/MessageBar.qml:230
+#, kde-format
+msgid "Type a message, or select phrases and buttons…"
+msgstr "Skriv en besked, eller vælg fraser og knapper…"
+
+#: linuxApp/qml/components/MessageBar.qml:236
+#, kde-format
+msgid "Message composer"
+msgstr "Beskedfelt"
+
+#: linuxApp/qml/components/MessageBar.qml:287
+#, kde-format
+msgid "Mark selected text in secondary language"
+msgstr "Markér markeret tekst på sekundært sprog"
+
+#: linuxApp/qml/components/MessageBar.qml:299
+#: linuxApp/src/WingmateController.cpp:190
+#, kde-format
+msgid "Back"
+msgstr "Tilbage"
+
+#: linuxApp/qml/components/MessageBar.qml:303
+#: linuxApp/qml/components/MessageBar.qml:305
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:53
+#, kde-format
+msgid "Remove last part"
+msgstr "Fjern sidste del"
+
+#: linuxApp/qml/components/MessageBar.qml:322 linuxApp/qml/Main.qml:424
+#: linuxApp/src/WingmateController.cpp:198
+#, kde-format
+msgid "Undo"
+msgstr "Fortryd"
+
+#: linuxApp/qml/components/MessageBar.qml:322
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:115
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:223
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:270
+#: linuxApp/src/WingmateController.cpp:198
+#, kde-format
+msgid "Clear"
+msgstr "Ryd"
+
+#: linuxApp/qml/components/MessageBar.qml:328
+#, kde-format
+msgid "Restore cleared message"
+msgstr "Gendan ryddet besked"
+
+#: linuxApp/qml/components/MessageBar.qml:328
+#, kde-format
+msgid "Clear message (Ctrl+L)"
+msgstr "Ryd besked (Ctrl+L)"
+
+#: linuxApp/qml/components/MessageBar.qml:345
+#: linuxApp/src/WingmateController.cpp:206
+#, kde-format
+msgid "Hold"
+msgstr "Hold"
+
+#: linuxApp/qml/components/MessageBar.qml:350
+#, kde-format
+msgid "Swap with held message (Ctrl+H)"
+msgstr "Byt med besked på hold (Ctrl+H)"
+
+#: linuxApp/qml/components/MessageBar.qml:350
+#, kde-format
+msgid "Set aside message for later (Ctrl+H)"
+msgstr "Sæt besked til side til senere (Ctrl+H)"
+
+#: linuxApp/qml/components/MessageBar.qml:368
+#: linuxApp/src/WingmateController.cpp:182
+#, kde-format
+msgid "Resume"
+msgstr "Genoptag"
+
+#: linuxApp/qml/components/MessageBar.qml:368
+#: linuxApp/src/WingmateController.cpp:182
+#, kde-format
+msgid "Pause"
+msgstr "Pause"
+
+#: linuxApp/qml/components/MessageBar.qml:390
+#, kde-format
+msgid "Cancel…"
+msgstr "Annullér…"
+
+#: linuxApp/qml/components/MessageBar.qml:391
+#: linuxApp/src/WingmateController.cpp:174
+#, kde-format
+msgid "Stop"
+msgstr "Stop"
+
+#: linuxApp/qml/components/MessageBar.qml:391
+#: linuxApp/qml/pages/PartnerDisplayWindow.qml:181
+#: linuxApp/src/WingmateController.cpp:174
+#, kde-format
+msgid "Speak"
+msgstr "Tal"
+
+#: linuxApp/qml/components/MessageBar.qml:398
+#, kde-format
+msgid "Cancel speech preparation"
+msgstr "Annullér forberedelse af oplæsning"
+
+#: linuxApp/qml/components/MessageBar.qml:399
+#, kde-format
+msgid "Stop speech"
+msgstr "Stop oplæsning"
+
+#: linuxApp/qml/components/MessageBar.qml:402
+#, kde-format
+msgid "System voice"
+msgstr "Systemstemme"
+
+#: linuxApp/qml/components/MessageBar.qml:403
+#, kde-format
+msgid "Speak aloud using %1 (Ctrl+Enter)"
+msgstr "Oplæs med %1 (Ctrl+Enter)"
+
+#: linuxApp/qml/components/MessageBar.qml:435
+#, kde-format
+msgid "Replay this part"
+msgstr "Afspil denne del igen"
+
+#: linuxApp/qml/dialogs/AddEditPhraseDialog.qml:11
+#, kde-format
+msgid "Edit Phrase"
+msgstr "Rediger frase"
+
+#: linuxApp/qml/dialogs/AddEditPhraseDialog.qml:11
+#: linuxApp/qml/pages/TypingPage.qml:408 linuxApp/qml/pages/TypingPage.qml:1022
+#, kde-format
+msgid "Add Phrase"
+msgstr "Tilføj frase"
+
+#: linuxApp/qml/dialogs/AddEditPhraseDialog.qml:22
+#, kde-format
+msgid "Default"
+msgstr "Standard"
+
+#: linuxApp/qml/dialogs/AddEditPhraseDialog.qml:23
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:42
+#, kde-format
+msgid "Pronoun"
+msgstr "Stedord"
+
+#: linuxApp/qml/dialogs/AddEditPhraseDialog.qml:24
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:40
+#, kde-format
+msgid "Verb"
+msgstr "Udsagnsord"
+
+#: linuxApp/qml/dialogs/AddEditPhraseDialog.qml:25
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:39
+#, kde-format
+msgid "Noun"
+msgstr "Navneord"
+
+#: linuxApp/qml/dialogs/AddEditPhraseDialog.qml:26
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:41
+#, kde-format
+msgid "Adjective"
+msgstr "Tillægsord"
+
+#: linuxApp/qml/dialogs/AddEditPhraseDialog.qml:27
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:43
+#, kde-format
+msgid "Social"
+msgstr "Social"
+
+#: linuxApp/qml/dialogs/AddEditPhraseDialog.qml:28
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:45
+#, kde-format
+msgid "Preposition"
+msgstr "Forholdsord"
+
+#: linuxApp/qml/dialogs/AddEditPhraseDialog.qml:79
+#, kde-format
+msgid "Phrase text"
+msgstr "Sætningstekst"
+
+#: linuxApp/qml/dialogs/AddEditPhraseDialog.qml:80
+#, kde-format
+msgid "What appears on the tile and gets spoken"
+msgstr "Det der vises på feltet og læses op"
+
+#: linuxApp/qml/dialogs/AddEditPhraseDialog.qml:82
+#, kde-format
+msgid "Please enter phrase text"
+msgstr "Indtast venligst sætningstekst"
+
+#: linuxApp/qml/dialogs/AddEditPhraseDialog.qml:91
+#, kde-format
+msgid "Spoken override (optional)"
+msgstr "Oplæst tekst (valgfrit)"
+
+#: linuxApp/qml/dialogs/AddEditPhraseDialog.qml:92
+#, kde-format
+msgid "Leave empty to speak the exact display text"
+msgstr "Lad stå tom for at læse den viste tekst op"
+
+#: linuxApp/qml/dialogs/AddEditPhraseDialog.qml:99
+#, kde-format
+msgid "Category"
+msgstr "Kategori"
+
+#: linuxApp/qml/dialogs/AddEditPhraseDialog.qml:101
+#, kde-format
+msgid "All Phrases (none)"
+msgstr "Alle sætninger (ingen)"
+
+#: linuxApp/qml/dialogs/AddEditPhraseDialog.qml:141
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:324
+#, kde-format
+msgid "Change Symbol…"
+msgstr "Skift symbol…"
+
+#: linuxApp/qml/dialogs/AddEditPhraseDialog.qml:141
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:324
+#, kde-format
+msgid "Choose Symbol…"
+msgstr "Vælg symbol…"
+
+#: linuxApp/qml/dialogs/AddEditPhraseDialog.qml:155
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:339
+#, kde-format
+msgid "Remove symbol"
+msgstr "Fjern symbol"
+
+#: linuxApp/qml/dialogs/AddEditPhraseDialog.qml:170
+#, kde-format
+msgid "AAC Color Presets"
+msgstr "ASK-farveforvalg"
+
+#: linuxApp/qml/dialogs/AddEditPhraseDialog.qml:201
+#, kde-format
+msgid "Custom Tile Color"
+msgstr "Brugerdefineret feltfarve"
+
+#: linuxApp/qml/dialogs/AddEditPhraseDialog.qml:214
+#: linuxApp/qml/dialogs/SpeechImportDialog.qml:81 linuxApp/qml/Main.qml:208
+#: linuxApp/qml/pages/ActiveScreenPage.qml:556
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:317
+#: linuxApp/qml/pages/settings/PrivacySettingsTab.qml:28
+#: linuxApp/qml/pages/settings/SyncBackupSettingsTab.qml:93
+#: linuxApp/qml/pages/TypingPage.qml:551 linuxApp/qml/pages/TypingPage.qml:580
+#: linuxApp/qml/pages/TypingPage.qml:608
+#, kde-format
+msgid "Cancel"
+msgstr "Annullér"
+
+#: linuxApp/qml/dialogs/AddEditPhraseDialog.qml:221
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:171
+#, kde-format
+msgid "Save"
+msgstr "Gem"
+
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:11
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:120
+#, kde-format
+msgid "Cloud Speech Providers"
+msgstr "Udbydere af cloud-tale"
+
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:44
+#, kde-format
+msgid "Could not verify credentials."
+msgstr "Kunne ikke bekræfte legitimationsoplysninger."
+
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:61
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:20
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:123
+#, kde-format
+msgid "ElevenLabs"
+msgstr "ElevenLabs"
+
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:62
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:21
+#, kde-format
+msgid "Azure Speech"
+msgstr "Azure Speech"
+
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:63
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:125
+#, kde-format
+msgid "Google Cloud"
+msgstr "Google Cloud"
+
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:85
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:242
+#, kde-format
+msgid ""
+"Connected — credentials stay private on this device and are excluded from "
+"backups."
+msgstr ""
+"Forbundet — legitimationsoplysninger forbliver private på denne enhed og "
+"udelades fra sikkerhedskopier."
+
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:86
+#, kde-format
+msgid "Not configured. Enter your ElevenLabs API key below."
+msgstr "Ikke konfigureret. Indtast din ElevenLabs API-nøgle nedenfor."
+
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:94
+#, kde-format
+msgid "ElevenLabs API key"
+msgstr "ElevenLabs API-nøgle"
+
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:104
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:212
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:259
+#, kde-format
+msgid "Verifying…"
+msgstr "Bekræfter…"
+
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:104
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:259
+#, kde-format
+msgid "Verify & Save"
+msgstr "Bekræft og gem"
+
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:127
+#, kde-format
+msgid "Usage: %1 / %2 credits (~%3 min left)"
+msgstr "Forbrug: %1 / %2 kreditter (~%3 min tilbage)"
+
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:142
+#, kde-format
+msgid "Design a Custom Voice"
+msgstr "Design en brugerdefineret stemme"
+
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:148
+#, kde-format
+msgid "Describe voice (e.g. warm calm conversational pace)"
+msgstr "Beskriv stemmen (f.eks. varm, rolig samtaletone)"
+
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:151
+#, kde-format
+msgid "Generate Previews"
+msgstr "Generér forhåndsvisninger"
+
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:161
+#, kde-format
+msgid "Play #%1"
+msgstr "Afspil #%1"
+
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:168
+#, kde-format
+msgid "Voice name"
+msgstr "Stemmenavn"
+
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:172
+#, kde-format
+msgid "Custom Voice"
+msgstr "Brugerdefineret stemme"
+
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:189
+#, kde-format
+msgid "Connected: %1"
+msgstr "Forbundet: %1"
+
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:190
+#, kde-format
+msgid "Not configured. Enter your Azure Speech endpoint and subscription key."
+msgstr ""
+"Ikke konfigureret. Indtast dit Azure Speech-slutpunkt og din "
+"abonnementsnøgle."
+
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:195
+#, kde-format
+msgid "Endpoint (e.g. https://westeurope.api.cognitive.microsoft.com/)"
+msgstr "Slutpunkt (f.eks. https://westeurope.api.cognitive.microsoft.com/)"
+
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:201
+#, kde-format
+msgid "Azure Speech subscription key"
+msgstr "Azure Speech-abonnementsnøgle"
+
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:212
+#, kde-format
+msgid "Save & Load Voices"
+msgstr "Gem og indlæs stemmer"
+
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:243
+#, kde-format
+msgid "Not configured. Enter your Google Cloud Text-to-Speech API key."
+msgstr "Ikke konfigureret. Indtast din Google Cloud Text-to-Speech API-nøgle."
+
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:248
+#, kde-format
+msgid "Google Cloud Text-to-Speech API key"
+msgstr "Google Cloud Text-to-Speech API-nøgle"
+
+#: linuxApp/qml/dialogs/CloudTtsSetupDialog.qml:289
+#: linuxApp/qml/dialogs/EditingAccessDialog.qml:335
+#: linuxApp/qml/dialogs/StarterScreensDialog.qml:239
+#: linuxApp/qml/dialogs/SymbolSearchDialog.qml:200
+#: linuxApp/qml/dialogs/WordFinderDialog.qml:43
+#: linuxApp/qml/dialogs/WordFinderDialog.qml:175
+#: linuxApp/qml/pages/PartnerDisplayWindow.qml:197
+#, kde-format
+msgid "Close"
+msgstr "Luk"
+
+#: linuxApp/qml/dialogs/EditingAccessDialog.qml:11
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:169
+#, kde-format
+msgid "Editing Access Protection"
+msgstr "Beskyttelse af redigeringsadgang"
+
+#: linuxApp/qml/dialogs/EditingAccessDialog.qml:89
+#, kde-format
+msgid "Incorrect PIN. Please try again."
+msgstr "Forkert PIN-kode. Prøv igen."
+
+#: linuxApp/qml/dialogs/EditingAccessDialog.qml:98
+#, kde-format
+msgid "PIN enabled — editing unlocked"
+msgstr "PIN aktiveret — redigering låst op"
+
+#: linuxApp/qml/dialogs/EditingAccessDialog.qml:98
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:174
+#, kde-format
+msgid "PIN enabled — editing locked"
+msgstr "PIN aktiveret — redigering låst"
+
+#: linuxApp/qml/dialogs/EditingAccessDialog.qml:99
+#, kde-format
+msgid "Editing PIN not set"
+msgstr "Redigerings-PIN ikke angivet"
+
+#: linuxApp/qml/dialogs/EditingAccessDialog.qml:100
+#, kde-format
+msgid ""
+"Optional 4–8 digit device PIN to protect phrases and Screens against "
+"accidental edits. Communication is never blocked."
+msgstr ""
+"Valgfri 4–8-cifret enheds-PIN til at beskytte sætninger og Skærme mod "
+"utilsigtede ændringer. Kommunikation blokeres aldrig."
+
+#: linuxApp/qml/dialogs/EditingAccessDialog.qml:112
+#, kde-format
+msgid "Too many incorrect attempts. Try again in 1 second."
+msgid_plural "Too many incorrect attempts. Try again in %1 seconds."
+msgstr[0] "For mange forkerte forsøg. Prøv igen om 1 sekund."
+msgstr[1] "For mange forkerte forsøg. Prøv igen om %1 sekunder."
+
+#: linuxApp/qml/dialogs/EditingAccessDialog.qml:126
+#, kde-format
+msgid "New PIN (4–8 digits)"
+msgstr "Ny PIN-kode (4–8 cifre)"
+
+#: linuxApp/qml/dialogs/EditingAccessDialog.qml:126
+#, kde-format
+msgid "Enter 4–8 digit PIN"
+msgstr "Indtast 4–8-cifret PIN-kode"
+
+#: linuxApp/qml/dialogs/EditingAccessDialog.qml:127
+#, kde-format
+msgid "Enter PIN to unlock editing"
+msgstr "Indtast PIN-kode for at låse redigering op"
+
+#: linuxApp/qml/dialogs/EditingAccessDialog.qml:132
+#, kde-format
+msgid "4–8 digits"
+msgstr "4–8 cifre"
+
+#: linuxApp/qml/dialogs/EditingAccessDialog.qml:159
+#, kde-format
+msgid "Confirm PIN"
+msgstr "Bekræft PIN-kode"
+
+#: linuxApp/qml/dialogs/EditingAccessDialog.qml:164
+#, kde-format
+msgid "Re-enter PIN to confirm"
+msgstr "Indtast PIN-koden igen for at bekræfte"
+
+#: linuxApp/qml/dialogs/EditingAccessDialog.qml:175
+#: linuxApp/qml/dialogs/EditingAccessDialog.qml:248
+#, kde-format
+msgid "PIN entries do not match."
+msgstr "PIN-koderne stemmer ikke overens."
+
+#: linuxApp/qml/dialogs/EditingAccessDialog.qml:193
+#, kde-format
+msgid "Hide On-Screen Keypad"
+msgstr "Skjul skærmtastatur"
+
+#: linuxApp/qml/dialogs/EditingAccessDialog.qml:193
+#, kde-format
+msgid "Show On-Screen Keypad"
+msgstr "Vis skærmtastatur"
+
+#: linuxApp/qml/dialogs/EditingAccessDialog.qml:203
+#, kde-format
+msgid "Editing: Confirm PIN"
+msgstr "Redigerer: Bekræft PIN"
+
+#: linuxApp/qml/dialogs/EditingAccessDialog.qml:203
+#, kde-format
+msgid "Switch to Confirm PIN"
+msgstr "Skift til Bekræft PIN"
+
+#: linuxApp/qml/dialogs/EditingAccessDialog.qml:223
+#, kde-format
+msgid "Clear PIN"
+msgstr "Ryd PIN"
+
+#: linuxApp/qml/dialogs/EditingAccessDialog.qml:224
+#, kde-format
+msgid "Backspace"
+msgstr "Slet tegn"
+
+#: linuxApp/qml/dialogs/EditingAccessDialog.qml:243
+#, kde-format
+msgid "Save New PIN"
+msgstr "Gem ny PIN-kode"
+
+#: linuxApp/qml/dialogs/EditingAccessDialog.qml:243
+#, kde-format
+msgid "Enable PIN"
+msgstr "Aktivér PIN-kode"
+
+#: linuxApp/qml/dialogs/EditingAccessDialog.qml:262
+#, kde-format
+msgid "Unlock Editing"
+msgstr "Lås redigering op"
+
+#: linuxApp/qml/dialogs/EditingAccessDialog.qml:274
+#, kde-format
+msgid "Lock Editing Now"
+msgstr "Lås redigering nu"
+
+#: linuxApp/qml/dialogs/EditingAccessDialog.qml:292
+#, kde-format
+msgid "Current PIN to remove protection"
+msgstr "Nuværende PIN-kode for at fjerne beskyttelse"
+
+#: linuxApp/qml/dialogs/EditingAccessDialog.qml:297
+#, kde-format
+msgid "Enter current 4–8 digit PIN"
+msgstr "Indtast nuværende 4–8-cifrede PIN-kode"
+
+#: linuxApp/qml/dialogs/EditingAccessDialog.qml:315
+#, kde-format
+msgid "Remove PIN"
+msgstr "Fjern PIN-kode"
+
+#: linuxApp/qml/dialogs/SpeechImportDialog.qml:10
+#, kde-format
+msgid "Import Prepared Speech as Screen"
+msgstr "Importér forberedt tale som Skærm"
+
+#: linuxApp/qml/dialogs/SpeechImportDialog.qml:29 linuxApp/qml/Main.qml:303
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:11
+#, kde-format
+msgid "Speech"
+msgstr "Tale"
+
+#: linuxApp/qml/dialogs/SpeechImportDialog.qml:37
+#, kde-format
+msgid ""
+"Paste a prepared speech or talk. Blank lines separate buttons and # Headings "
+"start new pages. Parsing stays completely local."
+msgstr ""
+"Indsæt en forberedt tale eller oplæg. Tomme linjer adskiller knapper, og # "
+"Overskrifter starter nye sider. Behandlingen foregår helt lokalt."
+
+#: linuxApp/qml/dialogs/SpeechImportDialog.qml:49
+#, kde-format
+msgid "Speech title (e.g. Conference Talk)"
+msgstr "Taletitel (f.eks. Konferenceoplæg)"
+
+#: linuxApp/qml/dialogs/SpeechImportDialog.qml:51
+#, kde-format
+msgid "Buttons per page:"
+msgstr "Knapper pr. side:"
+
+#: linuxApp/qml/dialogs/SpeechImportDialog.qml:64
+#, kde-format
+msgid ""
+"# Opening\n"
+"\n"
+"Hello everyone, thank you for coming today.\n"
+"\n"
+"# Main Point\n"
+"\n"
+"Wingmate keeps all communication local-first."
+msgstr ""
+"# Indledning\n"
+"\n"
+"Hej alle sammen, tak fordi I kom i dag.\n"
+"\n"
+"# Hovedpunkt\n"
+"\n"
+"Wingmate holder al kommunikation lokalt på din enhed."
+
+#: linuxApp/qml/dialogs/SpeechImportDialog.qml:71
+#, kde-format
+msgid "Preview: 1 page will be created"
+msgid_plural "Preview: %1 pages will be created"
+msgstr[0] "Forhåndsvisning: 1 side oprettes"
+msgstr[1] "Forhåndsvisning: %1 sider oprettes"
+
+#: linuxApp/qml/dialogs/SpeechImportDialog.qml:88
+#, kde-format
+msgid "Create Screen"
+msgstr "Opret Skærm"
+
+#: linuxApp/qml/dialogs/StarterScreensDialog.qml:11
+#, kde-format
+msgid "Starter Vocabularies"
+msgstr "Startordforråd"
+
+#: linuxApp/qml/dialogs/StarterScreensDialog.qml:62
+#, kde-format
+msgid "Could not install starter vocabulary."
+msgstr "Kunne ikke installere startordforråd."
+
+#: linuxApp/qml/dialogs/StarterScreensDialog.qml:72
+#, kde-format
+msgid ""
+"Preview a ready-made core vocabulary Screen with ARASAAC symbols before "
+"downloading. Installed Screens work offline and stay fully editable."
+msgstr ""
+"Forhåndsvis en færdig kerneordforråds-Skærm med ARASAAC-symboler før "
+"hentning. Installerede Skærme fungerer offline og kan redigeres frit."
+
+#: linuxApp/qml/dialogs/StarterScreensDialog.qml:92
+#, kde-format
+msgid "Language:"
+msgstr "Sprog:"
+
+#: linuxApp/qml/dialogs/StarterScreensDialog.qml:98
+#, kde-format
+msgid "English"
+msgstr "English"
+
+#: linuxApp/qml/dialogs/StarterScreensDialog.qml:99
+#, kde-format
+msgid "Dansk"
+msgstr "Dansk"
+
+#: linuxApp/qml/dialogs/StarterScreensDialog.qml:100
+#, kde-format
+msgid "Deutsch"
+msgstr "Deutsch"
+
+#: linuxApp/qml/dialogs/StarterScreensDialog.qml:109
+#, kde-format
+msgid "Grid:"
+msgstr "Gitter:"
+
+#: linuxApp/qml/dialogs/StarterScreensDialog.qml:129
+#, kde-format
+msgid "%1 — %2 pages · %3 core words"
+msgstr "%1 — %2 sider · %3 kerneord"
+
+#: linuxApp/qml/dialogs/StarterScreensDialog.qml:133
+#, kde-format
+msgid "Home Page Preview"
+msgstr "Forhåndsvisning af startside"
+
+#: linuxApp/qml/dialogs/StarterScreensDialog.qml:223
+#, kde-format
+msgid "Preview could not be loaded"
+msgstr "Forhåndsvisning kunne ikke indlæses"
+
+#: linuxApp/qml/dialogs/StarterScreensDialog.qml:224
+#, kde-format
+msgid "Check your connection or try reloading the starter preview."
+msgstr ""
+"Kontrollér din forbindelse, eller prøv at genindlæse forhåndsvisningen."
+
+#: linuxApp/qml/dialogs/StarterScreensDialog.qml:226
+#, kde-format
+msgid "Retry Preview"
+msgstr "Prøv forhåndsvisning igen"
+
+#: linuxApp/qml/dialogs/StarterScreensDialog.qml:246
+#, kde-format
+msgid "Installing…"
+msgstr "Installerer…"
+
+#: linuxApp/qml/dialogs/StarterScreensDialog.qml:246
+#, kde-format
+msgid "Download & Install"
+msgstr "Hent og installér"
+
+#: linuxApp/qml/dialogs/SymbolSearchDialog.qml:10
+#, kde-format
+msgid "Symbol Search"
+msgstr "Symbolsøgning"
+
+#: linuxApp/qml/dialogs/SymbolSearchDialog.qml:33
+#, kde-format
+msgid "All libraries"
+msgstr "Alle biblioteker"
+
+#: linuxApp/qml/dialogs/SymbolSearchDialog.qml:34
+#, kde-format
+msgid "ARASAAC"
+msgstr "ARASAAC"
+
+#: linuxApp/qml/dialogs/SymbolSearchDialog.qml:35
+#, kde-format
+msgid "OpenSymbols"
+msgstr "OpenSymbols"
+
+#: linuxApp/qml/dialogs/SymbolSearchDialog.qml:36
+#, kde-format
+msgid "Mulberry"
+msgstr "Mulberry"
+
+#: linuxApp/qml/dialogs/SymbolSearchDialog.qml:66
+#, kde-format
+msgid "Search symbols (e.g. coffee, happy, help)…"
+msgstr "Søg i symboler (f.eks. kaffe, glad, hjælp)…"
+
+#: linuxApp/qml/dialogs/SymbolSearchDialog.qml:79
+#, kde-format
+msgid "Search"
+msgstr "Søg"
+
+#: linuxApp/qml/dialogs/SymbolSearchDialog.qml:96
+#, kde-format
+msgid "Symbol search requires an internet connection."
+msgstr "Symbolsøgning kræver en internetforbindelse."
+
+#: linuxApp/qml/dialogs/SymbolSearchDialog.qml:98
+#, kde-format
+msgid "Too many symbol searches — please wait a moment and try again."
+msgstr "For mange symbolsøgninger — vent et øjeblik, og prøv igen."
+
+#: linuxApp/qml/dialogs/SymbolSearchDialog.qml:99
+#, kde-format
+msgid "Could not load symbol search results. Please try again."
+msgstr "Kunne ikke indlæse resultater for symbolsøgning. Prøv igen."
+
+#: linuxApp/qml/dialogs/SymbolSearchDialog.qml:134
+#, kde-format
+msgid "Symbol"
+msgstr "Symbol"
+
+#: linuxApp/qml/dialogs/SymbolSearchDialog.qml:181
+#, kde-format
+msgid "No matching symbols found"
+msgstr "Ingen matchende symboler fundet"
+
+#: linuxApp/qml/dialogs/SymbolSearchDialog.qml:181
+#, kde-format
+msgid "Search OpenSymbols & ARASAAC"
+msgstr "Søg i OpenSymbols og ARASAAC"
+
+#: linuxApp/qml/dialogs/SymbolSearchDialog.qml:183
+#, kde-format
+msgid "Try a simpler word or switch to All libraries."
+msgstr "Prøv et enklere ord, eller skift til Alle biblioteker."
+
+#: linuxApp/qml/dialogs/SymbolSearchDialog.qml:184
+#, kde-format
+msgid "Type a word above and press Enter."
+msgstr "Skriv et ord ovenfor, og tryk Enter."
+
+#: linuxApp/qml/dialogs/SymbolSearchDialog.qml:196
+#, kde-format
+msgid ""
+"Pictographic symbols by ARASAAC (https://arasaac.org) are licensed under CC "
+"BY-NC-SA 3.0."
+msgstr ""
+"Piktogramsymboler af ARASAAC (https://arasaac.org) er licenseret under CC BY-"
+"NC-SA 3.0."
+
+#: linuxApp/qml/dialogs/WelcomeDialog.qml:10
+#, kde-format
+msgid "Welcome to Wingmate"
+msgstr "Velkommen til Wingmate"
+
+#: linuxApp/qml/dialogs/WelcomeDialog.qml:30
+#, kde-format
+msgid "Simple by default, powerful when needed."
+msgstr "Enkel som standard, stærk når det kræves."
+
+#: linuxApp/qml/dialogs/WelcomeDialog.qml:37
+#, kde-format
+msgid ""
+"Type messages, save everyday phrases, or open symbol Screens. Your phrases, "
+"Screens, and history stay on this computer; optional cloud voices and symbol "
+"search only use the network when you choose them."
+msgstr ""
+"Skriv beskeder, gem hverdagssætninger, eller åbn symbol-Skærme. Dine "
+"sætninger, Skærme og historik forbliver på denne computer; valgfrie "
+"skystemmer og symbolsøgning bruger kun netværket, når du vælger dem."
+
+#: linuxApp/qml/dialogs/WelcomeDialog.qml:46
+#, kde-format
+msgid ""
+"Also install the KDE KRunner plugin (optional — press Alt+Space and type "
+"'say hello')"
+msgstr ""
+"Installér også KDE KRunner-udvidelsen (valgfrit — tryk Alt+Mellemrum og "
+"skriv 'say hej')"
+
+#: linuxApp/qml/dialogs/WelcomeDialog.qml:54
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:27
+#, kde-format
+msgid "Test Voice"
+msgstr "Test stemme"
+
+#: linuxApp/qml/dialogs/WelcomeDialog.qml:56
+#, kde-format
+msgid "Welcome to Wingmate on KDE Plasma."
+msgstr "Velkommen til Wingmate på KDE Plasma."
+
+#: linuxApp/qml/dialogs/WelcomeDialog.qml:62
+#, kde-format
+msgid "Skip"
+msgstr "Spring over"
+
+#: linuxApp/qml/dialogs/WelcomeDialog.qml:69
+#, kde-format
+msgid "Start Communicating"
+msgstr "Start kommunikation"
+
+#: linuxApp/qml/dialogs/WordFinderDialog.qml:11
+#: linuxApp/qml/pages/ActiveScreenPage.qml:410
+#: linuxApp/qml/pages/ActiveScreenPage.qml:699
+#, kde-format
+msgid "Word Finder"
+msgstr "Ordfinder"
+
+#: linuxApp/qml/dialogs/WordFinderDialog.qml:91
+#, kde-format
+msgid "Find any word or button in this Screen…"
+msgstr "Find ethvert ord eller knap i denne Skærm…"
+
+#: linuxApp/qml/dialogs/WordFinderDialog.qml:136
+#, kde-format
+msgid "Path: %1"
+msgstr "Sti: %1"
+
+#: linuxApp/qml/dialogs/WordFinderDialog.qml:162
+#, kde-format
+msgid "No matching buttons"
+msgstr "Ingen matchende knapper"
+
+#: linuxApp/qml/dialogs/WordFinderDialog.qml:162
+#, kde-format
+msgid "Search this Screen"
+msgstr "Søg i denne Skærm"
+
+#: linuxApp/qml/dialogs/WordFinderDialog.qml:163
+#, kde-format
+msgid "Type a word to see its page path and jump straight to it."
+msgstr "Skriv et ord for at se sidestien og hoppe direkte dertil."
+
+#: linuxApp/qml/Main.qml:14 linuxApp/qml/Main.qml:485
+#: linuxApp/src/KRunnerAdaptor.cpp:107 linuxApp/src/main.cpp:75
+#: linuxApp/src/main.cpp:101
+#, kde-format
+msgid "Wingmate"
+msgstr "Wingmate"
+
+#: linuxApp/qml/Main.qml:99
+#, kde-format
+msgid "Focus mode active — press Esc or F11 to restore"
+msgstr "Fokustilstand aktiv — tryk Esc eller F11 for at gendanne"
+
+#: linuxApp/qml/Main.qml:200
+#, kde-format
+msgid "Start With a Fresh Workspace?"
+msgstr "Start med et tomt arbejdsområde?"
+
+#: linuxApp/qml/Main.qml:201
+#, kde-format
+msgid ""
+"This clears any temporary draft and starts empty so you can save new data. "
+"Your unreadable data file stays preserved at %1."
+msgstr ""
+"Dette rydder eventuelle midlertidige kladder og starter forfra, så du kan "
+"gemme nye data. Din ulæselige datafil forbliver bevaret ved %1."
+
+#: linuxApp/qml/Main.qml:215
+#, kde-format
+msgid "Start Fresh"
+msgstr "Start forfra"
+
+#: linuxApp/qml/Main.qml:229
+#, kde-format
+msgid "Turn Off Call Virtual Mic"
+msgstr "Sluk virtuel opkaldsmikrofon"
+
+#: linuxApp/qml/Main.qml:234
+#, kde-format
+msgid "Speech & Call Audio Settings…"
+msgstr "Indstillinger for tale og opkaldslyd…"
+
+#: linuxApp/qml/Main.qml:246 linuxApp/qml/pages/ActiveScreenPage.qml:709
+#: linuxApp/qml/pages/PartnerDisplayWindow.qml:130
+#: linuxApp/qml/pages/TypingPage.qml:809 linuxApp/src/TrayManager.cpp:23
+#, kde-format
+msgid "Partner Display"
+msgstr "Partnervisning"
+
+#: linuxApp/qml/Main.qml:253 linuxApp/qml/pages/ActiveScreenPage.qml:721
+#: linuxApp/qml/pages/TypingPage.qml:820
+#, kde-format
+msgid "Disable Call Virtual Mic"
+msgstr "Deaktivér virtuel opkaldsmikrofon"
+
+#: linuxApp/qml/Main.qml:253 linuxApp/qml/pages/ActiveScreenPage.qml:721
+#: linuxApp/qml/pages/TypingPage.qml:820
+#, kde-format
+msgid "Enable Call Virtual Mic"
+msgstr "Aktivér virtuel opkaldsmikrofon"
+
+#: linuxApp/qml/Main.qml:259
+#, kde-format
+msgid "Focus Mode (Full Screen)"
+msgstr "Fokustilstand (Fuld skærm)"
+
+#: linuxApp/qml/Main.qml:265
+#, kde-format
+msgid "Editing Access Lock…"
+msgstr "Redigeringslås…"
+
+#: linuxApp/qml/Main.qml:271
+#, kde-format
+msgid "Configure Wingmate…"
+msgstr "Indstil Wingmate…"
+
+#: linuxApp/qml/Main.qml:277 linuxApp/qml/Main.qml:362
+#, kde-format
+msgid "About Wingmate"
+msgstr "Om Wingmate"
+
+#: linuxApp/qml/Main.qml:282
+#, kde-format
+msgid "Quit"
+msgstr "Afslut"
+
+#: linuxApp/qml/Main.qml:298
+#, kde-format
+msgid "Configure Wingmate"
+msgstr "Indstil Wingmate"
+
+#: linuxApp/qml/Main.qml:305 linuxApp/qml/Main.qml:316
+#: linuxApp/qml/Main.qml:324
+#, kde-format
+msgid "Communication"
+msgstr "Kommunikation"
+
+#: linuxApp/qml/Main.qml:314 linuxApp/qml/pages/PartnerDisplayWindow.qml:138
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:9
+#, kde-format
+msgid "Display"
+msgstr "Visning"
+
+#: linuxApp/qml/Main.qml:322
+#: linuxApp/qml/pages/settings/PronunciationSettingsTab.qml:9
+#, kde-format
+msgid "Pronunciation"
+msgstr "Udtale"
+
+#: linuxApp/qml/Main.qml:330
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:11
+#, kde-format
+msgid "Accessibility"
+msgstr "Tilgængelighed"
+
+#: linuxApp/qml/Main.qml:332 linuxApp/qml/Main.qml:340
+#: linuxApp/qml/Main.qml:348
+#, kde-format
+msgid "Access & Data"
+msgstr "Adgang og data"
+
+#: linuxApp/qml/Main.qml:338
+#: linuxApp/qml/pages/settings/SyncBackupSettingsTab.qml:13
+#, kde-format
+msgid "Backup & Restore"
+msgstr "Sikkerhedskopi og gendannelse"
+
+#: linuxApp/qml/Main.qml:346
+#: linuxApp/qml/pages/settings/PrivacySettingsTab.qml:11
+#, kde-format
+msgid "Privacy"
+msgstr "Privatliv"
+
+#: linuxApp/qml/Main.qml:354
+#: linuxApp/qml/pages/settings/GeneralKdeSettingsTab.qml:11
+#, kde-format
+msgid "Desktop Integration"
+msgstr "Skrivebordsintegration"
+
+#: linuxApp/qml/Main.qml:356
+#, kde-format
+msgid "Desktop"
+msgstr "Skrivebord"
+
+#: linuxApp/qml/Main.qml:364 linuxApp/qml/Main.qml:375
+#, kde-format
+msgid "About"
+msgstr "Om"
+
+#: linuxApp/qml/Main.qml:373
+#, kde-format
+msgid "About KDE"
+msgstr "Om KDE"
+
+#: linuxApp/qml/Main.qml:403 linuxApp/qml/Main.qml:519
+#: linuxApp/qml/Main.qml:538
+#, kde-format
+msgid ""
+"Local data could not be read and was preserved at %1. Restore a backup or "
+"start fresh before saving changes."
+msgstr ""
+"Lokale data kunne ikke læses og blev bevaret ved %1. Gendan en "
+"sikkerhedskopi, eller start forfra, før du gemmer ændringer."
+
+#: linuxApp/qml/Main.qml:422
+#, kde-format
+msgid "Message cleared"
+msgstr "Besked ryddet"
+
+#: linuxApp/qml/Main.qml:479 linuxApp/qml/pages/ScreensLibraryPage.qml:12
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:135
+#: linuxApp/qml/pages/TypingPage.qml:388
+#: linuxApp/src/WingmateController.cpp:243
+#, kde-format
+msgid "Screens"
+msgstr "Skærme"
+
+#: linuxApp/qml/Main.qml:495 linuxApp/qml/pages/ActiveScreenPage.qml:440
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:182
+#: linuxApp/qml/pages/TypingPage.qml:433
+#, kde-format
+msgid "Call Mic Active"
+msgstr "Opkaldsmikrofon aktiv"
+
+#: linuxApp/qml/Main.qml:503
+#, kde-format
+msgid "Exit Focus Mode"
+msgstr "Afslut fokustilstand"
+
+#: linuxApp/qml/Main.qml:543
+#: linuxApp/qml/pages/settings/SyncBackupSettingsTab.qml:130
+#, kde-format
+msgid "Restore Backup…"
+msgstr "Gendan sikkerhedskopi…"
+
+#: linuxApp/qml/Main.qml:551
+#, kde-format
+msgid "Start Fresh…"
+msgstr "Start forfra…"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:12
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:105
+#, kde-format
+msgid "Screen"
+msgstr "Skærm"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:412
+#, kde-format
+msgid "Find any word or button in this Screen (Ctrl+F)"
+msgstr "Find ethvert ord eller knap i denne Skærm (Ctrl+F)"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:417
+#: linuxApp/qml/pages/TypingPage.qml:420
+#, kde-format
+msgid "Done Editing"
+msgstr "Færdig med redigering"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:417
+#: linuxApp/qml/pages/TypingPage.qml:420
+#, kde-format
+msgid "Edit"
+msgstr "Rediger"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:422
+#, kde-format
+msgid "This Screen is locked. Unlock it from the Screens library to edit."
+msgstr ""
+"Denne Skærm er låst. Lås den op fra Skærme-biblioteket for at redigere."
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:423
+#, kde-format
+msgid "Edit buttons and pages in this Screen"
+msgstr "Redigér knapper og sider i denne Skærm"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:447
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:189
+#: linuxApp/qml/pages/TypingPage.qml:440
+#, kde-format
+msgid "Menu"
+msgstr "Menu"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:453
+#, kde-format
+msgid "Add Page…"
+msgstr "Tilføj side…"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:463
+#, kde-format
+msgid "Rename Page…"
+msgstr "Omdøb side…"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:473
+#, kde-format
+msgid "Set as Starting Page"
+msgstr "Angiv som startside"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:480
+#, kde-format
+msgid "Delete Page…"
+msgstr "Slet side…"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:487
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:219
+#, kde-format
+msgid "Hide Inspector"
+msgstr "Skjul inspektør"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:487
+#, kde-format
+msgid "Show Inspector"
+msgstr "Vis inspektør"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:497
+#, kde-format
+msgid "Add Page to Screen"
+msgstr "Tilføj side til Skærm"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:501
+#, kde-format
+msgid "New Page"
+msgstr "Ny side"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:506
+#: linuxApp/qml/pages/ActiveScreenPage.qml:541
+#, kde-format
+msgid "Page name"
+msgstr "Sidenavn"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:507
+#, kde-format
+msgid "e.g. Food & Drink"
+msgstr "f.eks. Mad og drikke"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:513
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:272
+#, kde-format
+msgid "Grid rows"
+msgstr "Gitterrækker"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:519
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:279
+#, kde-format
+msgid "Grid columns"
+msgstr "Gitterkolonner"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:526
+#, kde-format
+msgid "Rename Page"
+msgstr "Omdøb side"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:548
+#, kde-format
+msgid "Delete Page?"
+msgstr "Slet side?"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:549
+#, kde-format
+msgid "Remove page \"%1\" from this Screen?"
+msgstr "Fjern siden \"%1\" fra denne Skærm?"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:563
+#, kde-format
+msgid "Delete Page"
+msgstr "Slet side"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:611
+#: linuxApp/src/WingmateController.cpp:314
+#, kde-format
+msgid "All Screens"
+msgstr "Alle Skærme"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:633
+#: linuxApp/src/WingmateController.cpp:321
+#, kde-format
+msgid "Starting Page"
+msgstr "Startside"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:652
+#: linuxApp/src/WingmateController.cpp:328
+#, kde-format
+msgid "Previous Page"
+msgstr "Forrige side"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:736
+#: linuxApp/qml/pages/TypingPage.qml:835
+#, kde-format
+msgid "Switch scanning active — press %1 to select the highlighted item."
+msgstr "Kontaktscanning aktiv — tryk %1 for at vælge det markerede element."
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:896
+#, kde-format
+msgid "This page has no buttons yet"
+msgstr "Denne side har endnu ingen knapper"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:897
+#, kde-format
+msgid "Switch to Edit mode to add buttons, symbols, and page links."
+msgstr ""
+"Skift til redigeringstilstand for at tilføje knapper, symboler og sidelinks."
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml:900
+#, kde-format
+msgid "Edit Page"
+msgstr "Redigér side"
+
+#: linuxApp/qml/pages/PartnerDisplayWindow.qml:10
+#, kde-format
+msgid "Partner Display — Wingmate"
+msgstr "Partnervisning — Wingmate"
+
+#: linuxApp/qml/pages/PartnerDisplayWindow.qml:88
+#, kde-format
+msgid "Waiting for message…"
+msgstr "Venter på besked…"
+
+#: linuxApp/qml/pages/PartnerDisplayWindow.qml:148
+#: linuxApp/src/WingmateController.cpp:96
+#, kde-format
+msgid "Display %1"
+msgstr "Skærm %1"
+
+#: linuxApp/qml/pages/PartnerDisplayWindow.qml:157
+#, kde-format
+msgid "System Theme"
+msgstr "Systemtema"
+
+#: linuxApp/qml/pages/PartnerDisplayWindow.qml:157
+#, kde-format
+msgid "High-Contrast Dark"
+msgstr "Høj kontrast mørk"
+
+#: linuxApp/qml/pages/PartnerDisplayWindow.qml:165
+#, kde-format
+msgid "Unflip 180°"
+msgstr "Vend tilbage"
+
+#: linuxApp/qml/pages/PartnerDisplayWindow.qml:165
+#, kde-format
+msgid "Flip 180°"
+msgstr "Vend 180°"
+
+#: linuxApp/qml/pages/PartnerDisplayWindow.qml:173
+#, kde-format
+msgid "Windowed"
+msgstr "Vinduestilstand"
+
+#: linuxApp/qml/pages/PartnerDisplayWindow.qml:173
+#, kde-format
+msgid "Full Screen"
+msgstr "Fuld skærm"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:38
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:50
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:388
+#, kde-format
+msgid "(None)"
+msgstr "(Ingen)"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:44
+#, kde-format
+msgid "Question"
+msgstr "Spørgsmål"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:46
+#, kde-format
+msgid "Important"
+msgstr "Vigtigt"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:51
+#: linuxApp/qml/pages/settings/GeneralKdeSettingsTab.qml:92
+#, kde-format
+msgid "Speak message"
+msgstr "Oplæs besked"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:52
+#: linuxApp/qml/pages/settings/GeneralKdeSettingsTab.qml:96
+#, kde-format
+msgid "Clear message"
+msgstr "Ryd besked"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:54
+#, kde-format
+msgid "Insert space"
+msgstr "Indsæt mellemrum"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:55
+#, kde-format
+msgid "Go to starting page"
+msgstr "Gå til startside"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:160
+#, kde-format
+msgid "Shrink Grid?"
+msgstr "Formindsk gitter?"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:161
+#, kde-format
+msgid "Resizing to %1 × %2 will hide buttons placed outside the smaller grid."
+msgstr ""
+"Ændring til %1 × %2 vil skjule knapper, der ligger uden for det mindre "
+"gitter."
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:169
+#, kde-format
+msgid "Resize Grid"
+msgstr "Ændr gitterstørrelse"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:181
+#, kde-format
+msgid "Remove Button?"
+msgstr "Fjern knap?"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:182
+#, kde-format
+msgid "Remove the button at position (%1, %2)?"
+msgstr "Fjern knappen på placeringen (%1, %2)?"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:186
+#, kde-format
+msgid "Remove Button"
+msgstr "Fjern knap"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:211
+#, kde-format
+msgid "Button (%1, %2)"
+msgstr "Knap (%1, %2)"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:212
+#, kde-format
+msgid "Page & Button Inspector"
+msgstr "Side- og knapinspektør"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:232
+#, kde-format
+msgid "Page Grid"
+msgstr "Sidegitter"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:236
+#, kde-format
+msgid "Rows"
+msgstr "Rækker"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:248
+#, kde-format
+msgid "Columns"
+msgstr "Kolonner"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:260
+#, kde-format
+msgid "Selected Button (auto-saves)"
+msgstr "Valgt knap (gemmer automatisk)"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:260
+#, kde-format
+msgid "Button Properties"
+msgstr "Knapegenskaber"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:266
+#, kde-format
+msgid "No button selected"
+msgstr "Ingen knap valgt"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:267
+#, kde-format
+msgid ""
+"Select any position in the grid to create, move, span, link, or style a "
+"button."
+msgstr ""
+"Vælg en placering i gitteret for at oprette, flytte, udvide, linke eller "
+"tilpasse en knap."
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:276
+#, kde-format
+msgid "Label"
+msgstr "Etiket"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:277
+#, kde-format
+msgid "Text shown on the button"
+msgstr "Tekst der vises på knappen"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:284
+#, kde-format
+msgid "Spoken text (optional)"
+msgstr "Talt tekst (valgfrit)"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:285
+#, kde-format
+msgid "Override spoken pronunciation"
+msgstr "Tilsidesæt oplæst udtale"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:353
+#, kde-format
+msgid "Background Color"
+msgstr "Baggrundsfarve"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:360
+#, kde-format
+msgid "Reset Background Color"
+msgstr "Nulstil baggrundsfarve"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:370
+#, kde-format
+msgid "Word Type"
+msgstr "Ordtype"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:378
+#, kde-format
+msgid "Special Action"
+msgstr "Særlig handling"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:386
+#, kde-format
+msgid "Link to Page"
+msgstr "Link til side"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:401
+#, kde-format
+msgid "Row Span"
+msgstr "Rækkespænd"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:409
+#, kde-format
+msgid "Column Span"
+msgstr "Kolonnespænd"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:417
+#, kde-format
+msgid "Hide button in use mode"
+msgstr "Skjul knap i brugstilstand"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:426
+#, kde-format
+msgid "Move Button"
+msgstr "Flyt knap"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:431
+#, kde-format
+msgid "Move button left"
+msgstr "Flyt knap til venstre"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:443
+#, kde-format
+msgid "Move button up"
+msgstr "Flyt knap op"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:455
+#, kde-format
+msgid "Move button down"
+msgstr "Flyt knap ned"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:467
+#, kde-format
+msgid "Move button right"
+msgstr "Flyt knap til højre"
+
+#: linuxApp/qml/pages/ScreenInspectorPanel.qml:481
+#, kde-format
+msgid "Remove Button…"
+msgstr "Fjern knap…"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:46
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:120
+#: linuxApp/qml/pages/TypingPage.qml:13 linuxApp/qml/pages/TypingPage.qml:378
+#, kde-format
+msgid "Typing"
+msgstr "Skrivning"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:147
+#, kde-format
+msgid "New Screen…"
+msgstr "Ny skærm…"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:161
+#, kde-format
+msgid "Import"
+msgstr "Importer"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:165
+#, kde-format
+msgid "Import OBF / OBZ File…"
+msgstr "Importer OBF / OBZ-fil…"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:170
+#, kde-format
+msgid "Import Prepared Speech…"
+msgstr "Importer forberedt tale…"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:176
+#, kde-format
+msgid "Starter Vocabularies…"
+msgstr "Startordforråd…"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:198
+#, kde-format
+msgid "Import Screen (OBF, OBZ, or Gridset)"
+msgstr "Importér Skærm (OBF, OBZ eller Gridset)"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:199
+#, kde-format
+msgid "AAC Screen Packages (*.obz *.obf *.gridset *.json)"
+msgstr "ASK-Skærmpakker (*.obz *.obf *.gridset *.json)"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:199
+#: linuxApp/qml/pages/settings/SyncBackupSettingsTab.qml:48
+#: linuxApp/qml/pages/settings/SyncBackupSettingsTab.qml:61
+#, kde-format
+msgid "All files (*)"
+msgstr "Alle filer (*)"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:207
+#, kde-format
+msgid "Export Printable PDF — %1"
+msgstr "Eksportér udskrivbar PDF — %1"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:208
+#, kde-format
+msgid "Export Grid 3 Gridset — %1"
+msgstr "Eksportér Grid 3 Gridset — %1"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:209
+#, kde-format
+msgid "Export OBZ Vocabulary Package — %1"
+msgstr "Eksportér OBZ-ordforrådspakke — %1"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:210
+#, kde-format
+msgid "PDF Document (*.pdf)"
+msgstr "PDF-dokument (*.pdf)"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:211
+#, kde-format
+msgid "Gridset (*.gridset)"
+msgstr "Gridset (*.gridset)"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:212
+#, kde-format
+msgid "Open Board Archive (*.obz)"
+msgstr "Open Board-arkiv (*.obz)"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:227
+#, kde-format
+msgid "Create New Screen"
+msgstr "Opret ny skærm"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:232
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:247
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:262
+#, kde-format
+msgid "QWERTY Keyboard"
+msgstr "QWERTY-tastatur"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:235
+#, kde-format
+msgid "My Screen"
+msgstr "Min Skærm"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:238
+#, kde-format
+msgid "Home"
+msgstr "Start"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:246
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:302
+#, kde-format
+msgid "Screen name"
+msgstr "Skærmnavn"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:247
+#, kde-format
+msgid "e.g. Core Vocabulary"
+msgstr "f.eks. Kerneordforråd"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:257
+#, kde-format
+msgid "Blank Grid"
+msgstr "Tomt gitter"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:286
+#, kde-format
+msgid "Rename Screen"
+msgstr "Omdøb skærm"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:309
+#, kde-format
+msgid "Delete Screen?"
+msgstr "Slet skærm?"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:310
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:374
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:391
+#, kde-format
+msgid "Untitled Screen"
+msgstr "Unavngiven Skærm"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:310
+#, kde-format
+msgid "Permanently delete \"%1\" and all of its pages?"
+msgstr "Slet \"%1\" og alle dens sider permanent?"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:327
+#, kde-format
+msgid "Delete Screen"
+msgstr "Slet skærm"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:374
+#, kde-format
+msgid "%2, 1 page"
+msgid_plural "%2, %1 pages"
+msgstr[0] "%2, 1 side"
+msgstr[1] "%2, %1 sider"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:397
+#, kde-format
+msgid "1 page · Locked"
+msgid_plural "%1 pages · Locked"
+msgstr[0] "1 side · Låst"
+msgstr[1] "%1 sider · Låst"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:398
+#, kde-format
+msgid "1 page"
+msgid_plural "%1 pages"
+msgstr[0] "1 side"
+msgstr[1] "%1 sider"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:405
+#, kde-format
+msgid "Open"
+msgstr "Åbn"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:410
+#, kde-format
+msgid "Rename…"
+msgstr "Omdøb…"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:424
+#, kde-format
+msgid "Unlock Screen"
+msgstr "Lås skærm op"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:424
+#, kde-format
+msgid "Lock Screen"
+msgstr "Lås skærm"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:433
+#, kde-format
+msgid "Duplicate Screen"
+msgstr "Dupliker skærm"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:442
+#, kde-format
+msgid "Export OBZ Package (.obz)…"
+msgstr "Eksportér OBZ-pakke (.obz)…"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:448
+#, kde-format
+msgid "Export Grid 3 Gridset (.gridset)…"
+msgstr "Eksportér Grid 3 Gridset (.gridset)…"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:454
+#, kde-format
+msgid "Export Printable PDF (.pdf)…"
+msgstr "Eksportér udskrivbar PDF (.pdf)…"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:460
+#, kde-format
+msgid "Delete Screen…"
+msgstr "Slet skærm…"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:484
+#, kde-format
+msgid "No Screens yet"
+msgstr "Ingen Skærme endnu"
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:485
+#, kde-format
+msgid ""
+"Download a Starter Vocabulary with ARASAAC symbols, import an OBF/OBZ file, "
+"or create a new Screen."
+msgstr ""
+"Hent et startordforråd med ARASAAC-symboler, importér en OBF/OBZ-fil, eller "
+"opret en ny Skærm."
+
+#: linuxApp/qml/pages/ScreensLibraryPage.qml:487
+#, kde-format
+msgid "Browse Starter Vocabularies"
+msgstr "Gennemse startordforråd"
+
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:62
+#, kde-format
+msgid "Dwell & Selection Feedback"
+msgstr "Hvilevalg og valgtilbagemelding"
+
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:65
+#, kde-format
+msgid "Dwell-to-Select"
+msgstr "Dvæl for at vælge"
+
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:66
+#, kde-format
+msgid "Activate phrases and buttons automatically after hovering steadily"
+msgstr "Aktivér sætninger og knapper automatisk efter at holde markøren stille"
+
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:67
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:102
+#, kde-format
+msgid "Off"
+msgstr "Fra"
+
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:67
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:89
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:102
+#, kde-format
+msgid "%1 ms"
+msgstr "%1 ms"
+
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:84
+#, kde-format
+msgid "Advanced Timing & Feedback"
+msgstr "Avanceret timing og tilbagemelding"
+
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:85
+#, kde-format
+msgid "Tremor rearm delay, selection highlight flash, and sound feedback"
+msgstr "Rystelsesfilter, valgmarkering og lydtilbagemelding"
+
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:88
+#, kde-format
+msgid "Dwell Tremor Filter / Rearm Delay"
+msgstr "Hvilevalg-rystelsesfilter / genaktiveringspause"
+
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:101
+#, kde-format
+msgid "Selection Highlight Duration"
+msgstr "Varighed af valgmarkering"
+
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:114
+#, kde-format
+msgid "Selection Sound Feedback"
+msgstr "Lydfeedback ved valg"
+
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:115
+#, kde-format
+msgid "Play a subtle audio click when activating a phrase or button"
+msgstr "Afspil et diskret lydklik ved aktivering af en sætning eller knap"
+
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:122
+#, kde-format
+msgid "Switch Scanning"
+msgstr "Kontaktscanning"
+
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:126
+#, kde-format
+msgid "Space"
+msgstr "Mellemrum"
+
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:126
+#, kde-format
+msgid "Enter / Return"
+msgstr "Enter / Retur"
+
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:126
+#, kde-format
+msgid "F8"
+msgstr "F8"
+
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:129
+#, kde-format
+msgid "Enable Switch Scanning"
+msgstr "Aktivér kontaktscanning"
+
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:130
+#, kde-format
+msgid ""
+"Automatically step through message bar actions, predictions, navigation, "
+"phrases, and Screen buttons (press F9 to step manually)"
+msgstr ""
+"Gå automatisk gennem beskedlinjens handlinger, forudsigelser, navigation, "
+"sætninger og Skærm-knapper (tryk F9 for at gå manuelt frem)"
+
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:137
+#, kde-format
+msgid "Switch Select Key"
+msgstr "Valgtast til kontaktscanning"
+
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:138
+#, kde-format
+msgid "Key or switch input used to activate the highlighted item"
+msgstr "Tast eller kontaktinput der aktiverer det markerede element"
+
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:148
+#, kde-format
+msgid "Scan Auto-Advance Interval"
+msgstr "Interval for automatisk scanning"
+
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:149
+#, kde-format
+msgid "%1 s"
+msgstr "%1 s"
+
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:162
+#, kde-format
+msgid "Auditory Scanning (Local Speaker Only)"
+msgstr "Auditiv scanning (kun lokale højttalere)"
+
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:163
+#, kde-format
+msgid ""
+"Speak each highlighted row or button name privately through your local "
+"speakers (never routed to Call Virtual Mic)"
+msgstr ""
+"Oplæs navnet på hver markeret række eller knap privat gennem dine lokale "
+"højttalere (sendes aldrig til Virtuel Mikrofon)"
+
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:172
+#, kde-format
+msgid "Editing Access PIN"
+msgstr "PIN-kode til redigeringsadgang"
+
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:174
+#, kde-format
+msgid "PIN enabled — currently unlocked"
+msgstr "PIN aktiveret — låst op lige nu"
+
+#: linuxApp/qml/pages/settings/AccessibilitySettingsTab.qml:175
+#, kde-format
+msgid "Optional 4–8 digit device PIN to prevent accidental vocabulary changes"
+msgstr ""
+"Valgfri 4–8-cifret enheds-PIN til at forhindre utilsigtede ændringer i "
+"ordforrådet"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:14
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:27
+#, kde-format
+msgid "English (US)"
+msgstr "Engelsk (US)"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:15
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:28
+#, kde-format
+msgid "English (UK)"
+msgstr "Engelsk (UK)"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:16
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:29
+#, kde-format
+msgid "Danish (da-DK)"
+msgstr "Dansk (da-DK)"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:17
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:30
+#, kde-format
+msgid "German (de-DE)"
+msgstr "Tysk (de-DE)"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:18
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:31
+#, kde-format
+msgid "Swedish (sv-SE)"
+msgstr "Svensk (sv-SE)"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:19
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:32
+#, kde-format
+msgid "Norwegian (nb-NO)"
+msgstr "Norsk (nb-NO)"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:20
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:33
+#, kde-format
+msgid "Dutch (nl-NL)"
+msgstr "Hollandsk (nl-NL)"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:21
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:34
+#, kde-format
+msgid "French (fr-FR)"
+msgstr "Fransk (fr-FR)"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:22
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:35
+#, kde-format
+msgid "Spanish (es-ES)"
+msgstr "Spansk (es-ES)"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:26
+#, kde-format
+msgid "None (disabled)"
+msgstr "Ingen (deaktiveret)"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:69
+#, kde-format
+msgid "Languages"
+msgstr "Sprog"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:72
+#, kde-format
+msgid "Primary Language"
+msgstr "Primært sprog"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:82
+#, kde-format
+msgid "Secondary Language"
+msgstr "Sekundært sprog"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:83
+#, kde-format
+msgid ""
+"Optional second language for tagging multilingual words in the message bar"
+msgstr "Valgfrit andetsprog til mærkning af flersprogede ord i beskedlinjen"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:93
+#, kde-format
+msgid "Size & Readability"
+msgstr "Størrelse og læsbarhed"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:96
+#, kde-format
+msgid "Text Size"
+msgstr "Tekststørrelse"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:109
+#, kde-format
+msgid "Button Size"
+msgstr "Knapstørrelse"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:122
+#, kde-format
+msgid "High Contrast Mode"
+msgstr "Høj kontrast-tilstand"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:123
+#, kde-format
+msgid "Stronger tile borders and contrast across Typing and Screens"
+msgstr "Tydeligere feltkanter og kontrast på tværs af Skrivning og Skærme"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:129
+#, kde-format
+msgid "Tiles & Layout"
+msgstr "Felter og layout"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:132
+#, kde-format
+msgid "Typing Grid Columns"
+msgstr "Kolonner i skrivegitter"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:139
+#, kde-format
+msgid "Show Labels"
+msgstr "Vis etiketter"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:145
+#, kde-format
+msgid "Show Symbols"
+msgstr "Vis symboler"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:151
+#, kde-format
+msgid "Place Labels Above Symbols"
+msgstr "Placer etiketter over symboler"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:157
+#, kde-format
+msgid "Word-Type Color Scheme"
+msgstr "Farveskema for ordklasser"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:158
+#, kde-format
+msgid ""
+"Automatically tint buttons by grammatical word type when no custom color is "
+"set"
+msgstr ""
+"Farv knapper automatisk efter grammatisk ordklasse, når ingen "
+"brugerdefineret farve er sat"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:165
+#, kde-format
+msgid "None"
+msgstr "Ingen"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:169
+#, kde-format
+msgid "Fitzgerald Key"
+msgstr "Fitzgerald-nøgle"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:180
+#, kde-format
+msgid "Screens Defaults"
+msgstr "Standarder for Skærme"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:181
+#, kde-format
+msgid "Configure default message bar and Speak button visibility on Screens"
+msgstr "Indstil standardvisning af beskedlinje og Oplæs-knap på Skærme"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:184
+#, kde-format
+msgid "Show Message Bar on Screens"
+msgstr "Vis beskedlinje på Skærme"
+
+#: linuxApp/qml/pages/settings/DisplaySettingsTab.qml:190
+#, kde-format
+msgid "Show Speak Button in Screen Message Bar"
+msgstr "Vis Oplæs-knap i Skærmens beskedlinje"
+
+#: linuxApp/qml/pages/settings/GeneralKdeSettingsTab.qml:18
+#, kde-format
+msgid "KDE Plasma Integration"
+msgstr "KDE Plasma-integration"
+
+#: linuxApp/qml/pages/settings/GeneralKdeSettingsTab.qml:21
+#, kde-format
+msgid "KRunner Plugin & Desktop Launcher"
+msgstr "KRunner-udvidelse og programstarter"
+
+#: linuxApp/qml/pages/settings/GeneralKdeSettingsTab.qml:23
+#, kde-format
+msgid ""
+"Installed — press Alt+Space anywhere and type 'say <text>' or 'wm <phrase>'."
+msgstr ""
+"Installeret — tryk Alt+Mellemrum overalt, og skriv 'say <tekst>' eller 'wm "
+"<sætning>'."
+
+#: linuxApp/qml/pages/settings/GeneralKdeSettingsTab.qml:24
+#, kde-format
+msgid "Not yet installed into ~/.local/share/krunner/dbusplugins/."
+msgstr "Endnu ikke installeret i ~/.local/share/krunner/dbusplugins/."
+
+#: linuxApp/qml/pages/settings/GeneralKdeSettingsTab.qml:30
+#, kde-format
+msgid "Reinstall KRunner & Launcher"
+msgstr "Geninstallér KRunner og programstarter"
+
+#: linuxApp/qml/pages/settings/GeneralKdeSettingsTab.qml:30
+#, kde-format
+msgid "Install KRunner & Launcher"
+msgstr "Installér KRunner og programstarter"
+
+#: linuxApp/qml/pages/settings/GeneralKdeSettingsTab.qml:31
+#, kde-format
+msgid ""
+"Writes the KDE launcher, KRunner D-Bus plugin, and session D-Bus service"
+msgstr ""
+"Opretter KDE-programstarter, KRunner D-Bus-udvidelse og D-Bus-"
+"sessionstjeneste"
+
+#: linuxApp/qml/pages/settings/GeneralKdeSettingsTab.qml:40
+#, kde-format
+msgid "Uninstall KDE Integration"
+msgstr "Afinstallér KDE-integration"
+
+#: linuxApp/qml/pages/settings/GeneralKdeSettingsTab.qml:41
+#, kde-format
+msgid "Remove the local KRunner plugin and D-Bus auto-start service"
+msgstr "Fjern den lokale KRunner-udvidelse og D-Bus-autostarttjeneste"
+
+#: linuxApp/qml/pages/settings/GeneralKdeSettingsTab.qml:49
+#, kde-format
+msgid "Keep running in system tray when closed"
+msgstr "Fortsæt i systembakken ved lukning"
+
+#: linuxApp/qml/pages/settings/GeneralKdeSettingsTab.qml:50
+#, kde-format
+msgid ""
+"Closing the window minimizes Wingmate to the Plasma tray so KRunner and "
+"shortcuts stay instant"
+msgstr ""
+"Lukning af vinduet minimerer Wingmate til Plasma-bakken, så KRunner og "
+"genveje forbliver øjeblikkelige"
+
+#: linuxApp/qml/pages/settings/GeneralKdeSettingsTab.qml:58
+#, kde-format
+msgid "Allow KRunner & D-Bus external speech"
+msgstr "Tillad ekstern tale fra KRunner og D-Bus"
+
+#: linuxApp/qml/pages/settings/GeneralKdeSettingsTab.qml:59
+#, kde-format
+msgid ""
+"Allow KDE KRunner and local session D-Bus clients to trigger speech and Call "
+"Mic controls (shows a visible notice)"
+msgstr ""
+"Tillad at KDE KRunner og lokale D-Bus-sessionsklienter udløser oplæsning og "
+"styring af Virtuel Mikrofon (viser en synlig meddelelse)"
+
+#: linuxApp/qml/pages/settings/GeneralKdeSettingsTab.qml:70
+#, kde-format
+msgid "D-Bus Service & Technical Endpoints"
+msgstr "D-Bus-tjeneste og tekniske slutpunkter"
+
+#: linuxApp/qml/pages/settings/GeneralKdeSettingsTab.qml:74
+#, kde-format
+msgid "App Interface"
+msgstr "App-grænseflade"
+
+#: linuxApp/qml/pages/settings/GeneralKdeSettingsTab.qml:79
+#, kde-format
+msgid "KRunner Interface"
+msgstr "KRunner-grænseflade"
+
+#: linuxApp/qml/pages/settings/GeneralKdeSettingsTab.qml:85
+#, kde-format
+msgid "Shortcuts & Setup"
+msgstr "Genveje og opsætning"
+
+#: linuxApp/qml/pages/settings/GeneralKdeSettingsTab.qml:89
+#, kde-format
+msgid "Keyboard Shortcuts"
+msgstr "Tastaturgenveje"
+
+#: linuxApp/qml/pages/settings/GeneralKdeSettingsTab.qml:90
+#, kde-format
+msgid "Reference for global Wingmate keyboard shortcuts"
+msgstr "Oversigt over globale tastaturgenveje i Wingmate"
+
+#: linuxApp/qml/pages/settings/GeneralKdeSettingsTab.qml:94
+#, kde-format
+msgid "Hold or swap message"
+msgstr "Sæt besked på hold eller byt"
+
+#: linuxApp/qml/pages/settings/GeneralKdeSettingsTab.qml:98
+#, kde-format
+msgid "Switch views and settings"
+msgstr "Skift visning og indstillinger"
+
+#: linuxApp/qml/pages/settings/GeneralKdeSettingsTab.qml:98
+#, kde-format
+msgid "Ctrl + 1 (Typing) · Ctrl + 2 (Screens) · Ctrl + , (Configure Wingmate)"
+msgstr "Ctrl + 1 (Skrivning) · Ctrl + 2 (Skærme) · Ctrl + , (Indstil Wingmate)"
+
+#: linuxApp/qml/pages/settings/GeneralKdeSettingsTab.qml:100
+#, kde-format
+msgid "Focus Mode, Partner Display & Find"
+msgstr "Fokustilstand, Partnervisning og Søg"
+
+#: linuxApp/qml/pages/settings/GeneralKdeSettingsTab.qml:100
+#, kde-format
+msgid "F11 or Ctrl + Shift + F (Esc to exit) · Ctrl + Shift + D · Ctrl + F"
+msgstr ""
+"F11 eller Ctrl + Skift + F (Esc for at afslutte) · Ctrl + Skift + D · Ctrl + "
+"F"
+
+#: linuxApp/qml/pages/settings/GeneralKdeSettingsTab.qml:108
+#, kde-format
+msgid "Re-open Welcome Guide"
+msgstr "Åbn velkomstguide igen"
+
+#: linuxApp/qml/pages/settings/GeneralKdeSettingsTab.qml:109
+#, kde-format
+msgid "Walk through voice test and KDE KRunner setup again"
+msgstr "Gennemgå stemmetest og opsætning af KDE KRunner igen"
+
+#: linuxApp/qml/pages/settings/PrivacySettingsTab.qml:20
+#: linuxApp/qml/pages/TypingPage.qml:572
+#, kde-format
+msgid "Clear Spoken History?"
+msgstr "Ryd talehistorik?"
+
+#: linuxApp/qml/pages/settings/PrivacySettingsTab.qml:21
+#, kde-format
+msgid "This permanently removes 1 locally stored spoken history entry."
+msgid_plural ""
+"This permanently removes all %1 locally stored spoken history entries."
+msgstr[0] "Dette fjerner 1 lokalt gemt oplæst historikpost permanent."
+msgstr[1] ""
+"Dette fjerner alle %1 lokalt gemte oplæste historikposter permanent."
+
+#: linuxApp/qml/pages/settings/PrivacySettingsTab.qml:35
+#: linuxApp/qml/pages/TypingPage.qml:587
+#, kde-format
+msgid "Clear History"
+msgstr "Ryd historik"
+
+#: linuxApp/qml/pages/settings/PrivacySettingsTab.qml:46
+#, kde-format
+msgid "Spoken History"
+msgstr "Oplæst historik"
+
+#: linuxApp/qml/pages/settings/PrivacySettingsTab.qml:49
+#, kde-format
+msgid "Show Spoken History Page"
+msgstr "Vis siden Oplæst historik"
+
+#: linuxApp/qml/pages/settings/PrivacySettingsTab.qml:50
+#, kde-format
+msgid "Display the read-only History page inside Typing"
+msgstr "Vis den skrivebeskyttede historikside i Skrivning"
+
+#: linuxApp/qml/pages/settings/PrivacySettingsTab.qml:56
+#, kde-format
+msgid "Experimental Likely Next Page"
+msgstr "Eksperimentel side for Sandsynlige næste"
+
+#: linuxApp/qml/pages/settings/PrivacySettingsTab.qml:57
+#, kde-format
+msgid ""
+"Ranks messages often spoken after your last spoken message, computed locally "
+"in memory from visible history"
+msgstr ""
+"Rangordner beskeder, der ofte siges efter din senest oplæste besked, "
+"beregnet lokalt i hukommelsen fra synlig historik"
+
+#: linuxApp/qml/pages/settings/PrivacySettingsTab.qml:64
+#, kde-format
+msgid "Include Spoken History in KRunner"
+msgstr "Medtag oplæst historik i KRunner"
+
+#: linuxApp/qml/pages/settings/PrivacySettingsTab.qml:65
+#, kde-format
+msgid ""
+"Off by default for privacy. When enabled, 'wm <query>' searches in KRunner "
+"may also include spoken history. Note: Plasma KRunner may remember typed "
+"'say …' queries if KRunner history is enabled in System Settings."
+msgstr ""
+"Slået fra som standard af hensyn til privatliv. Når aktiveret kan 'wm "
+"<søgning>' i KRunner også medtage oplæst historik. Bemærk: Plasma KRunner "
+"kan huske indtastede 'say …'-forespørgsler, hvis KRunner-historik er "
+"aktiveret i Systemindstillinger."
+
+#: linuxApp/qml/pages/settings/PrivacySettingsTab.qml:72
+#: linuxApp/qml/pages/TypingPage.qml:481
+#, kde-format
+msgid "Clear Spoken History…"
+msgstr "Ryd talehistorik…"
+
+#: linuxApp/qml/pages/settings/PrivacySettingsTab.qml:74
+#, kde-format
+msgid "History is currently empty"
+msgstr "Historikken er tom"
+
+#: linuxApp/qml/pages/settings/PrivacySettingsTab.qml:75
+#, kde-format
+msgid "1 spoken message stored locally"
+msgid_plural "%1 spoken messages stored locally"
+msgstr[0] "1 oplæst besked gemt lokalt"
+msgstr[1] "%1 oplæste beskeder gemt lokalt"
+
+#: linuxApp/qml/pages/settings/PrivacySettingsTab.qml:82
+#, kde-format
+msgid "Local-First Ownership & Network Use"
+msgstr "Lokalt dataejerskab og netværksbrug"
+
+#: linuxApp/qml/pages/settings/PrivacySettingsTab.qml:90
+#, kde-format
+msgid ""
+"A cloud speech engine is currently active. Spoken text is sent to your "
+"configured speech provider for audio synthesis."
+msgstr ""
+"En sky-talemotor er aktiv i øjeblikket. Oplæst tekst sendes til din valgte "
+"taleudbyder til lydsyntese."
+
+#: linuxApp/qml/pages/settings/PrivacySettingsTab.qml:95
+#, kde-format
+msgid "Stored privately on this computer"
+msgstr "Gemmes privat på denne computer"
+
+#: linuxApp/qml/pages/settings/PrivacySettingsTab.qml:96
+#, kde-format
+msgid ""
+"Phrases, Screens, history, and settings stay on this computer and are never "
+"synced to a Wingmate server. Optional features — cloud voices, symbol "
+"search, and starter downloads — contact their respective services only when "
+"you use them."
+msgstr ""
+"Sætninger, Skærme, historik og indstillinger forbliver på denne computer og "
+"synkroniseres aldrig til en Wingmate-server. Valgfrie funktioner — "
+"skystemmer, symbolsøgning og startordforråd — kontakter kun deres tjenester, "
+"når du bruger dem."
+
+#: linuxApp/qml/pages/settings/PrivacySettingsTab.qml:100
+#, kde-format
+msgid "Local Credential Storage"
+msgstr "Lokal lagring af legitimationsoplysninger"
+
+#: linuxApp/qml/pages/settings/PrivacySettingsTab.qml:101
+#, kde-format
+msgid ""
+"Cloud speech API keys and the PBKDF2 editing PIN hash are stored locally in "
+"an owner-only (0600) secrets.json file and excluded from backups. System "
+"keyring (KWallet / Secret Service) integration is planned for a future "
+"release."
+msgstr ""
+
+#, kde-format
+msgid ""
+"Cloud speech API keys and the PBKDF2 editing PIN hash are stored in a "
+"secrets.json file in your Windows user profile and excluded from backups. "
+"Windows Credential Manager integration is planned for a future release."
+msgstr ""
+"API-nøgler til cloudstemmer og PBKDF2-hashen af redigerings-PIN'en gemmes i "
+"en secrets.json-fil i din Windows-brugerprofil og udelades fra "
+"sikkerhedskopier. Integration med Windows Legitimationsstyring er planlagt i "
+"en fremtidig version."
+"API-nøgler til skystemmer og PBKDF2-hashet til redigerings-PIN gemmes lokalt "
+"i en ejereksklusiv (0600) secrets.json-fil og udelades fra sikkerhedskopier. "
+"Integration med systemnøglering (KWallet / Secret Service) er planlagt til "
+"en kommende udgivelse."
+
+#: linuxApp/qml/pages/settings/PronunciationSettingsTab.qml:12
+#, kde-format
+msgid "Spoken as (plain text)"
+msgstr "Udtales som (almindelig tekst)"
+
+#: linuxApp/qml/pages/settings/PronunciationSettingsTab.qml:13
+#, kde-format
+msgid "Phonetic (IPA)"
+msgstr "Fonetisk (IPA)"
+
+#: linuxApp/qml/pages/settings/PronunciationSettingsTab.qml:16
+#, kde-format
+msgid "Add Pronunciation Rule"
+msgstr "Tilføj udtaleregel"
+
+#: linuxApp/qml/pages/settings/PronunciationSettingsTab.qml:19
+#, kde-format
+msgid "Customize how words sound"
+msgstr "Tilpas hvordan ord lyder"
+
+#: linuxApp/qml/pages/settings/PronunciationSettingsTab.qml:20
+#, kde-format
+msgid ""
+"Applies across System, Azure Speech, Google Cloud, and ElevenLabs voices."
+msgstr ""
+"Gælder på tværs af System-, Azure Speech-, Google Cloud- og ElevenLabs-"
+"stemmer."
+
+#: linuxApp/qml/pages/settings/PronunciationSettingsTab.qml:30
+#, kde-format
+msgid "Word (e.g. KDE)"
+msgstr "Ord (f.eks. KDE)"
+
+#: linuxApp/qml/pages/settings/PronunciationSettingsTab.qml:31
+#, kde-format
+msgid "Sounds like (e.g. Kay Dee Ee)"
+msgstr "Lyder som (f.eks. Kå De E)"
+
+#: linuxApp/qml/pages/settings/PronunciationSettingsTab.qml:41
+#, kde-format
+msgid "Test"
+msgstr "Test"
+
+#: linuxApp/qml/pages/settings/PronunciationSettingsTab.qml:48
+#, kde-format
+msgid "Add Rule"
+msgstr "Tilføj regel"
+
+#: linuxApp/qml/pages/settings/PronunciationSettingsTab.qml:64
+#, kde-format
+msgid "Saved Rules (1)"
+msgid_plural "Saved Rules (%1)"
+msgstr[0] "Gemte regler (1)"
+msgstr[1] "Gemte regler (%1)"
+
+#: linuxApp/qml/pages/settings/PronunciationSettingsTab.qml:84
+#, kde-format
+msgid "→ %1 (IPA)"
+msgstr "→ %1 (IPA)"
+
+#: linuxApp/qml/pages/settings/PronunciationSettingsTab.qml:85
+#, kde-format
+msgid "→ %1 (Plain text)"
+msgstr "→ %1 (Almindelig tekst)"
+
+#: linuxApp/qml/pages/settings/PronunciationSettingsTab.qml:91
+#, kde-format
+msgid "Preview pronunciation"
+msgstr "Forhåndsafspil udtale"
+
+#: linuxApp/qml/pages/settings/PronunciationSettingsTab.qml:99
+#, kde-format
+msgid "Remove rule"
+msgstr "Fjern regel"
+
+#: linuxApp/qml/pages/settings/PronunciationSettingsTab.qml:112
+#, kde-format
+msgid "No pronunciation rules yet"
+msgstr "Ingen udtaleregler endnu"
+
+#: linuxApp/qml/pages/settings/PronunciationSettingsTab.qml:113
+#, kde-format
+msgid "Add a word above to override how Wingmate pronounces it."
+msgstr ""
+"Tilføj et ord ovenfor for at tilsidesætte, hvordan Wingmate udtaler det."
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:19
+#, kde-format
+msgid "System (espeak-ng)"
+msgstr "System (espeak-ng)"
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:22
+#, kde-format
+msgid "Google Cloud TTS"
+msgstr "Google Cloud TTS"
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:29
+#, kde-format
+msgid "Hello, this is my Wingmate voice on KDE Plasma."
+msgstr "Hej, dette er min Wingmate-stemme på KDE Plasma."
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:32
+#, kde-format
+msgid "Refresh Voices"
+msgstr "Opdater stemmer"
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:63
+#, kde-format
+msgid "Voice & Engine"
+msgstr "Stemme og motor"
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:67
+#, kde-format
+msgid "Speech Engine"
+msgstr "Talemotor"
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:68
+#, kde-format
+msgid "Local offline espeak-ng synthesis (Orca-safe) or cloud neural voices"
+msgstr "Lokal offline espeak-ng-syntese (Orca-sikker) eller neurale skystemmer"
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:101
+#, kde-format
+msgid "Voice"
+msgstr "Stemme"
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:102
+#, kde-format
+msgid "1 voice available for active engine"
+msgid_plural "%1 voices available for active engine"
+msgstr[0] "1 stemme tilgængelig for aktiv motor"
+msgstr[1] "%1 stemmer tilgængelige for aktiv motor"
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:124
+#, kde-format
+msgid "Azure"
+msgstr "Azure"
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:127
+#, kde-format
+msgid "Configured: %1"
+msgstr "Konfigureret: %1"
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:128
+#, kde-format
+msgid "Set up ElevenLabs, Azure Speech, or Google Cloud TTS"
+msgstr "Opsæt ElevenLabs, Azure Speech eller Google Cloud TTS"
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:137
+#, kde-format
+msgid "Pronunciation Dictionary"
+msgstr "Udtaleordbog"
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:139
+#, kde-format
+msgid "Customize how names, acronyms, or words are pronounced"
+msgstr "Tilpas hvordan navne, forkortelser eller ord udtales"
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:140
+#, kde-format
+msgid "1 custom pronunciation rule"
+msgid_plural "%1 custom pronunciation rules"
+msgstr[0] "1 brugerdefineret udtaleregel"
+msgstr[1] "%1 brugerdefinerede udtaleregler"
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:146
+#, kde-format
+msgid "Playback & Behavior"
+msgstr "Afspilning og adfærd"
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:149
+#, kde-format
+msgid "Speech Rate"
+msgstr "Talehastighed"
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:164
+#, kde-format
+msgid "Speech Policy"
+msgstr "Talepolitik"
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:165
+#, kde-format
+msgid ""
+"Choose whether selections speak immediately or wait until Speak is pressed"
+msgstr ""
+"Vælg om valg læses op med det samme eller venter, til der trykkes på Oplæs"
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:173
+#, kde-format
+msgid "Speak Immediately"
+msgstr "Tal med det samme"
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:178
+#, kde-format
+msgid "Compose Until Speak"
+msgstr "Skriv færdig før tale"
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:186
+#, kde-format
+msgid "Speak into Calls & Apps (PipeWire)"
+msgstr "Tal i opkald og apps (PipeWire)"
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:189
+#, kde-format
+msgid "Enable Wingmate Virtual Microphone"
+msgstr "Aktivér Wingmate Virtuel Mikrofon"
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:200
+#, kde-format
+msgid "Include my real microphone"
+msgstr "Medtag min rigtige mikrofon"
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:201
+#, kde-format
+msgid ""
+"Mix your physical microphone with Wingmate speech so others hear both on "
+"Wingmate Virtual Mic without echo"
+msgstr ""
+"Miks din fysiske mikrofon med Wingmate-tale, så andre hører begge på "
+"Wingmate Virtual Mic uden ekko"
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:212
+#, kde-format
+msgid "Physical Microphone"
+msgstr "Fysisk mikrofon"
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:213
+#, kde-format
+msgid "Microphone mixed alongside Wingmate speech into Wingmate Virtual Mic"
+msgstr ""
+"Mikrofon der mikses sammen med Wingmate-tale i Wingmate Virtual Mic"
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:237
+#, kde-format
+msgid "Call Introduction Details"
+msgstr "Detaljer til opkaldsintroduktion"
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:239
+#, kde-format
+msgid "Your name: %1"
+msgstr "Dit navn: %1"
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:240
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:245
+#, kde-format
+msgid "Optional name used for call introductions"
+msgstr "Valgfrit navn til brug i opkaldsintroduktioner"
+
+#: linuxApp/qml/pages/settings/SpeechSettingsTab.qml:243
+#, kde-format
+msgid "Your name"
+msgstr "Dit navn"
+
+#: linuxApp/qml/pages/settings/SyncBackupSettingsTab.qml:45
+#, kde-format
+msgid "Save Complete Wingmate Backup"
+msgstr "Gem komplet Wingmate-sikkerhedskopi"
+
+#: linuxApp/qml/pages/settings/SyncBackupSettingsTab.qml:48
+#, kde-format
+msgid "Wingmate Backup (*.wingmate-backup)"
+msgstr "Wingmate-sikkerhedskopi (*.wingmate-backup)"
+
+#: linuxApp/qml/pages/settings/SyncBackupSettingsTab.qml:59
+#, kde-format
+msgid "Select Wingmate Backup to Restore"
+msgstr "Vælg Wingmate-sikkerhedskopi til gendannelse"
+
+#: linuxApp/qml/pages/settings/SyncBackupSettingsTab.qml:61
+#, kde-format
+msgid "Wingmate Backup (*.wingmate-backup *.zip)"
+msgstr "Wingmate-sikkerhedskopi (*.wingmate-backup *.zip)"
+
+#: linuxApp/qml/pages/settings/SyncBackupSettingsTab.qml:71
+#, kde-format
+msgid "Replace All Local Data?"
+msgstr "Erstat alle lokale data?"
+
+#: linuxApp/qml/pages/settings/SyncBackupSettingsTab.qml:72
+#, kde-format
+msgid ""
+"Restoring this backup replaces all phrases, Screens, spoken history, "
+"pronunciation rules, and settings on this computer."
+msgstr ""
+"Gendannelse af denne sikkerhedskopi erstatter alle sætninger, Skærme, oplæst "
+"historik, udtaleregler og indstillinger på denne computer."
+
+#: linuxApp/qml/pages/settings/SyncBackupSettingsTab.qml:79
+#, kde-format
+msgid "Export Current Backup First…"
+msgstr "Eksportér nuværende sikkerhedskopi først…"
+
+#: linuxApp/qml/pages/settings/SyncBackupSettingsTab.qml:100
+#, kde-format
+msgid "Restore Backup"
+msgstr "Gendan sikkerhedskopi"
+
+#: linuxApp/qml/pages/settings/SyncBackupSettingsTab.qml:114
+#, kde-format
+msgid "Complete Local-First Backup"
+msgstr "Komplet lokal sikkerhedskopi"
+
+#: linuxApp/qml/pages/settings/SyncBackupSettingsTab.qml:119
+#, kde-format
+msgid "Export Backup…"
+msgstr "Eksporter sikkerhedskopi…"
+
+#: linuxApp/qml/pages/settings/SyncBackupSettingsTab.qml:120
+#, kde-format
+msgid ""
+"Save a portable .wingmate-backup archive for Wingmate on Android, iOS, Linux, "
+"or Windows"
+msgstr ""
+"Gem et bærbart .wingmate-backup-arkiv til Wingmate på Android, iOS, Linux "
+"eller Windows"
+
+#: linuxApp/qml/pages/settings/SyncBackupSettingsTab.qml:131
+#, kde-format
+msgid "Restore phrases, Screens, history, and settings from a backup file"
+msgstr ""
+"Gendan sætninger, Skærme, historik og indstillinger fra en sikkerhedskopi"
+
+#: linuxApp/qml/pages/settings/SyncBackupSettingsTab.qml:137
+#, kde-format
+msgid "What Is Included"
+msgstr "Hvad der er inkluderet"
+
+#: linuxApp/qml/pages/settings/SyncBackupSettingsTab.qml:140
+#, kde-format
+msgid "Your data stays on this computer"
+msgstr "Dine data bliver på denne computer"
+
+#: linuxApp/qml/pages/settings/SyncBackupSettingsTab.qml:141
+#, kde-format
+msgid ""
+"Complete backups include your messages, phrases, Screens, history, "
+"pronunciation dictionary, and settings — never your cloud API keys or "
+"editing PIN."
+msgstr ""
+"Komplette sikkerhedskopier indeholder dine beskeder, sætninger, Skærme, "
+"historik, udtaleordbog og indstillinger — aldrig dine sky-API-nøgler eller "
+"redigerings-PIN."
+
+#: linuxApp/qml/pages/settings/SyncBackupSettingsTab.qml:145
+#, kde-format
+msgid "Vocabulary Packages (OBF / OBZ / Grid 3)"
+msgstr "Ordforrådspakker (OBF / OBZ / Grid 3)"
+
+#: linuxApp/qml/pages/settings/SyncBackupSettingsTab.qml:146
+#, kde-format
+msgid ""
+"To share or import reusable Screens without personal history or settings, "
+"use the Import and Export menus in Screens."
+msgstr ""
+"Brug menuerne Importér og Eksportér i Skærme for at dele eller importere "
+"genanvendelige Skærme uden personlig historik eller indstillinger."
+
+#: linuxApp/qml/pages/TypingPage.qml:277
+#, kde-format
+msgid "All Phrases"
+msgstr "Alle fraser"
+
+#: linuxApp/qml/pages/TypingPage.qml:282
+#, kde-format
+msgid "History"
+msgstr "Historik"
+
+#: linuxApp/qml/pages/TypingPage.qml:285
+#, kde-format
+msgid "Likely next"
+msgstr "Sandsynligvis næste"
+
+#: linuxApp/qml/pages/TypingPage.qml:446
+#, kde-format
+msgid "Search Phrases"
+msgstr "Søg i fraser"
+
+#: linuxApp/qml/pages/TypingPage.qml:452
+#, kde-format
+msgid "New Category…"
+msgstr "Ny kategori…"
+
+#: linuxApp/qml/pages/TypingPage.qml:464
+#, kde-format
+msgid "Rename Category…"
+msgstr "Omdøb kategori…"
+
+#: linuxApp/qml/pages/TypingPage.qml:474
+#, kde-format
+msgid "Delete Category…"
+msgstr "Slet kategori…"
+
+#: linuxApp/qml/pages/TypingPage.qml:497 linuxApp/qml/pages/TypingPage.qml:794
+#, kde-format
+msgid "New Category"
+msgstr "Ny kategori"
+
+#: linuxApp/qml/pages/TypingPage.qml:513 linuxApp/qml/pages/TypingPage.qml:536
+#, kde-format
+msgid "Category name"
+msgstr "Kategorinavn"
+
+#: linuxApp/qml/pages/TypingPage.qml:514
+#, kde-format
+msgid "e.g. Meetings, Daily, Dining"
+msgstr "f.eks. Møder, Hverdag, Spisning"
+
+#: linuxApp/qml/pages/TypingPage.qml:521
+#, kde-format
+msgid "Rename Category"
+msgstr "Omdøb kategori"
+
+#: linuxApp/qml/pages/TypingPage.qml:543
+#, kde-format
+msgid "Delete Category?"
+msgstr "Slet kategori?"
+
+#: linuxApp/qml/pages/TypingPage.qml:544
+#, kde-format
+msgid "Phrases inside \"%1\" will remain in All Phrases."
+msgstr "Sætninger i \"%1\" forbliver i Alle sætninger."
+
+#: linuxApp/qml/pages/TypingPage.qml:558
+#, kde-format
+msgid "Delete Category"
+msgstr "Slet kategori"
+
+#: linuxApp/qml/pages/TypingPage.qml:573
+#, kde-format
+msgid "This removes all locally stored spoken history entries."
+msgstr "Dette fjerner alle lokalt gemte oplæste historikposter."
+
+#: linuxApp/qml/pages/TypingPage.qml:600
+#, kde-format
+msgid "Delete Phrase?"
+msgstr "Slet frase?"
+
+#: linuxApp/qml/pages/TypingPage.qml:601
+#, kde-format
+msgid "Remove \"%1\" from your saved phrases?"
+msgstr "Fjern \"%1\" fra dine gemte sætninger?"
+
+#: linuxApp/qml/pages/TypingPage.qml:618
+#, kde-format
+msgid "Delete"
+msgstr "Slet"
+
+#: linuxApp/qml/pages/TypingPage.qml:638
+#, kde-format
+msgid "Speak or Insert"
+msgstr "Tal eller indsæt"
+
+#: linuxApp/qml/pages/TypingPage.qml:643
+#, kde-format
+msgid "Edit Phrase…"
+msgstr "Rediger frase…"
+
+#: linuxApp/qml/pages/TypingPage.qml:652
+#, kde-format
+msgid "Move Earlier"
+msgstr "Flyt frem"
+
+#: linuxApp/qml/pages/TypingPage.qml:661
+#, kde-format
+msgid "Move Later"
+msgstr "Flyt tilbage"
+
+#: linuxApp/qml/pages/TypingPage.qml:670
+#, kde-format
+msgid "Delete Phrase…"
+msgstr "Slet frase…"
+
+#: linuxApp/qml/pages/TypingPage.qml:717
+#, kde-format
+msgid "Filter phrases…"
+msgstr "Filtrer fraser…"
+
+#: linuxApp/qml/pages/TypingPage.qml:723
+#, kde-format
+msgid "Close search"
+msgstr "Luk søgning"
+
+#: linuxApp/qml/pages/TypingPage.qml:1011
+#, kde-format
+msgid "No matching phrases"
+msgstr "Ingen matchende fraser"
+
+#: linuxApp/qml/pages/TypingPage.qml:1013
+#, kde-format
+msgid "No spoken history yet"
+msgstr "Ingen talehistorik endnu"
+
+#: linuxApp/qml/pages/TypingPage.qml:1015
+#, kde-format
+msgid "Speak a few messages to see likely next suggestions"
+msgstr "Oplæs nogle beskeder for at se forslag til sandsynlige næste"
+
+#: linuxApp/qml/pages/TypingPage.qml:1016
+#, kde-format
+msgid "No saved phrases here yet"
+msgstr "Ingen gemte fraser her endnu"
+
+#: linuxApp/qml/pages/TypingPage.qml:1018
+#, kde-format
+msgid "Save phrases you say often, or start typing in the message bar above."
+msgstr ""
+"Gem sætninger, du siger ofte, eller begynd at skrive i beskedlinjen ovenfor."
+
+#: linuxApp/src/AudioSpeechEngine.cpp:69 linuxApp/src/AudioSpeechEngine.cpp:755
+#, kde-format
+msgid "Off — speaking to default speakers"
+msgstr "Fra — læser op gennem standardhøjttalere"
+
+#: linuxApp/src/AudioSpeechEngine.cpp:195
+#, kde-format
+msgid "System Default (en-US)"
+msgstr "Systemstandard (en-US)"
+
+#: linuxApp/src/AudioSpeechEngine.cpp:757
+#, kde-format
+msgid ""
+"Active (Wingmate + %1) — select \"Wingmate Virtual Mic\" in Discord, Zoom, "
+"Meet, or calls"
+msgstr ""
+"Aktiv (Wingmate + %1) — vælg \"Wingmate Virtual Mic\" i Discord, Zoom, Meet "
+"eller opkald"
+
+#: linuxApp/src/AudioSpeechEngine.cpp:759
+#, kde-format
+msgid ""
+"Active (Wingmate speech only) — select \"Wingmate Virtual Mic\" in Discord, "
+"Zoom, Meet, or calls"
+msgstr ""
+"Aktiv (kun Wingmate-tale) — vælg \"Wingmate Virtual Mic\" i Discord, Zoom, "
+"Meet eller opkald"
+
+#: linuxApp/src/AudioSpeechEngine.cpp:817
+#, kde-format
+msgid "Unavailable — PipeWire / PulseAudio control tool (pactl) not found"
+msgstr ""
+"Utilgængelig — PipeWire / PulseAudio-værktøjet (pactl) blev ikke fundet"
+
+#: linuxApp/src/DesktopIntegration.cpp:34
+#, kde-format
+msgid "Could not create directory: %1"
+msgstr "Kunne ikke oprette mappe: %1"
+
+#: linuxApp/src/DesktopIntegration.cpp:39
+#, kde-format
+msgid "Could not write file: %1"
+msgstr "Kunne ikke skrive fil: %1"
+
+#: linuxApp/src/DesktopIntegration.cpp:87
+#, kde-format
+msgid "Bundled KRunner metadata resource could not be read."
+msgstr "Den indlejrede KRunner-metadataressource kunne ikke læses."
+
+#: linuxApp/src/KRunnerAdaptor.cpp:51
+#, kde-format
+msgid "Hold in Wingmate"
+msgstr "Sæt på hold i Wingmate"
+
+#: linuxApp/src/KRunnerAdaptor.cpp:52
+#, kde-format
+msgid "Show on Partner Display"
+msgstr "Vis på Partnervisning"
+
+#: linuxApp/src/KRunnerAdaptor.cpp:81
+#, kde-format
+msgid "Speak: \"%1\""
+msgstr "Oplæs: \"%1\""
+
+#: linuxApp/src/KRunnerAdaptor.cpp:82
+#, kde-format
+msgid "Wingmate · Speak aloud right away"
+msgstr "Wingmate · Oplæs med det samme"
+
+#: linuxApp/src/KRunnerAdaptor.cpp:83
+#, kde-format
+msgid "Wingmate Speech"
+msgstr "Wingmate-tale"
+
+#: linuxApp/src/KRunnerAdaptor.cpp:85
+#, kde-format
+msgid "Toggle Wingmate Call Audio (PipeWire Virtual Mic)"
+msgstr "Slå Wingmate-opkaldslyd til/fra (PipeWire Virtuel Mikrofon)"
+
+#: linuxApp/src/KRunnerAdaptor.cpp:86
+#, kde-format
+msgid "Route Wingmate speech into calls and apps"
+msgstr "Send Wingmate-tale ind i opkald og apps"
+
+#: linuxApp/src/KRunnerAdaptor.cpp:87 linuxApp/src/KRunnerAdaptor.cpp:91
+#, kde-format
+msgid "Wingmate Actions"
+msgstr "Wingmate-handlinger"
+
+#: linuxApp/src/KRunnerAdaptor.cpp:89
+#, kde-format
+msgid "Open Wingmate Partner Display"
+msgstr "Åbn Wingmate Partnervisning"
+
+#: linuxApp/src/KRunnerAdaptor.cpp:90
+#, kde-format
+msgid "Full-screen high-contrast Message view"
+msgstr "Fuldskærms højkontrast-beskedvisning"
+
+#: linuxApp/src/KRunnerAdaptor.cpp:94
+#, kde-format
+msgid "Wingmate Phrase · All Phrases"
+msgstr "Wingmate-sætning · Alle sætninger"
+
+#: linuxApp/src/KRunnerAdaptor.cpp:94
+#, kde-format
+msgid "Wingmate Phrase · %1"
+msgstr "Wingmate-sætning · %1"
+
+#: linuxApp/src/KRunnerAdaptor.cpp:95
+#, kde-format
+msgid "Wingmate Phrases"
+msgstr "Wingmate-sætninger"
+
+#: linuxApp/src/KRunnerAdaptor.cpp:98
+#, kde-format
+msgid "Wingmate History · Replay"
+msgstr "Wingmate-historik · Afspil igen"
+
+#: linuxApp/src/KRunnerAdaptor.cpp:99
+#, kde-format
+msgid "Wingmate History"
+msgstr "Wingmate-historik"
+
+#: linuxApp/src/KRunnerAdaptor.cpp:101
+#, kde-format
+msgid "%1 (%2)"
+msgstr "%1 (%2)"
+
+#: linuxApp/src/KRunnerAdaptor.cpp:102
+#, kde-format
+msgid "Screen path: %1"
+msgstr "Skærmsti: %1"
+
+#: linuxApp/src/KRunnerAdaptor.cpp:103
+#, kde-format
+msgid "Wingmate Screens"
+msgstr "Wingmate-Skærme"
+
+#: linuxApp/src/main.cpp:49
+#, kde-format
+msgid "Development and AAC Design"
+msgstr "Udvikling og ASK-design"
+
+#: linuxApp/src/main.cpp:56
+#, kde-format
+msgid "Open-source AAC pictographic symbols (CC BY-NC-SA 3.0)"
+msgstr "Open source ASK-piktogramsymboler (CC BY-NC-SA 3.0)"
+
+#: linuxApp/src/main.cpp:63
+#, kde-format
+msgid "Open AAC symbol search index"
+msgstr "Åbent ASK-symbolsøgeindeks"
+
+#: linuxApp/src/main.cpp:78
+#, kde-format
+msgid ""
+"Local-first Augmentative and Alternative Communication app for KDE Plasma"
+msgstr ""
+"Lokal-først app til alternativ og supplerende kommunikation (ASK) til KDE "
+"Plasma"
+
+#: linuxApp/src/main.cpp:82
+#, kde-format
+msgid "© Wingmate Contributors"
+msgstr "© Wingmate-bidragydere"
+
+#: linuxApp/src/main.cpp:84
+#, kde-format
+msgid ""
+"Pictographic symbols by ARASAAC (https://arasaac.org), licensed under CC BY-"
+"NC-SA 3.0."
+msgstr ""
+"Piktogramsymboler af ARASAAC (https://arasaac.org), licenseret under CC BY-"
+"NC-SA 3.0."
+
+#: linuxApp/src/main.cpp:116
+#, kde-format
+msgid "Local-first AAC communication app for KDE Plasma"
+msgstr "Lokal-først ASK-kommunikationsapp til KDE Plasma"
+
+#: linuxApp/src/main.cpp:119
+#, kde-format
+msgid "Start hidden in background for KRunner / D-Bus activation."
+msgstr "Start skjult i baggrunden til KRunner- / D-Bus-aktivering."
+
+#: linuxApp/src/main.cpp:120
+#, kde-format
+msgid "Override local data directory."
+msgstr "Tilsidesæt lokal datamappe."
+
+#: linuxApp/src/TrayManager.cpp:14
+#, kde-format
+msgid "Wingmate — AAC Communication"
+msgstr "Wingmate — ASK-kommunikation"
+
+#: linuxApp/src/TrayManager.cpp:20
+#, kde-format
+msgid "Open Wingmate"
+msgstr "Åbn Wingmate"
+
+#: linuxApp/src/TrayManager.cpp:28
+#, kde-format
+msgid "Call Virtual Microphone"
+msgstr "Virtuel mikrofon til opkald"
+
+#: linuxApp/src/TrayManager.cpp:36
+#, kde-format
+msgid "Quit Wingmate"
+msgstr "Afslut Wingmate"
+
+#: linuxApp/src/TrayManager.cpp:61
+#, kde-format
+msgid "Wingmate is still running"
+msgstr "Wingmate kører stadig"
+
+#: linuxApp/src/TrayManager.cpp:62
+#, kde-format
+msgid ""
+"Wingmate stays available in the system tray for quick access and KRunner. "
+"Choose Quit to exit."
+msgstr ""
+"Wingmate forbliver tilgængelig i systembakken for hurtig adgang og KRunner. "
+"Vælg Afslut for at lukke."
+
+#: linuxApp/src/WingmateController.cpp:46
+#: linuxApp/src/WingmateController.cpp:2061
+#, kde-format
+msgid "Default system microphone"
+msgstr "Systemets standardmikrofon"
+
+#: linuxApp/src/WingmateController.cpp:99
+#, kde-format
+msgctxt "Monitor name and resolution"
+msgid "%1 (%2×%3)"
+msgstr "%1 (%2×%3)"
+
+#: linuxApp/src/WingmateController.cpp:232
+#: linuxApp/src/WingmateController.cpp:302
+#, kde-format
+msgid "Message Bar"
+msgstr "Beskedlinje"
+
+#: linuxApp/src/WingmateController.cpp:259
+#, kde-format
+msgid "Pages & Categories"
+msgstr "Sider og kategorier"
+
+#: linuxApp/src/WingmateController.cpp:285
+#: linuxApp/src/WingmateController.cpp:374
+#, kde-format
+msgid "Row %1"
+msgstr "Række %1"
+
+#: linuxApp/src/WingmateController.cpp:334
+#, kde-format
+msgid "Screen Navigation"
+msgstr "Skærmnavigation"
+
+#: linuxApp/src/WingmateController.cpp:386
+#, kde-format
+msgid ""
+"Started a fresh workspace. Your unreadable data file was kept as a backup."
+msgstr ""
+"Startede et nyt arbejdsområde. Din ulæselige datafil blev gemt som "
+"sikkerhedskopi."
+
+#: linuxApp/src/WingmateController.cpp:454
+#, kde-format
+msgid ""
+"Local data file could not be read and was preserved as a backup. Restore a "
+"backup or start fresh before saving changes."
+msgstr ""
+"Den lokale datafil kunne ikke læses og blev bevaret som sikkerhedskopi. "
+"Gendan en sikkerhedskopi, eller start forfra, før du gemmer ændringer."
+
+#: linuxApp/src/WingmateController.cpp:457
+#, kde-format
+msgid "Editing is locked. Unlock Editing Access first."
+msgstr "Redigering er låst. Lås redigeringsadgang op først."
+
+#: linuxApp/src/WingmateController.cpp:460
+#: linuxApp/src/WingmateController.cpp:2199
+#, kde-format
+msgid "Incorrect editing access PIN."
+msgstr "Forkert PIN-kode til redigeringsadgang."
+
+#: linuxApp/src/WingmateController.cpp:463
+#, kde-format
+msgid "Enter your current editing access PIN to remove PIN protection."
+msgstr ""
+"Indtast din nuværende PIN-kode til redigeringsadgang for at fjerne PIN-"
+"beskyttelse."
+
+#: linuxApp/src/WingmateController.cpp:466
+#, kde-format
+msgid "A held message already exists. Swap or clear it before holding another."
+msgstr ""
+"Der findes allerede en besked på hold. Byt eller ryd den, før du sætter en "
+"anden på hold."
+
+#: linuxApp/src/WingmateController.cpp:469
+#, kde-format
+msgid ""
+"Enter a valid Azure Speech endpoint URL (for example, https://"
+"westeurope.api.cognitive.microsoft.com/)."
+msgstr ""
+"Indtast en gyldig Azure Speech-slutpunkts-URL (for eksempel https://"
+"westeurope.api.cognitive.microsoft.com/)."
+
+#: linuxApp/src/WingmateController.cpp:472
+#, kde-format
+msgid ""
+"Azure Speech rejected these credentials. Check your endpoint and "
+"subscription key."
+msgstr ""
+"Azure Speech afviste disse legitimationsoplysninger. Kontrollér slutpunktet "
+"og abonnementsnøglen."
+
+#: linuxApp/src/WingmateController.cpp:475
+#, kde-format
+msgid ""
+"Google Cloud rejected this API key. Check the key and ensure the Cloud Text-"
+"to-Speech API is enabled."
+msgstr ""
+"Google Cloud afviste denne API-nøgle. Kontrollér nøglen, og sørg for at "
+"Cloud Text-to-Speech API er aktiveret."
+
+#: linuxApp/src/WingmateController.cpp:478
+#, kde-format
+msgid ""
+"ElevenLabs rejected this API key. Check the key and its Voices and Text-to-"
+"Speech permissions."
+msgstr ""
+"ElevenLabs afviste denne API-nøgle. Kontrollér nøglen samt dens tilladelser "
+"til Voices og Text-to-Speech."
+
+#: linuxApp/src/WingmateController.cpp:481
+#, kde-format
+msgid "Azure Speech is not configured yet."
+msgstr "Azure Speech er ikke konfigureret endnu."
+
+#: linuxApp/src/WingmateController.cpp:484
+#, kde-format
+msgid "Google Cloud TTS is not configured yet."
+msgstr "Google Cloud TTS er ikke konfigureret endnu."
+
+#: linuxApp/src/WingmateController.cpp:487
+#, kde-format
+msgid "ElevenLabs is not configured yet."
+msgstr "ElevenLabs er ikke konfigureret endnu."
+
+#: linuxApp/src/WingmateController.cpp:490
+#, kde-format
+msgid "Select an Azure Speech voice first."
+msgstr "Vælg en Azure Speech-stemme først."
+
+#: linuxApp/src/WingmateController.cpp:493
+#, kde-format
+msgid "Select a Google Cloud voice first."
+msgstr "Vælg en Google Cloud-stemme først."
+
+#: linuxApp/src/WingmateController.cpp:496
+#, kde-format
+msgid "Select an ElevenLabs voice first."
+msgstr "Vælg en ElevenLabs-stemme først."
+
+#: linuxApp/src/WingmateController.cpp:499
+#, kde-format
+msgid ""
+"Could not play speech audio. Check that espeak-ng and pw-play/ffplay are "
+"installed."
+msgstr ""
+"Kunne ikke afspille talelyd. Kontrollér, at espeak-ng og pw-play/ffplay er "
+"installeret."
+
+#: linuxApp/src/WingmateController.cpp:503
+#, kde-format
+msgid "The selected file is not a valid Wingmate backup archive."
+msgstr "Den valgte fil er ikke et gyldigt Wingmate-sikkerhedskopiarkiv."
+
+#: linuxApp/src/WingmateController.cpp:506
+#, kde-format
+msgid "Could not import the selected Screen package."
+msgstr "Kunne ikke importere den valgte Skærmpakke."
+
+#: linuxApp/src/WingmateController.cpp:509
+#, kde-format
+msgid "Could not restore the selected backup file."
+msgstr "Kunne ikke gendanne den valgte sikkerhedskopi."
+
+#: linuxApp/src/WingmateController.cpp:512
+#, kde-format
+msgid "Could not reach the network service."
+msgstr "Kunne ikke kontakte netværkstjenesten."
+
+#: linuxApp/src/WingmateController.cpp:515
+#, kde-format
+msgid "Could not save local data."
+msgstr "Kunne ikke gemme lokale data."
+
+#: linuxApp/src/WingmateController.cpp:518
+#, kde-format
+msgid "The requested item was not found."
+msgstr "Det ønskede element blev ikke fundet."
+
+#: linuxApp/src/WingmateController.cpp:521
+#, kde-format
+msgid "Invalid input. Check the entered values and try again."
+msgstr "Ugyldigt input. Kontrollér de indtastede værdier, og prøv igen."
+
+#: linuxApp/src/WingmateController.cpp:524
+#, kde-format
+msgid "The operation was cancelled."
+msgstr "Handlingen blev annulleret."
+
+#: linuxApp/src/WingmateController.cpp:527
+#, kde-format
+msgid "Could not complete the request. Please try again."
+msgstr "Kunne ikke fuldføre forespørgslen. Prøv igen."
+
+#: linuxApp/src/WingmateController.cpp:598
+#, kde-format
+msgid ""
+"Could not initialize Wingmate local storage at %1. Basic offline system "
+"speech remains available."
+msgstr ""
+"Kunne ikke initialisere Wingmates lokale lager ved %1. Grundlæggende offline "
+"systemtale er stadig tilgængelig."
+
+#: linuxApp/src/WingmateController.cpp:1039
+#, kde-format
+msgid "Spoken via KRunner / D-Bus"
+msgstr "Oplæst via KRunner / D-Bus"
+
+#: linuxApp/src/WingmateController.cpp:1202
+#, kde-format
+msgid "Spoken history cleared."
+msgstr "Oplæst historik ryddet."
+
+#: linuxApp/src/WingmateController.cpp:1652
+#, kde-format
+msgid "Imported Screen: %1"
+msgstr "Importerede Skærm: %1"
+
+#: linuxApp/src/WingmateController.cpp:1661
+#, kde-format
+msgid "Exported OBZ package to %1"
+msgstr "Eksporterede OBZ-pakke til %1"
+
+#: linuxApp/src/WingmateController.cpp:1668
+#, kde-format
+msgid "Exported Gridset package to %1"
+msgstr "Eksporterede Gridset-pakke til %1"
+
+#: linuxApp/src/WingmateController.cpp:1684
+#, kde-format
+msgid "Exported printable PDF to %1"
+msgstr "Eksporterede udskrivbar PDF til %1"
+
+#: linuxApp/src/WingmateController.cpp:1686
+#, kde-format
+msgid "Could not write PDF file."
+msgstr "Kunne ikke skrive PDF-fil."
+
+#: linuxApp/src/WingmateController.cpp:1716
+#, kde-format
+msgid "Created speech Screen: %1"
+msgstr "Oprettede tale-Skærm: %1"
+
+#: linuxApp/src/WingmateController.cpp:1754
+#, kde-format
+msgid "Installed starter Screen: %1"
+msgstr "Installerede start-Skærm: %1"
+
+#: linuxApp/src/WingmateController.cpp:1799
+#, kde-format
+msgid "Loaded 1 voice."
+msgid_plural "Loaded %1 voices."
+msgstr[0] "Indlæste 1 stemme."
+msgstr[1] "Indlæste %1 stemmer."
+
+#: linuxApp/src/WingmateController.cpp:1828
+#, kde-format
+msgid "Azure Speech configured."
+msgstr "Azure Speech konfigureret."
+
+#: linuxApp/src/WingmateController.cpp:1870
+#, kde-format
+msgid "Google Cloud TTS configured."
+msgstr "Google Cloud TTS konfigureret."
+
+#: linuxApp/src/WingmateController.cpp:1912
+#, kde-format
+msgid "ElevenLabs configured."
+msgstr "ElevenLabs konfigureret."
+
+#: linuxApp/src/WingmateController.cpp:1971
+#, kde-format
+msgid "Saved new ElevenLabs voice."
+msgstr "Gemte ny ElevenLabs-stemme."
+
+#: linuxApp/src/WingmateController.cpp:2185
+#, kde-format
+msgid "Editing access PIN saved."
+msgstr "PIN-kode til redigeringsadgang gemt."
+
+#: linuxApp/src/WingmateController.cpp:2218
+#, kde-format
+msgid "Editing access PIN removed."
+msgstr "PIN-kode til redigeringsadgang fjernet."
+
+#: linuxApp/src/WingmateController.cpp:2226
+#, kde-format
+msgid "Complete backup saved to %1"
+msgstr "Komplet sikkerhedskopi gemt til %1"
+
+#: linuxApp/src/WingmateController.cpp:2236
+#, kde-format
+msgid "Backup restored safely."
+msgstr "Sikkerhedskopi gendannet sikkert."
+
+#: linuxApp/src/WingmateController.cpp:2247
+#, kde-format
+msgid ""
+"KDE KRunner plugin, D-Bus service, and app launcher installed. Press "
+"Alt+Space and type 'say hello'."
+msgstr ""
+"KDE KRunner-udvidelse, D-Bus-tjeneste og programstarter installeret. Tryk "
+"Alt+Mellemrum, og skriv 'say hej'."
+
+#: linuxApp/src/WingmateController.cpp:2249
+#, kde-format
+msgid "Failed to install KDE integration."
+msgstr "Kunne ikke installere KDE-integration."
+
+#: linuxApp/src/WingmateController.cpp:2257
+#, kde-format
+msgid "Removed local KDE KRunner plugin and D-Bus service."
+msgstr "Fjernede lokal KDE KRunner-udvidelse og D-Bus-tjeneste."
+
+#, kde-format
+#~ msgid ""
+#~ "Active — select \"Wingmate Virtual Mic\" in Discord, Zoom, Meet, or calls"
+#~ msgstr ""
+#~ "Aktiv — vælg \"Wingmate Virtual Mic\" i Discord, Zoom, Meet eller opkald"
+
+#, kde-format
+#~ msgid ""
+#~ "PipeWire Virtual Mic active — select \"Wingmate Virtual Mic\" in your "
+#~ "call app."
+#~ msgstr ""
+#~ "PipeWire Virtuel Mikrofon aktiv — vælg \"Wingmate Virtual Mic\" i din "
+#~ "opkaldsapp."
+
+#, kde-format
+#~ msgid "Preparing…"
+#~ msgstr "Forbereder…"
+
+#, kde-format
+#~ msgid ""
+#~ "Off by default for privacy. When enabled, 'wm <query>' searches in "
+#~ "KRunner may also include spoken history."
+#~ msgstr ""
+#~ "Slået fra som standard af hensyn til privatliv. Når aktiveret kan 'wm "
+#~ "<søgning>' i KRunner også medtage oplæst historik."
+
+#, kde-format
+#~ msgid "Request failed."
+#~ msgstr "Forespørgslen mislykkedes."
+
+#: linuxApp/qml/components/PhotoPicker.qml:13
+#, kde-format
+msgid "Preparing photo…"
+msgstr "Klargør foto…"
+
+#: linuxApp/qml/components/PhotoPicker.qml:13
+#, kde-format
+msgid "Choose Photo…"
+msgstr "Vælg foto…"
+
+#: linuxApp/qml/components/PhotoPicker.qml:14
+#, kde-format
+msgid "Could not open this photo. Try a PNG, JPEG or WebP under 32 MB and 64 megapixels."
+msgstr "Kunne ikke åbne fotoet. Prøv en PNG-, JPEG- eller WebP-fil på under 32 MB og 64 megapixel."
+
+#: linuxApp/qml/components/PhotoPicker.qml:33
+#, kde-format
+msgid "Choose Photo"
+msgstr "Vælg foto"
+
+#: linuxApp/qml/components/PhotoPicker.qml:34
+#, kde-format
+msgid "Images (*.png *.jpg *.jpeg *.webp *.PNG *.JPG *.JPEG *.WEBP)"
+msgstr "Billeder (*.png *.jpg *.jpeg *.webp *.PNG *.JPG *.JPEG *.WEBP)"
+
+#: linuxApp/qml/dialogs/AddEditPhraseDialog.qml:185
+#, kde-format
+msgid "Hide Phrase"
+msgstr "Skjul frase"
+
+#: linuxApp/qml/dialogs/AddEditPhraseDialog.qml:186
+#, kde-format
+msgid "Show this Phrase only while editing. Exclude it from KRunner."
+msgstr "Vis kun denne frase under redigering. Skjul den i KRunner."
+
+#: linuxApp/qml/pages/TypingPage.qml:801
+#, kde-format
+msgid "Move Category Earlier"
+msgstr "Flyt kategori frem"
+
+#: linuxApp/qml/pages/TypingPage.qml:813
+#, kde-format
+msgid "Move Category Later"
+msgstr "Flyt kategori tilbage"
+
+#: linuxApp/qml/pages/TypingPage.qml:991
+#, kde-format
+msgid "Hidden Phrase"
+msgstr "Skjult frase"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml
+#, kde-format
+msgid "Stay Here"
+msgstr "Bliv her"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml
+#, kde-format
+msgid "Staying Here"
+msgstr "Bliver her"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml
+#, kde-format
+msgid "On: selections keep this Page until you leave it"
+msgstr "Til: valg bliver på denne side, indtil du forlader den"
+
+#: linuxApp/qml/pages/ActiveScreenPage.qml
+#, kde-format
+msgid "Off: selections return as usual"
+msgstr "Fra: valg vender tilbage som normalt"
+
+#: linuxApp/src/WingmateController.cpp
+#, kde-format
+msgid "Stay Here: On"
+msgstr "Bliv her: Til"
+
+#: linuxApp/src/WingmateController.cpp
+#, kde-format
+msgid "Stay Here: Off"
+msgstr "Bliv her: Fra"

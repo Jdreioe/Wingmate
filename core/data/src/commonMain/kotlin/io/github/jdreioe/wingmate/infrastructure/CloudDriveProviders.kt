@@ -698,7 +698,7 @@ class OneDriveRemoteScreenProvider(
     private class DriveItemList(val value: List<DriveItem> = emptyList())
 
     @Serializable
-    private class Drive(val owner: Owner? = null)
+    private class Drive(val owner: Owner? = null, val id: String? = null)
 
     @Serializable
     internal class Owner(val user: Identity? = null)
@@ -881,17 +881,23 @@ class OneDriveRemoteScreenProvider(
         return RemoteFileChoice(location = "$driveId/${created.id}", name = created.name.ifBlank { fileName }, ownedByMe = true)
     }
 
-    suspend fun accountLabel(secret: String): String? {
+    suspend fun accountLabel(secret: String): String? = drive(secret)?.owner?.user?.displayName
+
+    /** Stable account binding for desktop reauthorization, independent of the display name. */
+    suspend fun driveId(secret: String): String = drive(secret)?.id?.takeIf { it.isNotBlank() }
+        ?: throw RemoteStorageException(RemoteStorageErrorCode.UNAUTHORIZED, "Cannot identify drive")
+
+    private suspend fun drive(secret: String): Drive? {
         val response = authorized(tokens, accountLink(), secret, { token ->
             executeNetwork {
                 httpClient.request("${graphBaseUrl.trimEnd('/')}/me/drive") {
                     bearer(token)
-                    parameter("\$select", "owner")
+                    parameter("\$select", "id,owner")
                 }
             }
         }, { it.status == HttpStatusCode.Unauthorized })
         if (!response.status.isSuccess()) return null
-        return runCatching { cloudJson.decodeFromString(Drive.serializer(), response.bodyAsText()).owner?.user?.displayName }.getOrNull()
+        return runCatching { cloudJson.decodeFromString(Drive.serializer(), response.bodyAsText()) }.getOrNull()
     }
 
     private suspend fun item(link: RemoteScreenLink, secret: String?): DriveItem? {

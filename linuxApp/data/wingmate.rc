@@ -1,0 +1,2 @@
+// Application icon for Explorer, the taskbar and Start menu shortcuts.
+IDI_ICON1 ICON "wingmate.ico"

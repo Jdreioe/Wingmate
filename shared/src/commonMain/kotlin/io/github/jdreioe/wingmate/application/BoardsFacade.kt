@@ -122,6 +122,15 @@ data class IosBoardCell(
     val alternateActions: List<IosAlternateButtonAction> = emptyList(),
 )
 
+/** How many Buttons a Page and its Screen hold and how many of those are hidden. */
+data class ButtonVisibilitySummary(
+    val pageButtons: Int,
+    val pageHidden: Int,
+    val screenPages: Int,
+    val screenButtons: Int,
+    val screenHidden: Int,
+)
+
 /** A starter vocabulary's Home Page for the iOS create sheet, mapped like a stored Page. */
 data class IosStarterScreenPreview(
     val board: ObfBoard,
@@ -294,6 +303,12 @@ class BoardsFacade(
             throw NativeFailure(NativeFailureKind.Validation)
         }
         boardSetUseCase.importSpeech(name, text, paragraphsPerPage, previousLabel, nextLabel)
+    }
+
+    /** Creates an editable three-Page calculator Screen from [CalculatorBoardTemplate]. */
+    @Throws(NativeFailure::class, CancellationException::class)
+    suspend fun createCalculatorBoardSet(name: String): ObfBoardSet = nativeCall {
+        boardSetUseCase.createCalculatorBoardSet(name)
     }
 
     /**
@@ -843,20 +858,38 @@ class BoardsFacade(
         board
     }
 
-    /** Sets [ObfButton.hidden] on every Button across all Pages in [boardSetId]. Rejects locked Screens. */
+    /**
+     * Sets [ObfButton.hidden] on every Button across all Pages in [boardSetId]. Rejects locked Screens.
+     * Every changed Page is written in one [BoardRepository.saveBoards] batch, so the change lands
+     * (and can later be undone) as a single step and a failed write never leaves some Pages changed.
+     */
     @Throws(NativeFailure::class, CancellationException::class)
     suspend fun setScreenButtonsHidden(boardSetId: String, hidden: Boolean): Boolean = nativeCall {
         val graph = boardSetUseCase.loadBoardSetGraph(boardSetId) ?: throw NativeFailure(NativeFailureKind.NotFound)
         if (graph.boardSet.isLocked) throw NativeFailure(NativeFailureKind.Validation)
         val updated = io.github.jdreioe.wingmate.domain.obf.setDraftScreenButtonsHidden(graph, hidden)
         if (updated == graph) return@nativeCall false
-        updated.boards.forEach { board ->
-            if (board != graph.boardsById[board.id]) {
-                boardRepository.saveBoard(board)
-            }
-        }
+        val before = graph.boardsById
+        boardRepository.saveBoards(updated.boards.filter { it != before[it.id] })
         boardSetUseCase.touchBoardSet(boardSetId)
         true
+    }
+
+    /** Button and hidden-Button counts for [boardId] and its whole Screen, shown before a bulk visibility change. */
+    @Throws(NativeFailure::class, CancellationException::class)
+    suspend fun buttonVisibilitySummary(boardSetId: String, boardId: String): ButtonVisibilitySummary = nativeCall {
+        val graph = boardSetUseCase.loadBoardSetGraph(boardSetId) ?: throw NativeFailure(NativeFailureKind.NotFound)
+        val page = graph.boardsById[boardId]
+            ?.takeIf { boardId in graph.boardSet.boardIds }
+            ?: throw NativeFailure(NativeFailureKind.NotFound)
+        val screenButtons = graph.boards.flatMap { it.buttons }
+        ButtonVisibilitySummary(
+            pageButtons = page.buttons.size,
+            pageHidden = page.buttons.count { it.hidden },
+            screenPages = graph.boards.size,
+            screenButtons = screenButtons.size,
+            screenHidden = screenButtons.count { it.hidden },
+        )
     }
 
     /** Marks the Screen as edited so linked remote storage receives the change automatically. */
@@ -950,7 +983,8 @@ class BoardsFacade(
             activationBehavior = activationBehavior.toActivation(),
             returnBehavior = returnBehavior.toReturnBehavior(),
             cacheSpeech = cacheSpeech.toOptionalBoolean(),
-            // Edited on the Screen itself, not in this form.
+            // Not part of this form: Prepared Speech sets the policy and the Screen edits its bar buttons.
+            speechPolicy = current.speechPolicy,
             messageBarActions = current.messageBarActions,
             cellGapDp = cellGapDp?.coerceIn(0, MAX_KEYGUARD_CELL_GAP_DP),
             outerMarginDp = outerMarginDp?.coerceIn(0, MAX_KEYGUARD_OUTER_MARGIN_DP),
@@ -969,14 +1003,15 @@ class BoardsFacade(
     /**
      * Sets the Screen's message bar buttons, in order. Takes [MessageBarAction] names;
      * unknown names are rejected, and duplicates or more than four are dropped.
+     * An empty list means no buttons; `null` restores the defaults from the speak setting.
      */
     @Throws(NativeFailure::class, CancellationException::class)
-    suspend fun updateMessageBarActions(boardSetId: String, actions: List<String>) = nativeCall {
+    suspend fun updateMessageBarActions(boardSetId: String, actions: List<String>?) = nativeCall {
         val graph = boardSetUseCase.loadBoardSetGraph(boardSetId) ?: throw NativeFailure(NativeFailureKind.NotFound)
         if (graph.boardSet.isLocked) throw NativeFailure(NativeFailureKind.Validation)
-        val parsed = actions.map { name ->
+        val parsed = actions?.map { name ->
             MessageBarAction.entries.firstOrNull { it.name == name } ?: throw NativeFailure(NativeFailureKind.Validation)
-        }.distinct().take(MAX_MESSAGE_BAR_ACTIONS)
+        }?.distinct()?.take(MAX_MESSAGE_BAR_ACTIONS)
         val screen = graph.boardSet.screenSettings.copy(messageBarActions = parsed)
         boardSetUseCase.saveBoardSetGraph(graph.copy(boardSet = graph.boardSet.copy(screenSettings = screen)))
             .getOrElse { throw NativeFailure(NativeFailureKind.Persistence) }
