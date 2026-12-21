@@ -143,7 +143,12 @@ extension SymbolBoardWorkspaceView {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background {
-                    if !model.settings.highContrastMode { PageBackgroundView(source: model.screens.boardBackgroundImageUrl, fit: model.screens.boardBackgroundImageFit) }
+                    if PowerSavingPolicy.shared.allowPageBackgroundImage(
+                        powerSaving: isPowerSavingMode,
+                        highContrastMode: model.settings.highContrastMode
+                    ) {
+                        PageBackgroundView(source: model.screens.boardBackgroundImageUrl, fit: model.screens.boardBackgroundImageFit)
+                    }
                 }
                 // Hit boxes follow the computed layout (rows, columns, gap, inset, height fraction,
                 // viewport, fold). Any change invalidates a held finger.
@@ -154,9 +159,11 @@ extension SymbolBoardWorkspaceView {
                     cancelTouchExit()
                 }
                 .background(
-                    model.settings.highContrastMode
-                        ? Color(.systemBackground)
-                        : colorFromHex(board.backgroundColor, fallback: Color(.secondarySystemBackground))
+                    isPowerSavingMode
+                        ? Color.black
+                        : (model.settings.highContrastMode
+                            ? Color(.systemBackground)
+                            : colorFromHex(board.backgroundColor, fallback: Color(.secondarySystemBackground)))
                 )
                 .clipShape(RoundedRectangle(cornerRadius: 12))
                 .scrollDisabled((model.settings.selectOnTouchDown || touchExitActive) && !isEditMode)
@@ -206,7 +213,7 @@ extension SymbolBoardWorkspaceView {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .id(board.id)
-            .transition(.opacity)
+            .transition(PowerSavingPolicy.shared.allowAnimations(powerSaving: isPowerSavingMode) ? .opacity : .identity)
         } else if let pageId = model.screens.selectedBoardId, model.screens.boardCellsLoadFailedPageId == pageId {
             VStack(spacing: 12) {
                 Text(NSLocalizedString("board_sets.error.load_failed", comment: ""))
@@ -534,12 +541,15 @@ extension SymbolBoardWorkspaceView {
                 .buttonStyle(.plain)
                 .accessibilityLabel(Text("boardset.cell.clear"))
             }
+            let badgeFill: AnyShapeStyle = PowerSavingPolicy.shared.allowTranslucentMaterials(powerSaving: isPowerSavingMode)
+                ? AnyShapeStyle(.regularMaterial)
+                : AnyShapeStyle(Color.black)
             if isEditMode, !isSelected, !isMaskMode, let cell, !cell.alternateActions.isEmpty {
                 Image(systemName: "hand.tap.fill")
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(Color.accentColor)
                     .padding(5)
-                    .background(.regularMaterial, in: Circle())
+                    .background(badgeFill, in: Circle())
                     .padding(4)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomTrailing)
                     .accessibilityHidden(true)
@@ -550,7 +560,7 @@ extension SymbolBoardWorkspaceView {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(cell.hidden ? Color.secondary : Color.accentColor)
                     .padding(5)
-                    .background(.regularMaterial, in: Circle())
+                    .background(badgeFill, in: Circle())
                     .padding(4)
                     .accessibilityHidden(true)
                     .allowsHitTesting(false)
@@ -567,7 +577,7 @@ extension SymbolBoardWorkspaceView {
                     .font(.caption)
                     .foregroundStyle(Color.primary.opacity(0.8))
                     .padding(4)
-                    .background(.regularMaterial, in: Circle())
+                    .background(badgeFill, in: Circle())
                     .overlay(Circle().stroke(Color(.separator), lineWidth: 1))
                     .accessibilityLabel(Text(isHomeLink ? NSLocalizedString("boardset.cell.action.home", comment: "") : String(format: NSLocalizedString("board_cell_opens_board", comment: ""), model.screens.boardDisplayName(id: linkedBoardId))))
             }
@@ -601,25 +611,65 @@ extension SymbolBoardWorkspaceView {
         }
         let isHighlighted = model.settings.highlightedButtonId != nil && model.settings.highlightedButtonId == cell?.buttonId
         let hasSymbol = model.screens.boardShowSymbols && trimmed(cell?.imageUrl) != nil
+        let powerSavingColors: PowerSavingButtonColors? = (isPowerSavingMode && !model.settings.highContrastMode)
+            ? PowerSavingColorPolicy.shared.resolveButtonColors(
+                resolvedBackgroundHex: cell?.resolvedBackgroundColor,
+                explicitBorderHex: cell?.borderColor,
+                isPageLink: isLinked
+            )
+            : nil
+        let fillColor: Color = {
+            if model.settings.highContrastMode {
+                return isPowerSavingMode ? Color.black : Color(.systemBackground)
+            }
+            if powerSavingColors != nil {
+                return Color.black
+            }
+            return colorFromHex(cell?.resolvedBackgroundColor, fallback: Color(.tertiarySystemBackground))
+        }()
+        let strokeColor: Color = {
+            if model.settings.highContrastMode {
+                return Color.primary
+            }
+            if let powerSavingColors {
+                return colorFromHex(powerSavingColors.borderHex, fallback: Color(.separator))
+            }
+            return colorFromHex(cell?.borderColor, fallback: isLinked ? .accentColor : Color(.separator))
+        }()
+        let strokeWidth: CGFloat = {
+            if model.settings.highContrastMode { return 2 }
+            if powerSavingColors != nil { return 2.5 }
+            return isLinked ? 1.5 : 1
+        }()
+        let labelForegroundOverride: Color? = powerSavingColors.map {
+            colorFromHex($0.contentHex, fallback: Color.white)
+        }
+        let symbolBrightnessScale: Double = (isPowerSavingMode && !model.settings.highContrastMode)
+            ? Double(PowerSavingPolicy.shared.symbolBrightnessScale(powerSaving: true))
+            : 1.0
         return AnyView(
             VStack(alignment: .center, spacing: 4) {
             if model.screens.boardLabelAtTop && model.screens.boardShowLabels && hasSymbol {
-                boardCellLabel(cell, size: labelSize, hasSymbol: true, rowSpan: rowSpan, columnSpan: columnSpan)
+                boardCellLabel(cell, size: labelSize, hasSymbol: true, rowSpan: rowSpan, columnSpan: columnSpan, foregroundOverride: labelForegroundOverride)
             }
 
             if hasSymbol, let imageUrl = trimmed(cell?.imageUrl), let url = URL(string: imageUrl) {
-                CachedSymbolImage(url: url)
+                CachedSymbolImage(url: url, brightnessScale: symbolBrightnessScale)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
 
             if (!model.screens.boardLabelAtTop || !hasSymbol) && model.screens.boardShowLabels {
-                boardCellLabel(cell, size: labelSize, hasSymbol: hasSymbol, rowSpan: rowSpan, columnSpan: columnSpan)
+                boardCellLabel(cell, size: labelSize, hasSymbol: hasSymbol, rowSpan: rowSpan, columnSpan: columnSpan, foregroundOverride: labelForegroundOverride)
             }
 
             if let linkedBoardId = trimmed(cell?.linkedBoardId) {
                 Label(model.screens.boardDisplayName(id: linkedBoardId), systemImage: "arrowshape.turn.up.right")
                     .font(.caption2)
-                    .foregroundStyle(contrastingColor(for: cell?.resolvedBackgroundColor, fallback: Color.secondary))
+                    .foregroundStyle(
+                        powerSavingColors != nil
+                            ? colorFromHex(powerSavingColors?.contentHex, fallback: Color.primary)
+                            : contrastingColor(for: cell?.resolvedBackgroundColor, fallback: Color.secondary)
+                    )
                     .lineLimit(1)
                     .frame(maxWidth: .infinity)
             }
@@ -628,12 +678,11 @@ extension SymbolBoardWorkspaceView {
         .frame(width: width, height: height)
         .background(
             RoundedRectangle(cornerRadius: boardCellCornerRadius(cell, width: width, height: height))
-                .fill(model.settings.highContrastMode ? Color(.systemBackground) : colorFromHex(cell?.resolvedBackgroundColor, fallback: Color(.tertiarySystemBackground)))
+                .fill(fillColor)
         )
         .overlay(
             RoundedRectangle(cornerRadius: boardCellCornerRadius(cell, width: width, height: height))
-                .stroke(model.settings.highContrastMode ? Color.primary : colorFromHex(cell?.borderColor, fallback: isLinked ? .accentColor : Color(.separator)),
-                    lineWidth: model.settings.highContrastMode ? 2 : (isLinked ? 1.5 : 1))
+                .stroke(strokeColor, lineWidth: strokeWidth)
         )
         .overlay {
             if isGuided {
@@ -678,12 +727,14 @@ extension SymbolBoardWorkspaceView {
     }
 
     @ViewBuilder
-    func boardCellLabel(_ cell: BoardCellInfo?, size: CGFloat, hasSymbol: Bool, rowSpan: Int = 1, columnSpan: Int = 1) -> some View {
+    func boardCellLabel(_ cell: BoardCellInfo?, size: CGFloat, hasSymbol: Bool, rowSpan: Int = 1, columnSpan: Int = 1, foregroundOverride: Color? = nil) -> some View {
         let expanded = !hasSymbol ? ScreenButtonText.expandedText(label: cell?.label, vocalization: cell?.vocalization) : nil
         let text = expanded ?? boardCellDisplayLabel(cell)
-        let foreground = model.settings.highContrastMode
-            ? Color.primary
-            : contrastingColor(for: cell?.resolvedBackgroundColor, fallback: Color.primary)
+        let foreground: Color = {
+            if model.settings.highContrastMode { return Color.primary }
+            if let foregroundOverride { return foregroundOverride }
+            return contrastingColor(for: cell?.resolvedBackgroundColor, fallback: Color.primary)
+        }()
         if !text.isEmpty {
             if !hasSymbol && (expanded != nil || !ScreenButtonText.isShortLabel(text)) {
                 // Speech paragraphs and longer sentences read cleanly from top-leading without
@@ -1177,6 +1228,7 @@ private final class SymbolImageCache: @unchecked Sendable {
 
 private struct CachedSymbolImage: View {
     let url: URL
+    var brightnessScale: Double = 1.0
     @State private var loaded: (url: URL, image: UIImage)?
     @State private var isLoading: Bool = false
 
@@ -1189,10 +1241,20 @@ private struct CachedSymbolImage: View {
             ?? SymbolImageCache.shared.image(for: url)
         Group {
             if let uiImage = currentImage {
-                Image(uiImage: uiImage)
+                let image = Image(uiImage: uiImage)
                     .resizable()
                     .scaledToFit()
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
+                if brightnessScale < 0.999 {
+                    // Hue-preserving luminance invert: black line-art stays legible on OLED black,
+                    // white symbol boxes turn OLED black, and colors keep their hue.
+                    image
+                        .colorInvert()
+                        .hueRotation(.degrees(180))
+                        .colorMultiply(Color(white: brightnessScale))
+                } else {
+                    image
+                }
             } else if isLoading && isRemoteURL {
                 ProgressView()
                     .frame(maxWidth: .infinity, minHeight: 24)

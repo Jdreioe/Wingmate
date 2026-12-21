@@ -39,6 +39,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
@@ -62,6 +64,7 @@ class QueuedCommunicationSession(
     private val scope: CoroutineScope,
     private val predictionService: TextPredictionService? = null,
     private val audioRouter: SpeechAudioRouter = NoopSpeechAudioRouter,
+    private val powerSavingState: PowerSavingState? = null,
 ) : CommunicationSession {
     private val mutableState = MutableStateFlow(CommunicationSessionState())
     override val state: StateFlow<CommunicationSessionState> = mutableState.asStateFlow()
@@ -553,8 +556,12 @@ class QueuedCommunicationSession(
                     }
                 )
             }
-            delay(20)
-            if (!isPaused) activePlaybackMillis += 20
+            val pollMillis = PowerSavingPolicy.playbackPollIntervalMillis(
+                powerSaving = powerSavingState?.isPowerSaving?.value == true,
+                isPaused = isPaused,
+            )
+            delay(pollMillis)
+            if (!isPaused) activePlaybackMillis += pollMillis
             check(activePlaybackMillis < 120_000) { "Speech playback timed out" }
         }
         check(speechService.playbackState().status != SpeechPlaybackStatus.FAILED) {
@@ -669,13 +676,18 @@ class QueuedCommunicationSession(
     }
 
     private suspend fun awaitResume(request: SpeechRequest) {
-        while (pauseRequested.value) {
+        if (!pauseRequested.value) {
             ensureNotStopped(request)
-            mutableState.update { current ->
-                current.copy(playbackStatus = CommunicationPlaybackStatus.Paused)
-            }
-            delay(20)
+            return
         }
+        mutableState.update { current ->
+            current.copy(playbackStatus = CommunicationPlaybackStatus.Paused)
+        }
+        combine(pauseRequested, stopGeneration, previewGeneration) { paused, _, _ -> paused }
+            .first { paused ->
+                ensureNotStopped(request)
+                !paused
+            }
         ensureNotStopped(request)
     }
 

@@ -9,6 +9,7 @@ struct SymbolBoardWorkspaceView: View {
     @ObservedObject var model: IosViewModel
     @Binding var isEditingScreen: Bool
     @Environment(\.horizontalSizeClass) var horizontalSizeClass
+    @Environment(\.isPowerSavingMode) var isPowerSavingMode
     /// Opens the app settings panel, which ContentView owns.
     var onShowSettings: () -> Void = {}
 

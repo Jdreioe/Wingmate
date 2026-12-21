@@ -31,9 +31,14 @@ class SettingsFacade(
     private val editingAccess: EditingAccessController,
     private val aacLogger: AacLogger,
     private val featureUsageReporter: FeatureUsageReporter,
+    private val powerSavingState: PowerSavingState? = null,
 ) {
     @Throws(NativeFailure::class, CancellationException::class)
-    suspend fun getSettings(): Settings = nativeCall { settingsUseCase.get() }
+    suspend fun getSettings(): Settings = nativeCall {
+        settingsUseCase.get().also {
+            powerSavingState?.setOptimizationsEnabled(it.powerSavingOptimizationsEnabled)
+        }
+    }
 
     private suspend fun updateSettings(transform: (Settings) -> Settings) {
         nativeCall { settingsUseCase.update(transform(settingsUseCase.get())) }
@@ -179,6 +184,12 @@ class SettingsFacade(
     suspend fun updateStartupBoardSetId(id: String?) = updateSettings { it.copy(startupBoardSetId = id) }
 
     @Throws(NativeFailure::class, CancellationException::class)
+    suspend fun updatePowerSavingOptimizationsEnabled(enabled: Boolean) {
+        updateSettings { it.copy(powerSavingOptimizationsEnabled = enabled) }
+        powerSavingState?.setOptimizationsEnabled(enabled)
+    }
+
+    @Throws(NativeFailure::class, CancellationException::class)
     suspend fun editingAccessState(): EditingAccessState = nativeCall { editingAccess.refresh() }
 
     /**
@@ -201,6 +212,9 @@ class SettingsFacade(
     @Throws(NativeFailure::class, CancellationException::class)
     suspend fun disableEditingAccess(code: String): Boolean = nativeCall { editingAccess.disable(code) }
     fun lockEditingAccess() = editingAccess.lock()
+    fun setPowerSavingMode(enabled: Boolean) { powerSavingState?.setPowerSaving(enabled) }
+    fun setPowerSavingOptimizationsEnabled(enabled: Boolean) { powerSavingState?.setOptimizationsEnabled(enabled) }
+    fun setAppInForeground(inForeground: Boolean) { powerSavingState?.setAppInForeground(inForeground) }
     @Throws(NativeFailure::class, CancellationException::class)
     suspend fun recoverEditingAccess() = nativeCall { editingAccess.recover() }
 }

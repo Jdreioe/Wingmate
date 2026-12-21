@@ -222,5 +222,8 @@ data class Settings(
     val scanAutoAdvanceSeconds: Float = 1.2f,
     // Persistent Sync connections managed in Settings → Sync (credentials stay in platform keystore/keychain).
     val syncConnections: List<SyncConnection> = emptyList(),
+    // When enabled, applies OLED-black surfaces, reduced animations/cursor blink, and paused
+    // background sync/preloading while system Power Saving / Low Power Mode is active.
+    val powerSavingOptimizationsEnabled: Boolean = true,
 )
 

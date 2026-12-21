@@ -467,6 +467,9 @@
     <string name="ui_settings_startup_mode_screens">Screens</string>
     <string name="ui_settings_startup_screen_title">Screen to open</string>
     <string name="ui_settings_startup_screen_library">Screen library</string>
+    <string name="ui_settings_power_title">Power</string>
+    <string name="ui_settings_power_saving_title">Power saving optimizations</string>
+    <string name="ui_settings_power_saving_desc">Reduce battery use in system Battery Saver with an OLED-black layout, fewer animations, no cursor blink, and paused background sync. Your selected voice is unchanged.</string>
     <string name="ui_settings_symbols_title">Offline symbols</string>
     <string name="ui_settings_symbols_download_title">Download all ARASAAC symbols</string>
     <string name="ui_settings_symbols_download_desc">Keep the complete 500 px ARASAAC library on this device for offline use. Requires roughly 300 MB; Wi-Fi is recommended.</string>

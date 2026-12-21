@@ -1,6 +1,7 @@
 package io.github.jdreioe.wingmate.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -196,8 +197,20 @@ private fun WideTypingPanel(
                 WideSpeechState.Playing -> onPause
                 WideSpeechState.Paused -> onResume
             }
+            val powerSaveMode = LocalPowerSaveMode.current
             Button(
                 onClick = speakAction,
+                colors = if (powerSaveMode) {
+                    ButtonDefaults.buttonColors(
+                        containerColor = androidx.compose.ui.graphics.Color.Black,
+                        contentColor = MaterialTheme.colorScheme.primary,
+                    )
+                } else {
+                    ButtonDefaults.buttonColors()
+                },
+                border = if (powerSaveMode) {
+                    androidx.compose.foundation.BorderStroke(2.5.dp, MaterialTheme.colorScheme.primary)
+                } else null,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(speakHeight)
@@ -239,6 +252,9 @@ private fun WideTypingPanel(
                 val toggleKeyboard = if (keyboardShown) onHideKeyboard else onShowKeyboard
                 FilledTonalButton(
                     onClick = toggleKeyboard,
+                    border = if (powerSaveMode) {
+                        androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant)
+                    } else null,
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = controlHeight)
@@ -290,6 +306,9 @@ private fun WideTypingPanel(
                 if (inCall && onIntroduceInCall != null) {
                     FilledTonalButton(
                         onClick = onIntroduceInCall,
+                        border = if (powerSaveMode) {
+                            androidx.compose.foundation.BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant)
+                        } else null,
                         modifier = items.item("introduce")
                             .fillMaxWidth()
                             .heightIn(min = 56.dp)
@@ -425,10 +444,15 @@ private fun ColumnScope.HeldMessageCard(
     modifier: Modifier = Modifier,
     swapModifier: Modifier = Modifier,
 ) {
+    val powerSaveMode = LocalPowerSaveMode.current
     Column(
         modifier
             .fillMaxWidth()
             .background(MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.shapes.large)
+            .then(
+                if (powerSaveMode) Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, MaterialTheme.shapes.large)
+                else Modifier
+            )
             .padding(start = 12.dp, end = 4.dp, top = 8.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {

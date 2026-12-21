@@ -63,6 +63,7 @@ import io.github.jdreioe.wingmate.domain.obf.fieldFontScale
 import io.github.jdreioe.wingmate.domain.obf.ResolvedBoardSettings
 import io.github.jdreioe.wingmate.domain.obf.GridFieldSpan
 import io.github.jdreioe.wingmate.domain.obf.resolveBoardSettings
+import io.github.jdreioe.wingmate.application.PowerSavingPolicy
 import io.github.jdreioe.wingmate.application.SelectionDebouncer
 import io.github.jdreioe.wingmate.application.touchExitIsActive
 import kotlinx.coroutines.Job
@@ -480,14 +481,17 @@ internal fun ObfBoardContent(
     val scrollingMaximumCellHeight = state.scrollingMaximumCellHeight
     val settings = state.settings
     val focusedCell = state.focusedCell
+    val powerSaveMode = LocalPowerSaveMode.current
 
-    val boardBackground = if (settings.highContrastMode) {
-        MaterialTheme.colorScheme.background
-    } else {
-        parseObfColorOrNull(board.backgroundColor) ?: MaterialTheme.colorScheme.background
+    val boardBackground = when {
+        powerSaveMode -> Color.Black
+        settings.highContrastMode -> MaterialTheme.colorScheme.background
+        else -> parseObfColorOrNull(board.backgroundColor) ?: MaterialTheme.colorScheme.background
     }
-    // High contrast keeps a plain background so Buttons stay legible.
-    val pageBackgroundImage = state.backgroundImage.takeUnless { settings.highContrastMode }
+    // High contrast and power saving keep a plain background so Buttons stay legible and OLED pixels stay off.
+    val pageBackgroundImage = state.backgroundImage.takeIf {
+        PowerSavingPolicy.allowPageBackgroundImage(powerSaveMode, settings.highContrastMode)
+    }
     val backgroundFit = board.backgroundImage?.fit ?: PageBackgroundFit.Fill
     val effectiveBoardSettings = boardSettings ?: resolveBoardSettings(
         appShowLabels = settings.showLabels,

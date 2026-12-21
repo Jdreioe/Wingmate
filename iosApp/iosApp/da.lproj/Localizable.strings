@@ -510,6 +510,9 @@
 "settings.general.startup_screen" = "Skærm der åbnes";
 "settings.general.screen_library" = "Skærmbibliotek";
 "settings.general.startup.footer" = "Vælg hvilken kommunikationstilstand Wingmate åbner i.";
+"settings.general.power" = "Strøm";
+"settings.general.power_saving" = "Strømspareoptimeringer";
+"settings.general.power_saving.footer" = "Reducer batteriforbruget i Energibesparende funktion med OLED-sort layout, færre animationer og pauset baggrundssynkronisering. Din valgte stemme ændres ikke.";
 "settings.general.analytics" = "Rapportering af funktionsbrug";
 "settings.general.analytics.footer" = "Del anonyme hændelser om funktionsbrug. Tekst, nøgler, filstier og skærmindhold rapporteres aldrig.";
 "settings.privacy.local_data" = "Lokale data";

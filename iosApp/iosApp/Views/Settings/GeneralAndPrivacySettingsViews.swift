@@ -10,6 +10,17 @@ struct GeneralSettingsView: View {
     var body: some View {
         Form {
             Section {
+                Toggle("settings.general.power_saving", isOn: Binding(
+                    get: { settings.powerSavingOptimizationsEnabled },
+                    set: { settings.setPowerSavingOptimizationsEnabled($0) }
+                ))
+            } header: {
+                Text("settings.general.power")
+            } footer: {
+                Text("settings.general.power_saving.footer")
+            }
+
+            Section {
                 Picker("settings.general.startup_mode", selection: Binding(
                     get: { settings.startupUsesScreens }, set: { settings.setStartupUsesScreens($0) }
                 )) {

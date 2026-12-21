@@ -443,6 +443,9 @@
     <string name="ui_settings_startup_mode_screens">Skærme</string>
     <string name="ui_settings_startup_screen_title">Skærm der skal åbnes</string>
     <string name="ui_settings_startup_screen_library">Skærmoversigt</string>
+    <string name="ui_settings_power_title">Strøm</string>
+    <string name="ui_settings_power_saving_title">Strømspareoptimeringer</string>
+    <string name="ui_settings_power_saving_desc">Reducer batteriforbruget i systemets Batterisparetilstand med OLED-sort layout, færre animationer, ingen blinkende markør og pauset baggrundssynkronisering. Din valgte stemme ændres ikke.</string>
     <string name="ui_settings_symbols_title">Offline-symboler</string>
     <string name="ui_settings_symbols_download_title">Download alle ARASAAC-symboler</string>
     <string name="ui_settings_symbols_download_desc">Gem hele ARASAAC-biblioteket i 500 px på denne enhed til offlinebrug. Kræver cirka 300 MB; Wi-Fi anbefales.</string>

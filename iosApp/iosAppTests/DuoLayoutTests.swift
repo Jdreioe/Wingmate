@@ -250,6 +250,34 @@ final class DuoLayoutTests: XCTestCase {
             isFullscreenMessage: true
         ))
 
+        // Power saving degrades .whileCommunicating to .whenSpeaking so the outward display stays off while idle.
+        XCTAssertFalse(PartnerDisplayPolicy.shouldShow(
+            mode: .whileCommunicating,
+            inWelcomeFlow: false,
+            isConfiguringOrUnlocking: false,
+            isEditingScreen: false,
+            inputIsPaused: false,
+            hingePosture: .fullyOpen,
+            messageText: "Drafting",
+            hasMessageParts: true,
+            isSpeakingOrActive: false,
+            isFullscreenMessage: false,
+            isPowerSavingMode: true
+        ))
+        XCTAssertTrue(PartnerDisplayPolicy.shouldShow(
+            mode: .whileCommunicating,
+            inWelcomeFlow: false,
+            isConfiguringOrUnlocking: false,
+            isEditingScreen: false,
+            inputIsPaused: false,
+            hingePosture: .fullyOpen,
+            messageText: "Speaking",
+            hasMessageParts: true,
+            isSpeakingOrActive: true,
+            isFullscreenMessage: false,
+            isPowerSavingMode: true
+        ))
+
         // Off mode -> always hidden
         XCTAssertFalse(PartnerDisplayPolicy.shouldShow(
             mode: .off,

@@ -672,6 +672,7 @@ private fun CategoryContent(
                 onBackToWelcome = onBackToWelcome,
                 startupMode = settings.startupMode,
                 startupBoardSetId = settings.startupBoardSetId,
+                powerSavingOptimizationsEnabled = settings.powerSavingOptimizationsEnabled,
                 availableBoardSets = state.boardSets,
                 arasaacAvailable = state.arasaacAvailable,
                 cachedArasaacSymbols = state.cachedArasaacSymbols,
@@ -689,6 +690,9 @@ private fun CategoryContent(
                 onStartupModeChange = { mode -> onAction(SettingsAction.StartupModeChanged(mode)) },
                 onStartupBoardSetChange = { boardSetId ->
                     onAction(SettingsAction.StartupBoardSetChanged(boardSetId))
+                },
+                onPowerSavingOptimizationsChange = { checked ->
+                    onAction(SettingsAction.PowerSavingOptimizationsChanged(checked))
                 },
                 onDownloadArasaac = { onAction(SettingsAction.DownloadArasaacClicked) },
                 onCreateBackup = { onAction(SettingsAction.CreateBackupClicked) },

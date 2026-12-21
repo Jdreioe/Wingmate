@@ -351,6 +351,7 @@ internal fun GeneralSection(
     onBackToWelcome: (() -> Unit)? = null,
     startupMode: StartupMode,
     startupBoardSetId: String?,
+    powerSavingOptimizationsEnabled: Boolean,
     availableBoardSets: List<ObfBoardSet>,
     arasaacAvailable: Boolean,
     cachedArasaacSymbols: Int,
@@ -362,6 +363,7 @@ internal fun GeneralSection(
     backupStatusMessage: String?,
     onStartupModeChange: (StartupMode) -> Unit,
     onStartupBoardSetChange: (String?) -> Unit,
+    onPowerSavingOptimizationsChange: (Boolean) -> Unit,
     onDownloadArasaac: () -> Unit,
     onCreateBackup: () -> Unit,
     onRestoreBackup: () -> Unit,
@@ -370,6 +372,15 @@ internal fun GeneralSection(
     onEditingAccessDisable: () -> Unit,
     onEditingAccessLockNow: () -> Unit
 ) {
+    SettingsGroup(title = stringResource(R.string.ui_settings_power_title)) {
+        SettingsSwitch(
+            checked = powerSavingOptimizationsEnabled,
+            onCheckedChange = onPowerSavingOptimizationsChange,
+            title = stringResource(R.string.ui_settings_power_saving_title),
+            description = stringResource(R.string.ui_settings_power_saving_desc),
+        )
+    }
+
     BackupSettingsGroup(
         working = backupWorking,
         statusMessage = backupStatusMessage,

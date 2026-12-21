@@ -5,6 +5,7 @@ data class AccessInputState(
     val isPaused: Boolean = false,
     val currentTargetId: String? = null,
     val dwellProgress: Float = 0f,
+    val needsDwellTick: Boolean = false,
 )
 
 sealed interface AccessInputEffect {
@@ -39,7 +40,15 @@ class AccessInputController {
     private var pausedSelectPress: PausedSelectPress? = null
 
     val state: AccessInputState
-        get() = AccessInputState(paused, currentTarget(), progress)
+        get() {
+            val target = currentTarget()
+            return AccessInputState(
+                isPaused = paused,
+                currentTargetId = target,
+                dwellProgress = progress,
+                needsDwellTick = !paused && target != null && dwellConsumedTargetId != target,
+            )
+        }
 
     fun targetEntered(targetId: String, nowMillis: Long) {
         val previous = currentTarget()

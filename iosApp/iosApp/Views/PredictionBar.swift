@@ -9,6 +9,8 @@ struct PredictionBar: View {
     // When true, the bar always occupies its full height even with no
     // predictions so surrounding layout doesn't jump as results arrive/clear.
     var alwaysReserveSpace: Bool = false
+
+    @Environment(\.isPowerSavingMode) private var isPowerSavingMode
     
     // HIG-style constants
     private let barHeight: CGFloat = 44 // Standard input accessory height
@@ -25,10 +27,15 @@ var body: some View {
             VStack(spacing: 0) {
                 Divider()
 
-                // Background with blur effect
+                // Background with blur effect (replaced by solid OLED black in Low Power Mode)
                 ZStack {
-                    VisualEffectView(effect: UIBlurEffect(style: blurStyle))
-                        .ignoresSafeArea()
+                    if PowerSavingPolicy.shared.allowTranslucentMaterials(powerSaving: isPowerSavingMode) {
+                        VisualEffectView(effect: UIBlurEffect(style: blurStyle))
+                            .ignoresSafeArea()
+                    } else {
+                        Color.black
+                            .ignoresSafeArea()
+                    }
 
                     HStack(spacing: 0) {
                         if !result.words.isEmpty {

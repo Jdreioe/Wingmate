@@ -13,17 +13,43 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalCursorBlinkEnabled
 import androidx.compose.ui.platform.LocalView
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.jdreioe.wingmate.application.PowerSavingPolicy
+import io.github.jdreioe.wingmate.application.PowerSavingState
+import io.github.jdreioe.wingmate.application.SettingsStateManager
+import org.koin.core.context.GlobalContext
+
+/** Whether Wingmate power-saving optimizations are currently active for the current composition. */
+val LocalPowerSaveMode = staticCompositionLocalOf { false }
 
 @Composable
 fun AppTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
-    val powerSaveMode = rememberPowerSaveMode()
+    val systemPowerSaveMode = rememberPowerSaveMode()
+    val settingsStateManager = remember {
+        runCatching { GlobalContext.getOrNull()?.getOrNull<SettingsStateManager>() }.getOrNull()
+    }
+    val optimizationsEnabled = if (settingsStateManager != null) {
+        settingsStateManager.settings.collectAsStateWithLifecycle().value.powerSavingOptimizationsEnabled
+    } else {
+        true
+    }
+    val powerSaveMode = systemPowerSaveMode && optimizationsEnabled
+    SideEffect {
+        runCatching {
+            GlobalContext.getOrNull()?.getOrNull<PowerSavingState>()?.apply {
+                setSystemPowerSaving(systemPowerSaveMode)
+                setOptimizationsEnabled(optimizationsEnabled)
+            }
+        }
+    }
     val useDarkTheme = powerSaveMode || isSystemInDarkTheme()
     val view = LocalView.current
     SideEffect {
@@ -63,15 +89,34 @@ fun AppTheme(content: @Composable () -> Unit) {
         )
     }
 
-    MaterialTheme(
-        colorScheme = if (powerSaveMode) colorScheme.copy(
-            background = Color.Black,
-            surface = Color.Black,
-            surfaceDim = Color.Black,
-            surfaceContainerLowest = Color.Black,
-        ) else colorScheme,
-        content = content
-    )
+    CompositionLocalProvider(
+        LocalPowerSaveMode provides powerSaveMode,
+        LocalCursorBlinkEnabled provides PowerSavingPolicy.allowCursorBlink(powerSaveMode),
+    ) {
+        MaterialTheme(
+            colorScheme = if (powerSaveMode) colorScheme.copy(
+                background = Color.Black,
+                surface = Color.Black,
+                surfaceDim = Color.Black,
+                surfaceBright = Color(0xFF0A0A0A),
+                surfaceContainerLowest = Color.Black,
+                surfaceContainerLow = Color.Black,
+                surfaceContainer = Color.Black,
+                surfaceContainerHigh = Color(0xFF080808),
+                surfaceContainerHighest = Color(0xFF0F0F0F),
+                surfaceVariant = Color.Black,
+                primaryContainer = Color(0xFF0A0A0A),
+                onPrimaryContainer = colorScheme.primary,
+                secondaryContainer = Color.Black,
+                onSecondaryContainer = colorScheme.onSurface,
+                tertiaryContainer = Color.Black,
+                onTertiaryContainer = colorScheme.tertiary,
+                surfaceTint = Color.Transparent,
+                outlineVariant = Color(0xFF2C2C2E),
+            ) else colorScheme,
+            content = content
+        )
+    }
 }
 
 /** System state only; refresh on resume as well as when Battery Saver changes. */

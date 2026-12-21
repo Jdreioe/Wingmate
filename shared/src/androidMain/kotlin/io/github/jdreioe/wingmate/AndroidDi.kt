@@ -132,7 +132,8 @@ fun androidModule(
         AndroidAptabaseFeatureUsageReporter(
             context = context,
             settingsStateManager = get(),
-            appKey = aptabaseAppKey
+            appKey = aptabaseAppKey,
+            powerSavingState = get(),
         )
     }
     single { FileSystem.SYSTEM }

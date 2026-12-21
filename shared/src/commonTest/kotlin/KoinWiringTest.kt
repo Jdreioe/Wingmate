@@ -10,6 +10,7 @@ import io.github.jdreioe.wingmate.application.CommunicationSessionFacade
 import io.github.jdreioe.wingmate.application.CompleteBackupManager
 import io.github.jdreioe.wingmate.application.EditingAccessController
 import io.github.jdreioe.wingmate.application.PhraseUseCase
+import io.github.jdreioe.wingmate.application.PowerSavingState
 import io.github.jdreioe.wingmate.application.PredictionFacade
 import io.github.jdreioe.wingmate.application.PronunciationFacade
 import io.github.jdreioe.wingmate.application.RemoteScreenActions
@@ -106,6 +107,7 @@ class KoinWiringTest {
         try {
             val koin = application.koin
             assertNotNull(koin.get<SettingsStateManager>())
+            assertNotNull(koin.get<PowerSavingState>())
             assertNotNull(koin.get<SettingsUseCase>())
             assertNotNull(koin.get<UserDataManager>())
             assertNotNull(koin.get<EditingAccessController>())

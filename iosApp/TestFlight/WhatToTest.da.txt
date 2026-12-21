@@ -1,2 +1,3 @@
-• Rettede login og synkronisering med Google Drev og OneDrive i Indstillinger → Synkronisering på iOS.
-• Vælg en indbygget iOS-systemstemme direkte i Wingmate under opsætningen.
+• Strømspareoptimeringer sænker batteriforbruget med OLED-sorte skærme, færre animationer og pauset baggrundssynkronisering (Indstillinger → Generelt → Strøm).
+• Alternative knaphandlinger ved flere tryk, hold og højreklik samt danske og engelske ordformer.
+• Nye visuelle skærmskabeloner, taleimport fra Word/Google Docs, tale i opkald og apps samt iPad-ordforslag.

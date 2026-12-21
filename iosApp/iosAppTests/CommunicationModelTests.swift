@@ -331,6 +331,7 @@ private final class StubAppSettingsService: AppSettingsService {
     func updateStartupUsesScreens(_ enabled: Bool) async throws {}
     func updateStartupBoardSetId(_ id: String?) async throws {}
     func updateUserName(_ userName: String) async throws {}
+    func updatePowerSavingOptimizationsEnabled(_ enabled: Bool) async throws {}
     func speechPolicySpeaksSelection(policy: String, behavior: String) -> Bool { true }
 }
 

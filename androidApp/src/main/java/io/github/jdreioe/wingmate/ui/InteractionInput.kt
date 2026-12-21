@@ -50,6 +50,7 @@ import com.hojmoseit.wingmate.R
 import io.github.jdreioe.wingmate.application.AccessInputController
 import io.github.jdreioe.wingmate.application.AccessInputEffect
 import io.github.jdreioe.wingmate.application.AccessInputState
+import io.github.jdreioe.wingmate.application.PowerSavingPolicy
 import io.github.jdreioe.wingmate.application.normalizeKeyBinding
 import io.github.jdreioe.wingmate.domain.Settings
 import android.view.KeyEvent as AndroidKeyEvent
@@ -176,11 +177,14 @@ fun InteractionInputRoot(settings: Settings, enabled: Boolean = true, content: @
             }
         }
     }
-    LaunchedEffect(settings.dwellToSelectMillis, enabled) {
-        if (!enabled || settings.dwellToSelectMillis <= 0) return@LaunchedEffect
+    val powerSaveMode = LocalPowerSaveMode.current
+    val needsDwellTick = host.state.needsDwellTick
+    LaunchedEffect(settings.dwellToSelectMillis, enabled, needsDwellTick, powerSaveMode) {
+        if (!enabled || settings.dwellToSelectMillis <= 0 || !needsDwellTick) return@LaunchedEffect
+        val tickIntervalMillis = PowerSavingPolicy.dwellTickIntervalMillis(powerSaveMode)
         while (true) {
             host.tick(settings)
-            delay(16)
+            delay(tickIntervalMillis)
         }
     }
     androidx.compose.runtime.CompositionLocalProvider(LocalAccessInputHost provides host) {

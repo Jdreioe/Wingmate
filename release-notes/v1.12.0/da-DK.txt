@@ -1,0 +1,4 @@
+• Strømspareoptimeringer sænker batteriforbruget med OLED-sorte skærme, færre animationer, ingen blinkende markør og pauset synkronisering (kan slås til/fra i Indstillinger → Strøm).
+• Alternative knaphandlinger ved flere tryk, hold og højreklik.
+• Visuelle skærmskabeloner og taleimport fra Word eller offentlige Google Docs.
+• Danske og engelske ordformer, TalkBack-rettelse og bedre Gridset-import.

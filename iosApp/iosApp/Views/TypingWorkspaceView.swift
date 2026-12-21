@@ -24,6 +24,7 @@ struct TypingWorkspaceView: View {
     let requestMicAndStart: (String) -> Void
 
     @Environment(\.verticalSizeClass) private var verticalSizeClass
+    @Environment(\.isPowerSavingMode) private var isPowerSavingMode
     @State private var messageFocused = false
     @State private var onScreenKeyboard = false
     @State private var page: TypingPage = .all
@@ -166,14 +167,28 @@ struct TypingWorkspaceView: View {
                 }
                 .padding(.horizontal, 16)
                 .padding(.vertical, 10)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .background {
+                    let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    if PowerSavingPolicy.shared.allowTranslucentMaterials(powerSaving: isPowerSavingMode) {
+                        shape.fill(.regularMaterial)
+                    } else {
+                        shape.fill(Color.black)
+                    }
+                }
                 .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color(.separator), lineWidth: 1))
                 .padding(.horizontal, 16)
                 .padding(.bottom, 12)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
+                .transition(
+                    PowerSavingPolicy.shared.allowAnimations(powerSaving: isPowerSavingMode)
+                        ? .move(edge: .bottom).combined(with: .opacity)
+                        : .identity
+                )
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: model.communication.pendingPhraseUndo)
+        .animation(
+            PowerSavingPolicy.shared.allowAnimations(powerSaving: isPowerSavingMode) ? .easeInOut(duration: 0.2) : nil,
+            value: model.communication.pendingPhraseUndo
+        )
     }
 
     // MARK: - Compact Layout (Outer Display / Standard iPhone / Narrow Split)
@@ -209,10 +224,17 @@ struct TypingWorkspaceView: View {
             if trayOpen {
                 tray(height: currentTrayHeight, bottomSafeInset: bottomSafeInset)
                     .frame(height: currentTrayHeight)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(
+                        PowerSavingPolicy.shared.allowAnimations(powerSaving: isPowerSavingMode)
+                            ? .move(edge: .bottom).combined(with: .opacity)
+                            : .identity
+                    )
             }
         }
-        .animation(.easeInOut(duration: 0.25), value: trayOpen)
+        .animation(
+            PowerSavingPolicy.shared.allowAnimations(powerSaving: isPowerSavingMode) ? .easeInOut(duration: 0.25) : nil,
+            value: trayOpen
+        )
     }
 
     // MARK: - Wide & Foldable Layout (Unfolded iPhone Duo & iPad)
@@ -350,7 +372,14 @@ struct TypingWorkspaceView: View {
             }
         }
         .padding(4)
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(.secondarySystemBackground)))
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(isPowerSavingMode ? Color.black : Color(.secondarySystemBackground))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(isPowerSavingMode ? Color(.separator) : Color.clear, lineWidth: 1)
+        )
     }
 
     private var wideTopSpeechControls: some View {
@@ -406,7 +435,14 @@ struct TypingWorkspaceView: View {
             .scrollDisabled(model.settings.selectOnTouchDown)
         }
         .padding(10)
-        .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(.secondarySystemBackground)))
+        .background(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .fill(isPowerSavingMode ? Color.black : Color(.secondarySystemBackground))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 20, style: .continuous)
+                .stroke(isPowerSavingMode ? Color(.separator) : Color.clear, lineWidth: 1)
+        )
     }
 
     private func wideSpeakButton(paused: Bool, playing: Bool, height: CGFloat) -> some View {
@@ -425,10 +461,11 @@ struct TypingWorkspaceView: View {
                     .font(.title3.weight(.semibold))
                     .lineLimit(1)
             }
-            .foregroundStyle(Color.white)
+            .foregroundStyle(isPowerSavingMode ? Color.accentColor : Color.white)
             .frame(maxWidth: .infinity)
             .frame(height: height)
-            .background(shape.fill(Color.accentColor))
+            .background(shape.fill(isPowerSavingMode ? Color.black : Color.accentColor))
+            .overlay(shape.stroke(isPowerSavingMode ? Color.accentColor : Color.clear, lineWidth: 2.5))
             .contentShape(shape)
         }
         .buttonStyle(CommunicationButtonStyle(touchDown: model.settings.selectOnTouchDown))
@@ -517,7 +554,14 @@ struct TypingWorkspaceView: View {
             .accessibilityHint(Text("accessibility.playback.restore_thought_hint"))
         }
         .padding(10)
-        .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color(.tertiarySystemBackground)))
+        .background(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .fill(isPowerSavingMode ? Color.black : Color(.tertiarySystemBackground))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
+                .stroke(isPowerSavingMode ? Color(.separator) : Color.clear, lineWidth: 1)
+        )
         .accessibilityElement(children: .contain)
         .accessibilityHidden(model.settings.scanningEnabled && !model.settings.scanPlaybackAreaEnabled)
     }
@@ -679,7 +723,14 @@ struct TypingWorkspaceView: View {
                 ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
-        .background(RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color(.secondarySystemBackground)))
+        .background(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .fill(isPowerSavingMode ? Color.black : Color(.secondarySystemBackground))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .stroke(isPowerSavingMode ? Color(.separator) : Color.clear, lineWidth: 1)
+        )
     }
 
     /// Drag to resize the tray; the height is kept for next time.

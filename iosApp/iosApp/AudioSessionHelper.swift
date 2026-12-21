@@ -72,7 +72,9 @@ final class SystemAudioSessionBackend: AudioSessionBackend {
 /// calls, while private auditory-fishing previews always force `.none` so previews never leak
 /// into a call.
 final class IosAudioSessionRouter: NSObject, SpeechAudioRouter {
-    static let shared = IosAudioSessionRouter()
+    static let shared = IosAudioSessionRouter(
+        isPowerSavingProvider: { IosDiBridge().isPowerSavingActive() }
+    )
     static let duckedPreviewVolume: Float = 0.55
 
     static let privateOutputPortTypes: Set<AVAudioSession.Port> = [
@@ -86,21 +88,34 @@ final class IosAudioSessionRouter: NSObject, SpeechAudioRouter {
     private let backend: any AudioSessionBackend
     private let hasBuiltInSpeaker: Bool
     private let dispatchOffMainThread: Bool
+    private let isPowerSavingProvider: () -> Bool
+    private let idleDeactivationDelayProvider: (Bool) -> TimeInterval
+    private let idleDeactivationQueue: DispatchQueue
     private let lock = NSLock()
     private var routeModified = false
     private var callAudioGranted = false
     private var callAudioAvailable = false
     private var privatePreviewActive = false
     private var mixWithOthersActive = false
+    private var sessionActive = false
+    private var idleDeactivationWorkItem: DispatchWorkItem?
 
     init(
         backend: any AudioSessionBackend = SystemAudioSessionBackend(),
         hasBuiltInSpeaker: Bool = true,
-        dispatchOffMainThread: Bool = true
+        dispatchOffMainThread: Bool = true,
+        isPowerSavingProvider: @escaping () -> Bool = { ProcessInfo.processInfo.isLowPowerModeEnabled },
+        idleDeactivationDelayProvider: ((Bool) -> TimeInterval)? = nil,
+        idleDeactivationQueue: DispatchQueue = DispatchQueue.global(qos: .utility)
     ) {
         self.backend = backend
         self.hasBuiltInSpeaker = hasBuiltInSpeaker
         self.dispatchOffMainThread = dispatchOffMainThread
+        self.isPowerSavingProvider = isPowerSavingProvider
+        self.idleDeactivationDelayProvider = idleDeactivationDelayProvider ?? { powerSaving in
+            Double(PowerSavingPolicy.shared.audioSessionIdleDeactivationMillis(powerSaving: powerSaving)) / 1_000.0
+        }
+        self.idleDeactivationQueue = idleDeactivationQueue
         super.init()
     }
 
@@ -146,21 +161,24 @@ final class IosAudioSessionRouter: NSObject, SpeechAudioRouter {
             let callGranted = self.callAudioGranted
             let inCall = self.callAudioAvailable
             self.lock.unlock()
-            guard shouldRestore else { return }
 
-            do {
-                try self.backend.overrideOutputAudioPort(.none)
-                try self.backend.setCategory(
-                    .playback,
-                    mode: .default,
-                    options: inCall ? [.mixWithOthers] : []
-                )
-                self.setMixWithOthersActive(inCall)
-                self.applyMicrophoneInjection(callGranted ? .spokenAudio : .none)
-                try self.backend.setActive(true, options: [])
-            } catch {
-                print("AudioSessionHelper restore error: \(error.localizedDescription)")
+            if shouldRestore {
+                do {
+                    try self.backend.overrideOutputAudioPort(.none)
+                    try self.backend.setCategory(
+                        .playback,
+                        mode: .default,
+                        options: inCall ? [.mixWithOthers] : []
+                    )
+                    self.setMixWithOthersActive(inCall)
+                    self.applyMicrophoneInjection(callGranted ? .spokenAudio : .none)
+                    try self.backend.setActive(true, options: [])
+                    self.markSessionActive()
+                } catch {
+                    print("AudioSessionHelper restore error: \(error.localizedDescription)")
+                }
             }
+            self.scheduleIdleDeactivation()
         }
     }
 
@@ -182,6 +200,8 @@ final class IosAudioSessionRouter: NSObject, SpeechAudioRouter {
             if !respectActiveOverride || !isOverridden {
                 self.privatePreviewActive = false
             }
+            self.idleDeactivationWorkItem?.cancel()
+            self.idleDeactivationWorkItem = nil
             self.lock.unlock()
 
             if respectActiveOverride && isOverridden {
@@ -198,6 +218,7 @@ final class IosAudioSessionRouter: NSObject, SpeechAudioRouter {
                 }
                 self.applyMicrophoneInjection(callGranted ? .spokenAudio : .none)
                 try self.backend.setActive(true, options: [])
+                self.markSessionActive()
             } catch {
                 print("AudioSessionHelper error: \(error.localizedDescription)")
             }
@@ -217,6 +238,8 @@ final class IosAudioSessionRouter: NSObject, SpeechAudioRouter {
             let callGranted = self.callAudioGranted
             let inCall = self.callAudioAvailable
             self.privatePreviewActive = isPrivatePreview
+            self.idleDeactivationWorkItem?.cancel()
+            self.idleDeactivationWorkItem = nil
             self.lock.unlock()
 
             let injectionPreference: AudioMicrophoneInjectionPreference =
@@ -235,6 +258,7 @@ final class IosAudioSessionRouter: NSObject, SpeechAudioRouter {
                     self.setMixWithOthersActive(true)
                     self.applyMicrophoneInjection(injectionPreference)
                     try self.backend.setActive(true, options: [])
+                    self.markSessionActive()
                     self.setRouteModified(isPrivatePreview || decision.requiresRouteOverride)
                     return
                 }
@@ -251,6 +275,7 @@ final class IosAudioSessionRouter: NSObject, SpeechAudioRouter {
                     try self.backend.overrideOutputAudioPort(.speaker)
                     self.applyMicrophoneInjection(injectionPreference)
                     try self.backend.setActive(true, options: [])
+                    self.markSessionActive()
                     self.setRouteModified(true)
 
                 case .headphonesorearpiece:
@@ -266,6 +291,7 @@ final class IosAudioSessionRouter: NSObject, SpeechAudioRouter {
                     try self.backend.overrideOutputAudioPort(.none)
                     self.applyMicrophoneInjection(.none)
                     try self.backend.setActive(true, options: [])
+                    self.markSessionActive()
                     self.setRouteModified(true)
 
                 case .systemdefault:
@@ -274,6 +300,7 @@ final class IosAudioSessionRouter: NSObject, SpeechAudioRouter {
                         try self.backend.overrideOutputAudioPort(.none)
                         self.applyMicrophoneInjection(.none)
                         try self.backend.setActive(true, options: [])
+                        self.markSessionActive()
                         self.setRouteModified(true)
                     } else {
                         if self.backend.currentCategory != .playback {
@@ -281,6 +308,7 @@ final class IosAudioSessionRouter: NSObject, SpeechAudioRouter {
                         }
                         self.applyMicrophoneInjection(injectionPreference)
                         try self.backend.setActive(true, options: [])
+                        self.markSessionActive()
                     }
 
                 default:
@@ -289,6 +317,7 @@ final class IosAudioSessionRouter: NSObject, SpeechAudioRouter {
                     }
                     self.applyMicrophoneInjection(injectionPreference)
                     try self.backend.setActive(true, options: [])
+                    self.markSessionActive()
                 }
             } catch {
                 // Fall back gracefully to standard playback so speech never fails or drops.
@@ -300,9 +329,48 @@ final class IosAudioSessionRouter: NSObject, SpeechAudioRouter {
                     options: inCall ? [.mixWithOthers] : []
                 )
                 self.applyMicrophoneInjection(injectionPreference)
-                try? self.backend.setActive(true, options: [])
+                if (try? self.backend.setActive(true, options: [])) != nil {
+                    self.markSessionActive()
+                }
             }
         }
+    }
+
+    /// Releases the hardware audio DSP and Bluetooth audio link after speech has been idle.
+    func deactivateIfIdle() {
+        lock.lock()
+        let shouldDeactivate = sessionActive && !callAudioAvailable
+        if shouldDeactivate {
+            sessionActive = false
+            idleDeactivationWorkItem?.cancel()
+            idleDeactivationWorkItem = nil
+        }
+        lock.unlock()
+        guard shouldDeactivate else { return }
+        try? backend.setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    private func markSessionActive() {
+        lock.lock()
+        sessionActive = true
+        lock.unlock()
+    }
+
+    private func scheduleIdleDeactivation() {
+        let delay = max(0, idleDeactivationDelayProvider(isPowerSavingProvider()))
+        lock.lock()
+        idleDeactivationWorkItem?.cancel()
+        if !sessionActive || callAudioAvailable {
+            idleDeactivationWorkItem = nil
+            lock.unlock()
+            return
+        }
+        let work = DispatchWorkItem { [weak self] in
+            self?.deactivateIfIdle()
+        }
+        idleDeactivationWorkItem = work
+        lock.unlock()
+        idleDeactivationQueue.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
     private func applyMicrophoneInjection(_ preference: AudioMicrophoneInjectionPreference) {
