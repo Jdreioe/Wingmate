@@ -114,7 +114,7 @@ extension SymbolBoardWorkspaceView {
             || speechDocumentStatus == .loading
         let detailTitleKey: LocalizedStringKey = {
             switch createBoardsetKind {
-            case .speech: return "new_screen.speech.title"
+            case .speech: return speechEdit == nil ? "new_screen.speech.title" : "speech_edit.title"
             case .starter: return "boardset.create_starter"
             case .blank: return "boardset.create_blank"
             case .qwerty, .alphabetical: return "boardset.create_keyboard"
@@ -133,7 +133,16 @@ extension SymbolBoardWorkspaceView {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    if createBoardsetInDetail {
+                    if speechEdit != nil {
+                        Button("common.cancel") {
+                            if speechHasUnsavedEdits {
+                                showSpeechDiscard = true
+                            } else {
+                                showCreateBoardsetSheet = false
+                            }
+                        }
+                        .disabled(model.screens.isCreatingBoardSet)
+                    } else if createBoardsetInDetail {
                         Button("common.back") {
                             speechDocumentTask?.cancel()
                             createBoardsetInDetail = false
@@ -151,6 +160,9 @@ extension SymbolBoardWorkspaceView {
                     ToolbarItem(placement: .confirmationAction) {
                         if model.screens.isCreatingBoardSet {
                             ProgressView()
+                        } else if speechEdit != nil {
+                            Button("common.save") { saveSpeechEdit(allowLostButtons: false) }
+                                .disabled(speechCannotCreate)
                         } else if createBoardsetKind == .speech {
                             Button("speech_import.create") {
                                 speechImportFailed = false
@@ -193,8 +205,30 @@ extension SymbolBoardWorkspaceView {
                     }
                 }
             }
-            .alert("speech_import.error", isPresented: $speechImportFailed) {
+            .alert(
+                LocalizedStringKey(speechEdit == nil ? "speech_import.error" : "speech_edit.error"),
+                isPresented: $speechImportFailed
+            ) {
                 Button("common.ok", role: .cancel) { }
+            }
+            .alert("speech_edit.discard_title", isPresented: $showSpeechDiscard) {
+                Button("speech_edit.discard", role: .destructive) { showCreateBoardsetSheet = false }
+                Button("speech_edit.keep_editing", role: .cancel) { }
+            } message: {
+                Text("speech_edit.discard_message")
+            }
+            .alert(
+                "speech_edit.lose_title",
+                isPresented: Binding(
+                    get: { speechLostButtons != nil },
+                    set: { if !$0 { speechLostButtons = nil } }
+                ),
+                presenting: speechLostButtons
+            ) { _ in
+                Button("speech_edit.save_anyway", role: .destructive) { saveSpeechEdit(allowLostButtons: true) }
+                Button("speech_edit.keep_editing", role: .cancel) { }
+            } message: { count in
+                Text(String(format: NSLocalizedString("speech_edit.lose_message", comment: ""), count))
             }
             .fileImporter(
                 isPresented: $isPickingSpeechDocument,
@@ -209,11 +243,12 @@ extension SymbolBoardWorkspaceView {
                     speechDocumentStatus = .failed(.unreadable)
                 }
             }
-            .interactiveDismissDisabled(model.screens.isCreatingBoardSet)
+            .interactiveDismissDisabled(model.screens.isCreatingBoardSet || speechHasUnsavedEdits)
             .onDisappear {
                 speechDocumentTask?.cancel()
                 speechDocumentStatus = .idle
                 createBoardsetInDetail = false
+                endSpeechEdit()
             }
         }
     }

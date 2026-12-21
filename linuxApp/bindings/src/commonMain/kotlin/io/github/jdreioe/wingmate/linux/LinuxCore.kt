@@ -104,6 +104,9 @@ import io.github.jdreioe.wingmate.domain.obf.RemoteScreenCredentialStorage
 import io.github.jdreioe.wingmate.infrastructure.OAuthBrowser
 import io.github.jdreioe.wingmate.infrastructure.OAuthClientConfig
 import io.github.jdreioe.wingmate.domain.obf.UnsupportedRemoteScreenCredentialStorage
+import io.github.jdreioe.wingmate.domain.obf.SpeechScreenEdit
+import io.github.jdreioe.wingmate.domain.obf.SpeechScreenSource
+import io.github.jdreioe.wingmate.domain.obf.SpeechUpdateResult
 import io.github.jdreioe.wingmate.infrastructure.BoardImportResult
 import io.github.jdreioe.wingmate.infrastructure.BoardImportService
 import io.github.jdreioe.wingmate.infrastructure.OpenSymbolsClient
@@ -1445,6 +1448,33 @@ class LinuxCore @JvmOverloads constructor(
                 }
             }
         }
+        "screens.speechSource" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            val source = boardsFacade.speechSource(p.str("boardSetId"))
+            require(source != null) { "speech_not_editable" }
+            buildJsonObject {
+                put("name", source.name)
+                put("text", source.text)
+                put("paragraphsPerPage", source.paragraphsPerPage)
+            }
+        }
+        "screens.updateSpeech" -> stateMutex.withLock {
+            requireEditingUnlocked()
+            val boardSetId = p.str("boardSetId")
+            require(screenEdit?.ownsScreen(boardSetId) != true) { "screen_edit_active" }
+            val result = boardsFacade.updateSpeech(
+                id = boardSetId,
+                edited = SpeechScreenSource(p.str("name"), p.str("text"), p.int("paragraphsPerPage", 4)),
+                previousLabel = p.str("previousLabel", "Previous"),
+                nextLabel = p.str("nextLabel", "Next"),
+                allowLostButtons = p.bool("allowLostButtons", false),
+            )
+            require(result != SpeechUpdateResult.NotEditable) { "speech_not_editable" }
+            buildJsonObject {
+                put("lostButtons", (result as? SpeechUpdateResult.WouldLoseButtons)?.count ?: 0)
+                put("screens", json.encodeToJsonElement(listScreenSummaries()))
+            }
+        }
         "screens.starterCatalog" -> {
             val items = StarterScreenLanguage.entries.flatMap { lang ->
                 StarterScreenSize.entries.map { size ->
@@ -2358,6 +2388,8 @@ class LinuxCore @JvmOverloads constructor(
                 syncConflict = set.remoteLink?.hasConflict == true,
                 pageCount = pages.size,
                 pages = pages,
+                isSpeech = (if (set === draftSet) edit.board(set.rootBoardId) else store.getBoard(set.rootBoardId))
+                    ?.let(SpeechScreenEdit::isSpeechPage) == true,
             )
         }
     }
@@ -2382,6 +2414,8 @@ class LinuxCore @JvmOverloads constructor(
                 syncConflict = set.remoteLink?.hasConflict == true,
                 pageCount = pages.size,
                 pages = pages,
+                isSpeech = (if (set === draftSet) ctx.boards else store).getBoard(set.rootBoardId)
+                    ?.let(SpeechScreenEdit::isSpeechPage) == true,
             )
         }
     }

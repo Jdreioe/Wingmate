@@ -11,6 +11,8 @@ import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
 import io.github.jdreioe.wingmate.domain.obf.ScreenKind
 import io.github.jdreioe.wingmate.domain.obf.SpeechDocumentFailure
 import io.github.jdreioe.wingmate.domain.obf.SpeechDocumentResult
+import io.github.jdreioe.wingmate.domain.obf.SpeechScreenSource
+import io.github.jdreioe.wingmate.domain.obf.SpeechUpdateResult
 import io.github.jdreioe.wingmate.infrastructure.BoardImportErrorCode
 import io.github.jdreioe.wingmate.infrastructure.BoardImportResult
 import kotlinx.coroutines.CompletableDeferred
@@ -250,6 +252,70 @@ class BoardSetManagerViewModelTest {
     }
 
     @Test
+    fun `an edited speech saves into its own Screen after confirming what is lost`() = runTest {
+        val operations = FakeBoardSetManagerOperations().apply {
+            speechSource = SpeechScreenSource("Min tale", "Hej.", 4)
+            customizedButtons = 2
+            speechImportFails = true
+        }
+        val viewModel = BoardSetManagerViewModel(SavedStateHandle(), operations)
+        viewModel.onAction(BoardSetManagerAction.SpeechTextChanged("Unfinished new speech"))
+
+        viewModel.onAction(BoardSetManagerAction.EditSpeechClicked("speech-7"))
+        assertTrue(viewModel.state.value.showSpeechImport)
+        viewModel.onAction(BoardSetManagerAction.SpeechTextChanged("Hej alle."))
+
+        val submit = BoardSetManagerAction.SpeechImportSubmitted("Previous", "Next")
+        viewModel.onAction(submit)
+        assertTrue(viewModel.state.value.speechImportFailed)
+        assertEquals("Hej alle.", viewModel.state.value.speechDraft.text)
+
+        operations.speechImportFails = false
+        viewModel.onAction(submit)
+        assertEquals(SpeechEditPrompt.LoseButtons(2, submit), viewModel.state.value.speechEditPrompt)
+        assertTrue(operations.savedSpeeches.isEmpty())
+
+        viewModel.onAction(BoardSetManagerAction.SpeechEditPromptConfirmed)
+        assertEquals(listOf("speech-7" to SpeechScreenSource("Min tale", "Hej alle.", 4)), operations.savedSpeeches)
+        assertFalse(viewModel.state.value.showSpeechImport)
+        assertEquals(BoardSetManagerRoute.Library, viewModel.state.value.route)
+        assertEquals("Unfinished new speech", viewModel.state.value.speechDraft.text)
+        assertEquals(null, viewModel.state.value.speechDraft.boardSetId)
+    }
+
+    @Test
+    fun `closing an edited speech asks only when it has changes`() = runTest {
+        val operations = FakeBoardSetManagerOperations().apply { speechSource = SpeechScreenSource("Min tale", "Hej.", 4) }
+        val handle = SavedStateHandle()
+        val viewModel = BoardSetManagerViewModel(handle, operations)
+        viewModel.onAction(BoardSetManagerAction.EditSpeechClicked("speech-7"))
+        viewModel.onAction(BoardSetManagerAction.CreateDismissed)
+        assertFalse(viewModel.state.value.showSpeechImport)
+
+        viewModel.onAction(BoardSetManagerAction.EditSpeechClicked("speech-7"))
+        viewModel.onAction(BoardSetManagerAction.SpeechTextChanged("Hej alle."))
+        viewModel.onAction(BoardSetManagerAction.CreateDismissed)
+        assertEquals(SpeechEditPrompt.DiscardChanges, viewModel.state.value.speechEditPrompt)
+        assertTrue(viewModel.state.value.showSpeechImport)
+        assertEquals("speech-7", BoardSetManagerViewModel(handle, operations).state.value.speechDraft.boardSetId)
+
+        viewModel.onAction(BoardSetManagerAction.SpeechEditPromptConfirmed)
+        assertFalse(viewModel.state.value.showSpeechImport)
+        assertTrue(operations.savedSpeeches.isEmpty())
+    }
+
+    @Test
+    fun `a Screen that is no longer a speech explains why it cannot be edited as text`() = runTest {
+        val viewModel = BoardSetManagerViewModel(SavedStateHandle(), FakeBoardSetManagerOperations())
+        viewModel.onAction(BoardSetManagerAction.EditSpeechClicked("set-1"))
+        assertFalse(viewModel.state.value.showSpeechImport)
+        assertEquals(
+            LibraryStatus.Failed(BoardSetManagerMessage.Resource(R.string.speech_edit_unavailable)),
+            viewModel.state.value.status,
+        )
+    }
+
+    @Test
     fun `a Word document fills the speech for preview and keeps a typed name`() = runTest {
         val operations = FakeBoardSetManagerOperations()
         val handle = SavedStateHandle()
@@ -348,6 +414,18 @@ class BoardSetManagerViewModelTest {
         override suspend fun importSpeech(draft: SpeechImportDraft, previousLabel: String, nextLabel: String, columns: Int): ObfBoardSet {
             if (speechImportFails) error("Storage unavailable")
             return boardSet("speech-1", draft.name).also(boardSets::add)
+        }
+        var speechSource: SpeechScreenSource? = null
+        var customizedButtons = 0
+        val savedSpeeches = mutableListOf<Pair<String, SpeechScreenSource>>()
+        override suspend fun speechSource(id: String) = speechSource
+        override suspend fun updateSpeech(
+            id: String, edited: SpeechScreenSource, previousLabel: String, nextLabel: String, allowLostButtons: Boolean,
+        ): SpeechUpdateResult {
+            if (speechImportFails) error("Storage unavailable")
+            if (customizedButtons > 0 && !allowLostButtons) return SpeechUpdateResult.WouldLoseButtons(customizedButtons)
+            savedSpeeches += id to edited
+            return SpeechUpdateResult.Saved(boardSet(id, edited.name))
         }
         override suspend fun speechFromDocument(uri: String) = documentResult
         override suspend fun speechFromLink(link: String): SpeechDocumentResult {

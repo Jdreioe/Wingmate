@@ -347,6 +347,8 @@ data class LinuxScreenSummaryDto(
     val syncConflict: Boolean,
     val pageCount: Int,
     val pages: List<LinuxPageSummaryDto>,
+    /** The starting Page was generated from a speech, so the library offers Edit Speech. */
+    val isSpeech: Boolean,
 )
 
 @Serializable

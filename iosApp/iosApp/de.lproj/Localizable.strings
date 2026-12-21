@@ -590,6 +590,16 @@
 "boardset.print_preparing" = "PDF wird erstellt…";
 
 // Speech import
+"speech_edit.title" = "Rede bearbeiten";
+"speech_edit.error" = "Die Rede konnte nicht gespeichert werden. Dein Text ist noch vorhanden. Versuche es erneut.";
+"speech_edit.unavailable" = "Dieser Bildschirm wurde zu stark verändert, um ihn als Text zu bearbeiten. Ändere die Schaltflächen über „Bearbeiten“.";
+"speech_edit.discard_title" = "Änderungen verwerfen?";
+"speech_edit.discard_message" = "Deine Änderungen an dieser Rede wurden nicht gespeichert.";
+"speech_edit.discard" = "Verwerfen";
+"speech_edit.keep_editing" = "Weiter bearbeiten";
+"speech_edit.lose_title" = "Angepasste Schaltflächen ersetzen?";
+"speech_edit.lose_message" = "Schaltflächen mit eigenem Aussehen, eigener Aufnahme oder Aktion, die nicht mehr zum Text passen und entfernt werden: %d";
+"speech_edit.save_anyway" = "Trotzdem speichern";
 "speech_import.title" = "Rede importieren";
 "speech_import.help" = "Leerzeile = neue Schaltfläche. # Überschrift = neue Seite.";
 "speech_import.name" = "Name der Rede";

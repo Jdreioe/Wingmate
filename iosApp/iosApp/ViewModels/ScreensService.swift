@@ -22,6 +22,17 @@ protocol ScreensService {
         previousLabel: String,
         nextLabel: String
     ) async throws -> Shared.ObfBoardSet
+    /// A speech Screen's text, or nil when it is locked or no longer a plain speech.
+    func speechSource(id: String) async throws -> Shared.SpeechScreenSource?
+    /// Saves edited speech text into the same Screen; nothing is saved when customized Buttons
+    /// would disappear, unless `allowLostButtons`.
+    func updateSpeech(
+        id: String,
+        edited: Shared.SpeechScreenSource,
+        previousLabel: String,
+        nextLabel: String,
+        allowLostButtons: Bool
+    ) async throws -> any Shared.SpeechUpdateResult
     /// Speech text from the .docx at `path`; failures come back as `SpeechDocumentResultFailed`.
     func speechFromDocxFile(path: String, fileName: String?) async throws -> any Shared.SpeechDocumentResult
     /// Speech text from a Google Docs link shared as "Anyone with the link".
@@ -230,6 +241,26 @@ struct SharedScreensService: ScreensService {
             paragraphsPerPage: paragraphsPerPage,
             previousLabel: previousLabel,
             nextLabel: nextLabel
+        )
+    }
+
+    func speechSource(id: String) async throws -> Shared.SpeechScreenSource? {
+        try await resolveBoards().speechSource(id: id)
+    }
+
+    func updateSpeech(
+        id: String,
+        edited: Shared.SpeechScreenSource,
+        previousLabel: String,
+        nextLabel: String,
+        allowLostButtons: Bool
+    ) async throws -> any Shared.SpeechUpdateResult {
+        try await resolveBoards().updateSpeech(
+            id: id,
+            edited: edited,
+            previousLabel: previousLabel,
+            nextLabel: nextLabel,
+            allowLostButtons: allowLostButtons
         )
     }
 

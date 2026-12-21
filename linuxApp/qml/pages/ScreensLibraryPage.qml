@@ -458,6 +458,17 @@ Kirigami.Page {
                                 }
                             },
                             Kirigami.Action {
+                                text: i18n("Edit Speech…")
+                                icon.name: "document-edit"
+                                visible: screenCard.modelData.isSpeech === true
+                                enabled: !screenCard.bs.isLocked
+                                displayHint: Kirigami.DisplayHint.AlwaysHide
+                                onTriggered: {
+                                    const id = screenCard.bs.id
+                                    libPage.canEditNow(function() { wingmate.loadSpeechSource(id) })
+                                }
+                            },
+                            Kirigami.Action {
                                 text: screenCard.bs.isLocked ? i18n("Unlock Screen") : i18n("Lock Screen")
                                 icon.name: screenCard.bs.isLocked ? "object-unlocked-symbolic" : "object-locked-symbolic"
                                 displayHint: Kirigami.DisplayHint.AlwaysHide

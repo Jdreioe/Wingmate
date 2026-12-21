@@ -34,6 +34,8 @@ import io.github.jdreioe.wingmate.infrastructure.BoardImportErrorCode
 import io.github.jdreioe.wingmate.domain.obf.ObfSound
 import io.github.jdreioe.wingmate.domain.obf.SpeechDocumentResult
 import io.github.jdreioe.wingmate.domain.obf.SpeechDocumentSource
+import io.github.jdreioe.wingmate.domain.obf.SpeechScreenSource
+import io.github.jdreioe.wingmate.domain.obf.SpeechUpdateResult
 import io.github.jdreioe.wingmate.domain.obf.WordFinderMatch
 import io.github.jdreioe.wingmate.domain.obf.WordFinderStep
 import io.github.jdreioe.wingmate.domain.obf.WordType
@@ -303,6 +305,21 @@ class BoardsFacade(
             throw NativeFailure(NativeFailureKind.Validation)
         }
         boardSetUseCase.importSpeech(name, text, paragraphsPerPage, previousLabel, nextLabel)
+    }
+
+    /** The text of a speech Screen for editing, or null when it is locked or no longer a plain speech. */
+    @Throws(NativeFailure::class, CancellationException::class)
+    suspend fun speechSource(id: String): SpeechScreenSource? = nativeCall { boardSetUseCase.speechSource(id) }
+
+    /** Saves edited speech text into the same Screen; see [BoardSetUseCase.updateSpeech]. */
+    @Throws(NativeFailure::class, CancellationException::class)
+    suspend fun updateSpeech(
+        id: String, edited: SpeechScreenSource, previousLabel: String, nextLabel: String, allowLostButtons: Boolean,
+    ): SpeechUpdateResult = nativeCall {
+        if (edited.name.isBlank() || previewSpeech(edited.name, edited.text, edited.paragraphsPerPage).isEmpty()) {
+            throw NativeFailure(NativeFailureKind.Validation)
+        }
+        boardSetUseCase.updateSpeech(id, edited, previousLabel, nextLabel, allowLostButtons)
     }
 
     /** Creates an editable three-Page calculator Screen from [CalculatorBoardTemplate]. */

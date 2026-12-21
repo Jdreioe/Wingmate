@@ -25,6 +25,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -40,6 +41,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
@@ -70,7 +72,11 @@ internal fun LazyListScope.speechImportFormItems(
 
     if (state.speechImportFailed) {
         item {
-            SpeechErrorBanner(message = stringResource(R.string.speech_import_error))
+            SpeechErrorBanner(
+                message = stringResource(
+                    if (draft.boardSetId == null) R.string.speech_import_error else R.string.speech_edit_error
+                )
+            )
         }
     }
     item {
@@ -204,6 +210,50 @@ internal fun LazyListScope.speechImportFormItems(
             }
         }
     }
+}
+
+/** Asks before an edited speech drops customized Buttons or unsaved text. */
+@Composable
+internal fun SpeechEditPromptDialog(prompt: SpeechEditPrompt, onAction: (BoardSetManagerAction) -> Unit) {
+    AlertDialog(
+        onDismissRequest = { onAction(BoardSetManagerAction.SpeechEditPromptDismissed) },
+        title = {
+            Text(
+                stringResource(
+                    when (prompt) {
+                        SpeechEditPrompt.DiscardChanges -> R.string.speech_edit_discard_title
+                        is SpeechEditPrompt.LoseButtons -> R.string.speech_edit_lose_title
+                    }
+                )
+            )
+        },
+        text = {
+            Text(
+                when (prompt) {
+                    SpeechEditPrompt.DiscardChanges -> stringResource(R.string.speech_edit_discard_message)
+                    is SpeechEditPrompt.LoseButtons ->
+                        pluralStringResource(R.plurals.speech_edit_lose_message, prompt.count, prompt.count)
+                }
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onAction(BoardSetManagerAction.SpeechEditPromptConfirmed) }) {
+                Text(
+                    stringResource(
+                        when (prompt) {
+                            SpeechEditPrompt.DiscardChanges -> R.string.board_workspace_discard
+                            is SpeechEditPrompt.LoseButtons -> R.string.speech_edit_save_anyway
+                        }
+                    )
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = { onAction(BoardSetManagerAction.SpeechEditPromptDismissed) }) {
+                Text(stringResource(R.string.board_workspace_keep_editing))
+            }
+        },
+    )
 }
 
 /** Quick buttons for importing a Word file or a Google Docs link, with inline status. */

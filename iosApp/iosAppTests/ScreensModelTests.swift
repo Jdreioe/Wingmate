@@ -51,6 +51,27 @@ final class ScreensModelTests: XCTestCase {
         XCTAssertEqual(service.speechLinks, [link, link])
     }
 
+    func testEditedSpeechSavesOnlyAfterLosingCustomizedButtonsIsAllowed() async {
+        let service = FakeScreensService()
+        let model = makeModel(service: service)
+        let missing = await model.speechDraft(id: "set-1")
+        XCTAssertNil(missing)
+        XCTAssertNotNil(model.boardStatusMessage)
+
+        service.speechSource = SpeechScreenSource(name: "Min tale", text: "Hej.", paragraphsPerPage: 4)
+        service.customizedButtons = 2
+        let loaded = await model.speechDraft(id: "speech-7")
+        XCTAssertEqual(loaded, SpeechDraft(name: "Min tale", text: "Hej.", paragraphsPerPage: 4))
+
+        let draft = SpeechDraft(name: "Min tale", text: "Hej alle.", paragraphsPerPage: 4)
+        let first = await model.updateSpeech(id: "speech-7", draft: draft, allowLostButtons: false)
+        XCTAssertEqual(first, .wouldLoseButtons(2))
+        XCTAssertTrue(service.updatedSpeeches.isEmpty)
+        let second = await model.updateSpeech(id: "speech-7", draft: draft, allowLostButtons: true)
+        XCTAssertEqual(second, .saved)
+        XCTAssertEqual(service.updatedSpeeches, ["speech-7: Hej alle."])
+    }
+
     func testLoadBoardSetsSortsByUpdatedAtSelectsNewestAndLoadsRootPage() async {
         let service = FakeScreensService()
         let older = FakeScreensService.makeBoardSet(id: "set-old", name: "Older", rootBoardId: "b-old", boardIds: ["b-old"], updatedAt: 1_000)
@@ -731,6 +752,25 @@ private final class FakeScreensService: ScreensService {
     func previewSpeech(name: String, text: String, paragraphsPerPage: Int32) throws -> [Shared.SpeechImportPage] { [] }
     func importSpeech(name: String, text: String, paragraphsPerPage: Int32, previousLabel: String, nextLabel: String) async throws -> Shared.ObfBoardSet {
         Self.makeBoardSet(id: "speech-1", name: name, rootBoardId: "home", boardIds: ["home"], updatedAt: 1)
+    }
+    var speechSource: Shared.SpeechScreenSource?
+    var customizedButtons: Int32 = 0
+    var updatedSpeeches: [String] = []
+    func speechSource(id: String) async throws -> Shared.SpeechScreenSource? { speechSource }
+    func updateSpeech(
+        id: String,
+        edited: Shared.SpeechScreenSource,
+        previousLabel: String,
+        nextLabel: String,
+        allowLostButtons: Bool
+    ) async throws -> any Shared.SpeechUpdateResult {
+        if customizedButtons > 0 && !allowLostButtons {
+            return SpeechUpdateResultWouldLoseButtons(count: customizedButtons)
+        }
+        updatedSpeeches.append("\(id): \(edited.text)")
+        return SpeechUpdateResultSaved(
+            boardSet: Self.makeBoardSet(id: id, name: edited.name, rootBoardId: "home", boardIds: ["home"], updatedAt: 1)
+        )
     }
     var speechDocumentResult: any Shared.SpeechDocumentResult =
         SpeechDocumentResultFailed(failure: .unreadable)

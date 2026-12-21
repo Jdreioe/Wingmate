@@ -557,6 +557,8 @@ OBZ and gridset exports are vocabulary packages. They do not include spoken hist
 
 **Import Prepared Speech…** (Importer forberedt tale…) opens **Import Prepared Speech as Screen**. Paste a talk. The hint is **Paste a prepared speech or talk. Blank lines separate buttons and # Headings start new pages. Parsing stays completely local.** **Speech title (e.g. Conference Talk)** names the Screen. An empty title becomes **Speech**. **Buttons per page:** is 1 to 8, default 4. **Create Screen** (Opret Skærm) builds the Screen. Success is **Created speech Screen: …**. Nothing in the paste is sent to a server.
 
+To revise a speech later, open its card menu in the Screens library and choose **Edit Speech…** (Rediger tale…). The Screen opens as text again, including Screens imported before this existed. **Save** updates the same Screen. A paragraph you leave unchanged keeps its Button with its colors, symbol and recording, also when it moves to another Page. If a customized Button no longer matches any paragraph, Wingmate says so before it saves. **Edit Speech…** is unavailable while the Screen is locked, and a Screen with extra Pages that are not part of the speech has to be edited Button by Button.
+
 ### Printable PDF
 
 **Export Printable PDF (.pdf)…** (Eksportér udskrivbar PDF (.pdf)…) writes one landscape A4 page per Screen Page, with 12 mm margins. The header is the Screen name, a dash, and the Page title. Cells use their labels, colors, spans, and local pictures. Image URLs that are `http` or `https` are left out. Success is **Exported printable PDF to …**. Failure is **Could not write PDF file.** (Kunne ikke skrive PDF-fil.)

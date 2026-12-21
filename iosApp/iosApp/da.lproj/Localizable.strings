@@ -713,6 +713,16 @@
 "boardset.print_preparing" = "Forbereder PDF…";
 
 // Speech import
+"speech_edit.title" = "Rediger tale";
+"speech_edit.error" = "Talen kunne ikke gemmes. Din tekst er stadig her. Prøv igen.";
+"speech_edit.unavailable" = "Skærmen er ændret for meget til at blive redigeret som tekst. Brug Rediger til at ændre knapperne.";
+"speech_edit.discard_title" = "Kassér ændringer?";
+"speech_edit.discard_message" = "Dine ændringer til talen er ikke gemt.";
+"speech_edit.discard" = "Kassér";
+"speech_edit.keep_editing" = "Fortsæt redigering";
+"speech_edit.lose_title" = "Erstat tilpassede knapper?";
+"speech_edit.lose_message" = "Knapper med eget udseende, egen optagelse eller handling, som ikke længere passer til teksten og bliver fjernet: %d";
+"speech_edit.save_anyway" = "Gem alligevel";
 "speech_import.title" = "Importér tale";
 "speech_import.help" = "Tom linje = ny knap. # Overskrift = ny side.";
 "speech_import.name" = "Talens navn";
