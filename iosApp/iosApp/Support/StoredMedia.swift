@@ -22,7 +22,8 @@ enum StoredMedia {
         defaults: UserDefaults = .standard,
         domain: String = Bundle.main.bundleIdentifier ?? "",
         documentsPath: String = documents.path,
-        boardsFile: URL = StoredBoards.file
+        boardsFile: URL = StoredBoards.file,
+        boardsDirectory: URL? = nil
     ) {
         guard defaults.string(forKey: lastDocumentsPathKey) != documentsPath,
               let pattern = try? NSRegularExpression(pattern: documentsPattern) else { return }
@@ -35,16 +36,30 @@ enum StoredMedia {
                 withTemplate: replacement
             )
         }
+        func repairFile(_ url: URL) -> Bool {
+            guard let text = try? String(contentsOf: url, encoding: .utf8) else { return true }
+            let repaired = repair(text)
+            if repaired != text {
+                // Tried again at the next launch if the file cannot be written.
+                return (try? repaired.write(to: url, atomically: true, encoding: .utf8)) != nil
+            }
+            return true
+        }
         for (key, value) in defaults.persistentDomain(forName: domain) ?? [:] {
             guard let text = value as? String else { continue }
             let repaired = repair(text)
             if repaired != text { defaults.set(repaired, forKey: key) }
         }
-        if let text = try? String(contentsOf: boardsFile, encoding: .utf8) {
-            let repaired = repair(text)
-            if repaired != text {
-                // Tried again at the next launch if the file cannot be written.
-                guard (try? repaired.write(to: boardsFile, atomically: true, encoding: .utf8)) != nil else { return }
+        guard repairFile(boardsFile) else { return }
+        let resolvedBoardsDirectory = boardsDirectory
+            ?? boardsFile.deletingLastPathComponent().appendingPathComponent("boards", isDirectory: true)
+        if let boardFiles = try? FileManager.default.contentsOfDirectory(
+            at: resolvedBoardsDirectory,
+            includingPropertiesForKeys: nil,
+            options: [.skipsHiddenFiles]
+        ) {
+            for file in boardFiles where file.pathExtension == "json" {
+                guard repairFile(file) else { return }
             }
         }
         defaults.set(documentsPath, forKey: lastDocumentsPathKey)

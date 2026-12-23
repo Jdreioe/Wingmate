@@ -5,7 +5,11 @@ import UIKit
 
 struct ContentView: View {
     var systemLowPowerMode: Bool = ProcessInfo.processInfo.isLowPowerModeEnabled
-    @StateObject private var model = IosViewModel()
+    @StateObject private var model: IosViewModel = {
+        let vm = IosViewModel()
+        vm.beginStartupIfNeeded()
+        return vm
+    }()
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var cloudShares = CloudKitScreenShareService.shared
     @State private var showVoiceSheet = false

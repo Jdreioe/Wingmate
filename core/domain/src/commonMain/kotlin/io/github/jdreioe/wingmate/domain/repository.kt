@@ -20,6 +20,22 @@ interface BoardRepository {
 
     suspend fun listBoards(): List<ObfBoard>
     suspend fun deleteBoard(id: String)
+
+    /**
+     * Returns trimmed non-empty display names for the requested [ids]. Repositories that store
+     * pages individually should override this to read an index instead of deserializing every board.
+     */
+    suspend fun getBoardNames(ids: Collection<String>): Map<String, String> {
+        if (ids.isEmpty()) return emptyMap()
+        val result = LinkedHashMap<String, String>()
+        for (id in ids) {
+            val name = getBoard(id)?.name?.trim()
+            if (!name.isNullOrEmpty()) {
+                result[id] = name
+            }
+        }
+        return result
+    }
 }
 
 interface BoardSetRepository {

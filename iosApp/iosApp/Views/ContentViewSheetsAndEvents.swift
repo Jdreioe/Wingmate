@@ -125,7 +125,7 @@ struct ContentViewSheetsAndEvents<Content: View>: View {
                 }
             }
             .onAppear {
-                Task { await model.start() }
+                model.beginStartupIfNeeded()
             }
     }
 }

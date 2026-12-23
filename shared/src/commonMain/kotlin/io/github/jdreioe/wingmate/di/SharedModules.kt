@@ -90,6 +90,7 @@ import io.github.jdreioe.wingmate.infrastructure.NoopSpeechService
 import io.github.jdreioe.wingmate.infrastructure.ObfParser
 import io.github.jdreioe.wingmate.infrastructure.RealAacLogger
 import io.github.jdreioe.wingmate.infrastructure.SymbolSearchClient
+import io.github.jdreioe.wingmate.platform.FilePicker
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
 import io.github.jdreioe.wingmate.application.RemoteScreenActions
@@ -322,15 +323,34 @@ internal val screensModule: Module = module {
         )
     }
     single<SpeechDocumentSource> {
-        SpeechDocumentImporter(
-            filePicker = get(),
-            httpClient = HttpClient {
-                install(HttpTimeout) {
-                    requestTimeoutMillis = 60_000
-                    connectTimeoutMillis = 15_000
-                }
-            },
-        )
+        val filePicker = get<FilePicker>()
+        // Lazily construct the dedicated HttpClient only when importing a speech document so
+        // resolving BoardsFacade at cold launch does not eagerly spin up a second HTTP engine.
+        object : SpeechDocumentSource {
+            private val delegate by lazy {
+                SpeechDocumentImporter(
+                    filePicker = filePicker,
+                    httpClient = HttpClient {
+                        install(HttpTimeout) {
+                            requestTimeoutMillis = 60_000
+                            connectTimeoutMillis = 15_000
+                        }
+                    },
+                )
+            }
+
+            override suspend fun fromDocx(
+                content: ByteArray,
+                fileName: String?,
+            ) = delegate.fromDocx(content, fileName)
+
+            override suspend fun fromDocxFile(
+                path: String,
+                fileName: String?,
+            ) = delegate.fromDocxFile(path, fileName)
+
+            override suspend fun fromLink(link: String) = delegate.fromLink(link)
+        }
     }
     single {
         BoardsFacade(

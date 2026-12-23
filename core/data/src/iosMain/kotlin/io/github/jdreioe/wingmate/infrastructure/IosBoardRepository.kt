@@ -2,61 +2,55 @@ package io.github.jdreioe.wingmate.infrastructure
 
 import io.github.jdreioe.wingmate.domain.BoardRepository
 import io.github.jdreioe.wingmate.domain.obf.ObfBoard
-import kotlin.concurrent.Volatile
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import okio.FileSystem
+import okio.Path
 import okio.Path.Companion.toPath
 
-class IosBoardRepository : BoardRepository {
-    private val json = Json {
-        ignoreUnknownKeys = true
-        encodeDefaults = true
-        prettyPrint = false
-    }
-    private val serializer = ListSerializer(ObfBoard.serializer())
-    private val store = IosJsonFileStore(
-        file = "${applicationSupportDirectory()}/wingmate/boards.json".toPath(),
-        encode = { json.encodeToString(serializer, it) },
-        decode = { json.decodeFromString(serializer, it) },
-        legacy = IosPreferencesJsonStore(
-            key = "obf_boards_v1",
-            encode = { json.encodeToString(serializer, it) },
-            decode = { json.decodeFromString(serializer, it) },
-        ),
+class IosBoardRepository internal constructor(
+    rootDirectory: Path,
+    fileSystem: FileSystem = FileSystem.SYSTEM,
+    legacyStore: IosPreferencesJsonStore<List<ObfBoard>>? = defaultLegacyStore(),
+) : BoardRepository {
+    constructor() : this(
+        rootDirectory = "${applicationSupportDirectory()}/wingmate".toPath(),
+        fileSystem = FileSystem.SYSTEM,
+        legacyStore = defaultLegacyStore(),
     )
-    @Volatile
-    private var boardIndex: Pair<List<ObfBoard>, Map<String, ObfBoard>>? = null
 
-    override suspend fun getBoard(id: String): ObfBoard? {
-        val boards = store.read(::emptyList)
-        val cached = boardIndex
-        val byId = if (cached != null && cached.first === boards) {
-            cached.second
-        } else {
-            boards.associateBy { it.id }.also { map ->
-                boardIndex = boards to map
+    private val delegate = SplitBoardFileRepository(
+        rootDirectory = rootDirectory,
+        fileSystem = fileSystem,
+        readLegacy = legacyStore?.let { store -> { store.readNullable() } },
+        removeLegacy = legacyStore?.let { store -> { store.remove() } },
+    )
+
+    override suspend fun getBoard(id: String): ObfBoard? = delegate.getBoard(id)
+
+    override suspend fun getBoardNames(ids: Collection<String>): Map<String, String> = delegate.getBoardNames(ids)
+
+    override suspend fun saveBoard(board: ObfBoard) = delegate.saveBoard(board)
+
+    override suspend fun saveBoards(boards: List<ObfBoard>) = delegate.saveBoards(boards)
+
+    override suspend fun listBoards(): List<ObfBoard> = delegate.listBoards()
+
+    override suspend fun deleteBoard(id: String) = delegate.deleteBoard(id)
+
+    private companion object {
+        fun defaultLegacyStore(): IosPreferencesJsonStore<List<ObfBoard>> {
+            val json = Json {
+                ignoreUnknownKeys = true
+                encodeDefaults = true
+                prettyPrint = false
             }
+            val serializer = ListSerializer(ObfBoard.serializer())
+            return IosPreferencesJsonStore(
+                key = "obf_boards_v1",
+                encode = { json.encodeToString(serializer, it) },
+                decode = { json.decodeFromString(serializer, it) },
+            )
         }
-        return byId[id]
-    }
-
-    override suspend fun saveBoard(board: ObfBoard) {
-        store.update(::emptyList) { boards -> boards.filterNot { it.id == board.id } + board }
-    }
-
-    override suspend fun saveBoards(boards: List<ObfBoard>) {
-        if (boards.isEmpty()) return
-        store.update(::emptyList) { existing ->
-            val savedIds = boards.map { it.id }.toSet()
-            existing.filterNot { it.id in savedIds } + boards
-        }
-    }
-
-    override suspend fun listBoards(): List<ObfBoard> {
-        return store.read(::emptyList)
-    }
-
-    override suspend fun deleteBoard(id: String) {
-        store.update(::emptyList) { boards -> boards.filterNot { it.id == id } }
     }
 }

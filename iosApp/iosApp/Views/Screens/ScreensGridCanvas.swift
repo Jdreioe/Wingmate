@@ -1167,7 +1167,7 @@ struct TouchExitLiftLatch: Equatable {
 
 /// Process-wide decoded symbol image cache so switching Pages or reopening a symbol-heavy
 /// Screen displays cached symbols immediately without re-decoding or flashing a spinner.
-private final class SymbolImageCache: @unchecked Sendable {
+final class SymbolImageCache: @unchecked Sendable {
     static let shared = SymbolImageCache()
 
     private let cache: NSCache<NSString, UIImage> = {
@@ -1208,6 +1208,24 @@ private final class SymbolImageCache: @unchecked Sendable {
             store(decoded, for: url)
         }
         return decoded
+    }
+
+    /// Pre-decodes local symbol images in parallel off the main thread so a newly opened Page's
+    /// symbols land in cache ahead of individual cell `.task` callbacks.
+    func prefetchLocal(urls: [URL], maxPixelSize: Int = 256) {
+        let localUrls = urls.filter { url in
+            (url.isFileURL || url.scheme?.lowercased() == "data") && image(for: url) == nil
+        }
+        guard !localUrls.isEmpty else { return }
+        Task.detached(priority: .userInitiated) {
+            await withTaskGroup(of: Void.self) { group in
+                for url in localUrls {
+                    group.addTask {
+                        _ = await self.load(url: url, maxPixelSize: maxPixelSize)
+                    }
+                }
+            }
+        }
     }
 
     private static func decodeDownsampled(data: Data, maxPixelSize: Int) -> UIImage? {

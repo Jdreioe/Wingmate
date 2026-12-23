@@ -64,6 +64,8 @@ final class ScreensModel: ObservableObject {
     var sentenceCachingTasks: [String: Task<Void, Never>] = [:]
     var lockToggleTask: Task<Void, Never>?
     private var speechCacheTask: Task<Void, Never>?
+    private var boardSetsLoadTask: Task<Void, Never>?
+    private(set) var hasLoadedBoardSets: Bool = false
     private var hasStartedConnectivityMonitor = false
 
     init(
@@ -85,6 +87,7 @@ final class ScreensModel: ObservableObject {
         sentenceCachingTasks.values.forEach { $0.cancel() }
         lockToggleTask?.cancel()
         speechCacheTask?.cancel()
+        boardSetsLoadTask?.cancel()
     }
 
     func cancelPendingTasks() {
@@ -95,6 +98,8 @@ final class ScreensModel: ObservableObject {
         lockToggleTask = nil
         speechCacheTask?.cancel()
         speechCacheTask = nil
+        boardSetsLoadTask?.cancel()
+        boardSetsLoadTask = nil
     }
 
     // MARK: - Resolved Screen & Page State
@@ -308,19 +313,53 @@ final class ScreensModel: ObservableObject {
 
     // MARK: - Screen Library & Navigation
 
-    func loadBoardSets() async {
+    /// Ensures the Screen library has loaded at least once without kicking off a duplicate load
+    /// when app startup is already loading it.
+    func ensureBoardSetsLoaded(preferredBoardSetId: String? = nil) async {
+        if let existing = boardSetsLoadTask {
+            await existing.value
+        } else if !hasLoadedBoardSets {
+            await loadBoardSets(preferredBoardSetId: preferredBoardSetId)
+            return
+        }
+        if let preferredId = preferredBoardSetId,
+           !preferredId.isEmpty,
+           selectedBoardSetId != preferredId,
+           boardSets.contains(where: { $0.id == preferredId }) {
+            await selectBoardSet(id: preferredId)
+        }
+    }
+
+    func loadBoardSets(preferredBoardSetId: String? = nil) async {
+        let task = Task<Void, Never> { @MainActor [weak self] in
+            guard let self else { return }
+            await self.performLoadBoardSets(preferredBoardSetId: preferredBoardSetId)
+        }
+        boardSetsLoadTask = task
+        await task.value
+        if boardSetsLoadTask == task {
+            boardSetsLoadTask = nil
+        }
+    }
+
+    private func performLoadBoardSets(preferredBoardSetId: String?) async {
         do {
             let sharedSets = try await service.listBoardSets()
             boardSets = sharedSets
                 .map { boardSetInfo(from: $0) }
                 .sorted { $0.updatedAt > $1.updatedAt }
+            hasLoadedBoardSets = true
         } catch {
             if error.isNativeCancellation || Task.isCancelled { return }
             boardSets = []
             boardStatusMessage = NSLocalizedString("board_sets.error.load_failed", comment: "")
         }
 
-        if selectedBoardSetId == nil || !boardSets.contains(where: { $0.id == selectedBoardSetId }) {
+        if let preferredId = preferredBoardSetId,
+           !preferredId.isEmpty,
+           boardSets.contains(where: { $0.id == preferredId }) {
+            selectedBoardSetId = preferredId
+        } else if selectedBoardSetId == nil || !boardSets.contains(where: { $0.id == selectedBoardSetId }) {
             selectedBoardSetId = boardSets.first?.id
         }
 
@@ -329,8 +368,9 @@ final class ScreensModel: ObservableObject {
                 selectedBoardId = set.rootBoardId
                 stayOnCurrentPage = false
             }
-            await loadSelectedBoard()
-            await refreshBoardNames(for: set)
+            async let namesLoad: Void = refreshBoardNames(for: set)
+            async let boardLoad: Void = loadSelectedBoard()
+            _ = await (boardLoad, namesLoad)
         } else {
             selectedBoardId = nil
             stayOnCurrentPage = false
@@ -662,8 +702,9 @@ final class ScreensModel: ObservableObject {
             if selectedBoardId == nil || !set.boardIds.contains(selectedBoardId ?? "") {
                 selectedBoardId = set.rootBoardId
             }
-            await loadSelectedBoard()
-            await refreshBoardNames(for: set)
+            async let namesLoad: Void = refreshBoardNames(for: set)
+            async let boardLoad: Void = loadSelectedBoard()
+            _ = await (boardLoad, namesLoad)
         }
     }
 
@@ -904,6 +945,14 @@ final class ScreensModel: ObservableObject {
         }
         loadedBoardCellsPageId = id
         boardCellsLoadFailedPageId = nil
+        if boardShowSymbols {
+            let localSymbolUrls = boardCells.compactMap { cell -> URL? in
+                guard !cell.hidden,
+                      let raw = normalizedOptionalText(cell.imageUrl) else { return nil }
+                return URL(string: raw)
+            }
+            SymbolImageCache.shared.prefetchLocal(urls: localSymbolUrls)
+        }
         onRememberButtonLooks(
             id,
             boardCells.map { ($0.buttonId, $0.label, $0.vocalization, $0.imageUrl) }
@@ -1059,30 +1108,35 @@ final class ScreensModel: ObservableObject {
             return
         }
 
-        var cache = boardNamesById
-        for boardId in set.boardIds {
-            if let selectedBoard, selectedBoard.id == boardId {
-                let selectedName = selectedBoard.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                if !selectedName.isEmpty {
-                    cache[boardId] = selectedName
-                }
-                continue
-            }
-
+        let idsToFetch = set.boardIds.filter { $0 != selectedBoard?.id }
+        var fetched: [String: String] = [:]
+        if !idsToFetch.isEmpty {
             do {
-                if let board = try await service.getBoard(id: boardId) {
-                    let name = board.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                    if !name.isEmpty {
-                        cache[boardId] = name
-                    }
-                }
+                fetched = try await service.boardNames(ids: idsToFetch)
+                guard !Task.isCancelled else { return }
             } catch {
                 if error.isNativeCancellation || Task.isCancelled { return }
-                // Keep existing cache value if a single page name lookup fails.
+                // Keep existing cache values if name lookup fails.
             }
         }
 
-        boardNamesById = cache
+        var cache = boardNamesById
+        if let selectedBoard, set.boardIds.contains(selectedBoard.id) {
+            let selectedName = selectedBoard.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            if !selectedName.isEmpty {
+                cache[selectedBoard.id] = selectedName
+            }
+        }
+        for (boardId, name) in fetched {
+            let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !trimmed.isEmpty {
+                cache[boardId] = trimmed
+            }
+        }
+
+        if cache != boardNamesById {
+            boardNamesById = cache
+        }
     }
 
     private func refreshSelectedBoardMetadata() {

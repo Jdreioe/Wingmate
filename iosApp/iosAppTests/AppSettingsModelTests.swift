@@ -236,6 +236,32 @@ final class AppSettingsModelTests: XCTestCase {
         XCTAssertFalse(model.powerSavingOptimizationsEnabled)
         XCTAssertEqual(model.lastFailureKind, .persistence)
     }
+
+    func testStartupLaunchCacheReadsLegacySettingsAndTracksMutations() async {
+        let suite = "AppSettingsModelTests.startupCache.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+        defer { defaults.removePersistentDomain(forName: suite) }
+
+        defaults.set(
+            #"{"startupMode":"Screens","startupBoardSetId":"core-6x6"}"#,
+            forKey: "ui_settings_v1"
+        )
+
+        let service = FakeAppSettingsService()
+        let model = AppSettingsModel(service: service, startupCacheDefaults: defaults)
+        XCTAssertTrue(model.startupUsesScreens)
+        XCTAssertEqual(model.startupBoardSetId, "core-6x6")
+
+        let saved = await model.setStartupBoardSetId("core-4x4").value
+        XCTAssertTrue(saved)
+        XCTAssertEqual(StartupLaunchCache.read(defaults: defaults), .init(usesScreens: true, boardSetId: "core-4x4"))
+
+        service.mutationError = FakeSettingsError.storage
+        let rolledBack = await model.setStartupUsesScreens(false).value
+        XCTAssertFalse(rolledBack)
+        XCTAssertEqual(StartupLaunchCache.read(defaults: defaults), .init(usesScreens: true, boardSetId: "core-4x4"))
+    }
 }
 
 private enum FakeSettingsError: Error {

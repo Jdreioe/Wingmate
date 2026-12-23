@@ -101,7 +101,7 @@ private fun iosModule(
         singleOf(::IosConfigRepository) { bind<ConfigRepository>() }
         singleOf(::IosVoiceRepository) { bind<VoiceRepository>() }
         singleOf(::IosSaidTextRepository) { bind<SaidTextRepository>() }
-        singleOf(::IosBoardRepository) { bind<BoardRepository>() }
+        single<BoardRepository> { IosBoardRepository() }
         singleOf(::IosBoardSetRepository) { bind<BoardSetRepository>() }
         singleOf(::IosPhraseRepository) { bind<PhraseRepository>() }
         single<CommunicationSessionDataSource> { IosCommunicationSessionDataSource() }
