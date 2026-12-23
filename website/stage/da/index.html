@@ -294,13 +294,15 @@ const cell=w=>all('#six .tile').find(t=>t.textContent===w);
 all('.tile[data-w]').forEach(t=>{t.style.setProperty('--c',C[meta[t.dataset.w].k]);t.innerHTML=face(t.dataset.w)});
 $('dock').innerHTML=['jeg','vil','spise'].map(w=>`<li>${tile(w)}</li>`).join('');
 $('pile').innerHTML=[['jeg',-9,6],['hjælp',5,-4],['vi',-4,10],['kan lide',11,0],['stop',-12,4],['mere',7,12],['hvem',-6,-2],['spise',13,8],['på',-8,2]].map(([w,r,y])=>tile(w,`--r:${r}deg;--y:${y}px`)).join('');
-$('state').innerHTML=$('state').textContent.split(' ').map(w=>`<span>${w}</span>`).join(' ');
+const span=(text,cls='')=>{const e=document.createElement('span');e.textContent=text;if(cls)e.className=cls;return e};
+const spaced=list=>list.flatMap((e,i)=>i?[' ',e]:[e]);
+$('state').replaceChildren(...spaced($('state').textContent.split(' ').map(w=>span(w))));
 
 const calm=matchMedia('(prefers-reduced-motion:reduce)');calm.addEventListener('change',()=>location.reload());
 if(!calm.matches){
  const root=document.documentElement;root.classList.add('move');
  const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),ease=t=>t*t*(3-2*t),mix=(a,b,t)=>a+(b-a)*t;
- {const say=$('say');let n=0;say.innerHTML=say.textContent.split(' ').map(w=>`<span class="w">${[...w].map(c=>`<span class="c" style="--n:${n++}">${c}</span>`).join('')}</span>`+(n++,'')).join(' ');say.querySelector('.w:last-child .c:last-child').classList.add('end');say.parentElement.style.setProperty('--len',n)}
+ {const say=$('say');let n=0;say.replaceChildren(...spaced(say.textContent.split(' ').map(w=>{const word=span('','w');word.append(...[...w].map(c=>{const e=span(c,'c');e.style.setProperty('--n',n++);return e}));n++;return word})));say.querySelector('.w:last-child .c:last-child').classList.add('end');say.parentElement.style.setProperty('--len',n)}
  const from=['jeg','vil','spise'].map(cell),to=all('#dock li');
  $('air').innerHTML=['jeg','vil','spise'].map(w=>`<div class="tile" style="--c:${C[meta[w].k]}">${face(w)}</div>`).join('');
  const flyers=all('#air .tile'),loud=all('#loud span'),words=all('#state span'),figs=all('.row figure'),wide=matchMedia('(min-width:901px)');
