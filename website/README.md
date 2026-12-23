@@ -3,15 +3,17 @@
 The site at <https://jdreioe.github.io/Wingmate/>. It is plain HTML and CSS with relative paths, its
 own font, and no trackers or outside requests.
 
-- `stage/index.html`: the front page.
+- `stage/index.html`: the English front page.
+- `stage/da/index.html`: the Danish front page.
 - `stage/manual/`: the Danish manuals for iPhone/iPad and Android, generated from `docs/`.
-- `build-manual.mjs`: the script that generates them.
+- `stage/manual/en/`: the English manuals for iPhone/iPad and Android, generated from `docs/`.
+- `build-manual.mjs`: the script that generates both manual editions.
 
 Every page is still for visitors who ask their device for reduced motion.
 
 ## Update the manual
 
-Edit `docs/MANUAL-ios.md` or `docs/MANUAL-android.md`, then run this from the repository root. It needs
+Edit `docs/MANUAL-ios.md`, `docs/MANUAL-android.md`, `docs/MANUAL-ios-en.md`, or `docs/MANUAL-android-en.md`, then run this from the repository root. It needs
 ImageMagick.
 
 ```sh
