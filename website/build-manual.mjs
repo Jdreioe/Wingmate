@@ -84,12 +84,14 @@ for (const e of editions) {
   if (!author.test(md)) throw new Error(`MANUAL-${e.id}.md: the sentence about the developer has changed`);
   md = md.replace(author, authorOnSite).replace(/^## Indhold\n[\s\S]*?(?=^## )/m, '');
   e.version = md.match(/Wingmate \*\*([\d.]+)\*\*/)[1];
-  const heads = [];
+  const heads = [], ids = new Set();
   const marked = new Marked({ gfm: true, renderer: {
     heading({ tokens, depth }) {
       const html = this.parser.parseInline(tokens), title = this.parser.parseInline(tokens, this.parser.textRenderer), id = slug(title);
       if (depth === 1) return `<h1>${html.split(' – ')[0]}</h1>\n`;
-      heads.push({ id, depth, title });
+      if (ids.has(id)) throw new Error(`${e.id}: two headings share an anchor (#${id})`);
+      ids.add(id);
+      if (depth <= 3) heads.push({ id, depth, title });
       return `<h${depth} id="${id}">${html}</h${depth}>\n`;
     },
     link({ href, tokens }) { return `<a href="${link(href)}">${this.parser.parseInline(tokens)}</a>`; },
@@ -106,8 +108,6 @@ for (const e of editions) {
     },
   } });
   const article = marked.parse(md);
-  const ids = new Set(heads.map(h => h.id));
-  if (ids.size !== heads.length) throw new Error(`${e.id}: two headings share an anchor`);
   for (const [, id] of article.matchAll(/href="#([^"]+)"/g)) if (!ids.has(decodeURIComponent(id))) throw new Error(`${e.id}: no heading for #${id}`);
   let toc = '';
   heads.forEach((h, i) => {
@@ -128,7 +128,7 @@ ${article}</article></main></div>`,
 writeFileSync(join(out, 'index.html'), page({
   title: 'Wingmate: manual på dansk', description: 'Manual til Wingmate på iPhone, iPad og Android.', up: './', cls: 'choose',
   body: `<main id="indhold"><h1>Hvad bruger du Wingmate på?</h1>
-<p>Manualen er til dig, der bruger Wingmate, og til familie, hjælpere, lærere og terapeuter, der hjælper med at sætte den op.</p>
+<p>Manualen er til både dig, der bruger Wingmate i hverdagen, og til familie, hjælpere, lærere og terapeuter, der hjælper med opsætningen.</p>
 <div class="cards">${editions.map(e => `<a href="${e.id}/"><h2>${e.name}</h2><span>Wingmate ${e.version}</span>${image(e.cover, '', './')}</a>`).join('')}</div>
 <p class="more">Bruger du KDE Plasma på Linux? <a href="${blob}docs/MANUAL-qt.md">Læs den engelske manual på GitHub</a>.</p></main>`,
 }));

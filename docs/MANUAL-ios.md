@@ -1,14 +1,14 @@
 # Wingmate til iPhone og iPad – manual til nye brugere
 
-Manualen passer til Wingmate **1.10.1** på iPhone og iPad (november 2026). Bruger du Android, så læs [manualen til Android](MANUAL-android.md).
+Manualen gælder for Wingmate **2026.12.23** på iPhone og iPad. Bruger du Android, kan du i stedet læse [manualen til Android](MANUAL-android.md).
 
 ## Sådan bruger du manualen
 
-Manualen er til dig, der bruger Wingmate, og til familie, hjælpere, lærere og terapeuter, der hjælper med at bruge Wingmate.
+Manualen er skrevet til dig, der bruger Wingmate i hverdagen, og til familie, hjælpere, lærere og terapeuter, der hjælper med opsætningen.
 
 - Er du helt ny? Start med [Første start](#første-start) og [De to arbejdsområder](#de-to-arbejdsområder).
-- Knap- og menunavne står med **fed**, præcis som de står i appen. Appen er på dansk, når iPhone eller iPad er sat til dansk.
-- Billederne er taget på iPhone og iPad med dansk sprog. De høje billeder er fra iPhone, og de brede billeder er fra iPad.
+- Knap- og menunavne står med **fed**, præcis som de hedder i appen, når iPhone eller iPad er sat til dansk.
+- Billederne er taget på iPhone og iPad på dansk.
 
 ## Indhold
 
@@ -20,14 +20,19 @@ Manualen er til dig, der bruger Wingmate, og til familie, hjælpere, lærere og 
 - [Skærme](#skærme)
   - [Opret en skærm](#opret-en-skærm)
   - [Kommunikér med en skærm](#kommunikér-med-en-skærm)
+  - [Find ord](#find-ord)
   - [Rediger sider og knapper](#rediger-sider-og-knapper)
-  - [Symboler, billeder, farver og størrelse](#symboler-billeder-farver-og-størrelse)
-  - [Sider og navigation](#sider-og-navigation)
+  - [Skjul knapper](#skjul-knapper)
+  - [Symboler, billeder, farver og grammatik](#symboler-billeder-farver-og-grammatik)
+  - [Sider, navigation og alternative handlinger](#sider-navigation-og-alternative-handlinger)
   - [Skærm- og sideindstillinger](#skærm--og-sideindstillinger)
   - [Del skærme](#del-skærme)
-- [Låsning af redigering](#låsning-af-redigering)
+- [Låsning af redigering og forældrekontrol](#låsning-af-redigering-og-forældrekontrol)
+  - [Redigeringskode for hele appen](#redigeringskode-for-hele-appen)
+  - [Lås på en enkelt skærm](#lås-på-en-enkelt-skærm)
   - [Forældrekontrol](#forældrekontrol)
 - [Stemmer](#stemmer)
+- [Tal i opkald og apps](#tal-i-opkald-og-apps)
 - [Eksport og udskrift](#eksport-og-udskrift)
 - [Sikkerhedskopi](#sikkerhedskopi)
 - [Indstillinger](#indstillinger)
@@ -40,93 +45,79 @@ Manualen er til dig, der bruger Wingmate, og til familie, hjælpere, lærere og 
 
 ## Hvad er Wingmate
 
-Wingmate er en gratis app, der kan tale for dig. Den hjælper med alternativ og supplerende kommunikation (ASK). Det vil sige, at appen siger det, du ikke kan sige med din egen stemme.
+Wingmate er en gratis app til alternativ og supplerende kommunikation (ASK), der læser op for dig, når du ikke kan bruge din egen stemme.
 
 Jonas Dreiøe har lavet Wingmate. Han har selv cerebral parese og bruger den slags hjælpemidler hver dag.
 
-Du kan tale på to måder. Begge er rigtige måder at bruge appen på:
+Du kan kommunikere på to måder og skifte frit mellem dem:
 
-- **Skrivning** (i appen: **Tastatur og fraser**) – skriv en besked, eller tryk på gemte fraser. Så læser Wingmate op.
-- **Skærme** – tryk på symboler og knapper. Knapperne ligger på sider, der hænger sammen.
+- **Skrivning** (i appen: **Tastatur og fraser**) – skriv din egen tekst, eller tryk på gemte fraser, så Wingmate læser op.
+- **Skærme** – tryk på symboler og knapper fordelt på sider, der hænger sammen.
 
-Beskeden, du er i gang med, bliver liggende. Den følger med, når du skifter mellem skrivning og skærme, lukker appen eller genstarter enheden. Den forsvinder først, når du selv rydder den.
+Den besked, du er i gang med, bliver liggende – også når du skifter mellem Skrivning og Skærme, lukker appen eller genstarter enheden – indtil du selv rydder den.
 
 ### Wingmate følger med dig gennem livet
 
-Du behøver ikke skifte app, når dine behov ændrer sig. Wingmate kan vokse med dig – uanset om du altid bruger skærme, skriver med tastatur eller bruger begge dele:
+Du behøver ikke skifte app, når dine behov ændrer sig. Wingmate kan vokse med dig, uanset om du bruger symbolskærme, tastatur eller begge dele:
 
-- **Kommunikation med skærme** – byg **Skærme** med symboler, billeder og tekst, fra de første ord til et stort ordforråd i hverdagen. Familie, hjælpere og pædagoger kan rette skærmene fra deres egen enhed (se [Del skærme](#del-skærme)).
-- **Skolen** – lærere kan lave skærme til deres elever og dele dem med alle, der bruger Wingmate, via Google Drev, OneDrive eller iCloud (se [Del skærme](#del-skærme)). Du kan også eksportere skærme som filer og dele dem med andre (se [Eksport og udskrift](#eksport-og-udskrift)).
-- **Skrivning med tastatur** – hvis du vil stave med et tastatur, kan du bruge **Skrivning** (**Tastatur og fraser**), enten alene eller sammen med dine skærme. Dine skærme er altid bare et par tryk væk (se [De to arbejdsområder](#de-to-arbejdsområder)).
-- **Oplæg og taler** – skriv teksten i et andet program, og sæt den ind i **Importér tale**. Så laver Wingmate en skærm med talen delt op i bider (se [Opret en skærm](#opret-en-skærm)).
+- **Kommunikation med skærme** – opbyg **Skærme** med symboler, billeder og tekst, fra de første kerneord til et stort hverdagsordforråd. Familie, hjælpere og pædagoger kan opdatere skærmene fra deres egen enhed (se [Del skærme](#del-skærme)).
+- **Skole og institution** – lærere kan lave skærme til elever og dele dem via Google Drev, OneDrive eller iCloud (se [Del skærme](#del-skærme)), eller eksportere dem som filer (se [Eksport og udskrift](#eksport-og-udskrift)).
+- **Skrivning med tastatur** – vil du skrive frit, bruger du **Skrivning** (**Tastatur og fraser**) alene eller sammen med dine skærme, som altid kun er et par tryk væk (se [De to arbejdsområder](#de-to-arbejdsområder)).
+- **Oplæg og taler** – hent en tale direkte fra Word, Google Docs eller udklipsholderen som en **Taleskærm**, hvor hvert afsnit bliver sin egen knap (se [Opret en skærm](#opret-en-skærm)).
 
 ### Dine data
 
-Wingmate gemmer dine beskeder, fraser og skærme på enheden. Der er ingen konto. Beskeder og fraser bliver på enheden, medmindre du selv laver en sikkerhedskopi.
+Dine beskeder, fraser og skærme gemmes lokalt på enheden uden krav om brugerkonto og forlader kun enheden, hvis du selv opretter en sikkerhedskopi eller vælger at synkronisere en skærm (se [Del skærme](#del-skærme)). Synkroniserede skærme har altid en lokal kopi, så de stadig virker uden internet.
 
-Skærme kan du vælge at synkronisere, så en hjælper kan rette dem. Der ligger stadig en kopi på enheden, så skærmene virker uden internet. Se [Del skærme](#del-skærme).
-
-Wingmate sender kun noget ud af enheden i disse tilfælde. Bruger du enhedens egen stemme, kan nogle af stemmerne alligevel bruge internettet.
-
-- Vælger du en stemme på nettet, sendes teksten til den tjeneste, der læser den op.
-- Søger du efter symboler på nettet, sendes det, du søger på.
-- Slår du anonym rapportering til, sendes oplysninger om, hvilke funktioner du bruger. De indeholder aldrig dine beskeder.
+Appen bruger kun internettet, når du bruger en online-stemme (hvor teksten sendes til stemmetjenesten), søger efter symboler på nettet, henter et startordforråd eller et Google-dokument, eller selv slår anonym funktionsrapportering til. Rapporteringen indeholder aldrig dine beskeder.
 
 ## Installation
 
-Wingmate er ikke i App Store endnu. Du henter den gennem Apples testprogram TestFlight:
+Wingmate hentes indtil videre gennem Apples testprogram TestFlight:
 
 1. Hent [TestFlight](https://apps.apple.com/app/testflight/id899247664) i App Store.
-2. Åbn dette link: [testflight.apple.com/join/A3gQrMvE](https://testflight.apple.com/join/A3gQrMvE).
-3. Følg teksten i TestFlight, og installér **Wingmate AAC**.
+2. Åbn [testflight.apple.com/join/A3gQrMvE](https://testflight.apple.com/join/A3gQrMvE).
+3. Følg vejledningen i TestFlight, og installér **Wingmate AAC**.
 
-Du skal have iOS eller iPadOS 18.0 eller nyere. En testversion virker i op til 90 dage. Når der kommer en ny version, opdaterer TestFlight som regel appen selv.
+Appen kræver iOS eller iPadOS 18.0 eller nyere. Testversioner i TestFlight gælder i op til 90 dage og opdateres som regel automatisk, når der kommer en ny udgave.
 
 ## Første start
 
-Første gang du åbner Wingmate, viser den en kort opsætning. Du kan ændre alle valg senere under **Indstillinger**. Se [Indstillinger](#indstillinger), hvis du vil vide, hvordan du åbner dem.
+Første gang du åbner Wingmate, går appen gennem en kort opsætning. Alle valg kan ændres senere under **Indstillinger**.
 
-Har du allerede Wingmate på en anden enhed, kan du hente dine ting ind allerede på den første side. Tryk **Gendan sikkerhedskopi**. Se [Sikkerhedskopi](#sikkerhedskopi).
+Har du allerede Wingmate på en anden enhed, kan du hente dine data ind med det samme med **Gendan sikkerhedskopi** på den første skærm (se [Sikkerhedskopi](#sikkerhedskopi)).
 
 1. Tryk **Næste** på den første side.
-2. Vælg, hvordan du vil tale. Vil du først se, hvordan de to virker, så tryk **En hurtig rundvisning**. Tryk derefter **Tastatur og fraser** (Skrivning) eller **Skærme**. Når du trykker, går appen selv videre.
-3. Under **Vælg din stemmemodel** trykker du på det, der skal tale for dig. Vælg **System Tekst-til-Tale** for at bruge enhedens egen stemme. Når du trykker, går appen selv videre. Er den allerede valgt, så tryk **Næste**. Vælger du en stemme på nettet, beder Wingmate om en nøgle. Se [Stemmer](#stemmer).
+2. Vælg **Tastatur og fraser** (Skrivning) eller **Skærme** – vil du først have et overblik, kan du trykke **En hurtig rundvisning**.
+3. Under **Vælg din stemmemodel** vælger du **System Tekst-til-Tale** for at bruge enhedens egne stemmer, eller en online-stemme (**Azure Cognitive Services**, **Google Cloud Tekst-til-tale** eller **ElevenLabs**), hvis du har din egen API-nøgle (se [Stemmer](#stemmer)).
 
-   <!-- SCREENSHOT: iPhone welcome step choosing the speech engine. -->
    <img src="images/ios/iphone-welcome-stemmemotor.png" alt="Vælg din stemmemodel i den første opsætning (iPhone)" width="300">
 
 4. På siden **Vælg din stemme**:
-   - Har du valgt **System Tekst-til-Tale**, vælger du en indbygget stemme fra iPhone eller iPad her i Wingmate. Der står **Du bruger System Tekst-til-Tale**. Siden viser den stemme, Wingmate bruger til dit sprog. Står der **Systemstandard**, bruger Wingmate enhedens almindelige stemme til sproget. Tryk på højttaleren for at høre den. VoiceOver kalder den **Afspil prøve**.
-     Vil du have en anden stemme, så tryk **Vælg stemme**. Har du allerede valgt en, hedder knappen **Skift stemme**. Så åbner et vindue, der hedder **Stemme**. Øverst kan du skrive i feltet **Søg efter stemme**. Listen er delt op efter sprog, og dit sprog står øverst. Under hvert sprog står **Systemstandard** først, og derefter stemmerne på enheden. En valgt stemme har et flueben. Tryk på en stemme for at vælge den. Tryk på afspil-knappen ved siden af for at høre den. VoiceOver kalder den også **Afspil prøve**. Under navnet kan der stå **Forbedret**, **Premium** eller **Personlig stemme**.
-     Har du lavet en personlig stemme på enheden, og har Wingmate ikke fået lov endnu, så tryk **Tillad personlig stemme** øverst, hvis knappen vises. Tryk **Luk**, og tryk **Næste**.
-     Flere stemmer henter du i iPhone- eller iPad-appen **Indstillinger** under **Tilgængelighed → Oplæst indhold → Stemmer**. I stemmelisten står der, at du også kan installere en stemme-app. Bagefter vælger du stemmen her. Wingmate bruger ikke den stemme, du kun har valgt i iPhone- eller iPad-appen **Indstillinger**.
-     Du kan også bare trykke **Næste** og vælge stemmen senere. Gå til **Indstillinger → Tale og sprog**, og tryk **Valgt stemme** under **Stemme**. Det er den samme liste. Mangler en stemme, så se [Fejlfinding](#fejlfinding).
-   - Har du valgt en stemme på nettet, så tryk **Vælg stemme**, vælg en stemme, og tryk **Vælg**. Tryk derefter **Næste**. Spørger appen om sprog, så tryk på et sprog. Så går appen selv videre.
-5. På siden **Test din stemme** trykker du **Afspil** for at høre en prøve. Tryk **Næste**.
-6. Vælg, om du vil slå **Del anonym analysedata** til. Det er slukket fra start. Tryk **Næste**.
+   - Med **System Tekst-til-Tale** viser siden den stemme, Wingmate bruger til dit sprog (tryk på højttaleren for at høre en prøve). Tryk **Vælg stemme** (eller **Skift stemme**) for at vælge mellem enhedens stemmer – inkl. **Forbedret**, **Premium** og en eventuel **Personlig stemme** (tryk **Tillad personlig stemme**, hvis knappen vises). Flere stemmer henter du i iOS-appen **Indstillinger → Tilgængelighed → Oplæst indhold → Stemmer**, hvorefter du vælger dem her i Wingmate.
+   - Med en online-stemme trykker du **Vælg stemme**, vælger stemme og sprog og trykker **Næste**.
+5. Test stemmen med **Afspil** på **Test din stemme**, og tryk **Næste**.
+6. Vælg, om du vil slå **Del anonym analysedata** til (slået fra som standard), og tryk **Næste**.
 7. Tryk **Kom i gang**.
 
 > [!NOTE]
-> **Spring over foreløbig** afslutter hele opsætningen med det samme. Så kan du vælge stemme senere under **Indstillinger → Tale og sprog**.
-
-Talehistorik slår du til bagefter under **Indstillinger → Privatliv**.
+> **Spring over foreløbig** afslutter opsætningen med det samme, så du kan vælge stemme senere under **Indstillinger → Tale og sprog**. Talehistorik slås til under **Indstillinger → Privatliv**.
 
 ## De to arbejdsområder
 
-Når opsætningen er færdig, åbner Wingmate det sted, du valgte. Du kan skifte, når du vil:
+Når opsætningen er færdig, åbner Wingmate det arbejdsområde, du valgte. Du kan altid skifte mellem dem:
 
-- Fra Skrivning: tryk på gitter-ikonet øverst til højre. VoiceOver kalder det **Skift til Skærme**. Er tastaturet fremme på iPhone, så tryk først på plusset til venstre for tekstfeltet, så knapperne øverst kommer frem.
-- Fra oversigten **Skærme**: tryk på taleboble-ikonet øverst til højre. VoiceOver kalder det **Skift til Skriv**.
-- Fra en åben skærm: tryk **Menu** øverst til venstre, og vælg **Skift til Skriv**. Vil du tilbage til oversigten, så vælg **Skærme** i samme menu.
+- **Fra Skrivning**: tryk på gitter-ikonet øverst til højre (**Skift til Skærme** i VoiceOver). Er tastaturet åbent på iPhone, trykker du først på plusset til venstre for tekstfeltet.
+- **Fra oversigten Skærme**: tryk på taleboble-ikonet øverst til højre (**Skift til Skriv**).
+- **Fra en åben skærm**: tryk **Menu** øverst til venstre, og vælg **Skift til Skriv** – eller **Skærme** for at vende tilbage til oversigten.
 
-Du kan også vælge, hvor appen skal starte. Gå til **Indstillinger → Generelt**, og vælg under **Åbn ved opstart**: **Tastatur** eller **Skærme**. Vælger du Skærme, kan du også vælge en bestemt skærm eller **Skærmbibliotek** (oversigten over dine skærme).
+Under **Indstillinger → Generelt → Åbn ved opstart** vælger du, om appen skal åbne i **Tastatur** eller **Skærme** (en bestemt skærm eller **Skærmbibliotek**).
 
-<!-- SCREENSHOT: iPhone Skrivning with text in the message bar and phrases visible. -->
 <img src="images/ios/iphone-skrivning-oversigt.png" alt="Skrivning med tekst og fraser (iPhone)" width="300">
 
 ![Skrivning på iPad, hvor knapperne står i en kolonne til højre (iPad)](images/ios/ipad-skrivning-oversigt.png)
 
-På iPhone Duo står knapperne under fraserne på yderdisplayet og til højre på inderskærmen, når telefonen er foldet ud og ligger på langs.
+På iPhone Duo ligger knapperne under fraserne på yderdisplayet og i en kolonne til højre på inderskærmen, når telefonen er foldet ud.
 
 <img src="images/ios/iphone-duo-skrivning-yderdisplay.png" alt="Skrivning på iPhone Duo med knapperne under fraserne på yderdisplayet" width="300">
 
@@ -134,458 +125,419 @@ På iPhone Duo står knapperne under fraserne på yderdisplayet og til højre p�
 
 ## Skrivning
 
-I Skrivning kan du skrive en ny besked eller trykke på en frase. En frase er et ord eller en besked, du har gemt, fx «Tak».
+I Skrivning kan du både skrive fri tekst og trykke på gemte fraser – ord eller hele sætninger, du ofte bruger.
 
 ### Skriv og læs op
 
-- Skriv i feltet **Tekst der skal oplæses**.
-- Tryk på den runde afspil-knap (▶) på iPhone eller den blå knap **Afspil** til højre på iPad, så bliver beskeden læst op. Mens den læser, kan du trykke **Pause**, **Fortsæt** og **Stop**.
-- På iPhone: tryk på tastatur-knappen til venstre for tekstfeltet for at få tastaturet frem. Mens tastaturet er fremme, er knappen et plus. Tryk på plusset for at komme tilbage til fraserne og knapperne øverst. VoiceOver kalder knappen **Vis tastatur** eller **Vis skriveskærm**.
-- På iPad: tryk **Vis tastatur** i kolonnen til højre. Tryk **Skjul tastatur** samme sted for at skjule tastaturet igen. Ligger iPad på langs, bliver Skrivning stående, som den er, når tastaturet kommer frem. Knapperne bytter ikke plads.
-- Skriveskærmen viser dine fraser som knapper i stedet for tastaturet.
+- Skriv i feltet **Tekst der skal oplæses** (iPad-tastaturet understøtter også almindelige ordforslag under skrivning).
+- Tryk på den runde afspil-knap (▶) på iPhone eller **Afspil** til højre på iPad for at læse beskeden op. Under oplæsningen kan du bruge **Pause**, **Fortsæt** og **Stop**.
+- På iPhone skifter du mellem tastaturet og fraserne med knappen til venstre for tekstfeltet (**Vis tastatur** / **Vis skriveskærm** i VoiceOver).
+- På iPad bruger du **Vis tastatur** og **Skjul tastatur** i kolonnen til højre.
 
 ### Siderne på skriveskærmen
 
-- Du starter som regel på siden **Alle**. Den viser alle dine fraser.
-- Hver kategori får sin egen side.
-- Er talehistorik tændt, kan siden **Historik** vises.
-- **Sandsynligt næste** er en side, der foreslår hele beskeder ud fra det, der er sagt på denne enhed. Den er stadig ny. Gå til **Indstillinger → Privatliv**. Slå først **Vis talehistorik** til, og slå derefter **Næste beskeder (eksperimentelt)** til.
+- **Alle** viser alle dine gemte fraser samlet.
+- Hver kategori, du opretter, får sin egen side.
+- Når talehistorik er slået til, vises siden **Historik**.
+- **Sandsynligt næste** foreslår hele beskeder ud fra det, der tidligere er sagt på enheden. Slå først **Vis talehistorik** og derefter **Næste beskeder (eksperimentelt)** til under **Indstillinger → Privatliv**.
 
-Skriveskærmen bygger selv sine sider ud fra dine fraser og kategorier. Du kan ikke flytte rundt på siderne eller slette skriveskærmen. Vil du selv bygge sider, bruger du **Skærme**.
+Siderne i Skrivning styres automatisk af dine fraser og kategorier og kan ikke omarrangeres eller slettes. Vil du selv designe sider og layouts, bruger du **Skærme**.
 
 ### Gem en frase
 
-Tryk på feltet med det sorte plus nederst blandt dine fraser. Der står **Tilføj** under plusset. Rul ned, hvis du ikke kan se det. VoiceOver kalder feltet **Ny frase**. Så åbner **Ny frase**. Retter du en frase, der findes, hedder vinduet **Rediger frase**, som på billedet. (Det runde plus sidst i rækken med kategorier laver en ny kategori.)
+Tryk på feltet med plusset (**Tilføj** nederst blandt dine fraser; VoiceOver kalder det **Ny frase**). (Det runde plus sidst i kategorirækken opretter en ny kategori.)
 
-Rul ned forbi **Symbol** til felterne **Titel** og **Udtale**. Pas på, for navnene er byttet om i appen:
+Rul forbi **Symbol** til **Titel** og **Udtale** – bemærk, at de to felter har ombyttede navne i appen:
 
-- **Udtale** er teksten, der står på frasen. Den skal udfyldes.
-- **Titel** er det, der bliver sagt, hvis det skal være noget andet end teksten. Den kan du lade stå tom.
+- **Udtale** er teksten, der vises på knappen (skal udfyldes).
+- **Titel** er det, der skal siges, hvis udtalen skal afvige fra knapteksten (lad den stå tom, hvis det skal være det samme).
 
-Skriv fx `Jeg vil gerne have vand` i **Udtale**, og lad **Titel** stå tom. Så står den samme tekst på frasen og bliver læst op. Vil du have en kortere tekst på frasen, så skriv `Vand` i **Udtale** og `Jeg vil gerne have vand` i **Titel**.
+Under **Symbol** kan du vælge et symbol fra **OpenSymbols** eller et foto under **Mine fotos**, og du kan også tilføje en **Optagelse**. Tryk **Gem**, når du er færdig.
 
-Under **Symbol** vælger du et billede fra **OpenSymbols** eller **Mine fotos**. Du kan også lave en **Optagelse**. Tryk **Gem**, når du er færdig.
-
-<!-- SCREENSHOT: iPhone phrase sheet with Titel and Udtale. -->
-<img src="images/ios/iphone-skrivning-frase-rediger.png" alt="Rediger frase. Under Udtale står «Jeg vil gerne have vand», og Titel er tom, så Wingmate læser teksten på frasen op (iPhone)" width="300">
+<img src="images/ios/iphone-skrivning-frase-rediger.png" alt="Rediger frase på iPhone" width="300">
 
 ### Ordn dine fraser
 
-- Hold fingeren på en frase, og vælg **Rediger** for at rette den. Træk frasen for at flytte den. Bruger du VoiceOver, kan du også flytte den med handlingerne **Flyt tidligere** og **Flyt senere**.
-- Tryk på det runde plus sidst i rækken med kategorier (efter **Alle** og dine egne kategorier) for at lave en kategori. En kategori kan ikke ligge inde i en anden kategori.
+- Hold fingeren på en frase, og vælg **Rediger** for at ændre den, eller træk i den for at flytte den (med VoiceOver kan du også bruge **Flyt tidligere** og **Flyt senere**).
+- Tryk på det runde plus sidst i kategorirækken for at oprette en ny kategori. Kategorier ligger i ét niveau og kan ikke indlejres i hinanden.
 
 > [!TIP]
-> Er **Vælg ved berøring** slået til, eller er **Hold for at vælge** over `0`, vises **Rediger** ikke, og du kan ikke trække fraser. Slå **Vælg ved berøring** fra, og sæt **Hold for at vælge** til `0` under **Indstillinger → Tilgængelighed**, mens du retter. Slå dem til igen bagefter.
+> Hvis **Vælg ved berøring** er tændt, eller **Hold for at vælge** er over `0`, kan du ikke holde fingeren nede på en frase for at redigere eller flytte den. Slå indstillingerne fra midlertidigt under **Indstillinger → Tilgængelighed**, mens du organiserer fraserne.
 
 ### Læg en besked til side
 
-Du kan lægge den besked, du er i gang med, til side og starte på en ny. Tryk **Parkér**. På iPhone står knappen i rækken under fraserne, og på iPad i kolonnen til højre. Den gemte tekst vises som **Parkeret:**. Tryk **Byt** for at bytte om på den nye besked og den, der ligger til side.
+Tryk **Parkér** (under fraserne på iPhone, i højre kolonne på iPad) for at gemme din nuværende besked som **Parkeret:**, mens du skriver noget andet. Med **Byt** skifter du frem og tilbage mellem de to beskeder.
 
 ### Knapper, der ændrer stemmen
 
-I Skrivning er der knapper, der ændrer, hvordan beskeden bliver sagt. På iPhone står de i rækken under fraserne. På iPad står de i kolonnen til højre. De står på dansk. Du ser kun de knapper, din stemme kan bruge:
+I Skrivning finder du knapper til pauser, sprog og stemmeudtryk (under fraserne på iPhone, i kolonnen til højre på iPad). Appen viser kun de knapper, som din valgte talemotor understøtter:
 
-- **Parkér** og **Sprog** er der altid, sammen med pauser (**0.5 s**, **1.0 s** og **2.0 s**).
-- Har du valgt **ElevenLabs**, kommer der også **Hvisk**, **Grin**, **Suk**, **Glad**, **Trist**, **Begejstret**, **Vred** og **Sarkastisk**. Tryk på en af dem, før du læser op. Så siger stemmen det med den tone.
-- Har du valgt **Azure**, kommer der også **Svag**, **Moderat**, **Stærk**, **Stav**, **Tal**, **Dato**, **Klokkeslæt**, **Telefon** og **Valuta**. De fortæller Azure, hvordan et stykke af teksten skal siges, for eksempel som et tal eller en dato.
+- **Parkér**, **Sprog** og pauser (**0.5 s**, **1.0 s** og **2.0 s**) er altid tilgængelige.
+- Med **ElevenLabs** får du også **Hvisk**, **Grin**, **Suk**, **Glad**, **Trist**, **Begejstret**, **Vred** og **Sarkastisk**.
+- Med **Azure** får du **Svag**, **Moderat**, **Stærk**, **Stav**, **Tal**, **Dato**, **Klokkeslæt**, **Telefon** og **Valuta**.
 
-Enhedens egen stemme og Google viser ikke de særlige knapper. De kan ikke bruge dem, så de bliver ikke læst op som almindelige ord.
+Enhedens indbyggede stemme og Google understøtter ikke udtryksknapperne, så de skjules automatisk.
 
 ## Skærme
 
-En **skærm** er et sæt sider med et navn. Der er knapper på siderne, og én side er startsiden. Oversigten hedder **Skærme**.
+En **skærm** er et sæt sammenhængende sider med knapper og en startside. Du finder alle dine skærme i oversigten **Skærme**.
 
 ### Opret en skærm
 
-Sådan laver du en ny skærm:
+Tryk **Ny skærm** i oversigten **Skærme**. Vinduet samler både **Fra en tale** øverst og **Skabeloner** nedenunder:
 
-1. Tryk **Ny skærm** i oversigten **Skærme**.
-2. Skriv et **Skærmnavn**.
-3. Vælg under **Tavletype**: **Tom tavle**, **QWERTY-tastatur** eller **Alfabetisk tastatur**.
-4. Til en tom tavle vælger du, hvor mange **Rækker** og **Kolonner** der skal være (1–12).
-5. Tryk **Gem**. Startsiden på en ny skærm hedder **Hjem**.
+- **Startordforråd** – færdige kerneordstavler klar til brug (beskrevet herunder).
+- **Tom tavle** – en blank skærm, hvor du selv vælger **Rækker** og **Kolonner** (1–12).
+- **Tastatur** – **QWERTY-tastatur** eller **Alfabetisk tastatur**.
 
-Valgte du **Tom tavle**, er der ingen knapper endnu. Tryk **Rediger** ved din nye skærm i oversigten, og følg [Rediger sider og knapper](#rediger-sider-og-knapper).
+#### Start med et færdigt startordforråd
 
-<!-- SCREENSHOT: iPhone new screen sheet with Tavletype. -->
-<img src="images/ios/iphone-ny-skaerm-skabelon.png" alt="Ny skærm med Tavletype (iPhone)" width="300">
+1. Tryk **Ny skærm**, og vælg **Startordforråd**.
+2. Vælg **Størrelse**:
+   - **4×4** indeholder ca. 450 ord med store knapper (ca. 5 MB).
+   - **6×6** og **8×8** indeholder ca. 2.700 ord (ca. 30 MB), hvor **8×8** samler ordene på færre sider.
+3. Vælg **Sprog**: **Dansk**, **English** eller **Deutsch**.
+4. Wingmate viser en forhåndsvisning af forsiden samt antal sider og ord, før du henter noget.
+5. Tryk **Hent**. Symbolerne gemmes lokalt på enheden, så skærmen bagefter virker uden internet og kan redigeres ligesom enhver anden skærm.
 
-Skal du holde et oplæg eller en tale, kan du skrive teksten i fx Word og lave en skærm ud fra den:
+#### Lav en taleskærm til et oplæg eller en tale
 
-1. Tryk **Importér tale**.
-2. Skriv et navn under **Talens navn**.
-3. Sæt teksten ind i det store tekstfelt under **Talens navn**. VoiceOver kalder feltet **Taletekst**. Lav en tom linje mellem de afsnit, der skal have hver sin knap.
-4. Vil du give en side et navn, så skriv fx `# Velkomst` på sin egen linje. Linjen bliver ikke læst op.
-5. Tryk på **−** eller **+** ved **Afsnit pr. side** for at vælge, hvor mange afsnit der skal være på hver side (1–8). Se resultatet under **Forhåndsvisning**.
-6. Tryk **Opret skærm**. Du kan rette skærmen bagefter.
+Under **Fra en tale** i **Ny skærm** kan du gøre en skrevet tekst til en **Taleskærm**, hvor hvert afsnit får sin egen oplæsningsknap:
 
-Når du senere trykker på en knap fra **Importér tale**, læser Wingmate hele afsnittet op med det samme. Teksten lægges ikke i beskedlinjen. På knappen står hele afsnittet, så du kan læse med. Teksten bliver ikke klippet af med prikker, og den står kun én gang.
+- Tryk **Word** for at vælge en `.docx`-fil fra Filer.
+- Tryk **Link** for at hente et Google-dokument via et link (dokumentet skal være delt med *«Alle, der har linket»* i Google Docs).
+- Tryk **Indsæt** for at indsætte eller skrive teksten selv.
 
-På iPhone og iPad kan du ikke hente tavlefiler (`.obf` eller `.obz`) ind i denne version.
+Giv talen et navn under **Talens navn**, tjek teksten med **Rediger tekst** (en tom linje laver en ny knap, og en linje som `# Velkomst` laver en ny side uden at blive læst op), vælg **Afsnit pr. side** (1–8) med **−** og **+**, og tryk **Opret skærm**.
 
-Tryk på en skærm i oversigten for at åbne den, eller tryk **Rediger**. Under **Flere handlinger** (cirklen med tre prikker på skærmens kort) finder du **Duplikér**, **Lås skærm** / **Lås skærm op**, **Eksportér**, **Eksportér skærm som PDF**, **Fjernlagring** og **Slet**.
+Når du trykker på en knap i en taleskærm, læser Wingmate hele afsnittet op med det samme uden at lægge teksten i beskedlinjen, og hele teksten vises på knappen, så du let kan læse med. Vil du senere rette teksten som almindelig tekst, trykker du på **Flere handlinger** (de tre prikker på kortet i oversigten **Skærme**) og vælger **Rediger tale**. Uændrede afsnit bevarer deres knaptilpasninger, og Wingmate spørger først, hvis ændringer vil fjerne tilpassede knapper.
+
+På iPhone og iPad kan man endnu ikke importere `.obf`- eller `.obz`-filer direkte i oversigten (men man kan synkronisere og åbne fjernskærme, se [Del skærme](#del-skærme)).
+
+Tryk på en skærm i oversigten for at åbne den, **Rediger** for at rette den, eller **Flere handlinger** (de tre prikker) for **Rediger tale** (på taleskærme), **Duplikér**, **Lås skærm** / **Lås skærm op**, **Eksportér**, **Eksportér skærm som PDF**, **Fjernlagring** og **Slet**.
 
 > [!WARNING]
-> En slettet skærm kan ikke hentes tilbage.
+> En slettet skærm kan ikke gendannes.
 
 ### Kommunikér med en skærm
 
-Åbn en skærm, og tryk på knapperne. En knap kan læse op, lægge tekst i beskedlinjen eller åbne en anden side. Det afhænger af, hvordan knappen er sat op.
+Åbn en skærm, og tryk på knapperne. Afhængigt af knappens opsætning læser den op, lægger ord i beskedlinjen eller åbner en ny side.
 
-Er beskedlinjen vist, har den knapper med ikoner. Hvilke knapper der er, afhænger af skærmens indstillinger. Bruger du VoiceOver, hører du deres navne:
+- Når beskedlinjen er vist, indeholder den ikoner efter dine skærmindstillinger (VoiceOver læser navnene): **Afspil** / **Stop**, **Slet sidste**, **Slet alt** og **Parkér beskeden** / **Byt**.
+- På skærme med flere sider finder du **Forrige side** og **Startside** øverst til højre.
+- Er **Stryg mellem sider** slået til under **Tilgængelighed**, kan du stryge til venstre og højre for at bladre (virker ikke sammen med **Vælg ved berøring**, **Berøringsslip** eller **Hold for at vælge**).
+- Vil du midlertidigt se skjulte knapper, vælger du **Menu → Vis skjulte knapper midlertidigt**.
 
-- Trekanten (**Afspil**) læser beskeden op. Mens den læser, hedder knappen **Stop**.
-- Pilen med et kryds (**Slet sidste**) fjerner den sidste del af beskeden, fx teksten fra den sidste knap, du trykkede på.
-- Papirkurven (**Slet alt**) sletter hele beskeden.
-- Bogmærket (**Parkér beskeden**) lægger beskeden til side. Ligger der en besked til side, hedder knappen **Byt**.
-
-Har skærmen flere sider, er der en pil (**Forrige side**) og et hus (**Startside**) øverst til højre.
-
-Er **Stryg mellem sider** tændt under **Tilgængelighed**, kan du også stryge: mod venstre for at gå til næste side, og mod højre for at gå til forrige side. Fra den sidste side kommer du ikke til den første ved at stryge, og omvendt. Strygning virker ikke, mens **Vælg ved berøring** eller **Hold for at vælge** er tændt.
-
-Vil du se de skjulte knapper et øjeblik, så tryk **Menu**, og vælg **Vis skjulte knapper midlertidigt**.
-
-<!-- SCREENSHOT: iPhone and iPad board in use with message bar. -->
 <img src="images/ios/iphone-skaerm-kommunikation.png" alt="En skærm i brug med beskedlinjen øverst (iPhone)" width="300">
 
 ![En skærm i brug (iPad)](images/ios/ipad-skaerm-kommunikation.png)
 
+### Find ord
+
+**Find ord** viser trin for trin, hvor et ord ligger på den åbne skærm.
+
+1. Åbn skærmen, tryk **Menu**, og vælg **Find ord** (i redigeringstilstand ligger der også et forstørrelsesglas øverst).
+2. Skriv ordet i **Søg efter et ord…**, og tryk på resultatet.
+
+Under resultatet vises stien gennem siderne. Når du vælger ordet, markerer Wingmate hver knap på vejen med en vejledningslinje øverst (**Finder …**), indtil du når frem til selve ordet. Brug **Gå til trin**, hvis du står på en anden side, eller **Stop** for at afbryde. Skjulte ord vises kun i redigeringstilstand eller med **Vis skjulte knapper midlertidigt**.
+
 ### Rediger sider og knapper
 
 > [!TIP]
-> Er du bange for at ødelægge noget? Tryk **Flere handlinger** og **Duplikér** ved skærmen i oversigten først. Så har du en kopi af skærmen, som den var. Når du har gemt en ændring, kan du ikke fortryde den.
+> Vil du have en kopi, før du laver større ændringer? Tryk **Flere handlinger → Duplikér** på skærmen i oversigten først. Gemte ændringer i redigering kan ikke fortrydes.
 
-Tryk **Rediger** i oversigten, eller tryk **Menu** og **Rediger** på en åben skærm. Er skærmen låst, så tryk **Flere handlinger** ved skærmen i oversigten, og vælg **Lås skærm op** først. Er der sat en redigeringskode, skal den tastes først. Se [Låsning af redigering](#låsning-af-redigering).
+Tryk **Rediger** i oversigten eller **Menu → Rediger** på en åben skærm (er skærmen låst, vælger du først **Flere handlinger → Lås skærm op**).
 
-Mens du redigerer, kan du ændre knapperne:
+Knapper:
 
-- Tryk på **+** i et tomt felt for at lave en ny knap. Skriv fx `Ja` under **Etiket**, og tryk **Gem** øverst.
-- Tryk på en knap for at åbne **Rediger felt**. Her kan du ændre knappen og trykke **Gem**, eller fjerne den med **Ryd felt**.
-- I **Rediger felt** kan du også flytte knappen og ændre dens størrelse:
-  - Under **Flyt** flytter du knappen ét felt ad gangen med pilene. VoiceOver kalder dem **Flyt op**, **Flyt ned**, **Flyt til venstre** og **Flyt til højre**.
-  - Under **Størrelse** ændrer du **Bredde** og **Højde** med **−** og **+**. En knap kan kun fylde felter, der er ledige.
+- Tryk på **+** i et tomt felt for at oprette en ny knap.
+- Tryk på en knap for at åbne **Rediger felt**, hvor du kan redigere den, fjerne den med **Ryd felt**, flytte den ét felt ad gangen under **Flyt** eller ændre **Bredde** og **Højde** under **Størrelse**.
 - Du kan også holde fingeren på en knap og trække den til et andet felt.
-- Skjulte knapper vises, mens du redigerer.
 
-Siderne og skærmen:
+Sider og skærm:
 
 - Tryk **Tilføj side** øverst for at lave en ny side.
-- Tryk på sidens navn øverst (fx **Hjem** med en lille pil). Her finder du **Omdøb side**, **Tilpas sidens størrelse**, **Sidebaggrund**, **Sidens baggrundsbillede** og **Sideindstillinger**. På andre sider end startsiden finder du også **Brug som startside** og **Slet side**.
-- Tryk på titlen **Redigerer …** øverst. Her finder du **Omdøb skærm** og **Skærmindstillinger**.
-- **Tilpas sidens størrelse** ændrer antal rækker og kolonner. Gør du siden mindre, fjernes de knapper, der ikke kan være der. Appen advarer dig først.
+- Tryk på sidens navn øverst (fx **Hjem**) for **Omdøb side**, **Tilpas sidens størrelse**, **Sidebaggrund**, **Sidens baggrundsbillede**, **Sideindstillinger** – og på undersider også **Brug som startside** og **Slet side**.
+- Tryk på titlen **Redigerer …** øverst for **Omdøb skærm** og **Skærmindstillinger**.
+- Tryk **Færdig**, når du er færdig.
 
-Når du er færdig, trykker du **Færdig**.
-
-<!-- SCREENSHOT: iPhone and iPad board in edit mode. -->
-<img src="images/ios/iphone-skaerm-redigering.png" alt="Skærm i redigeringstilstand med Færdig øverst (iPhone)" width="300">
+<img src="images/ios/iphone-skaerm-redigering.png" alt="Skærm i redigeringstilstand (iPhone)" width="300">
 
 ![Skærm i redigeringstilstand (iPad)](images/ios/ipad-skaerm-redigering.png)
 
-### Symboler, billeder, farver og størrelse
+### Skjul knapper
 
-I **Rediger felt** kan du blandt andet sætte:
+Med **Skjul** øverst i redigeringstilstand kan du skjule knapper i brugstilstand, mens de beholder deres faste plads på siden, så ordforrådet kan udvides gradvist.
 
-- **Etiket** – teksten, der står på knappen.
-- **Vokalisering** – det, der skal siges, hvis det skal være noget andet end etiketten.
-- **Symbol** – søg efter et symbol fra **OpenSymbols**, eller vælg et foto under **Mine fotos**. OpenSymbols er en samling af billeder, blandt andet fra ARASAAC og Mulberry.
-- **Farver** – slå **Vælg baggrundsfarve** eller **Vælg rammens farve** til, og vælg en farve.
-- **Knapform** (**Rundet**, **Firkantet**, **Pille**, **Taleboble**, **Tankeboble**) og **Ordtype**. Ordtype kan være **Automatisk**, eller du vælger selv: **Stedord**, **Udsagnsord**, **Beskrivende ord**, **Navneord**, **Socialt ord**, **Andet**.
-- **Skjult i brugstilstand** – knappen er der stadig, når du redigerer, men den vises ikke, når du bruger skærmen.
-- **Sprog** for den enkelte knap, hvis den skal siges på et andet sprog end det normale.
+Tryk på **Skjul**, og tryk derefter på de enkelte knapper for at skjule eller vise dem, eller brug **Skjul alle på siden**, **Vis alle på siden**, **Skjul alle i skærmen** og **Vis alle i skærmen**. Tryk **Skjul** igen for at afslutte.
 
-Ordtypefarver er Fitzgerald-farver. Hver ordtype får sin egen farve, så det er lettere at se, hvad ordet er. De er slukket fra start. Tænd **Automatiske Fitzgerald-ordtypefarver** under **Indstillinger → Visning og layout**. Sætter du selv en farve på knappen, er det den farve, der bruges.
+### Symboler, billeder, farver og grammatik
 
-**Smart grammatik** er som udgangspunkt slået fra. Du kan slå det til under **Indstillinger → Visning og layout**. Når beskedlinjen er synlig, kan du vælge en anden form af det sidste ord lige under den. Tryk fx på *jeg* og *gå*. Der står nu *jeg går*. Tryk på *gik* for at ændre det til *jeg gik*. Efter *vil* bevares *gå*. Funktionen virker offline for udvalgte danske og engelske ord. Knapper med egne lydoptagelser og sider til stavning ændres ikke.
+I **Rediger felt** kan du blandt andet indstille:
 
-### Sider og navigation
+- **Etiket** – teksten på knappen.
+- **Vokalisering** – det, der skal siges, hvis udtalen skal afvige fra etiketten.
+- **Symbol** – søg i **OpenSymbols** (bl.a. ARASAAC og Mulberry), eller vælg et billede under **Mine fotos**.
+- **Farver** – **Vælg baggrundsfarve** og **Vælg rammens farve**.
+- **Knapform** (**Rundet**, **Firkantet**, **Pille**, **Taleboble**, **Tankeboble**) og **Ordtype** (**Automatisk** eller manuelt valg).
+- **Skjult i brugstilstand** – skjuler knappen, når skærmen bruges normalt.
+- **Sprog** – hvis en enkelt knap skal udtales på et andet sprog.
 
-I **Rediger felt** bestemmer du, hvad en knap gør, under **Hvad knappen gør**. Vælg **Tilføj og udtal** eller **Åbn side**.
+**Automatiske Fitzgerald-ordtypefarver** (under **Indstillinger → Visning og layout**) farvelægger automatisk knapper efter ordtype, medmindre knappen har sin egen farve.
 
-Sådan får du en knap til at åbne en anden side:
+**Smart grammatik** (slået fra som standard under **Indstillinger → Visning og layout**) viser bøjningsformer af det sidste ord lige under beskedlinjen på dansk og engelsk – fx *jeg går* med hurtigt skift til *jeg gik*, mens *vil gå* bevarer grundformen. Funktionen virker offline og ændrer ikke knapper med egne lydoptagelser eller stavesider.
 
-1. Mangler siden, så tryk **Tilføj side**, og giv siden et navn. Wingmate viser nu den nye side.
-2. Tryk på navnet på den side, hvor knappen skal ligge, i rækken med sider øverst.
-3. Tryk på knappen for at åbne **Rediger felt**, og vælg **Åbn side** under **Hvad knappen gør**.
-4. Tryk **Vælg en side** under **Forbundet side**, og tryk på den side, knappen skal åbne.
-5. Tryk **Gem** øverst.
+### Sider, navigation og alternative handlinger
 
-**Særlige handlinger** kan lægges på en knap:
+Under **Hvad knappen gør** i **Rediger felt** vælger du **Tilføj og udtal** eller **Åbn side** (under **Forbundet side** vælger du den side, knappen skal åbne).
 
-- **Stav etiketten**
-- **Mellemrum**
-- **Slet tegn**
-- **Ryd sætning**
-- **Gå til startsiden**
-- **Læs sætningen op**
-- **Ordforslag**
+Du kan også tilføje **Særlige handlinger** som **Stav etiketten**, **Mellemrum**, **Slet tegn**, **Ryd sætning**, **Gå til startsiden**, **Læs sætningen op**, **Ordforslag**, **Parkér besked**, **Sæt tale på pause**, **Genoptag tale**, **Stop tale** og **Åbn tastatur**, og ændre rækkefølgen med **Flyt handling op** og **Flyt handling ned**.
 
-Har du tændt flere handlinger, kan du ændre rækkefølgen med **Flyt handling op** og **Flyt handling ned**.
+Under **Alternative handlinger** i **Rediger felt** kan en knap få ekstra handlinger ved **Dobbelttryk eller dobbeltklik**, **Tredobbelt tryk eller klik**, **Hold** eller **Højreklik**, uden at den primære handling ændres. De alternative handlinger er også altid tilgængelige via VoiceOver og Knapbetjening.
 
-Du kan også bestemme, hvad der sker, når du har trykket på en almindelig knap. Under **Efter valg** vælger du **Bliv på denne side**, **Gå tilbage til forrige side** eller **Gå til startsiden**. Du vælger det for hele skærmen under **Skærmindstillinger** og kan vælge noget andet for en enkelt side under **Sideindstillinger**.
+Under **Efter valg** vælger du, om appen efter et tryk skal **Bliv på denne side**, **Gå tilbage til forrige side** eller **Gå til startsiden** (for hele skærmen under **Skærmindstillinger** eller pr. side under **Sideindstillinger**). På sider, der hopper videre efter et tryk, vises knappen **Bliv her** øverst, så du kan blive på siden og trykke på flere knapper i træk.
 
 ### Skærm- og sideindstillinger
 
-Åbn skærmen til redigering (se [Rediger sider og knapper](#rediger-sider-og-knapper)). Tryk på titlen **Redigerer …** for **Skærmindstillinger**, eller på sidens navn for **Sideindstillinger**. Her kan du blandt andet:
+Åbn **Skærmindstillinger** via titlen **Redigerer …** eller **Sideindstillinger** via sidens navn i redigeringstilstand. Her kan du blandt andet:
 
-- slå **Vis etiketter** og **Vis symboler** til eller fra, og vælge **Etikettens placering** (**Øverst** eller **Nederst**), når begge vises
-- tænde eller slukke **Beskedlinje**, **Oplæsningsknap i beskedlinjen** og **Redigerbar beskedlinje**
+- slå **Vis etiketter** og **Vis symboler** til/fra og vælge **Etikettens placering** (**Øverst** eller **Nederst**)
+- slå **Beskedlinje**, **Oplæsningsknap i beskedlinjen** og **Redigerbar beskedlinje** til eller fra
 - vælge **Aktivering af knap**: **Læs op og tilføj**, **Tilføj uden oplæsning** eller **Læs op uden at tilføje**
 - vælge **Efter valg** (bliv, forrige side eller startside)
-- tænde **Forudindlæs tale**. Så laver Wingmate lyden til alle knapper på forhånd med den stemme, du har valgt på nettet. Det koster hos den, der leverer stemmen, og det fylder på enheden. Det er slukket fra start.
+- tilpasse **Afstand til skærmgitter** (mellemrum mellem knapper og ydre marginer), så knapperne passer i et fysisk skærmgitter
+- slå **Forudindlæs tale** til (slået fra som standard), så Wingmate gemmer lydfilerne til alle knapper på forhånd med din valgte online-stemme; vær opmærksom på, at det bruger kvote hos stemmetjenesten og optager plads på enheden.
 
-Sidens baggrund vælger du i menuen under sidens navn: **Sidebaggrund** og **Sidens baggrundsbillede**. Billedet kan fylde hele siden (**Udfyld**) eller vises helt (**Tilpas**).
-
-En skærm kan følge appen med **Brug appstandard**, og en side kan følge skærmen med **Brug skærmindstilling**. **Nulstil skærmindstillinger** og **Nulstil sidetilpasninger** fjerner dine egne valg. Tryk **Gem** øverst, når du er færdig.
+**Sidebaggrund** og **Sidens baggrundsbillede** (**Udfyld** eller **Tilpas**) findes i menuen under sidens navn. Brug **Brug appstandard**, **Brug skærmindstilling**, **Nulstil skærmindstillinger** og **Nulstil sidetilpasninger** til at styre nedarvning. Tryk **Gem** øverst.
 
 ### Del skærme
 
-En hjælper, lærer eller en i familien kan rette dine skærme fra sin egen iPhone, iPad eller Android. Wingmate gemmer stadig en kopi på din enhed, så skærmene virker, også når du er offline. Ændringer sendes videre, når der er internet.
+Familie, hjælpere eller lærere kan redigere dine skærme fra deres egen iPhone, iPad eller Android. Wingmate gemmer altid en lokal kopi på din enhed, så skærmene virker offline og synkroniserer ændringer, når der er internet.
 
-Sådan forbinder du Google Drev eller OneDrive:
+#### Synkroniser en hel mappe (Google Drev, OneDrive eller iCloud Drive)
 
 1. Gå til **Indstillinger → Synkronisering**.
-2. Under **Tilføj forbindelse** trykker du **Google Drev** eller **OneDrive**. Er redigeringskoden tændt, skal du taste den først.
-3. Et vindue fra Google eller Microsoft åbner, så du kan logge ind. Når du er logget ind, lukker vinduet, og du er tilbage i Wingmate. Lukker du vinduet uden at logge ind, bliver der ikke forbundet noget.
-4. Kontoen står under **Forbindelser**. Der står **Mappen Wingmate**, og ofte også kontoens navn. Wingmate laver mappen i drevet og holder skærmene der synkroniseret. Der ligger stadig en kopi på enheden, så skærmene virker uden internet.
+2. Tryk **Google Drev** eller **OneDrive** under **Tilføj forbindelse** (indtast redigeringskoden, hvis den er tændt), og log ind. Wingmate opretter mappen *Wingmate* og synkroniserer dine skærme der.
+3. Vil du i stedet bruge en mappe, der allerede synkroniseres (fx i iCloud Drive), trykker du **Vælg synkroniseringsmappe**.
 
-Før du logger ind, står der **Ingen synkroniseringsforbindelser endnu**. Vil du stoppe igen, så tryk **Afbryd forbindelse** ved kontoen.
+Med **Afbryd forbindelse** stopper du synkroniseringen for en konto.
 
-Du kan også trykke **Vælg synkroniseringsmappe**, hvis skærmene skal ligge i en mappe, du allerede synkroniserer, for eksempel i iCloud Drive.
+<img src="images/ios/iphone-indstillinger-synkronisering.png" alt="Synkronisering på iPhone" width="300">
 
-<img src="images/ios/iphone-indstillinger-synkronisering.png" alt="Synkronisering på iPhone. Billedet viser Vælg synkroniseringsmappe og Synkroniser nu, uden knapperne Google Drev og OneDrive" width="300">
+#### Del én enkelt skærm (iCloud, Google Drev eller OneDrive)
 
-Når du kan logge ind, står **Google Drev** og **OneDrive** under **Tilføj forbindelse**, sammen med **Vælg synkroniseringsmappe**. De to knapper er ikke med på billedet.
+1. Åbn **Flere handlinger → Fjernlagring** på skærmen i oversigten **Skærme**.
+2. Med en anden Apple-konto vælger du **iCloud-deling (iPhone / iPad) → Del med iCloud** og inviterer personen (med adgang til at se eller redigere). Den inviterede åbner blot linket i Wingmate.
+3. Skal skærmen deles på tværs af Apple og Android, vælger du i stedet **Google Drev** eller **OneDrive**, gemmer skærmen der og deler filen i tjenesten. På den anden enhed åbnes den via sky-ikonet (**Åbn fjernskærm**) i oversigten **Skærme**.
 
-Vil du dele én skærm med en anden Apple-konto, gør du det fra skærmen:
+<img src="images/ios/iphone-fjernlagring-icloud.png" alt="Fjernlagring på iPhone med iCloud-deling" width="300">
 
-1. Gå til oversigten **Skærme**.
-2. Tryk **Flere handlinger** ved skærmen, og vælg **Fjernlagring**.
-3. Vælg **iCloud-deling (iPhone / iPad)**, og tryk **Del med iCloud**.
-4. Inviter personen. Data ligger på din iCloud-lagerplads. Den anden skal være logget ind på iCloud.
+Ændringer synkroniseres automatisk eller via **Synkroniser nu** under **Indstillinger → Synkronisering**. Ved samtidige ændringer giver **Synkroniseringskonflikt** dig valget mellem **Erstat denne skærm med fjernkopi**, **Overskriv fjernkopi med denne skærm** og **Gem fjernkopi som ny skærm**. Du stopper deling under **Fjernlagring** (**Stop deling** eller **Forlad deling**), hvor begge parter beholder deres lokale kopi.
 
-<img src="images/ios/iphone-fjernlagring-icloud.png" alt="Fjernlagring på iPhone med iCloud-deling valgt og knappen Del med iCloud" width="300">
+## Låsning af redigering og forældrekontrol
 
-Den, der bliver inviteret, trykker på linket. Så åbner skærmen i Wingmate. Er du kun inviteret til at se skærmen, kan du bruge den, men ikke ændre den.
-
-Ændringer synkroniseres af sig selv, når der er forbindelse. Du kan også trykke **Synkroniser nu** under **Indstillinger → Synkronisering**.
-
-Er der ændret begge steder på én gang, står der **Synkroniseringskonflikt**. Så kan du vælge **Erstat denne skærm med fjernkopi**, **Overskriv fjernkopi med denne skærm** eller **Gem fjernkopi som ny skærm**.
-
-Vil du stoppe delingen, så åbn **Fjernlagring** igen. Ejer du skærmen, trykker du **Stop deling**. Er den delt med dig, trykker du **Forlad deling**. Alle beholder deres egen kopi.
-
-Google Drev og OneDrive virker på samme måde som iCloud, når I ikke begge har en Apple-konto. Under **Fjernlagring** vælger du **Google Drev** eller **OneDrive** og logger ind. Når du er logget ind, er du tilbage i Wingmate. Tryk **Gem i Google Drev** eller **Gem i OneDrive**. Del derefter filen i Google Drev eller OneDrive med den, der skal kunne rette den. En skolekonto i OneDrive kan kræve et ja fra skolens IT-afdeling. I oversigten **Skærme** trykker du på skyen med pilen ned (**Åbn fjernskærm**), vælger filen og trykker **Åbn**.
-
-Sletter du en skærm, der ligger i Google Drev eller OneDrive, spørger Wingmate, om filen også skal væk: **Slet her og i Google Drev** (eller OneDrive) eller **Slet kun på denne enhed**.
-
-## Låsning af redigering
-
-Der er to låse. Begge stopper kun redigering. Du kan altid tale.
+Wingmate har to måder at beskytte mod utilsigtede ændringer på: en redigeringskode for hele appen og en lås på den enkelte skærm. Begge låser kun redigering og indstillinger, så du altid kan kommunikere.
 
 ### Redigeringskode for hele appen
 
-**Redigeringsadgang** er en valgfri kode til hele appen. Du finder den under **Indstillinger → Forældrekontrol**. Er koden sat, skal den også tastes for at ændre valgene i [Forældrekontrol](#forældrekontrol).
+Du finder **Redigeringsadgang** under **Indstillinger → Forældrekontrol**. Når koden er slået til, kræves den både for at redigere og for at ændre valgene under [Forældrekontrol](#forældrekontrol).
 
 1. Tryk **Kræv redigeringskode**.
-2. Tast en kode på 4 til 8 cifre, og tryk på fluebenet (✓) nederst til højre. VoiceOver kalder det **OK**.
-3. Tast den samme kode igen, og tryk på fluebenet (✓).
+2. Indtast 4 til 8 cifre, tryk på fluebenet (✓), og gentag koden.
 
-Bagefter kan du trykke **Skift redigeringskode** eller **Deaktivér redigeringskode**.
+Bagefter kan du vælge **Skift redigeringskode** eller **Deaktivér redigeringskode**.
 
-- Taster du forkert flere gange, venter appen, før du kan prøve igen («For mange forsøg. Vent et øjeblik, og prøv igen.»).
-- Wingmate bruger kun denne kode med tal. Den bruger ikke Face ID, Touch ID eller enhedens egen kode.
-- Koden kommer ikke med i en sikkerhedskopi. Efter en gendannelse skal du sætte koden igen, hvis du vil bruge den.
+- Efter flere forkerte forsøg holder appen en kort pause, før du kan prøve igen.
+- Koden bruger kun tal (ikke Face ID, Touch ID eller enhedens egen kode) og følger ikke med i sikkerhedskopier, så den skal sættes op igen efter en gendannelse.
 
 > [!WARNING]
-> Wingmate kan ikke nulstille en glemt redigeringskode. Skriv koden ned, og gem den et sikkert sted.
+> En glemt redigeringskode kan ikke nulstilles fra appen. Gem koden et sikkert sted.
 
 ### Lås på en enkelt skærm
 
-**Lås skærm** fryser sider og knapper på en skærm. Du finder **Lås skærm** og **Lås skærm op** under **Flere handlinger** ved skærmen i oversigten **Skærme**. Sider og knapper kan ikke ændres, før du trykker **Lås skærm op**. Er redigeringskoden tændt, skal den tastes for at låse eller låse op. En låst skærm har en hængelås i øverste højre hjørne i oversigten, og **Rediger** er grå. VoiceOver læser den som **Låst**. Du kan stadig åbne den og tale.
+**Lås skærm** (under **Flere handlinger** i oversigten **Skærme**) fryser sider og knapper på én skærm. En låst skærm vises med en hængelås i oversigten og kan ikke redigeres, før du vælger **Lås skærm op** (med redigeringskoden, hvis den er tændt), men den fungerer helt normalt til kommunikation.
 
 ### Forældrekontrol
 
-Under **Indstillinger → Forældrekontrol** kan du også bestemme, hvad symbolsøgningen viser:
+Under **Indstillinger → Forældrekontrol** kan du også styre symbolsøgningen:
 
-- **Søg efter symboler på nettet** – slå det fra, hvis der ikke skal kunne søges efter nye symboler. Symboler, der allerede er på knapperne, bliver, og du kan stadig vælge dine egne fotos.
-- **Vis tegninger af nøgenhed og sex** – er slået fra, til du selv slår det til. Tegninger om overgreb kan altid findes, så alle kan fortælle, hvad der er sket dem.
+- **Søg efter symboler på nettet** – slå funktionen fra for at forhindre søgning efter nye symboler online. Eksisterende symboler på knapperne bevares, og egne fotos kan stadig bruges.
+- **Vis tegninger af nøgenhed og sex** – slået fra som standard, indtil du selv slår det til. Tegninger om overgreb kan altid findes, så alle har ord til at fortælle, hvis noget er sket dem.
 
 ## Stemmer
 
-Du vælger, hvad der skal tale, i opsætningen eller under **Indstillinger → Tale og sprog → Talemotor**. Stemmerne hedder ikke det samme de to steder:
+Du vælger talemotor i opsætningen eller under **Indstillinger → Tale og sprog → Talemotor**:
 
-| I opsætningen | I indstillingerne | Hvad du får | Skal du være på nettet? |
+| I opsætningen | I indstillingerne | Beskrivelse | Internet |
 | --- | --- | --- | --- |
-| **System Tekst-til-Tale** | **System** | De indbyggede stemmer på iPhone og iPad, også en personlig stemme, du selv har lavet på enheden. | Kan virke uden net. Nogle stemmer på enheden bruger alligevel internet. |
-| **Azure Cognitive Services** | **Azure** | Naturlige stemmer fra Microsoft. Du bruger din egen nøgle. | Kræver internet. Dine ord sendes til Microsoft. Det kan koste penge. |
-| **Google Cloud Tekst-til-tale** | **Google** | Stemmer fra Google. Du bruger din egen nøgle. | Kræver internet. Dine ord sendes til Google. Det kan koste penge. |
-| **ElevenLabs** | **ElevenLabs** | Stemmer fra din ElevenLabs-konto, også en kopi af en stemme, du selv har lavet der. | Kræver internet. Dine ord sendes til ElevenLabs. Det tæller med i din konto. |
+| **System Tekst-til-Tale** | **System** | Indbyggede stemmer på iPhone og iPad, inkl. en eventuel personlig stemme. | Virker som regel offline |
+| **Azure Cognitive Services** | **Azure** | Naturlige stemmer fra Microsoft via din egen nøgle. | Kræver internet (eget abonnement/forbrug hos Microsoft) |
+| **Google Cloud Tekst-til-tale** | **Google** | Stemmer fra Google via din egen nøgle. | Kræver internet (eget abonnement/forbrug hos Google) |
+| **ElevenLabs** | **ElevenLabs** | Stemmer fra din ElevenLabs-konto, inkl. egne eller klonede stemmer. | Kræver internet (bruger kvote på din ElevenLabs-konto) |
 
-Den indbyggede stemme vælger du i Wingmate. Det gør du på siden **Vælg din stemme** i opsætningen, eller senere under **Indstillinger → Tale og sprog → Valgt stemme**. Stemmen, du kun vælger i iPhone- eller iPad-appen **Indstillinger**, bruger Wingmate ikke.
+Indbyggede systemstemmer vælger du under **Valgt stemme** i Wingmate (ikke kun i iOS-indstillinger). Online-stemmer kræver din egen API-nøgle fra Microsoft, Google eller ElevenLabs, som gemmes i enhedens nøglering og ikke tages med i sikkerhedskopier.
 
-En stemme på enheden kræver ingen nøgle. Stemmerne på nettet kræver en nøgle, du selv laver hos Microsoft, Google eller ElevenLabs. Wingmate gemmer nøglen sikkert på enheden. Den kommer ikke med i en sikkerhedskopi.
+Sådan sætter du en online-stemme op:
 
-Sådan sætter du en stemme på nettet op:
+1. Gå til **Indstillinger → Tale og sprog**, og vælg **Azure**, **Google** eller **ElevenLabs** under **Talemotor**.
+2. Tryk **Opsæt Microsoft Azure**, **Opsæt Google Cloud** eller **Opsæt ElevenLabs**. Opsætningen viser trin for trin, hvordan du opretter en nøgle.
+3. Tryk **Jeg har en nøgle**, indsæt nøglen (for Azure udfylder du også **Endpoint eller region**), og tryk **Tillad og gem** for at give Wingmate lov til at sende din tekst til tjenesten.
 
-1. Gå til **Indstillinger → Tale og sprog**. Vælg **Azure**, **Google** eller **ElevenLabs** under **Talemotor**.
-2. Tryk **Opsæt Microsoft Azure**, **Opsæt Google Cloud** eller **Opsæt ElevenLabs**. Trinene viser, hvordan du får en nøgle. De er bygget ens for alle tre.
-3. Tryk **Jeg har en nøgle**, og sæt nøglen ind. Til Azure skal du også udfylde **Endpoint eller region**.
-4. Tryk **Tillad og gem**. Så må Wingmate sende din tekst til tjenesten, når du bruger stemmen. Wingmate spørger kun, når du sætter tjenesten op, ikke hver gang du taler.
+Virker nøglen ikke, beholder appen den tidligere opsætning. Du kan til enhver tid slette nøglen samme sted med **Fjern nøgle**.
 
-Virker nøglen ikke, beholder Wingmate den gamle opsætning. Du fjerner en nøgle samme sted med **Fjern nøgle**.
+Vælg derefter stemme under **Valgt stemme** samt **Sprog** (og eventuelt **Andet sprog**, hvis stemmen understøtter flere). Hos ElevenLabs kan du styre tempo og udtryk med engelske anvisninger i kantede parenteser foran teksten, fx `[slowly]`.
 
-Derefter vælger du en stemme under **Valgt stemme** og et **Sprog**. Ved stemmer på nettet trykker du **Vælg**, når du har valgt stemmen. Kan stemmen tale flere sprog, kan du også vælge et **Andet sprog**.
+Når ElevenLabs er sat op, får du tre ekstra funktioner under **ElevenLabs** i **Indstillinger → Tale og sprog**:
 
-Vil du have ElevenLabs til at tale langsommere, så skriv et engelsk ord i firkantede klammer foran teksten, for eksempel `[slowly]`.
+- **Forbrug** – viser hvor meget kvote du har tilbage, og hvornår den nulstilles (kræver, at nøglen har læseadgang til brugeren).
+- **Design stemme** – lav en ny stemme ud fra en beskrivelse under **Beskriv stemmen**, hør prøver med **Lav stemmeprøver**, og gem din favorit.
+- **Klon stemme** – optag eller vælg en lydfil (MP3, WAV eller M4A), bekræft tilladelse til kloning, og tilføj stemmen til din ElevenLabs-konto.
 
-Er stemmen på nettet ikke til at få fat i, læser enhedens stemme op i stedet. Wingmate siger, at stemmen på nettet ikke var tilgængelig. Beskeden bliver ikke slettet.
+Hvis en online-stemme midlertidigt er utilgængelig, skifter Wingmate automatisk over til enhedens egen stemme og giver besked, uden at din tekst går tabt.
 
-Under **Udtaleordbog** kan du lære Wingmate, hvordan navne og ord skal siges. Ordbogen virker ikke med ElevenLabs.
+Under **Udtaleordbog** på forsiden af **Indstillinger** kan du tilpasse udtalen af navne og særlige ord (gælder ikke ElevenLabs). Se [elevenlabs-tts.md](elevenlabs-tts.md) og [google-cloud-tts.md](google-cloud-tts.md) (på engelsk) for detaljer om opsætning af nøgler.
 
-Vil du vide mere om nøgler og stemmer, så se [elevenlabs-tts.md](elevenlabs-tts.md) og [google-cloud-tts.md](google-cloud-tts.md) (på engelsk).
-
-<!-- SCREENSHOT: iPhone Settings → Tale og sprog. -->
 <img src="images/ios/iphone-indstillinger-tale.png" alt="Indstillinger for tale og sprog (iPhone)" width="300">
+
+## Tal i opkald og apps
+
+På iOS 18.2 eller nyere kan Wingmate tale direkte ind i telefonopkald og andre apps, der bruger mikrofonen, via Apples indbyggede funktion **Tilføj lyd i opkald** – uden ekstra apps.
+
+Du sætter det op under **Indstillinger → Tale og sprog → Tal i opkald og apps**:
+
+1. Slå **Tilføj lyd i opkald** til i iOS-indstillinger (tryk **Åbn iOS-indstillinger**, hvis knappen vises).
+2. Tryk **Tillad tale i opkald** i Wingmate, og godkend tilladelsen.
+3. Indtast eventuelt **Dit navn** til introduktionssætningen.
+
+Når opsætningen er klar, vises **Klar**. Så snart du er i et opkald eller en app med aktiv mikrofon, skifter status til **Aktiv i dette opkald eller denne app**, og i **Skrivning** vises knappen **Præsentér mig**, så du med ét tryk kan fortælle den anden, at du bruger en talemaskine, uden at miste din tekst.
 
 ## Eksport og udskrift
 
-Vil du flytte en skærm til en anden enhed eller en anden ASK-app, sender du den som en fil. Wingmate har ingen konto, der gemmer dine skærme.
+Vil du sende en enkelt skærm til en anden enhed eller en anden ASK-app, åbner du skærmen, trykker **Menu → Eksportér** og vælger:
 
-### Send en skærm ud
+- **Open Board (.obz)** – åbent format, som andre ASK-apps kan læse.
+- **Eksportér til Grid** – `.gridset`-fil til Smartbox Grid 3 (i Grid Explorer vælger du **Add Grid Set → Grid set file**; se [Smartbox’ vejledning](https://hub.smartboxaac.com/knowledgebase/grid-explorer-in-grid-3/)).
 
-1. Åbn skærmen.
-2. Tryk **Menu**, og vælg **Eksportér**.
-3. Vælg, hvad du vil lave:
-   - **Open Board (.obz)** – skærmen i en fil, som andre ASK-apps også kan læse.
-   - **Eksportér til Grid** – en fil til Smartbox Grid 3. I Grid Explorer vælger du **Add Grid Set → Grid set file**. Se [Smartbox’ vejledning til Grid Explorer](https://hub.smartboxaac.com/knowledgebase/grid-explorer-in-grid-3/) (på engelsk).
-
-Vil du udskrive skærmen, laver du en PDF. Tryk **Menu**, og vælg **Eksportér skærm som PDF**. Du får som regel ét liggende A4-ark pr. side. En knap, der går til en anden side, får skrevet, hvilken side den går til.
+Vil du udskrive skærmen, vælger du **Menu → Eksportér skærm som PDF** (som regel én liggende A4-side pr. side, hvor navigationsknapper angiver den side, de åbner).
 
 ### Hvad følger med til Grid
 
-Siderne følger med, og det samme gør knappernes plads og størrelse, tekster, det der skal siges, farver og de billeder og lyde, Grid kan afspille. Er beskedlinjen tændt, lægger Wingmate en talerække øverst i Grid. Optagelser, som Grid kan afspille, afspilles, når knappen vælges. En samlet besked sendes som tekst.
-
-Det her følger ikke med til Grid: ordforslag i Wingmate, ekstra elementer på siden, baggrundsbilleder og et særligt stemmevalg på den enkelte knap. Wingmate kan sende en skærm til Grid. Den kan ikke hente en Grid-fil ind igen.
-
-Skriveskærmen kan ikke sendes ud. Det er kun dine egne skærme.
+Sider, knapplaceringer, størrelser, etiketter, udtale, farver samt understøttede billeder og lydoptagelser følger med. Er beskedlinjen slået til, oprettes en talerække øverst i Grid. Ordforslag fra Wingmate, ekstra sideelementer, baggrundsbilleder og knapspecifikke stemmevalg følger ikke med, og Wingmate kan ikke importere `.gridset`-filer direkte tilbage. Skriveskærmen kan ikke eksporteres.
 
 ## Sikkerhedskopi
 
-En sikkerhedskopi gemmer dine skærme, fraser, indstillinger og meget mere fra *denne* enhed i én fil. Brug den til at flytte til en ny enhed eller til at passe på dine ting. Vil du dele en enkelt skærm med andre, så brug [Eksport og udskrift](#eksport-og-udskrift) i stedet.
+En sikkerhedskopi samler dine skærme, fraser, indstillinger, billeder, optagelser, talehistorik, stemmevalg og udtaleordbog fra denne enhed i én `.wingmate-backup`-fil – praktisk når du skifter enhed eller vil sikre dine data.
 
-Du finder **Sikkerhedskopiér Wingmate** under **Indstillinger → Privatliv**.
+Du finder **Sikkerhedskopiér Wingmate** under **Indstillinger → Privatliv**:
 
-- **Opret sikkerhedskopi** gemmer eller deler en fil. Den ender på `.wingmate-backup`.
-- **Gendan sikkerhedskopi**: vælg filen, og tryk **Validér og erstat**. Wingmate tjekker filen og erstatter så de data, der ligger på enheden nu. Tryk **Annuller**, hvis du vil beholde dine nuværende data.
+- **Opret sikkerhedskopi** gemmer eller deler backup-filen.
+- **Gendan sikkerhedskopi** lader dig vælge en fil og trykke **Validér og erstat** (hvilket erstatter dataene på enheden efter tjek af filen).
 
-Kopien kan indeholde skærme, sider, fraser, kategorier, billeder, optagelser, indstillinger, talehistorik, stemmevalg og udtaleordbog. Dit valg af stemme kommer med. Bruger du Azure, kommer regionen også med, men ikke selve nøglen. Redigeringskoden og midlertidige lydfiler kommer heller ikke med. Efter en gendannelse skal du sætte nøglen og en eventuel redigeringskode op igen.
+API-nøgler, redigeringskode og midlertidige lydfiler følger af sikkerhedshensyn ikke med i kopien (Azure-regionen følger dog med), så nøgler og redigeringskode skal sættes op igen efter gendannelse.
 
 > [!WARNING]
-> Filen er ikke låst med en kode, og den kan indeholde dine beskeder. Gem den et sikkert sted.
+> Backup-filen er ikke krypteret og kan indeholde personlige beskeder, så opbevar den sikkert.
 
-Vil du se, hvordan filen er bygget op, så læs [BACKUP_FORMAT.md](BACKUP_FORMAT.md) (på engelsk).
+Se [BACKUP_FORMAT.md](BACKUP_FORMAT.md) (på engelsk) for tekniske detaljer om filformatet.
 
-<!-- SCREENSHOT: iPhone Privatliv with Sikkerhedskopiér Wingmate. -->
 <img src="images/ios/iphone-sikkerhedskopi.png" alt="Sikkerhedskopi under Privatliv (iPhone)" width="300">
 
 ## Indstillinger
 
-Sådan åbner du **Indstillinger**:
+Du åbner **Indstillinger** fra:
 
-- Fra Skrivning og oversigten **Skærme**: tryk på ikonet med skydeknapper øverst til højre. VoiceOver kalder det **Indstillingspanel**. Er tastaturet fremme på iPhone, så tryk først på plusset til venstre for tekstfeltet.
-- Fra en åben skærm: tryk **Menu**, og vælg **Indstillingspanel**.
+- **Skrivning** og oversigten **Skærme**: skydeknap-ikonet øverst til højre (**Indstillingspanel** i VoiceOver; på iPhone med tastaturet åbent trykker du først på plusset til venstre for tekstfeltet).
+- **En åben skærm**: **Menu → Indstillingspanel**.
 
-Du kan søge med **Søg i indstillinger**. **Udtaleordbog** er sit eget punkt på forsiden af **Indstillinger**.
+Øverst kan du søge med **Søg i indstillinger**, og **Udtaleordbog** ligger direkte på forsiden af **Indstillinger**.
 
-| Afsnit | Her finder du blandt andet |
+| Afsnit | Indeholder blandt andet |
 | --- | --- |
-| **Tale og sprog** | **Betjening** (**Tast til valg**, **Tast til hviletilstand**), **Talemotor**, stemme og sprog |
-| **Visning og layout** | **Partnerskærm**, knaptekster og symboler, gitter, **Høj kontrast**, **Automatiske Fitzgerald-ordtypefarver**, størrelse, beskedlinje |
-| **Tilgængelighed** | **Berøring og timing**, **Feedback og logning** (med **Tale ved valg**), **Markørfremhævning**, **Scanning** |
-| **Synkronisering** | Google Drev, OneDrive eller en mappe til skærme. Skærmene virker stadig offline. Deling med iCloud starter du fra skærmens menu |
-| **Privatliv** | **Vis talehistorik**, **Næste beskeder (eksperimentelt)**, **Sætningscache for skærme**, **Dataindsamling** (**Rapportering af funktionsbrug**, **Standardiseret logning (OBL)**), sikkerhedskopi, link til privatlivspolitikken |
-| **Forældrekontrol** | **Redigeringsadgang**, **Søg efter symboler på nettet**, **Vis tegninger af nøgenhed og sex** |
-| **Generelt** | **Åbn ved opstart**, **Genstart opsætningsguide** |
+| **Tale og sprog** | **Betjening** (**Tast til valg**, **Tast til hviletilstand**), **Talemotor**, stemme, sprog og **Tal i opkald og apps** |
+| **Visning og layout** | **Partnerskærm**, etiketter og symboler, gitter, **Høj kontrast**, **Automatiske Fitzgerald-ordtypefarver**, **Smart grammatik**, størrelse og beskedlinje |
+| **Tilgængelighed** | **Berøring og timing**, **Berøringsslip**, **Feedback og logning** (**Tale ved valg**, **Send forhåndsvisninger til hovedtelefoner**), **Markørfremhævning** og **Scanning** |
+| **Synkronisering** | Google Drev, OneDrive eller lokal mappe (iCloud-deling startes fra skærmens menu) |
+| **Privatliv** | **Vis talehistorik**, **Næste beskeder (eksperimentelt)**, **Sætningscache for skærme**, **Dataindsamling** (**Rapportering af funktionsbrug**, **Standardiseret logning (OBL)**), sikkerhedskopi og privatlivspolitik |
+| **Forældrekontrol** | **Redigeringsadgang**, **Søg efter symboler på nettet** og **Vis tegninger af nøgenhed og sex** |
+| **Generelt** | **Åbn ved opstart**, **Strøm** (**Strømspareoptimeringer**) og **Genstart opsætningsguide** |
 | **Om og support** | Version, privatlivspolitik, hjælp, e-mail, medvirkende og kildekode |
 
-Andre valg, der er gode at kende:
+Nogle nyttige indstillinger at kende:
 
-- **Tale ved valg** (under **Tilgængelighed**): **Straks** eller **Kun sætning**. Ved **Kun sætning** er appen stille, indtil den samlede besked læses op.
-- **Vis talehistorik**: kun tale, der afspilles, mens dette er tændt, vises i historikken. Tale, der afspilles, mens det er slukket, vises ikke, men lyden kan stadig være gemt på enheden, så den kan bruges igen.
-- **Rapportering af funktionsbrug**: valgfri, og slukket fra start. Ingen tekst, nøgler, filstier eller skærmindhold sendes. Se [PRIVACY_POLICY.md](../PRIVACY_POLICY.md) (på engelsk).
-- **Standardiseret logning (OBL)**: en liste over brugen, som en terapeut kan gennemgå. Listen bliver på enheden.
-- **Partnerskærm** (under **Visning og layout**) kan vise beskeden med stor tekst på en tilsluttet skærm, der vender ud mod den, du taler med. Valgene er **Fra**, **Kun ved oplæsning** og **Under skrivning og oplæsning**. Partnerskærmen er skjult under den første opsætning, i indstillingerne, mens redigeringskoden tastes, og mens du redigerer.
-- **Genstart opsætningsguide** under **Generelt** kører den første opsætning igen.
+- **Strømspareoptimeringer** (under **Generelt → Strøm**): sænker batteriforbruget i iOS' Energibesparende funktion med helt sort OLED-baggrund, færre animationer og pauset baggrundssynkronisering – uden at ændre din stemme.
+- **Partnerskærm** (under **Visning og layout**): viser din besked med stor tekst på en tilsluttet ekstern eller udadvendt skærm (**Fra**, **Kun ved oplæsning** eller **Under skrivning og oplæsning**), og skjules automatisk under opsætning, indstillinger, PIN-kode og redigering.
+- **Tale ved valg** (under **Tilgængelighed**): vælg **Straks** eller **Kun sætning** (stille, indtil hele beskeden læses op).
+- **Vis talehistorik** (under **Privatliv**): kun tale afspillet, mens indstillingen er slået til, gemmes i historikken.
+- **Rapportering af funktionsbrug** (under **Privatliv**): frivillig, slået fra som standard og sender aldrig tekst, nøgler eller skærmindhold (se [PRIVACY_POLICY.md](../PRIVACY_POLICY.md)).
+- **Standardiseret logning (OBL)** (under **Privatliv**): lokal brugslog til terapeutisk gennemgang, som bliver på enheden.
+- **Genstart opsætningsguide** (under **Generelt**): åbner den første opsætning igen.
 
-<!-- SCREENSHOT: iPhone and iPad Settings overview. -->
 <img src="images/ios/iphone-indstillinger-oversigt.png" alt="Oversigten Indstillinger (iPhone)" width="300">
 
 ## Tilgængelighed og betjening
 
-Under **Tilgængelighed** kan du ændre, hvordan der peges og vælges. Tiderne står i millisekunder (ms). 1000 ms er 1 sekund. **Tast til valg** og **Tast til hviletilstand** ligger under **Betjening** øverst i **Indstillinger → Tale og sprog**.
+Under **Indstillinger → Tilgængelighed** tilpasser du, hvordan knapper peges på og aktiveres (**Tast til valg** og **Tast til hviletilstand** ligger under **Betjening** øverst i **Indstillinger → Tale og sprog**). Tider angives i millisekunder (`1000 ms` = 1 sekund):
 
-- **Hold for at vælge** – knappen vælges først, når du har holdt fingeren nede så længe. Vælg `0` for at slå det fra. Mens det er slået til, kan du ikke stryge mellem sider.
-- **Dvæl for at vælge** – knappen vælges, når markøren bliver stående på den, uden at du klikker. `0` slår det fra.
-- **Vælg ved berøring** – knappen vælges, så snart du rører den, ikke når du slipper. Knapfelterne ruller ikke længere. **Hold for at vælge** gælder stadig, hvis det er tændt. Mens det er slået til, kan du ikke stryge mellem sider.
-- **Stryg mellem sider** – stryg mod venstre for at gå til næste side, og mod højre for at gå til forrige side.
-- **Markeringsde-bounce** – ignorerer hurtige tryk på den samme knap lige efter hinanden.
-- **Markeringsfremhævning** og **Lyd ved valg** – en kort ramme og en lyd, når en knap er valgt.
-- **Auditiv søgning** – Wingmate hvisker knappens tekst, når du rører knappen eller holder markøren over den.
-- **Tast til valg** (under **Tale og sprog → Betjening**) – vælg en tast: **Space**, **Enter**, **F8** eller **F9**. Når du trykker på den, vælges den knap, markøren eller tastaturet står på.
-- **Tast til hviletilstand** (under **Tale og sprog → Betjening**) – vælg en tast, der sætter **Dvæl for at vælge** og **Tast til valg** på pause. Når **Dvæl for at vælge** eller **Tast til valg** er tændt, er der også en rund pause-/afspil-knap nederst til højre. VoiceOver kalder den **Hviletilstand** eller **Genoptag input**. Almindelige tryk virker stadig, mens der hviles. Tryk på knappen eller på hviletasten for at starte igen. Bruger du **Tast til valg**, kan du også holde den nede i 2 sekunder.
-- **Markørfremhævning** – behold den almindelige markør, eller læg en tydelig ring eller et omrids ovenpå. Under **Markørstil** er valgene **System**, **Ring** og **Omrids**.
+- **Hold for at vælge** – kræver, at fingeren holdes nede i det valgte tidsrum (`0` slår det fra; deaktiverer strygning mellem sider).
+- **Dvæl for at vælge** – vælger knappen automatisk, når markøren hviler på den uden klik (`0` slår det fra).
+- **Vælg ved berøring** – aktiverer knappen, så snart fingeren rører skærmen, frem for ved slip (deaktiverer rulning i knapfelter og strygning mellem sider, men fungerer sammen med **Hold for at vælge**).
+- **Berøringsslip (glid for at rette)** – glid fingeren over knapperne for at høre dem, slip på den ønskede knap, eller glid væk for at fortryde.
+- **Stryg mellem sider** – stryg mod venstre for næste side og mod højre for forrige side.
+- **Markeringsde-bounce** – ignorerer utilsigtede hurtige gentagelsestryk på samme knap.
+- **Markeringsfremhævning** og **Lyd ved valg** – giver en kort visuel ramme og lyd ved valg.
+- **Auditiv søgning** – hvisker knappens tekst, når du rører eller hviler markøren over den.
+- **Send forhåndsvisninger til hovedtelefoner** – afspiller forhåndsvisningerne fra **Auditiv søgning** i tilsluttede hovedtelefoner eller øresnegl, mens selve beskeden stadig spilles over højttaleren.
+- **Tast til valg** (under **Tale og sprog → Betjening**) – vælg **Space**, **Enter**, **F8** eller **F9** til at vælge den knap, markøren eller tastaturet står på.
+- **Tast til hviletilstand** (under **Tale og sprog → Betjening**) – sætter **Dvæl for at vælge** og **Tast til valg** på pause. Når en af dem er aktiv, vises også en rund pause-/afspil-knap nederst til højre, og **Tast til valg** kan holdes nede i 2 sekunder for at skifte hviletilstand. Almindelige tryk virker stadig i hviletilstand.
+- **Markørfremhævning** – vælg **System**, **Ring** eller **Omrids** under **Markørstil** for at gøre markøren tydeligere.
 
 ### Scanning
 
-Bruger du en kontakt, er det iPhone og iPad selv, der flytter markeringen rundt på skærmen. Wingmate bestemmer, hvilke dele af skærmen markeringen kommer forbi, og i hvilken rækkefølge.
+Med kontaktbetjening flytter iPhone og iPad selv markeringen rundt via **Knapbetjening**, mens Wingmate bestemmer områderne og rækkefølgen:
 
-1. Tilslut din kontakt, og sæt **Knapbetjening** op i iPhone- eller iPad-appen **Indstillinger** (ikke i Wingmate) under **Tilgængelighed → Knapbetjening**. Følg [Apples vejledning](https://support.apple.com/da-dk/119835), og slå **Knapbetjening** til.
-2. Åbn **Indstillinger → Tilgængelighed** i Wingmate. Rul ned til **Scanning**, og slå **Aktiver scanning** til.
-3. Vælg de områder, du vil kunne vælge med din kontakt: **Afspilningsområde**, **Inputfelt**, **Frasegitter**, **Kategori-elementer** og **Toplinje/indstillinger**.
-4. Under **Frasegitter-rækkefølge** vælger du, om fraserne skal gennemgås **Rækkevis**, **Kolonnevis** eller **Lineær**.
+1. Tilslut kontakten, og slå **Knapbetjening** til i iOS-appen **Indstillinger → Tilgængelighed → Knapbetjening** (se [Apples vejledning](https://support.apple.com/da-dk/119835)).
+2. Åbn **Indstillinger → Tilgængelighed → Scanning** i Wingmate, og slå **Aktiver scanning** til.
+3. Vælg de områder, der skal scannes: **Afspilningsområde**, **Inputfelt**, **Frasegitter**, **Kategori-elementer** og **Toplinje/indstillinger**.
+4. Vælg **Rækkevis**, **Kolonnevis** eller **Lineær** under **Frasegitter-rækkefølge**.
 
-**Dvæl (s)** og **Auto-frem (s)** har ingen virkning i denne version. Tiderne sætter du i stedet under **Knapbetjening** i iPhone- eller iPad-appen **Indstillinger**.
+Tiderne for scanning styres under **Knapbetjening** i iOS-indstillinger (felterne **Dvæl (s)** og **Auto-frem (s)** i Wingmate har ingen virkning).
 
-<!-- SCREENSHOT: iPhone Scanning settings. -->
 <img src="images/ios/iphone-scanning.png" alt="Scanning (iPhone)" width="300">
 
 ### Styring med øjne, hoved og kontakt
 
-Wingmate kan bruges med finger, mus, pegefelt, tastatur, kontakt og den markør, systemet stiller til rådighed. iPhone og iPad har selv funktioner til at styre med øjnene, hovedet, en kontakt (**Knapbetjening**) eller stemmen. Du slår dem til i iPhone- eller iPad-appen **Indstillinger** under **Tilgængelighed**. Se [HEAD_EYE_TRACKING.md](HEAD_EYE_TRACKING.md) (på engelsk).
+Wingmate fungerer med finger, mus, pegefelt, tastatur, kontakt og systemets indbyggede betjeningsfunktioner – herunder øjenstyring, hovedstyring, **Knapbetjening** og stemmestyring i iOS-appen **Indstillinger → Tilgængelighed**. Se [HEAD_EYE_TRACKING.md](HEAD_EYE_TRACKING.md) (på engelsk) for detaljer.
 
 ## Fejlfinding
 
-**Appen lukkede sig selv, lige når du åbnede den første gang.** Det blev rettet i version 1.10.0. Åbn appen igen. Sker det stadig, så skriv til os. Se [Giv feedback](#giv-feedback).
+**Online-stemmen virker ikke.** Tjek internetforbindelsen og kontroller, at din API-nøgle stadig er gyldig under **Indstillinger → Tale og sprog**. Imens falder Wingmate automatisk tilbage på enhedens egen stemme uden at slette din tekst.
 
-**Jeg kan ikke se Google Drev eller OneDrive, eller jeg kommer ikke tilbage til Wingmate, når jeg har logget ind.** Det er rettet i denne version. Opdatér appen. Gå til **Indstillinger → Synkronisering**. Under **Tilføj forbindelse** skal **Google Drev** og **OneDrive** stå. Når du har logget ind, står kontoen under **Forbindelser**.
+**Enhedens stemmer mangler eller lyder forkert.** Vælg stemmen i Wingmate under **Indstillinger → Tale og sprog → Valgt stemme**. Mangler den på listen, henter du den i iOS-appen **Indstillinger → Tilgængelighed → Oplæst indhold → Stemmer** (hedder **Læs og tal** på nogle versioner) og vælger den derefter i Wingmate.
 
-**Stemmen på nettet virker ikke.** Tjek, at du har internet, og at nøglen stadig virker. Wingmate bruger enhedens stemme i stedet og beholder beskeden. Er nøglen blevet ændret, så sæt den nye ind under **Indstillinger → Tale og sprog**.
+**Google Drev eller OneDrive vises ikke under Synkronisering.** Sørg for, at du har nyeste version fra TestFlight, og tjek **Indstillinger → Synkronisering → Tilføj forbindelse**.
 
-**Stemmerne på enheden mangler eller lyder forkert.** Vælg stemmen i Wingmate under **Indstillinger → Tale og sprog → Valgt stemme**. Mangler stemmen på listen, så hent den i iPhone- eller iPad-appen **Indstillinger** (ikke i Wingmate) under **Tilgængelighed → Oplæst indhold → Stemmer**. På nogle versioner hedder **Oplæst indhold** i stedet **Læs og tal**. Gå tilbage til Wingmate, og vælg den.
+**Jeg kan ikke importere en `.obf`- eller `.obz`-fil.** Direkte filimport fra oversigten er endnu ikke tilgængelig på iPhone og iPad. Brug **Ny skærm** til startordforråd eller taleskærme, eller del skærmen via synkronisering (se [Del skærme](#del-skærme)).
 
-**Jeg kan ikke hente en tavlefil ind.** Det kan man ikke på iPhone og iPad i denne version. Brug **Importér tale**, eller byg skærmen i Wingmate.
+**Skærmen kan ikke redigeres.** Tjek i oversigten **Skærme**, om skærmen har en hængelås (vælg **Flere handlinger → Lås skærm op**), og om redigeringskoden er slået til under **Forældrekontrol**.
 
-**Skærmen kan ikke redigeres.** Se i oversigten **Skærme**, om skærmen har en hængelås, og om redigeringskoden er tændt. Tryk **Flere handlinger** ved skærmen, vælg **Lås skærm op**, og tast koden, hvis der bliver spurgt om den.
+**Jeg har glemt redigeringskoden.** Koden ligger kun lokalt og kan ikke nulstilles fra appen. Skriv til udvikleren, hvis du sidder fast (se [Giv feedback](#giv-feedback)).
 
-**Jeg har glemt redigeringskoden.** Koden ligger kun på enheden og kommer ikke med i en sikkerhedskopi. Wingmate kan ikke nulstille den for dig. Sidder du fast, så skriv til udvikleren. Se [Giv feedback](#giv-feedback).
+**Historik eller «Sandsynligt næste» vises ikke.** Slå først **Vis talehistorik** og derefter **Næste beskeder (eksperimentelt)** til under **Indstillinger → Privatliv**. Når du har afspillet et par forskellige beskeder, vises forslagene – også over tastaturet.
 
-**Historik eller «Sandsynligt næste» vises ikke.** Gå til **Indstillinger → Privatliv**. Tænd **Vis talehistorik**, og tænd derefter **Næste beskeder (eksperimentelt)**. Læs en besked op, så vises **Historik**. Læs endnu en anden besked op. Når Wingmate har noget at foreslå, vises **Sandsynligt næste** også. Når tastaturet er fremme, vises forslagene også i en række over tastaturet.
+**Symbolsøgningen finder intet eller er langsom.** Søgningen kræver internet. Tjek også **Indstillinger → Forældrekontrol**, om søgning er slået fra, eller om tegninger af nøgenhed og sex er skjult.
 
-**Søgningen finder ingen symboler, eller den er langsom.** Søgningen kræver net, og den kan være slået fra under **Indstillinger → Forældrekontrol**. Tegninger af nøgenhed og sex er skjult, til du slår dem til samme sted. Har du søgt mange gange lige efter hinanden, beder appen dig vente og prøve igen.
+**Lyden kommer ikke med i opkaldet eller appen.** Tjek, at du har iOS 18.2 eller nyere, at **Tilføj lyd i opkald** er slået til i iOS-indstillinger, og at Wingmate har fået tilladelse under **Indstillinger → Tale og sprog → Tal i opkald og apps**.
 
-**Appen er på et andet sprog end forventet.** Appen bruger enhedens sprog, hvis det findes i Wingmate. Dansk findes.
+**Appen vises på et andet sprog end forventet.** Wingmate følger automatisk enhedens sprog, når sproget er oversat (herunder dansk).
 
 ## Giv feedback
 
-Fejl, ønsker og spørgsmål kan sendes som en sag på GitHub: [github.com/Jdreioe/Wingmate/issues](https://github.com/Jdreioe/Wingmate/issues).
+Fejl, forslag og spørgsmål kan oprettes på GitHub under [github.com/Jdreioe/Wingmate/issues](https://github.com/Jdreioe/Wingmate/issues) eller sendes på mail til [wingmate@dreioe.dk](mailto:wingmate@dreioe.dk).
 
-Du kan også skrive til [wingmate@dreioe.dk](mailto:wingmate@dreioe.dk).
-
-Når du beskriver et problem, så skriv gerne om du bruger iPhone eller iPad, hvilken version af appen du har, og om det sker i Skrivning eller Skærme.
+Skriv gerne, om du bruger iPhone eller iPad, hvilken version af Wingmate du har installeret, og om problemet opstår i **Skrivning** eller **Skærme**.
 
 ## Om denne manual
 
-Wingmate er gratis, og koden er åben: [github.com/Jdreioe/Wingmate](https://github.com/Jdreioe/Wingmate). Licens: GPL 3.0.
+Wingmate er gratis open source-software under GPL 3.0-licens på [GitHub](https://github.com/Jdreioe/Wingmate).
 
-Manualen beskriver Wingmate, som den så ud i commit [`c1d2aaa`](https://github.com/Jdreioe/Wingmate/commit/c1d2aaa0d737360a7378cec53609bc351ef3ed0a) (28. november 2026). Udgivelsen er version 1.10.1 på TestFlight.
-
-Der er ikke en udgave til computer i denne version. Den ældre computerudgave ligger under [`desktop-archive`](https://github.com/Jdreioe/Wingmate/tree/desktop-archive).
+Manualen dækker Wingmate **2026.12.23** på iPhone og iPad (TestFlight).
