@@ -138,18 +138,24 @@ class VoiceUseCase(
         )
         boardSetSpeechCache?.cacheAll()
     }
-    suspend fun refreshFromAzure(): List<Voice> {
-        val list = azure.list()
-        // Keep the last working catalog if the refresh comes back empty, and backfill
-        // the saved selection with catalog-only metadata (secondary locales, provider).
+    // Keep the last working catalog if refresh fails, so the voice picker doesn't blank out.
+    suspend fun refreshFromAzure(): List<Voice> =
+        cachedVoicesWhenEmpty(saveAzureCatalog(azure.list()), TtsEngine.AZURE_USER_RESOURCE)
+
+    /** Downloads Azure's catalog like [loadGoogleCatalog], so it can verify a key. */
+    suspend fun loadAzureCatalog(): List<Voice> = azure.load()
+
+    /**
+     * Stores a downloaded Azure catalog and backfills the saved selection with catalog-only
+     * metadata (secondary locales, provider); an empty one keeps the cached voices.
+     */
+    suspend fun saveAzureCatalog(list: List<Voice>): List<Voice> {
         saveProviderCatalog(VoiceProvider.AZURE, list)
         featureUsageReporter.reportEvent(
             FeatureUsageEvents.VOICE_REFRESHED,
             "count" to list.size.toString()
         )
-        // A transient failure yields an empty catalog; keep serving the persisted one
-        // so the voice picker doesn't blank out.
-        return cachedVoicesWhenEmpty(list, TtsEngine.AZURE_USER_RESOURCE)
+        return list
     }
 
     suspend fun refreshFromElevenLabs(): List<Voice> =

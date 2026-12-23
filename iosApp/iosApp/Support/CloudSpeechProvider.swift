@@ -1,7 +1,7 @@
 import Foundation
 
 /// An online speech service that receives the text Wingmate speaks. The Communicator must allow
-/// each one before it can be set up or selected (App Store Review Guideline 5.1.2).
+/// each one before it is saved or selected (App Store Review Guideline 5.1.2).
 enum CloudSpeechProvider: String, Identifiable {
     case azure, google, elevenLabs
 
@@ -16,6 +16,14 @@ enum CloudSpeechProvider: String, Identifiable {
 
     var id: String { rawValue }
 
+    var engineId: String {
+        switch self {
+        case .azure: "AZURE_USER_RESOURCE"
+        case .google: "GOOGLE_CLOUD"
+        case .elevenLabs: "ELEVENLABS"
+        }
+    }
+
     /// The company that receives the text.
     var companyName: String {
         switch self {
@@ -23,6 +31,11 @@ enum CloudSpeechProvider: String, Identifiable {
         case .google: "Google Cloud"
         case .elevenLabs: "ElevenLabs"
         }
+    }
+
+    /// A localized text with the company's name in it.
+    func format(_ key: String) -> String {
+        String(format: NSLocalizedString(key, comment: ""), companyName)
     }
 
     var privacyURL: URL {

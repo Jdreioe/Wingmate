@@ -6,7 +6,7 @@ does not distribute a shared key or proxy speech through its own server.
 
 In Welcome or Settings → Speech, choose ElevenLabs and open setup. Create a key
 with Voices read and Text to Speech access in your ElevenLabs account, paste it,
-and choose **Save securely and verify**. Enable User read for Usage, Voice
+and choose **Save securely and verify** (**Allow and save** on iPhone and iPad). Enable User read for Usage, Voice
 Generation for Voice Design, and Voices write for cloning. Wingmate loads the account voice catalog
 before switching engines. Failed verification restores the previous key and
 engine. Voice discovery does not spend synthesis credits or verify the key's

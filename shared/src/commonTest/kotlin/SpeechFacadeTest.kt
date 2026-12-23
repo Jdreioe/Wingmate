@@ -4,6 +4,7 @@ import io.github.jdreioe.wingmate.application.NoopFeatureUsageReporter
 import io.github.jdreioe.wingmate.application.SettingsUseCase
 import io.github.jdreioe.wingmate.application.SpeechFacade
 import io.github.jdreioe.wingmate.application.VoiceUseCase
+import io.github.jdreioe.wingmate.domain.SpeechServiceConfig
 import io.github.jdreioe.wingmate.domain.TtsEngine
 import io.github.jdreioe.wingmate.domain.Voice
 import io.github.jdreioe.wingmate.domain.VoiceProvider
@@ -11,6 +12,7 @@ import io.github.jdreioe.wingmate.domain.VoiceRepository
 import io.github.jdreioe.wingmate.domain.ElevenLabsSpeechConfig
 import io.github.jdreioe.wingmate.domain.GoogleSpeechConfig
 import io.github.jdreioe.wingmate.infrastructure.AzureVoiceCatalog
+import io.github.jdreioe.wingmate.infrastructure.AzureVoiceRequestException
 import io.github.jdreioe.wingmate.infrastructure.ElevenLabsVoiceCatalog
 import io.github.jdreioe.wingmate.infrastructure.GoogleCloudRequestException
 import io.github.jdreioe.wingmate.infrastructure.GoogleVoiceCatalog
@@ -118,6 +120,55 @@ class SpeechFacadeTest {
         assertTrue(storedConfigHasKey(config))
         assertEquals("https://westeurope.tts.speech.microsoft.com", storedEndpoint(config))
         assertEquals(TtsEngine.AZURE_USER_RESOURCE, settings.get().ttsEngine)
+    }
+
+    @Test
+    fun validatedAzureSetupStoresResourceAndSwitchesOnlyAfterVoicesLoad() = runBlocking {
+        val settings = InMemorySettingsRepository()
+        val config = InMemoryConfigRepository()
+        val voices = InMemoryVoiceRepository()
+        val facade = facade(settings = settings, config = config, voices = voices)
+        val voice = Voice(name = "da-DK-ChristelNeural", provider = VoiceProvider.AZURE)
+
+        facade.saveValidatedAzureSpeechConfig(" westeurope ", " azure-secret ") { listOf(voice) }
+
+        assertEquals(SpeechServiceConfig("westeurope", "azure-secret"), config.getSpeechConfig())
+        assertEquals(TtsEngine.AZURE_USER_RESOURCE, settings.get().ttsEngine)
+        assertEquals(listOf("da-DK-ChristelNeural"), voices.getVoices().map { it.name })
+
+        facade.clearAzureSpeechConfig()
+        assertFalse(facade.getSpeechConfig().credentialConfigured)
+    }
+
+    @Test
+    fun failedAzureReplacementRestoresResourceAndEngine() = runBlocking {
+        val working = SpeechServiceConfig("westeurope", "working-key")
+        val settings = InMemorySettingsRepository().apply { update(get().copy(ttsEngine = TtsEngine.SYSTEM)) }
+        val config = InMemoryConfigRepository().apply { saveSpeechConfig(working) }
+        val facade = facade(settings = settings, config = config)
+
+        val refused = assertFailsWith<NativeFailure> {
+            facade.saveValidatedAzureSpeechConfig("westeurope", "bad-key") { throw AzureVoiceRequestException(401) }
+        }
+        val busy = assertFailsWith<NativeFailure> {
+            facade.saveValidatedAzureSpeechConfig("westeurope", "new-key") { throw AzureVoiceRequestException(503) }
+        }
+        val unreachable = assertFailsWith<NativeFailure> {
+            facade.saveValidatedAzureSpeechConfig("westeurope", "new-key") { throw RuntimeException("offline") }
+        }
+        val invalidEndpoint = assertFailsWith<NativeFailure> {
+            facade.saveValidatedAzureSpeechConfig("https://attacker.example", "key") { error("Azure must not be asked") }
+        }
+
+        assertEquals(
+            listOf(
+                NativeFailureKind.Validation, NativeFailureKind.Network,
+                NativeFailureKind.Network, NativeFailureKind.Validation,
+            ),
+            listOf(refused, busy, unreachable, invalidEndpoint).map { it.kind },
+        )
+        assertEquals(working, config.getSpeechConfig())
+        assertEquals(TtsEngine.SYSTEM, settings.get().ttsEngine)
     }
 
     @Test

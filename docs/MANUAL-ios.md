@@ -419,11 +419,11 @@ En stemme på enheden kræver ingen nøgle. Stemmerne på nettet kræver en nøg
 Sådan sætter du en stemme på nettet op:
 
 1. Gå til **Indstillinger → Tale og sprog**. Vælg **Azure**, **Google** eller **ElevenLabs** under **Talemotor**.
-2. Tryk **Opsæt Azure Speech**, **Google Cloud Tekst-til-tale** eller **Opsæt ElevenLabs**, og følg trinene på skærmen.
-3. Sæt nøglen ind. Til Azure skal du også udfylde **Endpoint eller region**.
-4. Tryk **Gem sikkert og bekræft** (Google og ElevenLabs) eller **Gem og fortsæt** (Azure). Ved Google og Azure trykker du derefter **Færdig**.
+2. Tryk **Opsæt Microsoft Azure**, **Opsæt Google Cloud** eller **Opsæt ElevenLabs**. Trinene viser, hvordan du får en nøgle. De er bygget ens for alle tre.
+3. Tryk **Jeg har en nøgle**, og sæt nøglen ind. Til Azure skal du også udfylde **Endpoint eller region**.
+4. Tryk **Tillad og gem**. Så må Wingmate sende din tekst til tjenesten, når du bruger stemmen. Wingmate spørger kun, når du sætter tjenesten op, ikke hver gang du taler.
 
-Virker nøglen ikke, beholder Wingmate den gamle opsætning.
+Virker nøglen ikke, beholder Wingmate den gamle opsætning. Du fjerner en nøgle samme sted med **Fjern nøgle**.
 
 Derefter vælger du en stemme under **Valgt stemme** og et **Sprog**. Ved stemmer på nettet trykker du **Vælg**, når du har valgt stemmen. Kan stemmen tale flere sprog, kan du også vælge et **Andet sprog**.
 

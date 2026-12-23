@@ -1,6 +1,18 @@
 import SwiftUI
 
-/// Says what an online voice sends, and to whom, before anything is sent.
+/// Says that text is sent, and to whom. Shown right above the button that allows it.
+struct CloudSpeechDisclosure: View {
+    let provider: CloudSpeechProvider
+
+    var body: some View {
+        Text(provider.format("cloud_consent.text"))
+            .fixedSize(horizontal: false, vertical: true)
+        Link(provider.format("cloud_consent.provider_privacy"), destination: provider.privacyURL)
+    }
+}
+
+/// Asks for a service that was set up before Wingmate asked for permission. New setups ask on
+/// their last step instead.
 struct CloudSpeechConsentView: View {
     let provider: CloudSpeechProvider
     let onAllow: () -> Void
@@ -9,20 +21,11 @@ struct CloudSpeechConsentView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    Text(format("cloud_consent.title"))
-                        .font(.title2.bold())
+                VStack(alignment: .leading, spacing: 16) {
+                    Text(provider.format("cloud_consent.title"))
+                        .font(.title3.bold())
                         .accessibilityAddTraits(.isHeader)
-                    point(Text(format("cloud_consent.text")), icon: "text.bubble")
-                    if provider == .elevenLabs {
-                        point(Text("cloud_consent.recordings"), icon: "mic")
-                    }
-                    point(Text(format("cloud_consent.account")), icon: "key")
-                    point(Text("cloud_consent.alternative"), icon: "iphone")
-                    Link(format("cloud_consent.provider_privacy"), destination: provider.privacyURL)
-                        .frame(minHeight: 44)
-                    Link("about.privacy_policy", destination: WingmateLinks.privacyPolicy)
-                        .frame(minHeight: 44)
+                    CloudSpeechDisclosure(provider: provider)
                 }
                 .frame(maxWidth: 560, alignment: .leading)
                 .padding(24)
@@ -31,7 +34,7 @@ struct CloudSpeechConsentView: View {
             .safeAreaInset(edge: .bottom) {
                 VStack(spacing: 8) {
                     Button(action: onAllow) {
-                        Text(format("cloud_consent.allow")).frame(maxWidth: .infinity, minHeight: 44)
+                        Text(provider.format("cloud_consent.allow")).frame(maxWidth: .infinity, minHeight: 44)
                     }
                     .buttonStyle(.borderedProminent)
                     Button(action: onDecline) {
@@ -46,21 +49,8 @@ struct CloudSpeechConsentView: View {
                 .background(Color(.systemBackground))
             }
         }
-    }
-
-    /// A line of text beside an icon, with every line of text starting at the same place.
-    private func point(_ text: Text, icon: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 12) {
-            Image(systemName: icon)
-                .foregroundStyle(.tint)
-                .frame(minWidth: 28)
-                .accessibilityHidden(true)
-            text.fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    private func format(_ key: String) -> String {
-        String(format: NSLocalizedString(key, comment: ""), provider.companyName)
+        .presentationDetents([.medium, .large])
+        .presentationBackground(Color(.systemBackground))
     }
 }
 

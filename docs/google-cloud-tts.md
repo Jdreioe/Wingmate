@@ -14,7 +14,8 @@ setup. It links directly to the relevant Google Cloud pages and walks through:
 3. Creating an API key and restricting its API access to Cloud Text-to-Speech.
 4. On Android or iOS, adding the application restriction shown by Wingmate.
    Wingmate supplies the matching application identity headers on requests.
-5. Pasting the key into Wingmate and choosing **Save securely and verify**.
+5. Pasting the key into Wingmate and choosing **Save securely and verify**. On iPhone and iPad
+   this step also says that text is sent to Google, and the button is **Allow and save**.
 
 Wingmate verifies the candidate by loading the Google voice catalog before it
 switches speech engines. If verification fails, the candidate is removed and

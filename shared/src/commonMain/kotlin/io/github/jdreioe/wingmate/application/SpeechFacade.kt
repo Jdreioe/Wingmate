@@ -17,6 +17,7 @@ import io.github.jdreioe.wingmate.domain.Voice
 import io.github.jdreioe.wingmate.domain.withPreferredSupportedLanguage
 import io.github.jdreioe.wingmate.infrastructure.AzureSpeechEndpoint
 import io.github.jdreioe.wingmate.infrastructure.AzureSpeechEndpointResult
+import io.github.jdreioe.wingmate.infrastructure.AzureVoiceRequestException
 import io.github.jdreioe.wingmate.infrastructure.GoogleCloudRequestException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.withContext
@@ -111,6 +112,43 @@ class SpeechFacade(
         Unit
     }
 
+    /**
+     * Stores an Azure resource and switches to it only if Azure accepts the key for voice
+     * discovery. A failed replacement restores the previous resource and engine selection.
+     *
+     * Fails with [NativeFailureKind.Validation] for an endpoint that is not an Azure Speech
+     * endpoint, a blank key, or a key the resource refuses; [NativeFailureKind.Network] when
+     * the endpoint cannot be reached or asks to retry; [NativeFailureKind.Persistence] when
+     * the key or engine cannot be stored.
+     */
+    @Throws(NativeFailure::class, CancellationException::class)
+    suspend fun saveValidatedAzureSpeechConfig(endpoint: String, subscriptionKey: String): List<Voice> =
+        saveValidatedAzureSpeechConfig(endpoint, subscriptionKey) { voiceUseCase.loadAzureCatalog() }
+
+    /** [downloadVoices] only asks Azure; saving the catalog is a separate, local step. */
+    internal suspend fun saveValidatedAzureSpeechConfig(
+        endpoint: String,
+        subscriptionKey: String,
+        downloadVoices: suspend () -> List<Voice>,
+    ): List<Voice> = nativeCall {
+        if (!isValidAzureSpeechEndpoint(endpoint) || subscriptionKey.isBlank()) {
+            throw NativeFailure(NativeFailureKind.Validation)
+        }
+        saveOnlyIfVerified(
+            engine = TtsEngine.AZURE_USER_RESOURCE,
+            candidate = SpeechServiceConfig(endpoint.trim(), subscriptionKey.trim()),
+            previous = configRepository.getSpeechConfig(),
+            save = configRepository::saveSpeechConfig,
+            clear = configRepository::clearSpeechConfig,
+            isRefusal = { (it as? AzureVoiceRequestException)?.rejectedCredential == true },
+            saveCatalog = voiceUseCase::saveAzureCatalog,
+            downloadVoices = downloadVoices,
+        )
+    }
+
+    @Throws(NativeFailure::class, CancellationException::class)
+    suspend fun clearAzureSpeechConfig() = nativeCall { configRepository.clearSpeechConfig() }
+
     @Throws(NativeFailure::class, CancellationException::class)
     suspend fun getGoogleSpeechConfig(): GoogleSpeechConfigStatus =
         nativeCall { configRepository.getGoogleSpeechConfigStatus() }
@@ -144,47 +182,16 @@ class SpeechFacade(
     ): List<Voice> = nativeCall {
         val normalizedKey = apiKey.trim()
         if (normalizedKey.isEmpty()) throw NativeFailure(NativeFailureKind.Validation)
-        val previousConfig = configRepository.getGoogleSpeechConfig()
-        val previousSettings = settingsUseCase.get()
-        try {
-            configRepository.saveGoogleSpeechConfig(GoogleSpeechConfig(normalizedKey))
-            val voices = verifiedGoogleVoices(downloadVoices)
-            voiceUseCase.saveGoogleCatalog(voices)
-            if (selectEngine) settingsUseCase.update(previousSettings.copy(ttsEngine = TtsEngine.GOOGLE_CLOUD))
-            voices
-        } catch (failure: Exception) {
-            try {
-                withContext(NonCancellable) {
-                    if (previousConfig == null) {
-                        configRepository.clearGoogleSpeechConfig()
-                    } else {
-                        configRepository.saveGoogleSpeechConfig(previousConfig)
-                    }
-                    if (selectEngine) settingsUseCase.update(previousSettings)
-                }
-            } catch (_: Exception) {
-                // Cancellation wins; otherwise the previous key may not be back, which is a storage failure.
-                if (failure !is CancellationException) throw NativeFailure(NativeFailureKind.Persistence)
-            }
-            throw failure
-        }
-    }
-
-    /** Only Google's answer decides validity: a refused key or an empty catalog is not a usable key. */
-    private suspend fun verifiedGoogleVoices(downloadVoices: suspend () -> List<Voice>): List<Voice> {
-        val voices = try {
-            downloadVoices()
-        } catch (failure: CancellationException) {
-            throw failure
-        } catch (failure: GoogleCloudRequestException) {
-            throw NativeFailure(
-                if (failure.rejectedCredential) NativeFailureKind.Validation else NativeFailureKind.Network,
-            )
-        } catch (_: Exception) {
-            throw NativeFailure(NativeFailureKind.Network)
-        }
-        if (voices.isEmpty()) throw NativeFailure(NativeFailureKind.Validation)
-        return voices
+        saveOnlyIfVerified(
+            engine = TtsEngine.GOOGLE_CLOUD.takeIf { selectEngine },
+            candidate = GoogleSpeechConfig(normalizedKey),
+            previous = configRepository.getGoogleSpeechConfig(),
+            save = configRepository::saveGoogleSpeechConfig,
+            clear = configRepository::clearGoogleSpeechConfig,
+            isRefusal = { (it as? GoogleCloudRequestException)?.rejectedCredential == true },
+            saveCatalog = voiceUseCase::saveGoogleCatalog,
+            downloadVoices = downloadVoices,
+        )
     }
 
     @Throws(NativeFailure::class, CancellationException::class)
@@ -265,23 +272,47 @@ class SpeechFacade(
     ): List<Voice> = nativeCall {
         val normalizedKey = apiKey.trim()
         if (normalizedKey.isEmpty()) throw NativeFailure(NativeFailureKind.Validation)
-        val previousConfig = configRepository.getElevenLabsSpeechConfig()
+        saveOnlyIfVerified(
+            engine = TtsEngine.ELEVENLABS.takeIf { selectEngine },
+            candidate = ElevenLabsSpeechConfig(normalizedKey),
+            previous = configRepository.getElevenLabsSpeechConfig(),
+            save = configRepository::saveElevenLabsSpeechConfig,
+            clear = configRepository::clearElevenLabsSpeechConfig,
+            isRefusal = { (it as? ElevenLabsRequestException)?.rejectedCredential == true },
+            saveCatalog = voiceUseCase::saveElevenLabsCatalog,
+            downloadVoices = downloadVoices,
+        )
+    }
+
+    @Throws(NativeFailure::class, CancellationException::class)
+    suspend fun clearElevenLabsSpeechConfig() = nativeCall { configRepository.clearElevenLabsSpeechConfig() }
+
+    /**
+     * Stores [candidate], asks the provider for its voices with it, and keeps it only if that
+     * works. Otherwise puts [previous] back. Selects [engine] unless it is null.
+     */
+    private suspend fun <Config : Any> saveOnlyIfVerified(
+        engine: TtsEngine?,
+        candidate: Config,
+        previous: Config?,
+        save: suspend (Config) -> Unit,
+        clear: suspend () -> Unit,
+        isRefusal: (Exception) -> Boolean,
+        saveCatalog: suspend (List<Voice>) -> List<Voice>,
+        downloadVoices: suspend () -> List<Voice>,
+    ): List<Voice> {
         val previousSettings = settingsUseCase.get()
         try {
-            configRepository.saveElevenLabsSpeechConfig(ElevenLabsSpeechConfig(normalizedKey))
-            val voices = verifiedElevenLabsVoices(downloadVoices)
-            voiceUseCase.saveElevenLabsCatalog(voices)
-            if (selectEngine) settingsUseCase.update(previousSettings.copy(ttsEngine = TtsEngine.ELEVENLABS))
-            voices
+            save(candidate)
+            val voices = verifiedVoices(isRefusal, downloadVoices)
+            saveCatalog(voices)
+            if (engine != null) settingsUseCase.update(previousSettings.copy(ttsEngine = engine))
+            return voices
         } catch (failure: Exception) {
             try {
                 withContext(NonCancellable) {
-                    if (previousConfig == null) {
-                        configRepository.clearElevenLabsSpeechConfig()
-                    } else {
-                        configRepository.saveElevenLabsSpeechConfig(previousConfig)
-                    }
-                    if (selectEngine) settingsUseCase.update(previousSettings)
+                    if (previous == null) clear() else save(previous)
+                    if (engine != null) settingsUseCase.update(previousSettings)
                 }
             } catch (_: Exception) {
                 // Cancellation wins; otherwise the previous key may not be back, which is a storage failure.
@@ -291,25 +322,21 @@ class SpeechFacade(
         }
     }
 
-    /** Only ElevenLabs's answer decides validity: a refused key or an empty catalog is not a usable key. */
-    private suspend fun verifiedElevenLabsVoices(downloadVoices: suspend () -> List<Voice>): List<Voice> {
+    /** Only the provider's answer decides validity: a refused key or an empty catalog is not a usable key. */
+    private suspend fun verifiedVoices(
+        isRefusal: (Exception) -> Boolean,
+        downloadVoices: suspend () -> List<Voice>,
+    ): List<Voice> {
         val voices = try {
             downloadVoices()
         } catch (failure: CancellationException) {
             throw failure
-        } catch (failure: ElevenLabsRequestException) {
-            throw NativeFailure(
-                if (failure.rejectedCredential) NativeFailureKind.Validation else NativeFailureKind.Network,
-            )
-        } catch (_: Exception) {
-            throw NativeFailure(NativeFailureKind.Network)
+        } catch (failure: Exception) {
+            throw NativeFailure(if (isRefusal(failure)) NativeFailureKind.Validation else NativeFailureKind.Network)
         }
         if (voices.isEmpty()) throw NativeFailure(NativeFailureKind.Validation)
         return voices
     }
-
-    @Throws(NativeFailure::class, CancellationException::class)
-    suspend fun clearElevenLabsSpeechConfig() = nativeCall { configRepository.clearElevenLabsSpeechConfig() }
 
     fun isValidAzureSpeechEndpoint(endpoint: String): Boolean =
         AzureSpeechEndpoint.parse(endpoint) is AzureSpeechEndpointResult.Valid

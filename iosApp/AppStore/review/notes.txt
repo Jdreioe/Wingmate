@@ -9,7 +9,7 @@ HOW TO TRY IT
 3. Screens: tap the grid icon, choose Create Your First Screen, then Starter vocabulary, size 4×4 and Download. It downloads about 5 MB from GitHub. Tap some words and then Play.
 
 OPTIONAL ONLINE VOICES
-ElevenLabs, Microsoft Azure and Google Cloud voices use the person's own account and API key. Before a service can be set up or selected, the app explains what is sent and to whom, and asks for permission. "Not now" keeps the current voice. Wingmate sells no credits or subscriptions for these services.
+ElevenLabs, Microsoft Azure and Google Cloud voices use the person's own account and API key. The last step of each setup says that text is sent and to whom, and nothing is saved or sent until the person taps "Allow and save". Wingmate sells no credits or subscriptions for these services.
 
 MICROPHONE
 Used only when the person records a sound for a phrase or a sample for cloning a voice. Voice cloning asks the person to confirm that they have permission to clone the voice.

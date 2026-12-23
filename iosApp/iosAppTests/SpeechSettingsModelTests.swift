@@ -49,6 +49,27 @@ final class SpeechSettingsModelTests: XCTestCase {
         XCTAssertFalse(relaunched.isCloudSpeechAllowed(.elevenLabs))
     }
 
+    func testOnlyServicesWithKeyAndNoPermissionNeedToAsk() async {
+        let service = FakeSpeechSettingsService()
+        let model = SpeechSettingsModel(service: service, defaults: defaults)
+        for engine in ["SYSTEM", "AZURE_USER_RESOURCE", "GOOGLE_CLOUD", "ELEVENLABS"] {
+            let provider = await model.cloudSpeechNeedingPermission(engineId: engine)
+            XCTAssertNil(provider, "\(engine) has no key, so its setup asks")
+        }
+
+        service.azureConfigured = true
+        service.googleConfigured = true
+        service.elevenLabsConfigured = true
+        let azure = await model.cloudSpeechNeedingPermission(engineId: "AZURE_USER_RESOURCE")
+        let google = await model.cloudSpeechNeedingPermission(engineId: "GOOGLE_CLOUD")
+        let elevenLabs = await model.cloudSpeechNeedingPermission(engineId: "ELEVENLABS")
+        XCTAssertEqual([azure, google, elevenLabs], [.azure, .google, .elevenLabs])
+
+        model.allowCloudSpeech(.google)
+        let allowed = await model.cloudSpeechNeedingPermission(engineId: "GOOGLE_CLOUD")
+        XCTAssertNil(allowed)
+    }
+
     func testEveryOnlineEngineIsCoveredByPermissionAndTheDeviceVoiceIsNot() {
         for provider in WelcomeTtsProvider.allCases {
             XCTAssertEqual(CloudSpeechProvider(engineId: provider.engineId) != nil, provider.requiresSetup)
@@ -73,18 +94,52 @@ final class SpeechSettingsModelTests: XCTestCase {
         XCTAssertEqual(model.lastFailureKind, .persistence)
     }
 
+    func testSaveAndRemoveAzureKeyRefreshesStatusAndSelectsAzureEngine() async throws {
+        let service = FakeSpeechSettingsService()
+        var saved: (key: String, endpoint: String)?
+        service.saveAzureHandler = { key, endpoint in
+            saved = (key, endpoint)
+            service.azureConfigured = true
+        }
+        service.clearAzureHandler = { service.azureConfigured = false }
+        let model = SpeechSettingsModel(service: service, defaults: defaults)
+
+        try await model.saveKey("secret-key", endpoint: "westeurope", for: .azure)
+        XCTAssertEqual(saved?.key, "secret-key")
+        XCTAssertEqual(saved?.endpoint, "westeurope")
+        XCTAssertTrue(model.azureConfigured)
+        XCTAssertEqual(model.ttsEngine, "AZURE_USER_RESOURCE")
+
+        try await model.removeKey(of: .azure)
+        XCTAssertFalse(model.azureConfigured)
+    }
+
+    func testRefusedKeyKeepsTheCurrentEngine() async {
+        let service = FakeSpeechSettingsService()
+        service.saveAzureHandler = { _, _ in throw FakeSpeechError.storage }
+        let model = SpeechSettingsModel(service: service, defaults: defaults)
+
+        do {
+            try await model.saveKey("bad-key", endpoint: "westeurope", for: .azure)
+            XCTFail("Expected the refused key to throw")
+        } catch {}
+
+        XCTAssertEqual(model.ttsEngine, "SYSTEM")
+        XCTAssertFalse(model.azureConfigured)
+    }
+
     func testSaveAndClearGoogleApiKeyRefreshesStatusAndSelectsGoogleEngine() async throws {
         let service = FakeSpeechSettingsService()
         service.saveGoogleHandler = { _ in service.googleConfigured = true }
         service.clearGoogleHandler = { service.googleConfigured = false }
         let model = SpeechSettingsModel(service: service, defaults: defaults)
 
-        try await model.saveGoogleApiKey("secret-key")
+        try await model.saveKey("secret-key", for: .google)
         XCTAssertTrue(model.googleConfigured)
         XCTAssertEqual(model.ttsEngine, "GOOGLE_CLOUD")
         XCTAssertFalse(model.useSystemTts)
 
-        try await model.clearGoogleApiKey()
+        try await model.removeKey(of: .google)
         XCTAssertFalse(model.googleConfigured)
     }
 
@@ -94,12 +149,12 @@ final class SpeechSettingsModelTests: XCTestCase {
         service.clearElevenLabsHandler = { service.elevenLabsConfigured = false }
         let model = SpeechSettingsModel(service: service, defaults: defaults)
 
-        try await model.saveElevenLabsApiKey("secret-key")
+        try await model.saveKey("secret-key", for: .elevenLabs)
         XCTAssertTrue(model.elevenLabsConfigured)
         XCTAssertEqual(model.ttsEngine, "ELEVENLABS")
         XCTAssertFalse(model.useSystemTts)
 
-        try await model.clearElevenLabsApiKey()
+        try await model.removeKey(of: .elevenLabs)
         XCTAssertFalse(model.elevenLabsConfigured)
     }
 
@@ -277,7 +332,7 @@ final class SpeechSettingsModelTests: XCTestCase {
             return XCTFail("Expected cached usage after the refresh returned no value")
         }
 
-        try await model.clearElevenLabsApiKey()
+        try await model.removeKey(of: .elevenLabs)
         guard case .loading = model.elevenLabsUsage else {
             return XCTFail("Expected usage to be cleared along with the key")
         }
@@ -297,6 +352,8 @@ private final class FakeSpeechSettingsService: SpeechSettingsService {
     var storedVoice: Shared.Voice? = nil
     var languagePrefs = LanguagePreferencesSnapshot(primaryLanguage: "en-US", secondaryLanguage: "en-US")
 
+    var saveAzureHandler: (String, String) async throws -> Void = { _, _ in }
+    var clearAzureHandler: () async throws -> Void = {}
     var saveGoogleHandler: (String) async throws -> Void = { _ in }
     var clearGoogleHandler: () async throws -> Void = {}
     var saveElevenLabsHandler: (String) async throws -> Void = { _ in }
@@ -314,6 +371,9 @@ private final class FakeSpeechSettingsService: SpeechSettingsService {
     func isGoogleConfigured() async throws -> Bool { googleConfigured }
     func isElevenLabsConfigured() async throws -> Bool { elevenLabsConfigured }
     func loadElevenLabsSubscriptionUsage() async throws -> ElevenLabsSubscriptionUsage? { elevenLabsUsage }
+    func isValidAzureEndpoint(_ endpoint: String) -> Bool { true }
+    func saveAzureKey(_ key: String, endpoint: String) async throws { try await saveAzureHandler(key, endpoint) }
+    func clearAzureKey() async throws { try await clearAzureHandler() }
     func saveGoogleApiKey(_ apiKey: String) async throws { try await saveGoogleHandler(apiKey) }
     func clearGoogleApiKey() async throws { try await clearGoogleHandler() }
     func saveElevenLabsApiKey(_ apiKey: String) async throws { try await saveElevenLabsHandler(apiKey) }

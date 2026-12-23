@@ -80,8 +80,6 @@
 "phrase.add.tile" = "Tilføj";
 
 
-"azure.endpoint.placeholder" = "Region";
-"azure.key.placeholder" = "Abonnomentsnøgle";
 
 "common.error" = "FEJL";
 "common.retry" = "Prøv igen";
@@ -270,30 +268,10 @@
 "sentence.box.delete_phrase" = "Fjern fra beskeden";
 
 /* Azure F0 Setup */
-"azure_setup.title" = "Opsætning af Azure TTS";
-"azure_setup.free_tier.title" = "Stemme i høj kvalitet, gratis niveau";
-"azure_setup.free_tier.desc" = "Azure Text-to-Speech tilbyder neurale stemmer på mange sprog. F0-niveauet indeholder 500.000 tegn hver måned.";
-"azure_setup.portal.title" = "Opsæt i Azure Portal";
-"azure_setup.portal.desc" = "Åbn en forudfyldt F0 Speech-installation i Azure Portal. Det virker med private Microsoft-konti og holder Azure-logon i portalen.";
-"azure_setup.existing_key.title" = "Indtast en eksisterende nøgle";
-"azure_setup.existing_key.desc" = "Har du allerede en Speech-ressource? Indsæt dens endpoint og nøgle.";
-"azure_setup.create.title" = "Opret din gratis Speech-ressource";
-"azure_setup.in_portal" = "I Azure Portal:";
-"azure_setup.steps" = "1. Vælg dit Azure-abonnement og en ressourcegruppe.\n2. Vælg en region, og vælg derefter Opret.\n3. Efter installationen skal du åbne Speech-ressourcerne nedenfor og vælge den nye wingmate-f0-*-ressource.\n4. Vælg Nøgler og endpoint, og kopiér en af nøglerne samt endpointet.";
 "azure_setup.open_portal" = "Åbn Azure Portal";
 "azure_setup.open_resources" = "Åbn mine Speech-ressourcer";
-"azure_setup.have_credentials" = "Jeg har endpoint og nøgle";
-"azure_setup.limit" = "F0-niveauet tillader én Speech-ressource pr. abonnement.";
-"azure_setup.credentials.title" = "Indtast Azure-oplysninger";
-"azure_setup.credentials.desc" = "Indsæt endpointet og en af nøglerne fra Azure Portal → din Speech-ressource → Nøgler og endpoint.";
 "azure_setup.endpoint.label" = "Endpoint eller region";
-"azure_setup.key.label" = "Abonnementsnøgle";
-"azure_setup.save_continue" = "Gem og fortsæt";
-"azure_setup.complete.title" = "Sådan!";
-"azure_setup.complete.desc" = "Dine Azure Speech-oplysninger er gemt sikkert på denne enhed.";
 "azure_setup.error.endpoint" = "Indtast en gyldig Azure Speech-region eller et officielt HTTPS-endpoint.";
-"azure_setup.error.key" = "Indtast en Speech-abonnementsnøgle.";
-"azure_setup.error.save" = "Azure-oplysningerne kunne ikke gemmes: %@";
 
 /* Startup Mode Selection & Tour */
 "welcome_mode.title" = "Hvordan vil du kommunikere?";
@@ -363,37 +341,8 @@
 "settings.speech.engine" = "Talemotor";
 "settings.speech.engine.azure" = "Azure";
 "settings.speech.engine.google" = "Google";
-"settings.speech.google.configure" = "Google Cloud Tekst-til-tale";
-"settings.speech.google.configured" = "API-nøgle konfigureret";
-"settings.speech.google.not_configured" = "Ikke konfigureret";
-"settings.speech.google.api_key" = "Google Cloud API-nøgle";
-"settings.speech.google.help" = "Aktivér Cloud Text-to-Speech, og begræns nøglen til denne API. Nøglen gemmes i enhedens nøglering og medtages ikke i sikkerhedskopier.";
-"settings.speech.google.clear" = "Slet API-nøgle";
-"settings.speech.google.clear_failed" = "Google Cloud API-nøglen kunne ikke slettes.";
-"settings.speech.google.setup.welcome_title" = "Brug din egen Google Cloud-stemme";
-"settings.speech.google.setup.welcome_description" = "Wingmate kan tale med Google Cloud Text-to-Speech via en API-nøgle fra dit eget Google Cloud-projekt.";
-"settings.speech.google.setup.guided" = "Guidet opsætning";
-"settings.speech.google.setup.have_key" = "Jeg har allerede en API-nøgle";
-"settings.speech.google.setup.cloud_title" = "Klargør Google Cloud";
-"settings.speech.google.setup.cloud_steps" = "1. Vælg eller opret et Google Cloud-projekt.\n2. Tilknyt en faktureringskonto.\n3. Aktivér Cloud Text-to-Speech.\n4. Opret en API-nøgle under Legitimationsoplysninger.";
-"settings.speech.google.setup.billing" = "Åbn fakturering";
-"settings.speech.google.setup.enable_api" = "Aktivér Text-to-Speech API";
-"settings.speech.google.setup.create_key" = "Opret en API-nøgle";
-"settings.speech.google.setup.have_created_key" = "Jeg har oprettet nøglen";
-"settings.speech.google.setup.key_title" = "Begræns og tilføj nøglen";
-"settings.speech.google.setup.restrict_api" = "Begræns nøglen til Cloud Text-to-Speech API. Gemini-modeller kræver desuden en autorisationsnøgle, der er knyttet til en tjenestekonto med Vertex AI User. Du kan også anvende begrænsningen til iOS-apps med dette bundle-id:";
-"settings.speech.google.setup.ios_restriction" = "Bundle-id: %@";
-"settings.speech.google.setup.save_validate" = "Gem sikkert og bekræft";
-"settings.speech.google.setup.validation_failed" = "Wingmate kunne ikke bekræfte nøglen. Kontrollér nøgle, forbindelse, fakturering, API-adgang og begrænsninger. Din tidligere opsætning er bevaret.";
-"settings.speech.google.setup.network_failed" = "Wingmate kunne ikke få forbindelse til Google Cloud. Kontrollér forbindelsen, og prøv igen. Din tidligere opsætning er bevaret.";
-"settings.speech.google.setup.save_failed" = "Wingmate kunne ikke gemme nøglen på enheden. Prøv igen. Din tidligere opsætning er bevaret.";
-"settings.speech.google.setup.complete_title" = "Google TTS er klar";
-"settings.speech.google.setup.complete_description" = "Nøglen er bekræftet og gemt i enhedens nøglering. Den medtages ikke i sikkerhedskopier.";
 "common.back" = "Tilbage";
 "settings.speech.engine.system" = "System";
-"settings.speech.azure.configure" = "Opsæt Azure Speech";
-"settings.speech.azure.configured" = "Konfigureret";
-"settings.speech.azure.not_configured" = "Ikke konfigureret";
 "settings.speech.voice.choose" = "Valgt stemme";
 "settings.speech.language.none" = "Ingen";
 "settings.display.grid" = "Gitterlayout";
@@ -749,7 +698,6 @@
 "speech_import.error.not_shared" = "Wingmate kan ikke åbne dokumentet. Vælg Del i Google Docs, sæt Generel adgang til “Alle, der har linket”, og prøv igen.";
 "speech_import.error.network" = "Dokumentet kunne ikke hentes. Tjek din internetforbindelse, og prøv igen.";
 
-"elevenlabs.setup" = "Opsæt ElevenLabs";
 "elevenlabs.creation.design" = "Design stemme";
 "elevenlabs.creation.clone" = "Klon stemme";
 "elevenlabs.creation.description" = "Beskriv stemmen";
@@ -798,12 +746,6 @@
 "elevenlabs.usage.on_pace" = "På plan";
 "elevenlabs.usage.resets" = "Nulstilles %@";
 "elevenlabs.usage.unavailable" = "Forbrug utilgængeligt";
-"elevenlabs.description" = "Brug stemmer fra din ElevenLabs-konto, herunder personlige stemmekloner. Kræver internet. Tekst sendes til ElevenLabs, og forbrug tæller med i din kontos kvote.";
-"elevenlabs.help" = "Opret en nøgle med læseadgang til Voices og adgang til Text to Speech. Giv læseadgang til User for at se forbrug, adgang til Voice Generation for at designe stemmer og skriveadgang til Voices for at klone stemmer.";
-"elevenlabs.key" = "ElevenLabs API-nøgle";
-"elevenlabs.error" = "Kunne ikke fuldføre anmodningen. Kontrollér forbindelsen, nøglens rettigheder og tilgængelige stemmer, og prøv igen.";
-"elevenlabs.save" = "Gem sikkert og bekræft";
-"elevenlabs.clear" = "Fjern nøgle";
 
 /* Interaction, Screens, and settings */
 "board_cell_opens_board" = "Åbner side: %@";
@@ -979,13 +921,36 @@
 
 /* Permission before an online voice is used */
 "cloud_consent.title" = "Send tekst til %@?";
-"cloud_consent.text" = "Når du bruger denne stemme, sendes den tekst, du beder Wingmate om at sige, til %@, som laver den om til tale.";
-"cloud_consent.recordings" = "Hvis du kloner en stemme, sendes den optagelse, du vælger, også.";
-"cloud_consent.account" = "Wingmate bruger din egen konto hos %@. Deres vilkår, priser og regler for opbevaring gælder.";
-"cloud_consent.alternative" = "Du kan bruge stemmerne på denne enhed i stedet og skifte når som helst i Indstillinger.";
 "cloud_consent.provider_privacy" = "Privatlivspolitik for %@";
 "cloud_consent.allow" = "Tillad at sende til %@";
+"cloud_consent.allow_save" = "Tillad og gem";
 "cloud_consent.decline" = "Ikke nu";
+"cloud_consent.text" = "Når du bruger denne stemme, sendes din tekst til %@.";
+
+/* Online voice setup */
+"cloud_setup.title" = "Opsæt %@";
+"cloud_setup.configured" = "Nøgle gemt";
+"cloud_setup.not_configured" = "Ikke sat op";
+"cloud_setup.get_key" = "Få en nøgle";
+"cloud_setup.have_key" = "Jeg har en nøgle";
+"cloud_setup.key" = "Nøgle";
+"cloud_setup.key_storage" = "Nøglen bliver i enhedens nøglering og kommer ikke med i sikkerhedskopier.";
+"cloud_setup.remove_key" = "Fjern nøgle";
+"cloud_setup.error.refused" = "%@ godtog ikke nøglen. Tjek nøglen og trinene på forrige side. Intet er ændret.";
+"cloud_setup.error.network" = "Wingmate kunne ikke få forbindelse til %@. Tjek din forbindelse, og prøv igen. Intet er ændret.";
+"cloud_setup.error.storage" = "Wingmate kunne ikke gemme nøglen på enheden. Prøv igen.";
+"cloud_setup.error.remove" = "Nøglen kunne ikke fjernes. Prøv igen.";
+"azure_setup.steps" = "1. Åbn Azure Portal, og vælg abonnement, ressourcegruppe og region.\n2. Vælg Opret, og vent, til det er færdigt.\n3. Åbn dine Speech-ressourcer, og vælg den nye.\n4. Kopiér endpointet og en af nøglerne under Nøgler og endpoint.";
+"azure_setup.note" = "Det gratis niveau giver 500.000 tegn om måneden. Azure tillader én gratis Speech-ressource pr. abonnement.";
+"azure_setup.error.network" = "Wingmate kunne ikke få forbindelse til %@. Tjek endpoint eller region og din forbindelse. Intet er ændret.";
+"google_setup.steps" = "1. Vælg eller opret et projekt, og tilknyt en faktureringskonto.\n2. Aktivér Text-to-Speech.\n3. Opret en API-nøgle.\n4. Begræns nøglen til Cloud Text-to-Speech API.";
+"google_setup.note" = "Du kan også begrænse nøglen til iOS-apps med bundle-id %@. Gemini-stemmer kræver en nøgle, der er knyttet til en tjenestekonto med rollen Vertex AI User.";
+"google_setup.billing" = "Åbn fakturering";
+"google_setup.enable_api" = "Aktivér Text-to-Speech";
+"google_setup.create_key" = "Opret en API-nøgle";
+"elevenlabs.setup.steps" = "1. Åbn API-nøgler hos ElevenLabs, og opret en nøgle.\n2. Giv den læseadgang til Voices og adgang til Text to Speech.";
+"elevenlabs.setup.note" = "Giv også læseadgang til User for at se dit forbrug, adgang til Voice Generation for at designe stemmer og skriveadgang til Voices for at klone stemmer.";
+"elevenlabs.setup.open_keys" = "Åbn API-nøgler";
 
 /* About */
 "settings.category.about" = "Om og support";

@@ -66,8 +66,6 @@
 "phrase.add.tile" = "Add";
 
 
-"azure.endpoint.placeholder" = "Endpoint (https://<region>.tts.speech.microsoft.com)";
-"azure.key.placeholder" = "Subscription Key";
 "common.error" = "Error";
 "common.retry" = "Retry";
 "common.ok" = "OK";
@@ -189,37 +187,8 @@
 "settings.speech.engine" = "Speech Engine";
 "settings.speech.engine.azure" = "Azure";
 "settings.speech.engine.google" = "Google";
-"settings.speech.google.configure" = "Google Cloud Text-to-Speech";
-"settings.speech.google.configured" = "API key configured";
-"settings.speech.google.not_configured" = "Not configured";
-"settings.speech.google.api_key" = "Google Cloud API key";
-"settings.speech.google.help" = "Enable Cloud Text-to-Speech and restrict this key to that API. The key stays in this device's Keychain and is not included in backups.";
-"settings.speech.google.clear" = "Clear API key";
-"settings.speech.google.clear_failed" = "The Google Cloud API key could not be cleared.";
-"settings.speech.google.setup.welcome_title" = "Use your own Google Cloud voice";
-"settings.speech.google.setup.welcome_description" = "Wingmate can speak with Google Cloud Text-to-Speech using an API key from your own Google Cloud project.";
-"settings.speech.google.setup.guided" = "Guided setup";
-"settings.speech.google.setup.have_key" = "I already have an API key";
-"settings.speech.google.setup.cloud_title" = "Prepare Google Cloud";
-"settings.speech.google.setup.cloud_steps" = "1. Select or create a Google Cloud project.\n2. Attach a billing account.\n3. Enable Cloud Text-to-Speech.\n4. Create an API key in Credentials.";
-"settings.speech.google.setup.billing" = "Open billing";
-"settings.speech.google.setup.enable_api" = "Enable Text-to-Speech API";
-"settings.speech.google.setup.create_key" = "Create an API key";
-"settings.speech.google.setup.have_created_key" = "I have created the key";
-"settings.speech.google.setup.key_title" = "Restrict and add the key";
-"settings.speech.google.setup.restrict_api" = "Restrict the key to the Cloud Text-to-Speech API. Gemini models additionally need an authorization key bound to a service account with Vertex AI User. You may also apply the iOS app restriction with this bundle ID:";
-"settings.speech.google.setup.ios_restriction" = "Bundle ID: %@";
-"settings.speech.google.setup.save_validate" = "Save securely and verify";
-"settings.speech.google.setup.validation_failed" = "Wingmate could not verify this key. Check the key, connection, billing, API access, and restrictions. Your previous setup was kept.";
-"settings.speech.google.setup.network_failed" = "Wingmate could not reach Google Cloud. Check your connection and try again. Your previous setup was kept.";
-"settings.speech.google.setup.save_failed" = "Wingmate could not store the key on this device. Try again. Your previous setup was kept.";
-"settings.speech.google.setup.complete_title" = "Google TTS is ready";
-"settings.speech.google.setup.complete_description" = "The key was verified and stored in this device's Keychain. It is not included in backups.";
 "common.back" = "Back";
 "settings.speech.engine.system" = "System";
-"settings.speech.azure.configure" = "Azure Speech Setup";
-"settings.speech.azure.configured" = "Configured";
-"settings.speech.azure.not_configured" = "Not Configured";
 "settings.speech.voice.choose" = "Selected Voice";
 "settings.speech.language.none" = "None";
 "settings.display.grid" = "Grid Layout";
@@ -449,30 +418,10 @@
 "sentence.box.delete_phrase" = "Remove from Message";
 
 /* Azure F0 Setup */
-"azure_setup.title" = "Azure Speech Service (Free Tier)";
-"azure_setup.free_tier.title" = "High-Quality Voice (Free Tier)";
-"azure_setup.free_tier.desc" = "Azure Text-to-Speech offers high-quality neural voices in many languages. The F0 free tier provides 500,000 free characters per month.";
-"azure_setup.portal.title" = "Set up in Azure Portal (Recommended)";
-"azure_setup.portal.desc" = "Opens a prefilled F0 Speech deployment in Azure Portal. Works with personal Microsoft accounts.";
-"azure_setup.existing_key.title" = "Enter an Existing Key";
-"azure_setup.existing_key.desc" = "Already created a Speech resource? Enter its Endpoint and Subscription Key.";
-"azure_setup.create.title" = "Create Your Free Speech Resource";
-"azure_setup.in_portal" = "In Azure Portal:";
-"azure_setup.steps" = "1. Choose your Azure subscription & resource group.\n2. Choose a region and select Create.\n3. After deployment, open Speech resources and select the resource.\n4. Go to Keys and Endpoint, then copy either Key and the Endpoint.";
 "azure_setup.open_portal" = "Open Azure Portal";
 "azure_setup.open_resources" = "Open Speech Resources";
-"azure_setup.have_credentials" = "I Have the Endpoint and Key";
-"azure_setup.limit" = "The F0 free tier permits 1 Speech resource per Azure subscription.";
-"azure_setup.credentials.title" = "Enter Azure Credentials";
-"azure_setup.credentials.desc" = "Paste the Endpoint and Subscription Key from Azure Portal.";
 "azure_setup.endpoint.label" = "Endpoint or Region";
-"azure_setup.key.label" = "Subscription Key";
-"azure_setup.save_continue" = "Save & Continue";
-"azure_setup.complete.title" = "Azure Connected!";
-"azure_setup.complete.desc" = "Your Azure Speech credentials have been saved securely on this device.";
 "azure_setup.error.endpoint" = "Enter a valid Azure Speech region or official HTTPS endpoint.";
-"azure_setup.error.key" = "Please enter a Speech subscription key.";
-"azure_setup.error.save" = "Failed to save Azure credentials: %@";
 
 /* Startup Mode Selection & Tour */
 "welcome_mode.title" = "How do you want to communicate?";
@@ -789,7 +738,6 @@
 "speech_import.error.not_shared" = "Wingmate cannot open this document. In Google Docs, choose Share, set General access to “Anyone with the link”, and try again.";
 "speech_import.error.network" = "The document could not be downloaded. Check your internet connection and try again.";
 
-"elevenlabs.setup" = "Set up ElevenLabs";
 "elevenlabs.creation.design" = "Design voice";
 "elevenlabs.creation.clone" = "Clone voice";
 "elevenlabs.creation.description" = "Describe the voice";
@@ -838,12 +786,6 @@
 "elevenlabs.usage.on_pace" = "On pace";
 "elevenlabs.usage.resets" = "Resets %@";
 "elevenlabs.usage.unavailable" = "Usage unavailable";
-"elevenlabs.description" = "Use voices from your ElevenLabs account, including personal voice clones. Requires internet. Text is sent to ElevenLabs and usage counts toward your account allowance.";
-"elevenlabs.help" = "Create a key with Voices read and Text to Speech access. For Usage, enable User read. For voice design, enable Voice Generation. For cloning, enable Voices write.";
-"elevenlabs.key" = "ElevenLabs API key";
-"elevenlabs.error" = "Could not complete the request. Check your connection, API key permissions, and available voices, then retry.";
-"elevenlabs.save" = "Save securely and verify";
-"elevenlabs.clear" = "Remove key";
 
 /* Partner display (outward / external display) */
 "settings.partner_display.section" = "Partner Display";
@@ -977,13 +919,36 @@
 
 /* Permission before an online voice is used */
 "cloud_consent.title" = "Send text to %@?";
-"cloud_consent.text" = "When you use this voice, the text you ask Wingmate to speak is sent to %@, which turns it into speech.";
-"cloud_consent.recordings" = "If you clone a voice, the recording you choose is sent too.";
-"cloud_consent.account" = "Wingmate uses your own %@ account. Their terms, prices and storage rules apply.";
-"cloud_consent.alternative" = "You can use the voices on this device instead, and switch at any time in Settings.";
 "cloud_consent.provider_privacy" = "%@ privacy policy";
 "cloud_consent.allow" = "Allow sending to %@";
+"cloud_consent.allow_save" = "Allow and save";
 "cloud_consent.decline" = "Not now";
+"cloud_consent.text" = "When you use this voice, your text is sent to %@.";
+
+/* Online voice setup */
+"cloud_setup.title" = "Set up %@";
+"cloud_setup.configured" = "Key saved";
+"cloud_setup.not_configured" = "Not set up";
+"cloud_setup.get_key" = "Get a key";
+"cloud_setup.have_key" = "I have a key";
+"cloud_setup.key" = "Key";
+"cloud_setup.key_storage" = "The key stays in this device's Keychain and is not included in backups.";
+"cloud_setup.remove_key" = "Remove key";
+"cloud_setup.error.refused" = "%@ did not accept the key. Check the key and the steps on the previous page. Nothing was changed.";
+"cloud_setup.error.network" = "Wingmate could not reach %@. Check your connection and try again. Nothing was changed.";
+"cloud_setup.error.storage" = "Wingmate could not save the key on this device. Try again.";
+"cloud_setup.error.remove" = "The key could not be removed. Try again.";
+"azure_setup.steps" = "1. Open Azure Portal, and choose your subscription, resource group and region.\n2. Select Create, and wait until it is done.\n3. Open your Speech resources, and select the new one.\n4. Under Keys and Endpoint, copy the endpoint and one of the keys.";
+"azure_setup.note" = "The free tier gives 500,000 characters a month. Azure allows one free Speech resource per subscription.";
+"azure_setup.error.network" = "Wingmate could not reach %@. Check the endpoint or region and your connection. Nothing was changed.";
+"google_setup.steps" = "1. Choose or create a project, and attach a billing account.\n2. Enable Text-to-Speech.\n3. Create an API key.\n4. Restrict the key to the Cloud Text-to-Speech API.";
+"google_setup.note" = "You can also restrict the key to iOS apps with the bundle ID %@. Gemini voices need a key bound to a service account with the Vertex AI User role.";
+"google_setup.billing" = "Open billing";
+"google_setup.enable_api" = "Enable Text-to-Speech";
+"google_setup.create_key" = "Create an API key";
+"elevenlabs.setup.steps" = "1. Open API keys at ElevenLabs, and create a key.\n2. Give it read access to Voices and access to Text to Speech.";
+"elevenlabs.setup.note" = "To see your usage, add read access to User. To design voices, add Voice Generation. To clone voices, add write access to Voices.";
+"elevenlabs.setup.open_keys" = "Open API keys";
 
 /* About */
 "settings.category.about" = "About and support";
