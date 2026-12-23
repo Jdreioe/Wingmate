@@ -1,6 +1,6 @@
-# Wingmate for iPhone and iPad – User Manual
+# Wingmate for iPhone, iPad, and Mac – User Manual
 
-This manual covers Wingmate **2026.12.23** on iPhone and iPad. Using Android? Read the [Android manual](MANUAL-android-en.md) instead.
+This manual covers Wingmate **2026.12.23** on iPhone, iPad, and Mac (Apple Silicon). Using Android? Read the [Android manual](MANUAL-android-en.md) instead.
 
 ## How to use this manual
 
@@ -79,7 +79,7 @@ Wingmate is currently distributed through Apple’s TestFlight beta program:
 2. Open [testflight.apple.com/join/A3gQrMvE](https://testflight.apple.com/join/A3gQrMvE).
 3. Follow the prompts in TestFlight to install **Wingmate AAC**.
 
-Wingmate requires iOS or iPadOS 18.0 or newer. TestFlight builds stay active for up to 90 days and usually update automatically when a new build arrives.
+Wingmate requires iOS 18, iPadOS 18, or a Mac with Apple Silicon (macOS 15 or newer). TestFlight builds stay active for up to 90 days and usually update automatically when a new build arrives.
 
 ## First setup
 
@@ -207,7 +207,7 @@ Give it a **Speech name**, review or adjust breaks with **Edit text** (blank lin
 
 Tapping a button on a Speech screen speaks the entire paragraph immediately without adding it to the message bar, and displays the full paragraph on the button so it is easy to follow along. To revise the text later without editing button by button, tap the three-dot menu on the screen card in the **Screens** library and choose **Edit speech**. Unchanged paragraphs keep any custom styling or recordings, and Wingmate asks before replacing customized buttons.
 
-Direct `.obf` / `.obz` file import from the library is not yet available on iPhone and iPad, though you can sync and open remote screens (see [Share screens](#share-screens)).
+Direct `.obf` / `.obz` file import from the library is not yet available on iPhone, iPad, and Mac, though you can sync and open remote screens (see [Share screens](#share-screens)).
 
 In the **Screens** library, tap a card to open it, **Edit** to customize it, or the three-dot menu for **Edit speech** (on speech screens), **Duplicate**, **Lock screen** / **Unlock screen**, **Export**, **Export screen as PDF**, **Remote storage**, and **Delete**.
 
@@ -307,7 +307,7 @@ In edit mode, tap **Editing …** for **Screen settings** or the page name for *
 
 ### Share screens
 
-Family, supporters, or teachers can edit your screens from their own iPhone, iPad, or Android device. Wingmate always keeps a local copy on your device so screens stay usable offline and sync updates when you reconnect.
+Family, supporters, or teachers can edit your screens from their own iPhone, iPad, Mac, or Android device. Wingmate always keeps a local copy on your device so screens stay usable offline and sync updates when you reconnect.
 
 #### Sync a whole folder (Google Drive, OneDrive, or iCloud Drive)
 
@@ -365,7 +365,7 @@ Choose your speech engine during setup or under **Settings → Speech & Language
 
 | In setup | In settings | Description | Internet |
 | --- | --- | --- | --- |
-| **System Text-to-Speech** | **System** | Built-in voices on iPhone and iPad, including Personal Voice. | Usually works offline |
+| **System Text-to-Speech** | **System** | Built-in voices on iPhone, iPad, and Mac, including Personal Voice. | Usually works offline |
 | **Azure Cognitive Services** | **Azure** | Natural voices from Microsoft using your own API key. | Requires internet (your own Microsoft account/billing) |
 | **Google Cloud Text-to-Speech** | **Google** | Voices from Google using your own API key. | Requires internet (your own Google Cloud account/billing) |
 | **ElevenLabs** | **ElevenLabs** | Voices from your ElevenLabs account, including custom or cloned voices. | Requires internet (uses your ElevenLabs quota) |
@@ -510,7 +510,7 @@ Wingmate works with touch, mouse, trackpad, keyboard, switches, and built-in iOS
 
 **Google Drive or OneDrive isn’t showing under Sync.** Make sure you are on the latest TestFlight build and check **Settings → Sync → Add connection**.
 
-**Can’t import an `.obf` or `.obz` file.** Direct file import from the library isn’t available on iPhone and iPad yet. Use **New screen** for starter vocabularies or speech screens, or share screens via sync (see [Share screens](#share-screens)).
+**Can’t import an `.obf` or `.obz` file.** Direct file import from the library isn’t available on iPhone, iPad, and Mac yet. Use **New screen** for starter vocabularies or speech screens, or share screens via sync (see [Share screens](#share-screens)).
 
 **Can’t edit a screen.** Check whether the screen has a padlock icon in the **Screens** library (use the three-dot menu → **Unlock screen**) and whether an editing code is set under **Parental controls**.
 
@@ -528,10 +528,10 @@ Wingmate works with touch, mouse, trackpad, keyboard, switches, and built-in iOS
 
 Report bugs, request features, or ask questions on GitHub at [github.com/Jdreioe/Wingmate/issues](https://github.com/Jdreioe/Wingmate/issues), or email [wingmate@dreioe.dk](mailto:wingmate@dreioe.dk).
 
-When reporting an issue, please include whether you use iPhone or iPad, your Wingmate version, and whether it happens in **Typing** or **Screens**.
+When reporting an issue, please include whether you use iPhone, iPad, or Mac, your Wingmate version, and whether it happens in **Typing** or **Screens**.
 
 ## About this manual
 
 Wingmate is free, open-source software licensed under GNU GPL 3.0 on [GitHub](https://github.com/Jdreioe/Wingmate).
 
-This manual covers Wingmate **2026.12.23** on iPhone and iPad (TestFlight).
+This manual covers Wingmate **2026.12.23** on iPhone, iPad, and Mac (TestFlight).

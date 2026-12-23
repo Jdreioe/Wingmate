@@ -1,6 +1,6 @@
 # Wingmate til Android – manual til nye brugere
 
-Manualen gælder for Wingmate **2026.12.23** på Android. Bruger du iPhone eller iPad, kan du i stedet læse [manualen til iPhone og iPad](MANUAL-ios.md).
+Manualen gælder for Wingmate **2026.12.23** på Android. Bruger du iPhone, iPad eller Mac, kan du i stedet læse [manualen til iPhone, iPad og Mac](MANUAL-ios.md).
 
 ## Sådan bruger du manualen
 

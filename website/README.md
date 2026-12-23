@@ -5,8 +5,8 @@ own font, and no trackers or outside requests.
 
 - `stage/index.html`: the English front page.
 - `stage/da/index.html`: the Danish front page.
-- `stage/manual/`: the Danish manuals for iPhone/iPad and Android, generated from `docs/`.
-- `stage/manual/en/`: the English manuals for iPhone/iPad and Android, generated from `docs/`.
+- `stage/manual/`: the Danish manuals for iPhone/iPad/Mac and Android, generated from `docs/`.
+- `stage/manual/en/`: the English manuals for iPhone/iPad/Mac and Android, generated from `docs/`.
 - `build-manual.mjs`: the script that generates both manual editions.
 
 Every page is still for visitors who ask their device for reduced motion.

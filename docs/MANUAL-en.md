@@ -5,7 +5,7 @@ Wingmate is a free app for augmentative and alternative communication (AAC) desi
 The manual is available for three platforms. Pick the one you use:
 
 - **[Android](MANUAL-android-en.md)** – Android phones and tablets (Wingmate 2026.12.23 on Google Play).
-- **[iPhone and iPad](MANUAL-ios-en.md)** – iPhone and iPad (Wingmate 2026.12.23 on TestFlight).
+- **[iPhone, iPad, and Mac](MANUAL-ios-en.md)** – iPhone, iPad, and Mac with Apple Silicon (Wingmate 2026.12.23 on TestFlight).
 - **[KDE Plasma](MANUAL-qt.md)** – Wingmate for KDE Plasma (`wingmate-kde` 1.12.0) in `linuxApp/`.
 
 Looking for the Danish edition? See [Wingmate – manual til nye brugere](MANUAL.md).

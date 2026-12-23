@@ -1,13 +1,13 @@
-# Wingmate til iPhone og iPad – manual til nye brugere
+# Wingmate til iPhone, iPad og Mac – manual til nye brugere
 
-Manualen gælder for Wingmate **2026.12.23** på iPhone og iPad. Bruger du Android, kan du i stedet læse [manualen til Android](MANUAL-android.md).
+Manualen gælder for Wingmate **2026.12.23** på iPhone, iPad og Mac (Apple Silicon). Bruger du Android, kan du i stedet læse [manualen til Android](MANUAL-android.md).
 
 ## Sådan bruger du manualen
 
 Manualen er skrevet til dig, der bruger Wingmate i hverdagen, og til familie, hjælpere, lærere og terapeuter, der hjælper med opsætningen.
 
 - Er du helt ny? Start med [Første start](#første-start) og [De to arbejdsområder](#de-to-arbejdsområder).
-- Knap- og menunavne står med **fed**, præcis som de hedder i appen, når iPhone eller iPad er sat til dansk.
+- Knap- og menunavne står med **fed**, præcis som de hedder i appen, når enheden er sat til dansk.
 - Billederne er taget på iPhone og iPad på dansk.
 
 ## Indhold
@@ -79,7 +79,7 @@ Wingmate hentes indtil videre gennem Apples testprogram TestFlight:
 2. Åbn [testflight.apple.com/join/A3gQrMvE](https://testflight.apple.com/join/A3gQrMvE).
 3. Følg vejledningen i TestFlight, og installér **Wingmate AAC**.
 
-Appen kræver iOS eller iPadOS 18.0 eller nyere. Testversioner i TestFlight gælder i op til 90 dage og opdateres som regel automatisk, når der kommer en ny udgave.
+Appen kræver iOS 18, iPadOS 18 eller en Mac med Apple Silicon (macOS 15 eller nyere). Testversioner i TestFlight gælder i op til 90 dage og opdateres som regel automatisk, når der kommer en ny udgave.
 
 ## Første start
 
@@ -212,7 +212,7 @@ Giv talen et navn under **Talens navn**, tjek teksten med **Rediger tekst** (en 
 
 Når du trykker på en knap i en taleskærm, læser Wingmate hele afsnittet op med det samme uden at lægge teksten i beskedlinjen, og hele teksten vises på knappen, så du let kan læse med. Vil du senere rette teksten som almindelig tekst, trykker du på **Flere handlinger** (de tre prikker på kortet i oversigten **Skærme**) og vælger **Rediger tale**. Uændrede afsnit bevarer deres knaptilpasninger, og Wingmate spørger først, hvis ændringer vil fjerne tilpassede knapper.
 
-På iPhone og iPad kan man endnu ikke importere `.obf`- eller `.obz`-filer direkte i oversigten (men man kan synkronisere og åbne fjernskærme, se [Del skærme](#del-skærme)).
+På iPhone, iPad og Mac kan man endnu ikke importere `.obf`- eller `.obz`-filer direkte i oversigten (men man kan synkronisere og åbne fjernskærme, se [Del skærme](#del-skærme)).
 
 Tryk på en skærm i oversigten for at åbne den, **Rediger** for at rette den, eller **Flere handlinger** (de tre prikker) for **Rediger tale** (på taleskærme), **Duplikér**, **Lås skærm** / **Lås skærm op**, **Eksportér**, **Eksportér skærm som PDF**, **Fjernlagring** og **Slet**.
 
@@ -312,7 +312,7 @@ Under **Efter valg** vælger du, om appen efter et tryk skal **Bliv på denne si
 
 ### Del skærme
 
-Familie, hjælpere eller lærere kan redigere dine skærme fra deres egen iPhone, iPad eller Android. Wingmate gemmer altid en lokal kopi på din enhed, så skærmene virker offline og synkroniserer ændringer, når der er internet.
+Familie, hjælpere eller lærere kan redigere dine skærme fra deres egen iPhone, iPad, Mac eller Android. Wingmate gemmer altid en lokal kopi på din enhed, så skærmene virker offline og synkroniserer ændringer, når der er internet.
 
 #### Synkroniser en hel mappe (Google Drev, OneDrive eller iCloud Drive)
 
@@ -370,7 +370,7 @@ Du vælger talemotor i opsætningen eller under **Indstillinger → Tale og spro
 
 | I opsætningen | I indstillingerne | Beskrivelse | Internet |
 | --- | --- | --- | --- |
-| **System Tekst-til-Tale** | **System** | Indbyggede stemmer på iPhone og iPad, inkl. en eventuel personlig stemme. | Virker som regel offline |
+| **System Tekst-til-Tale** | **System** | Indbyggede stemmer på iPhone, iPad og Mac, inkl. en eventuel personlig stemme. | Virker som regel offline |
 | **Azure Cognitive Services** | **Azure** | Naturlige stemmer fra Microsoft via din egen nøgle. | Kræver internet (eget abonnement/forbrug hos Microsoft) |
 | **Google Cloud Tekst-til-tale** | **Google** | Stemmer fra Google via din egen nøgle. | Kræver internet (eget abonnement/forbrug hos Google) |
 | **ElevenLabs** | **ElevenLabs** | Stemmer fra din ElevenLabs-konto, inkl. egne eller klonede stemmer. | Kræver internet (bruger kvote på din ElevenLabs-konto) |
@@ -516,7 +516,7 @@ Wingmate fungerer med finger, mus, pegefelt, tastatur, kontakt og systemets indb
 
 **Google Drev eller OneDrive vises ikke under Synkronisering.** Sørg for, at du har nyeste version fra TestFlight, og tjek **Indstillinger → Synkronisering → Tilføj forbindelse**.
 
-**Jeg kan ikke importere en `.obf`- eller `.obz`-fil.** Direkte filimport fra oversigten er endnu ikke tilgængelig på iPhone og iPad. Brug **Ny skærm** til startordforråd eller taleskærme, eller del skærmen via synkronisering (se [Del skærme](#del-skærme)).
+**Jeg kan ikke importere en `.obf`- eller `.obz`-fil.** Direkte filimport fra oversigten er endnu ikke tilgængelig på iPhone, iPad og Mac. Brug **Ny skærm** til startordforråd eller taleskærme, eller del skærmen via synkronisering (se [Del skærme](#del-skærme)).
 
 **Skærmen kan ikke redigeres.** Tjek i oversigten **Skærme**, om skærmen har en hængelås (vælg **Flere handlinger → Lås skærm op**), og om redigeringskoden er slået til under **Forældrekontrol**.
 
@@ -534,10 +534,10 @@ Wingmate fungerer med finger, mus, pegefelt, tastatur, kontakt og systemets indb
 
 Fejl, forslag og spørgsmål kan oprettes på GitHub under [github.com/Jdreioe/Wingmate/issues](https://github.com/Jdreioe/Wingmate/issues) eller sendes på mail til [wingmate@dreioe.dk](mailto:wingmate@dreioe.dk).
 
-Skriv gerne, om du bruger iPhone eller iPad, hvilken version af Wingmate du har installeret, og om problemet opstår i **Skrivning** eller **Skærme**.
+Skriv gerne, om du bruger iPhone, iPad eller Mac, hvilken version af Wingmate du har installeret, og om problemet opstår i **Skrivning** eller **Skærme**.
 
 ## Om denne manual
 
 Wingmate er gratis open source-software under GPL 3.0-licens på [GitHub](https://github.com/Jdreioe/Wingmate).
 
-Manualen dækker Wingmate **2026.12.23** på iPhone og iPad (TestFlight).
+Manualen dækker Wingmate **2026.12.23** på iPhone, iPad og Mac (TestFlight).

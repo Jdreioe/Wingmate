@@ -5,7 +5,7 @@ Wingmate er en gratis app til alternativ og supplerende kommunikation (ASK), der
 Manualen findes i tre udgaver. Vælg den, der passer til din enhed:
 
 - **[Android](MANUAL-android.md)** – telefoner og tablets med Android (Wingmate 2026.12.23 fra Google Play).
-- **[iPhone og iPad](MANUAL-ios.md)** – iPhone og iPad (Wingmate 2026.12.23 fra TestFlight).
+- **[iPhone, iPad og Mac](MANUAL-ios.md)** – iPhone, iPad og Mac med Apple Silicon (Wingmate 2026.12.23 fra TestFlight).
 - **[KDE Plasma](MANUAL-qt.md)** – Wingmate til KDE Plasma (`wingmate-kde` 1.12.0) i `linuxApp/` (på engelsk, med danske knapnavne i parentes).
 
 Manualerne er skrevet til både dig, der bruger Wingmate i hverdagen, og til familie, hjælpere, lærere og terapeuter, der hjælper med at sætte appen op.

@@ -1,6 +1,6 @@
 # Wingmate for Android – User Manual
 
-This manual covers Wingmate **2026.12.23** on Android. Using an iPhone or iPad? Read the [iPhone and iPad manual](MANUAL-ios-en.md) instead.
+This manual covers Wingmate **2026.12.23** on Android. Using an iPhone, iPad, or Mac? Read the [iPhone, iPad, and Mac manual](MANUAL-ios-en.md) instead.
 
 ## How to use this manual
 
