@@ -514,6 +514,15 @@ class BoardsFacade(
     suspend fun getBoard(id: String): ObfBoard? = nativeCall { boardRepository.getBoard(id) }
 
     /**
+     * Returns trimmed display names for the requested [ids] in one call, reading only the
+     * lightweight board-name index when supported by [BoardRepository].
+     */
+    @Throws(NativeFailure::class, CancellationException::class)
+    suspend fun boardNames(ids: List<String>): Map<String, String> = nativeCall {
+        boardRepository.getBoardNames(ids)
+    }
+
+    /**
      * Resolve the effective board settings for the given board id, applying app-level
      * defaults, then screen overrides, then page overrides (shared with Android).
      */

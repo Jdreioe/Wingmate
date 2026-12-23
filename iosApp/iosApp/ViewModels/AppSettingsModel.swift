@@ -291,6 +291,7 @@ final class AppSettingsModel: ObservableObject {
     @Published private(set) var lastFailureKind: NativeFailureKind? = nil
 
     private let service: any AppSettingsService
+    private let startupCacheDefaults: UserDefaults?
     let accessInput = AccessInputController()
     private let selectionHighlight = SelectionHighlight()
     private let selectionDebouncer = SelectionDebouncer()
@@ -304,11 +305,18 @@ final class AppSettingsModel: ObservableObject {
     init(
         service: any AppSettingsService = SharedAppSettingsService(),
         nowMillis: @escaping () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) },
-        uptimeMillis: @escaping () -> Int64 = { Int64(ProcessInfo.processInfo.systemUptime * 1000) }
+        uptimeMillis: @escaping () -> Int64 = { Int64(ProcessInfo.processInfo.systemUptime * 1000) },
+        startupCacheDefaults: UserDefaults? = nil
     ) {
         self.service = service
         self.nowMillisProvider = nowMillis
         self.uptimeMillisProvider = uptimeMillis
+        self.startupCacheDefaults = startupCacheDefaults
+        if let startupCacheDefaults {
+            let cached = StartupLaunchCache.read(defaults: startupCacheDefaults)
+            self.startupUsesScreens = cached.usesScreens
+            self.startupBoardSetId = cached.boardSetId
+        }
         self.accessInput.rearmDelayMillis = Int64(dwellRearmDelayMillis)
     }
 
@@ -410,6 +418,13 @@ final class AppSettingsModel: ObservableObject {
         swipeBetweenPages = snapshot.swipeBetweenPages
         startupUsesScreens = snapshot.startupUsesScreens
         startupBoardSetId = snapshot.startupBoardSetId
+        if let startupCacheDefaults {
+            StartupLaunchCache.save(
+                usesScreens: snapshot.startupUsesScreens,
+                boardSetId: snapshot.startupBoardSetId,
+                defaults: startupCacheDefaults
+            )
+        }
         userName = snapshot.userName
         powerSavingOptimizationsEnabled = snapshot.powerSavingOptimizationsEnabled
     }
@@ -830,7 +845,15 @@ final class AppSettingsModel: ObservableObject {
     func setStartupUsesScreens(_ enabled: Bool) -> Task<Bool, Never> {
         let previous = startupUsesScreens
         startupUsesScreens = enabled
-        return persistSetting(key: "startupUsesScreens", rollback: { self.startupUsesScreens = previous }) {
+        if let startupCacheDefaults {
+            StartupLaunchCache.save(usesScreens: enabled, boardSetId: startupBoardSetId, defaults: startupCacheDefaults)
+        }
+        return persistSetting(key: "startupUsesScreens", rollback: {
+            self.startupUsesScreens = previous
+            if let startupCacheDefaults = self.startupCacheDefaults {
+                StartupLaunchCache.save(usesScreens: previous, boardSetId: self.startupBoardSetId, defaults: startupCacheDefaults)
+            }
+        }) {
             try await $0.updateStartupUsesScreens(enabled)
         }
     }
@@ -839,7 +862,15 @@ final class AppSettingsModel: ObservableObject {
     func setStartupBoardSetId(_ id: String?) -> Task<Bool, Never> {
         let previous = startupBoardSetId
         startupBoardSetId = id
-        return persistSetting(key: "startupBoardSetId", rollback: { self.startupBoardSetId = previous }) {
+        if let startupCacheDefaults {
+            StartupLaunchCache.save(usesScreens: startupUsesScreens, boardSetId: id, defaults: startupCacheDefaults)
+        }
+        return persistSetting(key: "startupBoardSetId", rollback: {
+            self.startupBoardSetId = previous
+            if let startupCacheDefaults = self.startupCacheDefaults {
+                StartupLaunchCache.save(usesScreens: self.startupUsesScreens, boardSetId: previous, defaults: startupCacheDefaults)
+            }
+        }) {
             try await $0.updateStartupBoardSetId(id)
         }
     }

@@ -22,15 +22,21 @@ final class StoredMediaTests: XCTestCase {
             forKey: "phrases_v1"
         )
         defaults.set("https://example.com/a.png", forKey: "other")
-        let boardsFile = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).json")
-        defer { try? FileManager.default.removeItem(at: boardsFile) }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let boardsFile = folder.appendingPathComponent("boards.json")
+        let boardsDir = folder.appendingPathComponent("boards", isDirectory: true)
+        let splitBoardFile = boardsDir.appendingPathComponent("page1.json")
+        defer { try? FileManager.default.removeItem(at: folder) }
+        XCTAssertNoThrow(try FileManager.default.createDirectory(at: boardsDir, withIntermediateDirectories: true))
         XCTAssertNoThrow(try #"[{"path":"\#(old)/b.png"}]"#.write(to: boardsFile, atomically: true, encoding: .utf8))
+        XCTAssertNoThrow(try #"{"path":"\#(old)/c.png"}"#.write(to: splitBoardFile, atomically: true, encoding: .utf8))
 
         StoredMedia.repairPathsAfterUpdate(
             defaults: defaults, domain: domain, documentsPath: new, boardsFile: boardsFile
         )
 
         XCTAssertEqual(try? String(contentsOf: boardsFile, encoding: .utf8), #"[{"path":"\#(new)/b.png"}]"#)
+        XCTAssertEqual(try? String(contentsOf: splitBoardFile, encoding: .utf8), #"{"path":"\#(new)/c.png"}"#)
 
         XCTAssertEqual(
             defaults.string(forKey: "phrases_v1"),

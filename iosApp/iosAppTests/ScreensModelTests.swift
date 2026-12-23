@@ -94,6 +94,26 @@ final class ScreensModelTests: XCTestCase {
         XCTAssertEqual(model.cellAt(row: 0, col: 0)?.label, "Hello")
     }
 
+    func testEnsureBoardSetsLoadedSelectsPreferredStartupScreenAndAvoidsDuplicateLoads() async {
+        let service = FakeScreensService()
+        let older = FakeScreensService.makeBoardSet(id: "set-startup", name: "Core 6x6", rootBoardId: "b-core", boardIds: ["b-core", "b-sub"], updatedAt: 1_000)
+        let newer = FakeScreensService.makeBoardSet(id: "set-new", name: "Newer", rootBoardId: "b-new", boardIds: ["b-new"], updatedAt: 5_000)
+        service.boardSets = [older, newer]
+        service.boardsById["b-core"] = FakeScreensService.makeBoard(id: "b-core", name: "Core Home")
+        service.boardsById["b-sub"] = FakeScreensService.makeBoard(id: "b-sub", name: "Food")
+        service.boardsById["b-new"] = FakeScreensService.makeBoard(id: "b-new", name: "New Home")
+
+        let model = makeModel(service: service)
+        await model.loadBoardSets(preferredBoardSetId: "set-startup")
+        await model.ensureBoardSetsLoaded(preferredBoardSetId: "set-startup")
+
+        XCTAssertEqual(service.listBoardSetsCallCount, 1)
+        XCTAssertEqual(service.loadedSnapshotBoardIds, ["b-core"])
+        XCTAssertEqual(model.selectedBoardSetId, "set-startup")
+        XCTAssertEqual(model.selectedBoardId, "b-core")
+        XCTAssertEqual(model.boardDisplayName(id: "b-sub"), "Food")
+    }
+
     func testLoadBoardSetsFailureSurfacesLocalizedErrorAndClearsSelection() async {
         let service = FakeScreensService()
         service.listBoardSetsError = FakeScreensError.persistence
@@ -723,13 +743,18 @@ private final class FakeScreensService: ScreensService {
         )
     }
 
+    var listBoardSetsCallCount = 0
+    var loadedSnapshotBoardIds: [String] = []
+
     func listBoardSets() async throws -> [Shared.ObfBoardSet] {
+        listBoardSetsCallCount += 1
         if let listBoardSetsError { throw listBoardSetsError }
         return boardSets
     }
 
     func getBoard(id: String) async throws -> Shared.ObfBoard? { boardsById[id] }
     func loadBoardSnapshot(boardId: String) async throws -> Shared.IosBoardSnapshot? {
+        loadedSnapshotBoardIds.append(boardId)
         guard let board = boardsById[boardId] else { return nil }
         return Shared.IosBoardSnapshot(
             board: board,

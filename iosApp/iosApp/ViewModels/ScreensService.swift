@@ -6,6 +6,7 @@ import Shared
 protocol ScreensService {
     func listBoardSets() async throws -> [Shared.ObfBoardSet]
     func getBoard(id: String) async throws -> Shared.ObfBoard?
+    func boardNames(ids: [String]) async throws -> [String: String]
     func loadBoardSnapshot(boardId: String) async throws -> Shared.IosBoardSnapshot?
     func listBoardCells(boardId: String) async throws -> [Shared.IosBoardCell]
     func listBoardFieldItems(boardId: String) async throws -> [Shared.IosBoardFieldItem]
@@ -157,6 +158,21 @@ protocol ScreensService {
     ) -> any CancellableSubscription
 }
 
+extension ScreensService {
+    func boardNames(ids: [String]) async throws -> [String: String] {
+        var names: [String: String] = [:]
+        for boardId in ids {
+            if let board = try await getBoard(id: boardId) {
+                let name = board.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                if !name.isEmpty {
+                    names[boardId] = name
+                }
+            }
+        }
+        return names
+    }
+}
+
 struct SharedScreensService: ScreensService {
     private let resolveBoards: () -> Shared.BoardsFacade
     private let resolvePredictions: () -> Shared.PredictionFacade
@@ -178,6 +194,10 @@ struct SharedScreensService: ScreensService {
 
     func getBoard(id: String) async throws -> Shared.ObfBoard? {
         try await resolveBoards().getBoard(id: id)
+    }
+
+    func boardNames(ids: [String]) async throws -> [String: String] {
+        try await resolveBoards().boardNames(ids: ids)
     }
 
     func loadBoardSnapshot(boardId: String) async throws -> Shared.IosBoardSnapshot? {

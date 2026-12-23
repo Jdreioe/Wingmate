@@ -9,16 +9,18 @@ import Shared
 @MainActor
 final class IosViewModel: ObservableObject {
     private var childModelCancellables: Set<AnyCancellable> = []
+    private var startupTask: Task<Void, Never>?
+    private var deferredStartupTask: Task<Void, Never>?
 
     /// App-wide workspace switch (`false` = Typing workspace, `true` = Screens workspace).
-    @Published var boardModeEnabled: Bool = false
+    @Published var boardModeEnabled: Bool
 
     // Feature-scoped observable models (#187)
     let pronunciationDictionary = PronunciationDictionaryModel()
     let editingAccess = EditingAccessModel()
     let backup = BackupModel()
     let speech = SpeechSettingsModel()
-    let settings = AppSettingsModel()
+    let settings = AppSettingsModel(startupCacheDefaults: .standard)
     let callAudio = CallAudioManager()
 
     private(set) lazy var communication: CommunicationModel = CommunicationModel(
@@ -51,6 +53,7 @@ final class IosViewModel: ObservableObject {
     )
 
     init() {
+        self.boardModeEnabled = settings.startupUsesScreens
         // Forward child observable changes for top-level views that observe IosViewModel.
         speech.objectWillChange
             .sink { [weak self] _ in self?.objectWillChange.send() }
@@ -72,6 +75,11 @@ final class IosViewModel: ObservableObject {
             .store(in: &childModelCancellables)
     }
 
+    deinit {
+        startupTask?.cancel()
+        deferredStartupTask?.cancel()
+    }
+
     /// Starts the shared Koin graph. Later calls do nothing. The app calls this at launch,
     /// before any view exists, because views such as the welcome flow resolve facades in
     /// their first `.task`, which can run before `ContentView.onAppear` calls `start()`.
@@ -85,29 +93,79 @@ final class IosViewModel: ObservableObject {
         CloudDriveWebAuthentication.register()
     }
 
+    /// Kicks off startup once, as early as `ContentView` creates the model, without blocking
+    /// the initial SwiftUI layout pass.
+    func beginStartupIfNeeded() {
+        guard startupTask == nil else { return }
+        startupTask = Task { [weak self] in
+            guard let self else { return }
+            await self.performStartup()
+        }
+    }
+
     func start() async {
+        beginStartupIfNeeded()
+        await startupTask?.value
+    }
+
+    private func performStartup() async {
         Self.startDependencies()
         callAudio.refresh()
-        if PowerSavingPolicy.shared.allowStartupWarmUp(powerSaving: IosDiBridge().isPowerSavingActive()) {
-            SystemTtsManager.shared.warmUpVoices()
-        }
         communication.startObserving()
 
-        // Load selected voice and languages for welcome gating and UI.
-        speech.refreshVoiceAndLanguages()
-        await speech.refreshLanguagePreferences()
-        await refreshSettings()
-        // The startup workspace applies at launch only. Settings also refresh
-        // these values, and must not switch the workspace the user is in.
-        boardModeEnabled = settings.startupUsesScreens
+        // Prioritize the workspace the Communicator starts in so frame 1 is interactive
+        // immediately, without waiting on history, Keychain cloud-TTS probes, or the other mode.
+        let cachedUsesScreens = settings.startupUsesScreens
+        let cachedStartupBoardSetId = settings.startupBoardSetId
 
-        // Determine if cloud TTS providers are configured.
-        await speech.refreshAllProviderConfigurations()
+        if cachedUsesScreens {
+            async let boardLoad: Void = screens.loadBoardSets(preferredBoardSetId: cachedStartupBoardSetId)
+            async let settingsSnapshot = settings.refresh(fallbackUseSystemTts: speech.useSystemTts)
+            let (_, snapshot) = await (boardLoad, settingsSnapshot)
+            if let snapshot {
+                speech.applyEngineFromSettings(useSystemTts: snapshot.useSystemTts, ttsEngine: snapshot.ttsEngine)
+            }
+            // The startup workspace applies at launch only. Settings also refresh
+            // these values, and must not switch the workspace the user is in later.
+            boardModeEnabled = settings.startupUsesScreens
+            if settings.startupUsesScreens,
+               let authoritativeId = settings.startupBoardSetId,
+               authoritativeId != cachedStartupBoardSetId,
+               screens.boardSets.contains(where: { $0.id == authoritativeId }) {
+                await screens.selectBoardSet(id: authoritativeId)
+            }
+        } else {
+            async let trayLoad: Void = communication.loadTypingTray()
+            async let settingsSnapshot = settings.refresh(fallbackUseSystemTts: speech.useSystemTts)
+            let (_, snapshot) = await (trayLoad, settingsSnapshot)
+            if let snapshot {
+                speech.applyEngineFromSettings(useSystemTts: snapshot.useSystemTts, ttsEngine: snapshot.ttsEngine)
+            }
+            boardModeEnabled = settings.startupUsesScreens
+            if settings.startupUsesScreens {
+                await screens.loadBoardSets(preferredBoardSetId: settings.startupBoardSetId)
+            }
+        }
 
-        screens.startSpeechCacheConnectivityMonitoring()
-        await communication.loadTypingTray()
-        await screens.loadBoardSets()
-        await screens.warmSpeechCache()
+        // Everything not required for the initial screen runs after the first workspace is ready.
+        deferredStartupTask?.cancel()
+        deferredStartupTask = Task { [weak self] in
+            guard let self else { return }
+            if PowerSavingPolicy.shared.allowStartupWarmUp(powerSaving: IosDiBridge().isPowerSavingActive()) {
+                SystemTtsManager.shared.warmUpVoices()
+            }
+            self.speech.refreshVoiceAndLanguages()
+            await self.speech.refreshLanguagePreferences()
+            await self.communication.loadHistory()
+            await self.speech.refreshAllProviderConfigurations()
+            self.screens.startSpeechCacheConnectivityMonitoring()
+            if self.boardModeEnabled {
+                await self.communication.loadTypingTray()
+            } else if !self.screens.hasLoadedBoardSets {
+                await self.screens.loadBoardSets(preferredBoardSetId: self.settings.startupBoardSetId)
+            }
+            await self.screens.warmSpeechCache()
+        }
     }
 
     func refreshSettings() async {

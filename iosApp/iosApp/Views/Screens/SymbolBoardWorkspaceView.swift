@@ -21,6 +21,19 @@ struct SymbolBoardWorkspaceView: View {
         self.model = model
         self._isEditingScreen = isEditingScreen
         self.onShowSettings = onShowSettings
+        let initialStartupId: String? = {
+            guard model.settings.startupUsesScreens,
+                  let id = model.settings.startupBoardSetId?.trimmingCharacters(in: .whitespacesAndNewlines),
+                  !id.isEmpty else { return nil }
+            return id
+        }()
+        if let initialStartupId {
+            self._route = State(initialValue: .workspace(boardSetId: initialStartupId, mode: .run))
+            self._hasAppliedStartupDestination = State(initialValue: true)
+        } else {
+            self._route = State(initialValue: .library)
+            self._hasAppliedStartupDestination = State(initialValue: false)
+        }
     }
     @Namespace var sentenceAnimationNamespace
 
@@ -30,8 +43,8 @@ struct SymbolBoardWorkspaceView: View {
     @State var backgroundFit = "Fill"
     @State var pdfUrl: URL?
     @State var exportingPdf = false
-    @State var route: BoardSetRoute = .library
-    @State var hasAppliedStartupDestination = false
+    @State var route: BoardSetRoute
+    @State var hasAppliedStartupDestination: Bool
     @State var showCreateBoardsetSheet = false
     @State var createBoardsetInDetail = false
     @State var speechShowLinkInput = false
@@ -241,19 +254,32 @@ struct SymbolBoardWorkspaceView: View {
             isVoiceOverRunning = UIAccessibility.isVoiceOverRunning
         }
         .task {
-            await model.screens.loadBoardSets()
+            await model.screens.ensureBoardSetsLoaded(preferredBoardSetId: model.settings.startupBoardSetId)
+            if case .workspace(let activeId, .run) = route,
+               !model.screens.boardSets.contains(where: { $0.id == activeId }) {
+                route = .library
+            }
             if !hasAppliedStartupDestination {
                 hasAppliedStartupDestination = true
                 if let startupId = model.settings.startupBoardSetId,
                    model.screens.boardSets.contains(where: { $0.id == startupId }) {
-                    await model.screens.selectBoardSet(id: startupId)
+                    if model.screens.selectedBoardSetId != startupId {
+                        await model.screens.selectBoardSet(id: startupId)
+                    }
                     route = .workspace(boardSetId: startupId, mode: .run)
                 }
             }
         }
         .task {
-            // Linked Screens sync with no input: on open, then every 45 s outside edit mode.
-            await model.screens.syncRemoteScreensAutomatic(force: true)
+            // Linked Screens sync with no input: shortly after open so cold launch stays
+            // uncontended, then every 45 s outside edit mode.
+            try? await Task.sleep(nanoseconds: 1_500_000_000)
+            guard !Task.isCancelled else { return }
+            if case .workspace(_, .edit) = route {
+                // Skip initial sync while editing.
+            } else {
+                await model.screens.syncRemoteScreensAutomatic(force: true)
+            }
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: 45_000_000_000)
                 guard !Task.isCancelled else { break }
