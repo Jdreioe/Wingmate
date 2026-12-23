@@ -7,7 +7,7 @@ img{display:block;max-width:100%;height:auto}
 h1,h2,h3,p,ul{margin:0;padding:0}
 a{color:var(--link);text-underline-offset:.2em}
 :focus-visible{outline:3px solid var(--go);outline-offset:4px;border-radius:6px}
-h1,h2,h3,strong,b,th{color:var(--ink)}
+h1,h2,h3,h4,strong,b,th{color:var(--ink)}
 .skip{position:absolute;left:-999px}.skip:focus{left:20px;top:80px;z-index:30;background:#000;padding:12px}
 header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:6px 26px;padding:12px var(--pad);background:#000e;backdrop-filter:blur(14px);border-bottom:1px solid #1d1d20;font-size:16px;line-height:1.5}
 header a{text-decoration:none;color:var(--dim);padding:8px 0}header a:hover{color:var(--ink)}
@@ -38,7 +38,8 @@ article>*+*{margin-top:1.100em}
 article h1{text-wrap:balance;font-size:clamp(38px,5vw,62px);line-height:1.02;letter-spacing:-.045em;font-weight:650}
 article h2{font-size:clamp(30px,3.600vw,42px);line-height:1.1;letter-spacing:-.035em;margin-top:2.200em}
 article h3{font-size:25px;line-height:1.2;letter-spacing:-.02em;margin-top:2em}
-article h2+*,article h3+*{margin-top:.7em}
+article h4{font-size:20px;line-height:1.25;letter-spacing:-.015em;margin-top:1.6em;margin-bottom:0}
+article h2+*,article h3+*,article h4+*{margin-top:.7em}
 article ul,article ol{margin-bottom:0;padding-left:1.500em}article li+li{margin-top:.5em}article li>*+*{margin-top:.7em}article li>ul,article li>ol{margin-top:.5em}
 article li::marker{color:var(--dim);font-weight:600}
 article img{margin-block:26px;border-radius:18px;border:1px solid var(--edge)}img.tall{width:300px}img.mid{width:420px}

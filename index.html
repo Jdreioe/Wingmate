@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Wingmate: free AAC app for Android, iPhone and iPad</title>
-<meta name="description" content="Wingmate is a free, open-source app that speaks for people who cannot rely on natural speech. Type, or build sentences from symbols.">
+<title>Wingmate — Free, open-source AAC for Android, iPhone and iPad</title>
+<meta name="description" content="Wingmate is a free, open-source AAC app for Android, iPhone and iPad. Type freely, use saved phrases, or communicate with symbols.">
 <meta property="og:title" content="Wingmate">
-<meta property="og:description" content="A free, open-source app that speaks for people who cannot rely on natural speech.">
+<meta property="og:description" content="Free, open-source AAC for Android, iPhone and iPad.">
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <style>
@@ -45,7 +45,6 @@ header .logo{display:flex;align-items:center;gap:10px;margin-right:auto;color:va
 .hero h1{font-size:clamp(36px,4.200vw,58px);line-height:1.04;max-width:22ch;margin-inline:auto;text-wrap:balance}
 .hero p{font-size:20px;color:var(--dim);margin:18px auto 22px;max-width:56ch;text-wrap:balance}
 .hero .btns{justify-content:center}
-.hero small{display:block;margin-top:12px;font-size:16px;color:var(--dim)}
 .set{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,2.200vw,30px);margin-top:clamp(34px,5vh,52px);text-align:left}
 .scr{container-type:inline-size}
 .pad{aspect-ratio:4/3;background:#0b0b0c;border:1px solid #47474c;border-radius:5cqw;box-shadow:0 0 0 1cqw #17171a;padding:2.600cqw;display:grid;grid-template-rows:25cqw minmax(0,1fr);gap:2cqw}
@@ -110,11 +109,10 @@ header .logo{display:flex;align-items:center;gap:10px;margin-right:auto;color:va
 .hold{display:none;margin-top:44px;min-height:46px;padding:8px 20px;border-radius:12px;border:1.500px solid #5b5b60;background:none;color:var(--ink);font:600 16px Atkinson,Verdana,sans-serif;cursor:pointer}
 
 /* Fan of phones */
-.fan{padding-block:clamp(60px,9vw,130px)}
+.fan{padding-block:clamp(60px,9vw,130px) clamp(100px,13vw,180px)}
 .row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(14px,2vw,30px);margin-top:clamp(40px,6vw,90px);align-items:start}
 .row figure{transform:translateY(var(--y)) rotate(var(--r))}
 .row figcaption{font-size:clamp(20px,1.900vw,26px);font-weight:600;letter-spacing:-.03em;line-height:1.1;margin-bottom:18px;min-height:2.200em;display:flex;align-items:end}
-.fan>p{color:var(--dim);margin-top:clamp(72px,9vw,130px);max-width:64ch}
 
 .state{padding-block:clamp(60px,10vw,150px)}
 .state p{font-size:clamp(31px,5.200vw,76px);line-height:1.08;letter-spacing:-.045em;font-weight:620;text-wrap:pretty}
@@ -172,7 +170,7 @@ footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav 
 @media(max-width:900px){
 .hero{display:flex;flex-direction:column}.hero h1{margin:0 auto}.set{order:1;grid-template-columns:minmax(0,1fr);width:min(100%,620px);margin:28px auto 0}.hero .in{order:2;margin-top:12px}
 .ways{grid-template-columns:repeat(2,minmax(0,1fr))}.facts dl{grid-template-columns:repeat(2,minmax(0,1fr))}
-.row{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:calc(var(--pad)*-1);padding:20px var(--pad) 30px;gap:26px}.row figure{flex:0 0 264px;scroll-snap-align:center;transform:rotate(calc(var(--r)*.4))}.row figcaption{min-height:0}.fan>p{margin-top:36px}}
+.row{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:calc(var(--pad)*-1);padding:20px var(--pad) 30px;gap:26px}.row figure{flex:0 0 264px;scroll-snap-align:center;transform:rotate(calc(var(--r)*.4))}.row figcaption{min-height:0}}
 @media(max-width:560px){header>a:not(.logo):not(:last-child){display:none}
 .ways,.facts dl{grid-template-columns:minmax(0,1fr)}.ways li:nth-child(even){margin-top:0}.demo{justify-content:start}.demo .tile{position:relative}.pile .tile:nth-child(n+7){display:none}
 .touch .tile,.hover .tile{margin-left:17px}.ringer{left:0}.finger{left:86px}.gaze{left:120px}
@@ -184,10 +182,9 @@ footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav 
 <div id="air" aria-hidden="true"></div>
 <main>
 <section class="hero" id="hero">
-<h1>Wingmate speaks for people who can’t rely on their voice.</h1>
-<div class="in"><p>Type what you want to say, or tap words and symbols.</p>
-<div class="btns"><a class="btn" href="https://play.google.com/store/apps/details?id=com.hojmoseit.wingmate">Get it on Google Play</a><a class="btn alt" href="https://testflight.apple.com/join/A3gQrMvE">iPhone and iPad beta</a></div>
-<small>Free, with no account.</small></div>
+<h1>Free, open-source AAC for everyday speech.</h1>
+<div class="in"><p>Type freely, tap saved phrases, or build messages with symbols.</p>
+<div class="btns"><a class="btn" href="https://play.google.com/store/apps/details?id=com.hojmoseit.wingmate">Get it on Google Play</a><a class="btn alt" href="https://testflight.apple.com/join/A3gQrMvE">iPhone and iPad beta</a></div></div>
 <div class="set" aria-hidden="true">
 <div class="scr sym"><div class="pad"><div class="field"><div class="toks" id="toks"></div><div class="push"></div></div><div class="cells" id="six"></div></div></div>
 <div class="scr typ"><div class="pad"><div class="field"><p class="say" id="say">want to say</p><div class="push"></div></div>
@@ -204,42 +201,41 @@ footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav 
 </div></section>
 
 <section class="press" id="press">
-<h2><span>Press it</span><span>your way.</span></h2>
+<h2><span>Use it</span><span>your way.</span></h2>
 <ul class="ways">
-<li><div class="demo touch" aria-hidden="true"><div class="tile" data-w="go"></div><span class="finger"></span></div><h3>Touch</h3><p>Decide how long a press must last, and ignore accidental repeats.</p></li>
-<li><div class="demo hover" aria-hidden="true"><div class="tile" data-w="more"></div><svg class="ringer" viewBox="0 0 172 172"><circle cx="86" cy="86" r="82" pathLength="100"/></svg></div><h3>Hover</h3><p>Rest the pointer on a word until it is chosen. No click.</p></li>
-<li><div class="demo scan" aria-hidden="true"><div class="three"><div class="tile" style="--n:0" data-w="stop"></div><div class="tile" style="--n:1" data-w="play"></div><div class="tile" style="--n:2" data-w="eat"></div></div></div><h3>One switch</h3><p>The highlight moves for you. Press when it reaches your word.</p></li>
-<li><div class="demo eyes" aria-hidden="true"><div class="duo"><div class="tile" style="--n:0" data-w="yes"></div><div class="tile" style="--n:1" data-w="no"></div></div><span class="gaze"></span></div><h3>Eyes or head</h3><p>Use the tracking built into your device as the pointer.</p></li>
+<li><div class="demo touch" aria-hidden="true"><div class="tile" data-w="go"></div><span class="finger"></span></div><h3>Touch</h3><p>Adjust hold duration, slide-to-release, and repeat filtering so every tap registers cleanly.</p></li>
+<li><div class="demo hover" aria-hidden="true"><div class="tile" data-w="more"></div><svg class="ringer" viewBox="0 0 172 172"><circle cx="86" cy="86" r="82" pathLength="100"/></svg></div><h3>Hover</h3><p>Dwell over a button with a mouse or pointer to select it without clicking.</p></li>
+<li><div class="demo scan" aria-hidden="true"><div class="three"><div class="tile" style="--n:0" data-w="stop"></div><div class="tile" style="--n:1" data-w="play"></div><div class="tile" style="--n:2" data-w="eat"></div></div></div><h3>One switch</h3><p>Let the highlight scan across the screen and press your switch when it reaches your button.</p></li>
+<li><div class="demo eyes" aria-hidden="true"><div class="duo"><div class="tile" style="--n:0" data-w="yes"></div><div class="tile" style="--n:1" data-w="no"></div></div><span class="gaze"></span></div><h3>Eyes or head</h3><p>Works with your device’s built-in eye and head tracking, with custom pointer highlights and rest mode.</p></li>
 </ul>
 <button class="hold" id="hold" type="button" aria-pressed="false">Pause motion</button>
 </section>
 
 <section class="fan" id="fan">
-<h2><span>One app for</span><span>all your talking.</span></h2>
+<h2><span>One app for</span><span>every conversation.</span></h2>
 <div class="row" tabindex="0" role="group" aria-label="Four things Wingmate can do">
-<figure style="--r:-6deg;--y:30px"><figcaption>Type anything, save what you repeat.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="name">Wingmate</div><div class="fill"></div><div class="msg"><p>Two coffees, please. One without milk.</p><span class="tri"></span></div><div class="chips"><span>All</span><span>Café</span><span>Work</span><span>+</span></div><div class="ph2"><span>Can I pay by card?</span><span>That’s all, thanks</span><span>Is this seat taken?</span><span>Just a second</span></div></div></figure>
-<figure style="--r:3deg;--y:-14px"><figcaption>Build it from symbols.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="msg"><p>we play</p><span class="tri"></span></div><div class="cells" id="four"></div></div></figure>
-<figure style="--r:-3deg;--y:64px"><figcaption>Speak in phone calls.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="live"><i></i><span>Active in this call or app</span></div><div class="wide">Introduce me</div><div class="fill"></div><div class="msg"><p>I’d like to move my appointment to Friday.</p><span class="tri"></span></div><div class="chips"><span>All</span><span>Calls</span><span>+</span></div><div class="ph2"><span>Please hold on</span><span>Can you repeat that?</span></div></div></figure>
-<figure style="--r:7deg;--y:4px"><figcaption>Give a whole speech.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="name">Wedding speech</div><div class="para">Good evening, everyone.</div><div class="para on">I have known these two for eleven years, and I still have questions.</div><div class="para">So please raise your glasses.</div><div class="ph2"><div class="wide">Previous</div><div class="wide">Next</div></div></div></figure>
+<figure style="--r:-6deg;--y:30px"><figcaption>Type freely and save common phrases.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="name">Wingmate</div><div class="fill"></div><div class="msg"><p>Two coffees, please. One without milk.</p><span class="tri"></span></div><div class="chips"><span>All</span><span>Café</span><span>Work</span><span>+</span></div><div class="ph2"><span>Can I pay by card?</span><span>That’s all, thanks</span><span>Is this seat taken?</span><span>Just a second</span></div></div></figure>
+<figure style="--r:3deg;--y:-14px"><figcaption>Communicate with symbol screens.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="msg"><p>we play</p><span class="tri"></span></div><div class="cells" id="four"></div></div></figure>
+<figure style="--r:-3deg;--y:64px"><figcaption>Speak into calls and other apps.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="live"><i></i><span>Active in this call or app</span></div><div class="wide">Introduce me</div><div class="fill"></div><div class="msg"><p>I’d like to move my appointment to Friday.</p><span class="tri"></span></div><div class="chips"><span>All</span><span>Calls</span><span>+</span></div><div class="ph2"><span>Please hold on</span><span>Can you repeat that?</span></div></div></figure>
+<figure style="--r:7deg;--y:4px"><figcaption>Deliver prepared talks.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="name">Wedding speech</div><div class="para">Good evening, everyone.</div><div class="para on">I have known these two for eleven years, and I still have questions.</div><div class="para">So please raise your glasses.</div><div class="ph2"><div class="wide">Previous</div><div class="wide">Next</div></div></div></figure>
 </div>
-<p>Screens are redrawn with example messages. Speaking in phone calls needs Android 14 or later and two extra apps, Wingmate Call and Shizuku. Wingmate guides you through the setup.</p>
 </section>
 
-<section class="state"><p id="state">Wingmate is developed by a power user of AAC. It is free. The code is open. Your messages are stored on your device, not with us.</p></section>
+<section class="state"><p id="state">Wingmate is developed by a power user of AAC. It is free, open source, and keeps your messages and screens on your own device.</p></section>
 
 <section class="facts"><dl>
-<div><dt>Ready-made words</dt><dd>Start from about 450 or 2,700 words, in Danish, English or German. A word keeps its place when you move to a bigger board.</dd></div>
-<div><dt>Voices</dt><dd>Use the voices on your device, or your own ElevenLabs, Azure or Google Cloud key. Those services may charge you.</dd></div>
-<div><dt>Internet</dt><dd>Boards and phrases work offline. If an online voice can’t be reached, the device voice speaks instead.</dd></div>
-<div><dt>What leaves your device</dt><dd>Text for an online voice, online symbol searches, and boards you share. Some device voices go online too. Usage reports are off by default and never include messages.</dd></div>
-<div><dt>Help from others</dt><dd>Share a board through Google Drive, OneDrive or iCloud so someone can edit it. Locking the editing never locks the talking.</dd></div>
-<div><dt>Your boards elsewhere</dt><dd>Import OBF and OBZ files. Export to OBZ or Grid 3, or print a board as a PDF.</dd></div>
+<div><dt>Starter vocabularies</dt><dd>Get started right away with Danish, English, or German vocabularies in 4×4, 6×6, or 8×8 layouts, keeping familiar words in the same spots as you grow.</dd></div>
+<div><dt>Voices</dt><dd>Speak with built-in device voices, or connect your own Microsoft Azure, Google Cloud, or ElevenLabs API key for cloud voices.</dd></div>
+<div><dt>Works offline</dt><dd>Your screens, phrases, and device voices stay on your device so Wingmate keeps working without an internet connection.</dd></div>
+<div><dt>Private by default</dt><dd>Your messages and screens stay local. Optional usage analytics are off by default and never include what you type or say.</dd></div>
+<div><dt>Editing &amp; sharing</dt><dd>Sync screens via Google Drive, OneDrive, or iCloud so family, teachers, or therapists can help update vocabulary from their own device, with an optional editing PIN.</dd></div>
+<div><dt>Open formats</dt><dd>Import and export Open Board Format (OBF/OBZ) files, export screens to Smartbox Grid 3, or print pages as PDF.</dd></div>
 </dl></section>
 
 <section class="last" id="get">
-<h2>Go on, say something.</h2>
+<h2>Get Wingmate</h2>
 <div class="btns"><a class="btn" href="https://play.google.com/store/apps/details?id=com.hojmoseit.wingmate">Get it on Google Play</a><a class="btn alt" href="https://testflight.apple.com/join/A3gQrMvE">Join the beta on TestFlight</a></div>
-<p>Android 7.0 or later. iOS or iPadOS 18 or later.</p>
+<p>Android 7.0 or later · iOS and iPadOS 18 or later</p>
 <div class="pile" id="pile" aria-hidden="true"></div>
 </section>
 </main>
@@ -262,14 +258,16 @@ const cell=w=>all('#six .tile').find(t=>t.textContent===w);
 all('.tile[data-w]').forEach(t=>{t.style.setProperty('--c',C[kind[t.dataset.w]]);t.innerHTML=face(t.dataset.w)});
 $('dock').innerHTML=['you','look','good'].map(w=>`<li>${tile(w)}</li>`).join('');
 $('pile').innerHTML=[['I',-9,6],['help',5,-4],['we',-4,10],['like',11,0],['stop',-12,4],['more',7,12],['who',-6,-2],['eat',13,8],['on',-8,2]].map(([w,r,y])=>tile(w,`--r:${r}deg;--y:${y}px`)).join('');
-$('state').innerHTML=$('state').textContent.split(' ').map(w=>`<span>${w}</span>`).join(' ');
+const span=(text,cls='')=>{const e=document.createElement('span');e.textContent=text;if(cls)e.className=cls;return e};
+const spaced=list=>list.flatMap((e,i)=>i?[' ',e]:[e]);
+$('state').replaceChildren(...spaced($('state').textContent.split(' ').map(w=>span(w))));
 
 const calm=matchMedia('(prefers-reduced-motion:reduce)');calm.addEventListener('change',()=>location.reload());
 if(!calm.matches){
  const root=document.documentElement;root.classList.add('move');
  const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),ease=t=>t*t*(3-2*t),mix=(a,b,t)=>a+(b-a)*t;
  // The message types itself once
- {const say=$('say');let n=0;say.innerHTML=say.textContent.split(' ').map(w=>`<span class="w">${[...w].map(c=>`<span class="c" style="--n:${n++}">${c}</span>`).join('')}</span>`+(n++,'')).join(' ');say.querySelector('.w:last-child .c:last-child').classList.add('end');say.parentElement.style.setProperty('--len',n)}
+ {const say=$('say');let n=0;say.replaceChildren(...spaced(say.textContent.split(' ').map(w=>{const word=span('','w');word.append(...[...w].map(c=>{const e=span(c,'c');e.style.setProperty('--n',n++);return e}));n++;return word})));say.querySelector('.w:last-child .c:last-child').classList.add('end');say.parentElement.style.setProperty('--len',n)}
  // Three words lift off the symbol board and land in the message bar
  const from=['you','look','good'].map(cell),to=all('#dock li');
  $('air').innerHTML=['you','look','good'].map((w,i)=>`<div class="tile" style="--c:${C[kind[w]]}">${face(w)}</div>`).join('');
