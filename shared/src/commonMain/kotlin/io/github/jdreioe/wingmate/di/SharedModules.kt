@@ -339,6 +339,7 @@ internal val screensModule: Module = module {
             speechDocuments = get(),
             mediaUrlLoader = get(),
             starterScreenInstaller = get(),
+            fileStorage = getOrNull(),
         )
     }
     single { StarterScreenInstaller(loader = get(), importService = get(), filePicker = get(), parser = get()) }

@@ -385,7 +385,7 @@ class IosSpeechService(
         audioRoute: AudioRouteDecision = AudioRouteDecision.SystemDefault,
     ) = withContext(Dispatchers.Main) {
         check(requestGeneration == requestId) { "Speech request was replaced" }
-        val url = NSURL.fileURLWithPath(path)
+        val url = NSURL.fileURLWithPath(IosFileStorage.localPath(path))
         val audioPlayer = AVAudioPlayer(contentsOfURL = url, error = null)
         startPlayer(requestId, audioPlayer, audioRoute)
     }

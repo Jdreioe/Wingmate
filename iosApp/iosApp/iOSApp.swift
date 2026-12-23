@@ -20,6 +20,9 @@ struct iOSApp: App {
     @UIApplicationDelegateAdaptor(WingmateAppDelegate.self) private var appDelegate
 
     init() {
+        // Before anything reads the stored data.
+        StoredBoards.recoverFromOversizedPreferences()
+        StoredMedia.repairPathsAfterUpdate()
         // Start dependency injection before any view can resolve a facade. Koin only
         // registers definitions here; singletons are still created on first use.
         IosViewModel.startDependencies()

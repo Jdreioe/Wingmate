@@ -55,6 +55,12 @@ interface FileStorage {
     suspend fun loadBytes(fileName: String): ByteArray?
 
     /**
+     * A URL the native UI can load a stored file from, or null when the file is missing or the
+     * platform reads stored files another way.
+     */
+    fun urlFor(fileName: String): String? = null
+
+    /**
      * Checks if a file exists.
      */
     suspend fun exists(fileName: String): Boolean

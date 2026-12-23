@@ -10,6 +10,7 @@ import platform.Foundation.NSData
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSString
+import platform.Foundation.NSURL
 import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.NSUserDomainMask
 import platform.Foundation.create
@@ -58,6 +59,12 @@ class IosFileStorage internal constructor(private val root: String) : FileStorag
         return bytes
     }
 
+    override fun urlFor(fileName: String): String? {
+        val path = localPath(fileName, root)
+        if (!NSFileManager.defaultManager.fileExistsAtPath(path)) return null
+        return NSURL.fileURLWithPath(path).absoluteString
+    }
+
     override suspend fun exists(fileName: String): Boolean {
         return NSFileManager.defaultManager.fileExistsAtPath(resolve(fileName))
     }
@@ -89,12 +96,22 @@ class IosFileStorage internal constructor(private val root: String) : FileStorag
     }
 
     companion object {
+        /**
+         * The full path of stored media. Imported Screens keep paths relative to Documents;
+         * recordings, chosen photos and restored media keep full paths or file URLs.
+         */
+        fun localPath(stored: String, root: String = documentsDirectory()): String = when {
+            stored.startsWith("file://") -> NSURL.URLWithString(stored)?.path ?: stored.removePrefix("file://")
+            stored.startsWith("/") -> stored
+            else -> "$root/$stored"
+        }
+
         fun documentsDirectory(): String {
             val urls = NSFileManager.defaultManager.URLsForDirectory(
                 directory = NSDocumentDirectory,
                 inDomains = NSUserDomainMask
             )
-            return (urls.firstOrNull() as? platform.Foundation.NSURL)?.path ?: ""
+            return (urls.firstOrNull() as? NSURL)?.path ?: ""
         }
     }
 }

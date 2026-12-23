@@ -928,7 +928,7 @@ extension SymbolBoardWorkspaceView {
                         }
                     }
                     if let path = editingRecordingPath {
-                        Button("phrase.play_recording") { cellRecorder.play(url: URL(fileURLWithPath: path)) }
+                        Button("phrase.play_recording") { cellRecorder.play(url: StoredMedia.url(for: path)) }
                         Button("common.clear", role: .destructive) {
                             editingRecordingPath = nil
                             editingClearsRecording = true
