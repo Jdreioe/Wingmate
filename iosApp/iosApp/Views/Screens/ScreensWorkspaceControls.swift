@@ -8,6 +8,7 @@ extension SymbolBoardWorkspaceView {
         GeometryReader { workspaceProxy in
             let compactEditHeader = workspaceProxy.size.width < 580
             let occlusionTop = mode == .edit ? max(0, workspaceProxy.topOcclusionClearance - workspaceProxy.safeAreaInsets.top) : 0
+            let menuRowInsets = mode == .run ? workspaceProxy.topRowInsets : .none
             VStack(alignment: .leading, spacing: 12) {
                 // Neither mode shows the app's navigation bar. Wide screens put edit controls
                 // on one row; compact widths give the Pages strip its own row so it stays usable.
@@ -161,7 +162,9 @@ extension SymbolBoardWorkspaceView {
                             }
                         }
                         // Clear of the rounded corner when it sits beside the Dynamic Island.
-                        .padding(.horizontal, horizontalSizeClass == .regular ? 16 : 28)
+                        .padding(.leading, horizontalSizeClass == .regular ? 16 : 28)
+                        .padding(.trailing, max(menuRowInsets.trailing, horizontalSizeClass == .regular ? 16 : 28))
+                        .padding(.top, menuRowInsets.top)
                         if model.screens.boardMessageBarVisible {
                             HStack(alignment: .center, spacing: 8) {
                                 ScreensMessageBar(
@@ -606,7 +609,14 @@ extension SymbolBoardWorkspaceView {
         let isStaying = model.screens.stayOnCurrentPage
         let action: () -> Void = { model.screens.toggleStayOnCurrentPage() }
         return Button(action: action) {
-            Label("board_page.stay_here", systemImage: isStaying ? "pin.fill" : "pin")
+            // Icon only on phones, where the label would sit under the Dynamic Island.
+            Group {
+                if horizontalSizeClass == .regular {
+                    Label("board_page.stay_here", systemImage: isStaying ? "pin.fill" : "pin")
+                } else {
+                    Image(systemName: isStaying ? "pin.fill" : "pin")
+                }
+            }
                 .font(.subheadline.weight(isStaying ? .bold : .semibold))
                 .lineLimit(1)
                 .foregroundStyle(isStaying ? Color.white : Color.accentColor)

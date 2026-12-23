@@ -321,4 +321,33 @@ final class DuoLayoutTests: XCTestCase {
             accuracy: 0.01
         )
     }
+
+    // MARK: - TopRowInsets
+
+    func testTopRowSitsBesideDuoClockAndStatusRing() {
+        let insets = TopRowInsets.from(
+            // As reported on the outer display: the camera inside the wider clock area.
+            rects: [CGRect(x: 400, y: 29, width: 37, height: 37), CGRect(x: 266, y: 0, width: 200, height: 82)],
+            in: CGSize(width: 466, height: 644)
+        )
+        XCTAssertEqual(insets.top, 19, accuracy: 0.01)
+        XCTAssertEqual(insets.trailing, 200, accuracy: 0.01)
+    }
+
+    func testTopRowKeepsItsPlaceBesideDynamicIslandAndOtherOcclusions() {
+        let phone = CGSize(width: 440, height: 956)
+        // Dynamic Island in the middle.
+        XCTAssertEqual(TopRowInsets.from(rects: [CGRect(x: 157, y: 14, width: 126, height: 37)], in: phone), .none)
+        // Window controls in the leading corner, a full-height region, and unusable values.
+        XCTAssertEqual(TopRowInsets.from(
+            rects: [
+                CGRect(x: 0, y: 0, width: 80, height: 44),
+                CGRect(x: 400, y: 0, width: 40, height: 956),
+                .infinite,
+                .null,
+            ],
+            in: phone
+        ), .none)
+        XCTAssertEqual(TopRowInsets.from(rects: [], in: .zero), .none)
+    }
 }
