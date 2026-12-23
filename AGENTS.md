@@ -5,6 +5,7 @@
 - `iosApp/`: SwiftUI client on the shared Kotlin framework.
 - `callExtension/`, `callProtocol/`: Wingmate Call, the separate Android app that speaks into phone calls, and its interface with `androidApp`.
 - `infra/opensymbols-proxy/`: Cloudflare Worker for symbol search.
+- `website/`: the public website and web manual, published from the `gh-pages` branch. See `website/README.md`.
 
 The paused desktop client lives at the `desktop-archive` tag, not on `main`.
 

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Wingmate: ASK-kommunikation, som det bør være.</title>
+<meta name="description" content="Gratis open source ASK-app til Android, iPhone, iPad og Mac. Skriv, brug gemte fraser, eller tal med symboler.">
+<meta property="og:title" content="Wingmate: ASK-kommunikation, som det bør være.">
+<meta property="og:description" content="Gratis open source ASK-app til Android, iPhone, iPad og Mac. Skriv, brug gemte fraser, eller tal med symboler.">
+<meta name="theme-color" content="#000000">
+<link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
+<link rel="alternate" hreflang="da" href="./">
+<link rel="alternate" hreflang="en" href="../">
+<link rel="stylesheet" href="../assets/site.css">
+</head>
+<body>
+<header><a class="logo" href="./"><img src="../assets/logo.svg" alt="">Wingmate</a><a href="../manual/">Manual</a><a href="../" hreflang="en" lang="en">English</a><a class="code" href="https://github.com/Jdreioe/Wingmate">Kildekode</a><a class="get" href="#get">Hent appen</a></header>
+<div id="air" aria-hidden="true"></div>
+<main>
+<section class="hero" id="hero">
+<h1>ASK-kommunikation, som det bør være.</h1>
+<div class="in">
+<p class="by">Wingmate er udviklet af en superbruger af ASK.</p>
+<ul class="pillars" aria-label="Grundprincipper"><li><a href="#fast" style="--p:var(--y)">Hurtig.</a></li><li><a href="#customisable" style="--p:var(--g)">Kan tilpasses.</a></li><li><a href="#private" style="--p:var(--b)">Privat.</a></li><li><a href="#free" style="--p:var(--s)">Gratis.</a></li></ul>
+<p>Skriv, brug gemte fraser, eller tal med symboler på Android, iPhone, iPad og Mac.</p>
+<div class="btns"><a class="btn" href="https://play.google.com/store/apps/details?id=com.hojmoseit.wingmate">Hent i Google Play</a><a class="btn alt" href="https://testflight.apple.com/join/A3gQrMvE">Beta til iPhone, iPad og Mac</a></div></div>
+<div class="set" aria-hidden="true">
+<div class="scr sym"><div class="pad"><div class="field"><div class="toks" id="toks"></div><div class="push"></div></div><div class="cells" id="six"></div></div></div>
+<div class="scr typ"><div class="pad"><div class="field"><p class="say" id="say">vil sige</p><div class="push"></div></div>
+<div class="chips"><span>Alle</span><span>Rejse</span><span>Café</span><span>Familie</span><span>+</span></div>
+<div class="saved"><span>Hej, hvordan har du det?</span><span>Et øjeblik, jeg skriver</span><span>Hvor er perronen?</span><span>Må jeg få en vinduesplads?</span><span>Kan jeg betale med kort?</span><span>Tak</span></div></div></div>
+</div>
+</section>
+
+<section class="tell" id="tell" aria-label="Eksempel på samtale"><div class="pin">
+<div class="dock" aria-hidden="true"><ul id="dock"></ul><div class="push" id="push"></div></div>
+<p class="loud" id="loud"><span>Jeg</span> <span>vil</span> <span>spise</span></p>
+<p class="back" id="back">Maden er klar lige om lidt!</p>
+</div></section>
+
+<section class="promise" id="fast" style="--p:var(--y)">
+<h2 class="big"><span>Hurtig.</span> <span>Åbner på under 0,4 sek.</span></h2>
+<p class="lead">Opstartstid i sekunder.</p>
+<div class="race" id="race">
+<figure style="--end:9.45"><figcaption>iPad Pro</figcaption>
+<div class="line"><i></i><ol>
+<li class="us" style="--t:.29"><span><b>Wingmate</b> 0,29 s</span></li>
+<li class="pair" style="--t:.63;--u:.67"><span>0,63 og 0,67 s</span></li>
+<li style="--t:1.43"><span>1,4 s</span></li>
+<li style="--t:3.53"><span>3,5 s</span></li>
+<li class="end" style="--t:9.45"><span>Den sidste af 5 andre apps, 9,5 s</span></li>
+</ol></div></figure>
+<figure style="--end:15.95"><figcaption>Pixel 9</figcaption>
+<div class="line"><i></i><ol>
+<li class="us" style="--t:.38"><span><b>Wingmate</b> 0,38 s</span></li>
+<li class="pair" style="--t:.40;--u:.47"><span>0,40 og 0,47 s</span></li>
+<li style="--t:1.77"><span>1,8 s</span></li>
+<li class="end" style="--t:15.95"><span>Den sidste af 4 andre apps, 16 s</span></li>
+</ol></div></figure>
+</div>
+<button class="quiet" id="again" type="button">Vis resultat</button>
+<ul class="points two">
+<li><h3>Sådan målte vi</h3><p>Vi lukkede hver app helt og målte tiden fra starten af åbningsanimationen, til kommunikationsskærmen blev vist. Wingmate åbnede et ordforråd på 2.700 ord.</p></li>
+<li><h3>Virker uden internet</h3><p>Du kan bruge dine skærme og fraser i flytilstand med enhedens egne stemmer.</p></li>
+</ul>
+</section>
+
+<section class="promise" id="customisable" style="--p:var(--g)">
+<h2 class="big"><span>Kan tilpasses.</span> <span>Start med 4×4, 6×6 eller 8×8.</span></h2>
+<div class="grow">
+<div><h3>Ordene bliver på samme plads</h3><p>Når du skifter til en større skærm, beholder hvert ord sin række og kolonne. Startordforrådene findes på dansk, engelsk og tysk.</p><p>Du kan også bygge dine egne skærme, slå knapper sammen, ændre farver og tilføje fotos.</p>
+<fieldset class="sizes" id="sizes" hidden><legend>Størrelse</legend><label><input type="radio" name="size" value="4" checked>4×4</label><label><input type="radio" name="size" value="6">6×6</label><label><input type="radio" name="size" value="8">8×8</label></fieldset>
+<p class="now" id="now" aria-live="polite">Cirka 450 ord på store knapper.</p></div>
+<div class="frame" aria-hidden="true"><div class="board" id="board" style="--of:4"></div></div>
+</div>
+</section>
+
+<section class="press" id="press">
+<h2>Finger, mus, kontakt eller øjne.</h2>
+<ul class="ways">
+<li><div class="demo touch" aria-hidden="true"><div class="duo"><div class="tile" data-w="gå"></div><div class="tile" data-w="stop"></div></div><span class="finger"></span></div><h3>Finger</h3><p>Rammer du den forkerte knap, kan du glide hen til den rigtige, før du slipper. Wingmate kan også ignorere, hvis du kommer til at trykke to gange.</p></li>
+<li><div class="demo hover" aria-hidden="true"><div class="tile" data-w="mere"></div><svg class="ringer" viewBox="0 0 172 172"><circle cx="86" cy="86" r="82" pathLength="100"/></svg></div><h3>Mus uden klik</h3><p>Hold markøren stille over en knap for at vælge den. Du bestemmer selv, hvor lang tid det tager.</p></li>
+<li><div class="demo scan" aria-hidden="true"><div class="three"><div class="tile" style="--n:0" data-w="stop"></div><div class="tile" style="--n:1" data-w="lege"></div><div class="tile" style="--n:2" data-w="spise"></div></div></div><h3>Kontakt</h3><p>Knapperne bliver markeret på skift. Tryk på din kontakt, når den rigtige er markeret.</p></li>
+<li><div class="demo eyes" aria-hidden="true"><div class="duo"><div class="tile" style="--n:0" data-w="ja"></div><div class="tile" style="--n:1" data-w="nej"></div></div><span class="gaze"></span></div><h3>Øjne eller hoved</h3><p>Flyt markøren med øjnene eller hovedet, og hold den på en knap for at vælge den. Din enhed skal have øjen- eller hovedstyring.</p></li>
+</ul>
+<button class="quiet" id="hold" type="button" aria-pressed="false">Stop animationer</button>
+</section>
+
+<section class="fan" id="fan">
+<h2>Skrivning, symboler, opkald og taler.</h2>
+<div class="row" tabindex="0" role="group" aria-label="Fire ting Wingmate kan">
+<figure><figcaption>Skriv, og gem fraser.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="name">Wingmate</div><div class="fill"></div><div class="msg"><p>To kopper kaffe, tak. Den ene uden mælk.</p><span class="tri"></span></div><div class="chips"><span>Alle</span><span>Café</span><span>Arbejde</span><span>+</span></div><div class="ph2"><span>Kan jeg betale med kort?</span><span>Det var det, tak</span><span>Er pladsen ledig?</span><span>Lige et øjeblik</span></div></div></figure>
+<figure><figcaption>Tal med symboler.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="msg"><p>vi leger</p><span class="tri"></span></div><div class="cells" id="four"></div></div></figure>
+<figure><figcaption>Tal i opkald og andre apps.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="live"><i></i><span>Aktiv i dette opkald eller denne app</span></div><div class="wide">Præsentér mig</div><div class="fill"></div><div class="msg"><p>Jeg vil gerne flytte min tid til fredag.</p><span class="tri"></span></div><div class="chips"><span>Alle</span><span>Opkald</span><span>+</span></div><div class="ph2"><span>Vent lige et øjeblik</span><span>Kan du gentage det?</span></div></div></figure>
+<figure><figcaption>Hold en tale.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="name">Bryllupstale</div><div class="para">Godaften alle sammen.</div><div class="para on">Jeg har kendt de her to i elleve år, og jeg har stadig spørgsmål.</div><div class="para">Så lad os løfte glassene.</div><div class="ph2"><div class="wide">Forrige</div><div class="wide">Næste</div></div></div></figure>
+</div>
+</section>
+
+<section class="facts"><dl>
+<div><dt>Stemmer</dt><dd id="voices">Brug <span class="voice" style="--n:0;--c:#fff176">enhedens stemmer<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>, eller tilføj din egen API-nøgle fra <span class="voice" style="--n:1;--c:#81d4fa">Microsoft Azure<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>, <span class="voice" style="--n:2;--c:#f48fb1">Google Cloud<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span> eller <span class="voice" style="--n:3;--c:#a5d6a7">ElevenLabs<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>.</dd></div>
+<div><dt>Redigering og deling</dt><dd>Synkronisér skærme via Google Drev, OneDrive eller iCloud, så andre kan redigere dem fra deres egen enhed. Du kan låse redigering med en kode.</dd></div>
+<div><dt>Åbne formater</dt><dd>Importér og eksportér Open Board Format (OBF/OBZ), eksportér skærme til Smartbox Grid 3, eller udskriv sider som PDF.</dd></div>
+</dl></section>
+
+<section class="promise" id="private" style="--p:var(--b)">
+<h2 class="big"><span>Privat.</span> <span>Bliver på din enhed.</span></h2>
+<div class="keep">
+<div class="here"><h3>Gemt på din enhed</h3><ul><li>Det, du skriver og siger</li><li>Gemte fraser</li><li>Skærme, fotos og optagelser</li><li>Talehistorik og ordforslag</li></ul></div>
+<div class="off"><h3>Slået fra, til du slår det til</h3><ul><li><b>Synkronisering af skærme</b><em>Fra</em><span>Bruger din egen Google Drev, OneDrive eller iCloud.</span></li><li><b>Online-stemmer</b><em>Fra</em><span>Teksten sendes til den udbyder, du vælger.</span></li><li><b>Funktionsstatistik</b><em>Fra</em><span>Omfatter ikke det, du skriver eller siger.</span></li></ul></div>
+</div>
+</section>
+
+<section class="promise" id="free" style="--p:var(--s)">
+<h2 class="big"><span>Gratis.</span> <span>Ingen abonnementer.</span></h2>
+<p class="lead">Alle funktioner er med, og <a href="https://github.com/Jdreioe/Wingmate">kildekoden</a> er åben under GPL 3.0. Online-stemmer bruger din egen konto hos stemmeudbyderen.</p>
+</section>
+
+<section class="last" id="get">
+<h2>Hent Wingmate</h2>
+<div class="btns"><a class="btn" href="https://play.google.com/store/apps/details?id=com.hojmoseit.wingmate">Hent i Google Play</a><a class="btn alt" href="https://testflight.apple.com/join/A3gQrMvE">Deltag i beta på TestFlight</a></div>
+<p>Android 7.0 eller nyere · iOS 18, iPadOS 18 eller Mac (Apple Silicon)</p>
+<div class="pile" id="pile" aria-hidden="true"></div>
+</section>
+</main>
+<footer><nav aria-label="Sidefod"><a href="../manual/">Manual</a><a href="../" hreflang="en" lang="en">English</a><a href="https://github.com/Jdreioe/Wingmate/blob/main/PRIVACY_POLICY.md">Privatlivspolitik</a><a href="https://github.com/Jdreioe/Wingmate/releases">Wingmate Call</a><a href="https://github.com/Jdreioe/Wingmate">Kildekode, GPL 3.0</a><a href="https://github.com/Jdreioe/Wingmate/issues">Rapportér en fejl</a></nav>
+<p>Logo af Anna Thaulov. Piktogrammer af Sergio Palao fra <a href="https://arasaac.org">ARASAAC</a> (Aragoniens regering), licens <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.da">CC BY-NC-SA 4.0</a>.</p></footer>
+<script>
+const site={
+base:"../",
+core:[
+ "jeg/i/y, vil/want/g, gå/go/g, mere/more/b, godt/good/b, hvad/what/p, kan/can/g, min/my/y",
+ "du/you/y, kan lide/like/g, hjælpe/help/g, færdig/all-done/b, dårligt/bad/b, hvor/where/p, har brug for/need/g, mig/me/y",
+ "det/it/y, stop/stop/g, ja/yes/s, nej/no/s, stor/big/b, hvem/who/p, få/get/g, det her/this/o",
+ "vi/we/y, have/have/g, lege/play/g, ikke/not/o, lille/little/b, i/in/o, sætte/put/g, her/here/b",
+ "de/they/y, spise/eat/g, kigge/look/g, igen/again/b, det der/that/o, på/on/o, lave/make/g, der/there/b",
+ "han/he/y, gøre/do/g, se/see/g, noget/some/o, anderledes/different/b, hvordan/how/p, åbne/open/g, op/up/o",
+ "hun/she/y, drikke/drink/g, føle/feel/g, nu/now/b, samme/same/b, hvorfor/why/p, er/is/g, og/and/o"],
+folders:["Snak", "Mad", "Følelser", "Personer", "Aktiviteter", "Steder", "Krop", "Flere emner"],
+say:["Sig", "hvad", "du"],
+fly:["jeg", "vil", "spise"],
+pile:["jeg", "hjælpe", "vi", "kan lide", "stop", "mere", "hvem", "spise", "på"],
+sizes:{"4": "Cirka 450 ord på store knapper.", "6": "Cirka 2.700 ord.", "8": "Cirka 2.700 ord. Der er flere på hver side, så du skal bladre mindre."},
+race:["Vis resultat", "Kør igen"],
+hold:["Stop animationer", "Start animationer"]
+};
+</script>
+<script src="../assets/site.js"></script>
+</body>
+</html>
