@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Wingmate — Free, open-source AAC for Android, iPhone, iPad, and Mac</title>
-<meta name="description" content="Wingmate is a free, open-source AAC app for Android, iPhone, iPad, and Mac. Type freely, use saved phrases, or communicate with symbols.">
-<meta property="og:title" content="Wingmate">
-<meta property="og:description" content="Free, open-source AAC for Android, iPhone, iPad, and Mac.">
+<title>Wingmate — AAC Communication, as it should be.</title>
+<meta name="description" content="AAC Communication, as it should be. Fast, customisable, private, and free open-source AAC for Android, iPhone, iPad, and Mac.">
+<meta property="og:title" content="Wingmate — AAC Communication, as it should be.">
+<meta property="og:description" content="Fast. Customisable. Private. Free. Open-source AAC for Android, iPhone, iPad, and Mac.">
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <link rel="alternate" hreflang="en" href="./">
@@ -44,8 +44,12 @@ header .logo{display:flex;align-items:center;gap:10px;margin-right:auto;color:va
 
 /* Hero: one sentence across two iPads */
 .hero{padding-block:clamp(32px,5vh,60px) 40px;text-align:center}
-.hero h1{font-size:clamp(36px,4.200vw,58px);line-height:1.04;max-width:22ch;margin-inline:auto;text-wrap:balance}
-.hero p{font-size:20px;color:var(--dim);margin:18px auto 22px;max-width:56ch;text-wrap:balance}
+.hero h1{font-size:clamp(36px,4.500vw,64px);line-height:1.02;max-width:20ch;margin-inline:auto;text-wrap:balance}
+.pillars{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 14px;margin:20px auto 18px}
+.pillars a{display:inline-flex;align-items:center;gap:8px;padding:7px 16px;border-radius:99px;background:#141417;border:1px solid #2e2e34;font-size:18px;font-weight:650;letter-spacing:-.02em;text-decoration:none;color:var(--ink)}
+.pillars a::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--go)}
+.pillars a:hover{border-color:#5b5b64;background:#1c1c21}
+.hero p{font-size:20px;color:var(--dim);margin:0 auto 22px;max-width:56ch;text-wrap:balance}
 .hero .btns{justify-content:center}
 .set{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,2.200vw,30px);margin-top:clamp(34px,5vh,52px);text-align:left}
 .scr{container-type:inline-size}
@@ -102,7 +106,7 @@ header .logo{display:flex;align-items:center;gap:10px;margin-right:auto;color:va
 .pane{background:var(--panel);border:1px solid var(--edge);border-radius:28px;padding:clamp(18px,2.400vw,28px);display:flex;flex-direction:column;gap:18px}
 .pane.wm{border-color:#4a4a52;box-shadow:0 24px 60px #000a}
 .pane.slow{background:#09090b;border-color:#232328;color:var(--dim)}
-.pane .head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pane .head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px}
 .pane .brand{display:flex;align-items:center;gap:10px;font-weight:650;font-size:18px;color:var(--ink)}.pane .brand img{width:26px;height:24px}
 .pane.slow .brand{color:var(--dim)}
 .pill{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:99px;font-size:14px;font-weight:600}
@@ -123,6 +127,18 @@ header .logo{display:flex;align-items:center;gap:10px;margin-right:auto;color:va
 .overlay p{font-size:16px;font-weight:600;color:#b8b8be}
 .track{width:160px;height:6px;border-radius:99px;background:#232328;overflow:hidden}.track i{display:block;height:100%;width:34%;border-radius:99px;background:#5b5b64}
 .pane .meta{font-size:15px;color:var(--dim)}
+.clist{display:grid;gap:10px;flex:1;align-content:start}
+.clist li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start;background:#1a1a1f;border-radius:14px;padding:12px 14px;font-size:16px;line-height:1.4;color:var(--ink)}
+.clist li b{display:block;font-size:16px;margin-bottom:2px}
+.clist li span{color:var(--dim);font-size:15px}
+.clist li::before{content:"✓";color:#4ade80;font-weight:700;font-size:16px;line-height:1.35}
+.pane.slow .clist li{background:#111114;color:#b2b2b8}
+.pane.slow .clist li::before{content:"–";color:#686872}
+.price{display:flex;align-items:baseline;gap:12px;padding:6px 4px 2px}
+.price strong{font-size:clamp(42px,4.5vw,60px);font-weight:700;letter-spacing:-.05em;line-height:1;color:var(--go)}
+.price span{font-size:16px;color:var(--dim)}
+.pane.slow .price strong{color:#8a8a93}
+.pillar{padding-block:clamp(60px,9vw,120px)}
 .points{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px clamp(24px,4vw,56px);margin-top:clamp(40px,5vw,64px)}
 .points h3{font-size:24px;letter-spacing:-.03em;line-height:1.15;margin-bottom:8px}.points p{color:var(--dim)}
 
@@ -232,8 +248,10 @@ footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav 
 <div id="air" aria-hidden="true"></div>
 <main>
 <section class="hero" id="hero">
-<h1>Free, open-source AAC for everyday speech.</h1>
-<div class="in"><p>Type freely, tap saved phrases, or build messages with symbols.</p>
+<h1>AAC Communication, as it should be.</h1>
+<div class="in">
+<ul class="pillars" aria-label="Core principles"><li><a href="#fast">Fast.</a></li><li><a href="#customisable">Customisable.</a></li><li><a href="#private">Private.</a></li><li><a href="#free">Free.</a></li></ul>
+<p>Type freely, tap saved phrases, or communicate with symbols on Android, iPhone, iPad, and Mac.</p>
 <div class="btns"><a class="btn" href="https://play.google.com/store/apps/details?id=com.hojmoseit.wingmate">Get it on Google Play</a><a class="btn alt" href="https://testflight.apple.com/join/A3gQrMvE">iPhone, iPad &amp; Mac beta</a></div></div>
 <div class="set" aria-hidden="true">
 <div class="scr sym"><div class="pad"><div class="field"><div class="toks" id="toks"></div><div class="push"></div></div><div class="cells" id="six"></div></div></div>
@@ -250,32 +268,58 @@ footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav 
 <p class="back" id="back">Thank you! So do you.</p>
 </div></section>
 
-<section class="speed" id="speed">
-<h2><span>Ready in 0.5 seconds.</span> <span>Others average 3.6.</span></h2>
-<div class="race" id="race" aria-hidden="true">
+<section class="speed" id="fast">
+<h2><span>Fast.</span> <span>Ready in 0.3s.</span></h2>
+<div class="race" id="race">
 <div class="pane wm">
-<div class="head"><span class="brand"><img src="assets/logo.svg" alt="">Wingmate</span><span class="pill ok"><i></i>0.5s</span></div>
-<div class="app">
+<div class="head"><span class="brand"><img src="assets/logo.svg" alt="">Wingmate</span><span class="pill ok"><i></i>0.29s iOS · 0.38s Android</span></div>
+<div class="app" aria-hidden="true">
 <div class="bar"><span>Ready when you are<span class="wave"><i></i><i></i><i></i><i></i></span></span><span class="tri"></span></div>
 <div class="mini"><div class="tile" data-w="I"></div><div class="tile" data-w="want"></div><div class="tile" data-w="go"></div><div class="tile" data-w="more"></div><div class="tile" data-w="yes"></div><div class="tile" data-w="no"></div><div class="tile" data-w="help"></div><div class="tile" data-w="good"></div></div>
 </div>
-<p class="meta">0.53s cold launch into a 2,700-word screen · iPad Pro</p>
+<p class="meta">Cold launch into a 2,700-word screen · 0.29s on iPad Pro · 0.38s on Pixel 9</p>
 </div>
 <div class="pane slow">
-<div class="head"><span class="brand">Average of 4 AAC apps</span><span class="pill wait"><i class="spin"></i>3.6s avg</span></div>
-<div class="stall">
+<div class="head"><span class="brand">Other AAC apps (iOS &amp; Android)</span><span class="pill wait"><i class="spin"></i>3.6s iOS · 4.7s Android</span></div>
+<div class="stall" aria-hidden="true">
 <div class="skelbar"></div>
 <div class="skel"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
 <div class="overlay"><i class="wheel"></i><p>Loading…</p><div class="track"><i></i></div></div>
 </div>
-<p class="meta">3.57s average across 4 AAC apps · Cold launch on iPad Pro</p>
+<p class="meta">Cold-launch average across 4 iOS AAC apps (3.57s) and 4 Android AAC apps (4.65s)</p>
 </div>
 </div>
 <ul class="points">
-<li><h3>Opens right away</h3><p>0.53s from cold launch to a ready 2,700-word symbol screen on iPad Pro — nearly 7× faster than the 3.57s average across four other AAC apps.</p></li>
+<li><h3>12× faster to start talking</h3><p>0.29s on iPad Pro and 0.38s on Pixel 9 from cold start to a ready 2,700-word screen — over 12× faster than the average of four other AAC apps on each platform.</p></li>
 <li><h3>Fast even with large vocabularies</h3><p>Even 2,700-word screens open and turn pages immediately, keeping up no matter how fast you tap or type.</p></li>
-<li><h3>Talk at your own pace</h3><p>Your vocabularies, saved audio, and preloaded speech stay ready on your device so you never have to wait on the app — even offline.</p></li>
+<li><h3>Talk at your own pace</h3><p>Your vocabularies, saved audio, and preloaded speech stay ready on your device so you never wait on the app — even offline.</p></li>
 </ul>
+</section>
+
+<section class="pillar" id="customisable">
+<h2><span>Customisable.</span> <span>Built around you.</span></h2>
+<div class="race">
+<div class="pane wm">
+<div class="head"><span class="brand"><img src="assets/logo.svg" alt="">Wingmate</span><span class="pill ok"><i></i>Your setup</span></div>
+<ul class="clist">
+<li><div><b>Typing, phrases, symbols &amp; speeches</b><span>Switch freely between typing, saved phrases, symbol grids, and prepared talks in one app.</span></div></li>
+<li><div><b>Any grid &amp; layout</b><span>Start with 4×4, 6×6, or 8×8 starter vocabularies or build custom grids with merged buttons, colours, and photos.</span></div></li>
+<li><div><b>Every access method</b><span>Touch timing, slide-to-release, hover dwell, switch scanning, and eye or head tracking built in.</span></div></li>
+<li><div><b>Your choice of voices &amp; open formats</b><span>Use device voices or your own Azure, Google Cloud, or ElevenLabs key. Import/export OBF/OBZ, export Grid 3, or print PDF.</span></div></li>
+</ul>
+<p class="meta">Same capabilities across Android, iPhone, iPad, and Mac</p>
+</div>
+<div class="pane slow">
+<div class="head"><span class="brand">Other AAC apps (iOS &amp; Android)</span><span class="pill wait">Locked in</span></div>
+<ul class="clist">
+<li><div><b>Split across separate apps</b><span>Often typing-only or symbol-only — forcing you to juggle or buy multiple apps.</span></div></li>
+<li><div><b>Platform lock-in</b><span>Many flagship symbol apps are iPad-only, or ship stripped-down Android versions.</span></div></li>
+<li><div><b>Rigid grids &amp; closed voices</b><span>Fixed layouts and locked voice catalogues with limited control over timing and gestures.</span></div></li>
+<li><div><b>Proprietary files</b><span>Closed backup formats that make it hard to move your vocabulary to another device or app.</span></div></li>
+</ul>
+<p class="meta">Typical trade-offs across commercial AAC apps on iOS and Android</p>
+</div>
+</div>
 </section>
 
 <section class="press" id="press">
@@ -299,7 +343,59 @@ footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav 
 </div>
 </section>
 
-<section class="state"><p id="state">Wingmate is developed by a power user of AAC. It is free, open source, and keeps your messages and screens on your own device.</p></section>
+<section class="pillar" id="private">
+<h2><span>Private.</span> <span>Stays on your device.</span></h2>
+<div class="race">
+<div class="pane wm">
+<div class="head"><span class="brand"><img src="assets/logo.svg" alt="">Wingmate</span><span class="pill ok"><i></i>On your device</span></div>
+<ul class="clist">
+<li><div><b>No account needed</b><span>Install and start speaking right away — no sign-up, no login, no vendor profile.</span></div></li>
+<li><div><b>Local-first &amp; offline</b><span>Messages, phrases, and screens live on your device and work without an internet connection.</span></div></li>
+<li><div><b>Your own cloud, only if you want it</b><span>Sync screens through your own Google Drive, OneDrive, or iCloud — never a Wingmate server.</span></div></li>
+<li><div><b>Open source &amp; verifiable</b><span>Optional usage stats are off by default, never include what you type or say, and the code is public under GPL 3.0.</span></div></li>
+</ul>
+<p class="meta">Private by default across Android, iOS, iPadOS, and Mac</p>
+</div>
+<div class="pane slow">
+<div class="head"><span class="brand">Other AAC apps (iOS &amp; Android)</span><span class="pill wait">Account &amp; cloud</span></div>
+<ul class="clist">
+<li><div><b>Account walls</b><span>Require creating an account or signing in before syncing, backing up, or starting.</span></div></li>
+<li><div><b>Vendor servers</b><span>Vocabularies, usage logs, and user profiles hosted on company-controlled cloud services.</span></div></li>
+<li><div><b>Closed source</b><span>No way for users, families, or clinicians to inspect what data leaves the device.</span></div></li>
+<li><div><b>Online dependencies</b><span>Core features and voice lookups break or stall when a connection drops.</span></div></li>
+</ul>
+<p class="meta">Common privacy trade-offs across other AAC apps on iOS and Android</p>
+</div>
+</div>
+</section>
+
+<section class="pillar" id="free">
+<h2><span>Free.</span> <span>No subscriptions.</span></h2>
+<div class="race">
+<div class="pane wm">
+<div class="head"><span class="brand"><img src="assets/logo.svg" alt="">Wingmate</span><span class="pill ok"><i></i>$0 forever</span></div>
+<div class="price"><strong>$0</strong><span>No trials · no paywalls · GPL 3.0</span></div>
+<ul class="clist">
+<li><div><b>Every feature unlocked</b><span>Symbol screens, starter vocabularies, typing, calls, speeches, access settings, and sync included.</span></div></li>
+<li><div><b>Every platform included</b><span>Use on Android, iPhone, iPad, and Mac without buying separate licences.</span></div></li>
+<li><div><b>No paid add-on packs</b><span>Switch languages or add vocabularies without in-app purchases.</span></div></li>
+</ul>
+<p class="meta">Optional third-party cloud voices use your own provider key if you choose to connect one</p>
+</div>
+<div class="pane slow">
+<div class="head"><span class="brand">Other AAC apps (iOS &amp; Android)</span><span class="pill wait">Paid or subscription</span></div>
+<div class="price"><strong>$100–$300+</strong><span>or recurring monthly fees</span></div>
+<ul class="clist">
+<li><div><b>High upfront cost or subscriptions</b><span>Pay hundreds upfront or keep paying every month just to keep your voice working.</span></div></li>
+<li><div><b>Per-platform purchases</b><span>Buying on iPad does not carry over to Android phones or tablets.</span></div></li>
+<li><div><b>Extra fees for add-ons</b><span>Additional charges for extra languages, symbol libraries, or cloud voices.</span></div></li>
+</ul>
+<p class="meta">Typical pricing across commercial AAC apps on iOS and Android</p>
+</div>
+</div>
+</section>
+
+<section class="state"><p id="state">Wingmate is developed by a power user of AAC. Fast, customisable, private, and free — built to stay on your own device.</p></section>
 
 <section class="facts"><dl>
 <div><dt>Starter vocabularies</dt><dd>Get started right away with Danish, English, or German vocabularies in 4×4, 6×6, or 8×8 layouts, keeping familiar words in the same spots as you grow.</dd></div>

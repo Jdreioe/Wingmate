@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Wingmate — Gratis open source ASK-app til Android, iPhone, iPad og Mac</title>
-<meta name="description" content="Wingmate er en gratis open source ASK-app til Android, iPhone, iPad og Mac. Skriv frit, brug gemte fraser, eller kommunikér med symboler.">
-<meta property="og:title" content="Wingmate">
-<meta property="og:description" content="Gratis open source ASK-app til Android, iPhone, iPad og Mac.">
+<title>Wingmate — ASK-kommunikation, som det bør være.</title>
+<meta name="description" content="ASK-kommunikation, som det bør være. Hurtig, kan tilpasses, privat og gratis open source ASK-app til Android, iPhone, iPad og Mac.">
+<meta property="og:title" content="Wingmate — ASK-kommunikation, som det bør være.">
+<meta property="og:description" content="Hurtig. Kan tilpasses. Privat. Gratis. Open source ASK-app til Android, iPhone, iPad og Mac.">
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="../assets/logo.svg" type="image/svg+xml">
 <link rel="alternate" hreflang="da" href="./">
@@ -44,8 +44,12 @@ header .logo{display:flex;align-items:center;gap:10px;margin-right:auto;color:va
 
 /* Hero: én sætning på tværs af to iPads */
 .hero{padding-block:clamp(32px,5vh,60px) 40px;text-align:center}
-.hero h1{font-size:clamp(36px,4.200vw,58px);line-height:1.04;max-width:22ch;margin-inline:auto;text-wrap:balance}
-.hero p{font-size:20px;color:var(--dim);margin:18px auto 22px;max-width:56ch;text-wrap:balance}
+.hero h1{font-size:clamp(36px,4.500vw,64px);line-height:1.02;max-width:20ch;margin-inline:auto;text-wrap:balance}
+.pillars{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 14px;margin:20px auto 18px}
+.pillars a{display:inline-flex;align-items:center;gap:8px;padding:7px 16px;border-radius:99px;background:#141417;border:1px solid #2e2e34;font-size:18px;font-weight:650;letter-spacing:-.02em;text-decoration:none;color:var(--ink)}
+.pillars a::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--go)}
+.pillars a:hover{border-color:#5b5b64;background:#1c1c21}
+.hero p{font-size:20px;color:var(--dim);margin:0 auto 22px;max-width:56ch;text-wrap:balance}
 .hero .btns{justify-content:center}
 .set{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,2.200vw,30px);margin-top:clamp(34px,5vh,52px);text-align:left}
 .scr{container-type:inline-size}
@@ -101,7 +105,7 @@ header .logo{display:flex;align-items:center;gap:10px;margin-right:auto;color:va
 .pane{background:var(--panel);border:1px solid var(--edge);border-radius:28px;padding:clamp(18px,2.400vw,28px);display:flex;flex-direction:column;gap:18px}
 .pane.wm{border-color:#4a4a52;box-shadow:0 24px 60px #000a}
 .pane.slow{background:#09090b;border-color:#232328;color:var(--dim)}
-.pane .head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pane .head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px}
 .pane .brand{display:flex;align-items:center;gap:10px;font-weight:650;font-size:18px;color:var(--ink)}.pane .brand img{width:26px;height:24px}
 .pane.slow .brand{color:var(--dim)}
 .pill{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:99px;font-size:14px;font-weight:600}
@@ -122,6 +126,18 @@ header .logo{display:flex;align-items:center;gap:10px;margin-right:auto;color:va
 .overlay p{font-size:16px;font-weight:600;color:#b8b8be}
 .track{width:160px;height:6px;border-radius:99px;background:#232328;overflow:hidden}.track i{display:block;height:100%;width:34%;border-radius:99px;background:#5b5b64}
 .pane .meta{font-size:15px;color:var(--dim)}
+.clist{display:grid;gap:10px;flex:1;align-content:start}
+.clist li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start;background:#1a1a1f;border-radius:14px;padding:12px 14px;font-size:16px;line-height:1.4;color:var(--ink)}
+.clist li b{display:block;font-size:16px;margin-bottom:2px}
+.clist li span{color:var(--dim);font-size:15px}
+.clist li::before{content:"✓";color:#4ade80;font-weight:700;font-size:16px;line-height:1.35}
+.pane.slow .clist li{background:#111114;color:#b2b2b8}
+.pane.slow .clist li::before{content:"–";color:#686872}
+.price{display:flex;align-items:baseline;gap:12px;padding:6px 4px 2px}
+.price strong{font-size:clamp(42px,4.5vw,60px);font-weight:700;letter-spacing:-.05em;line-height:1;color:var(--go)}
+.price span{font-size:16px;color:var(--dim)}
+.pane.slow .price strong{color:#8a8a93}
+.pillar{padding-block:clamp(60px,9vw,120px)}
 .points{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px clamp(24px,4vw,56px);margin-top:clamp(40px,5vw,64px)}
 .points h3{font-size:24px;letter-spacing:-.03em;line-height:1.15;margin-bottom:8px}.points p{color:var(--dim)}
 
@@ -230,8 +246,10 @@ footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav 
 <div id="air" aria-hidden="true"></div>
 <main>
 <section class="hero" id="hero">
-<h1>Gratis open source ASK-app til hverdagen.</h1>
-<div class="in"><p>Skriv frit, tryk på gemte fraser, eller byg beskeder med symboler.</p>
+<h1>ASK-kommunikation, som det bør være.</h1>
+<div class="in">
+<ul class="pillars" aria-label="Grundprincipper"><li><a href="#fast">Hurtig.</a></li><li><a href="#customisable">Kan tilpasses.</a></li><li><a href="#private">Privat.</a></li><li><a href="#free">Gratis.</a></li></ul>
+<p>Skriv frit, tryk på gemte fraser, eller byg beskeder med symboler på Android, iPhone, iPad og Mac.</p>
 <div class="btns"><a class="btn" href="https://play.google.com/store/apps/details?id=com.hojmoseit.wingmate">Hent i Google Play</a><a class="btn alt" href="https://testflight.apple.com/join/A3gQrMvE">Beta til iPhone, iPad og Mac</a></div></div>
 <div class="set" aria-hidden="true">
 <div class="scr sym"><div class="pad"><div class="field"><div class="toks" id="toks"></div><div class="push"></div></div><div class="cells" id="six"></div></div></div>
@@ -248,32 +266,58 @@ footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav 
 <p class="back" id="back">Maden er klar lige om lidt!</p>
 </div></section>
 
-<section class="speed" id="speed">
-<h2><span>Klar på 0,5 sekunder.</span> <span>Gennemsnittet er 3,6.</span></h2>
-<div class="race" id="race" aria-hidden="true">
+<section class="speed" id="fast">
+<h2><span>Hurtig.</span> <span>Klar på 0,3 sek.</span></h2>
+<div class="race" id="race">
 <div class="pane wm">
-<div class="head"><span class="brand"><img src="../assets/logo.svg" alt="">Wingmate</span><span class="pill ok"><i></i>0,5 s</span></div>
-<div class="app">
+<div class="head"><span class="brand"><img src="../assets/logo.svg" alt="">Wingmate</span><span class="pill ok"><i></i>0,29 s iOS · 0,38 s Android</span></div>
+<div class="app" aria-hidden="true">
 <div class="bar"><span>Klar når du er<span class="wave"><i></i><i></i><i></i><i></i></span></span><span class="tri"></span></div>
 <div class="mini"><div class="tile" data-w="jeg"></div><div class="tile" data-w="vil"></div><div class="tile" data-w="gå"></div><div class="tile" data-w="mere"></div><div class="tile" data-w="ja"></div><div class="tile" data-w="nej"></div><div class="tile" data-w="hjælp"></div><div class="tile" data-w="god"></div></div>
 </div>
-<p class="meta">0,53 s kold opstart til 2.700-ords skærm · iPad Pro</p>
+<p class="meta">Kold opstart til en 2.700-ords skærm · 0,29 s på iPad Pro · 0,38 s på Pixel 9</p>
 </div>
 <div class="pane slow">
-<div class="head"><span class="brand">Gennemsnit af 4 ASK-apps</span><span class="pill wait"><i class="spin"></i>3,6 s gns.</span></div>
-<div class="stall">
+<div class="head"><span class="brand">Andre ASK-apps (iOS og Android)</span><span class="pill wait"><i class="spin"></i>3,6 s iOS · 4,7 s Android</span></div>
+<div class="stall" aria-hidden="true">
 <div class="skelbar"></div>
 <div class="skel"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
 <div class="overlay"><i class="wheel"></i><p>Indlæser…</p><div class="track"><i></i></div></div>
 </div>
-<p class="meta">3,57 s i gennemsnit for 4 ASK-apps · Kold opstart på iPad Pro</p>
+<p class="meta">Gennemsnit ved kold opstart for 4 iOS ASK-apps (3,57 s) og 4 Android ASK-apps (4,65 s)</p>
 </div>
 </div>
 <ul class="points">
-<li><h3>Åbner med det samme</h3><p>0,53 sekunder fra kold opstart til en klar 2.700-ords symbolskærm på iPad Pro – næsten 7 gange hurtigere end gennemsnittet på 3,57 sekunder for fire andre ASK-apps.</p></li>
+<li><h3>12 gange hurtigere i gang</h3><p>0,29 s på iPad Pro og 0,38 s på Pixel 9 fra kold opstart til en klar 2.700-ords symbolskærm – over 12 gange hurtigere end gennemsnittet for fire andre ASK-apps på hver platform.</p></li>
 <li><h3>Hurtig – også med store ordforråd</h3><p>Selv skærme med 2.700 ord åbner og skifter side med det samme, så appen følger med, uanset hvor hurtigt du trykker eller skriver.</p></li>
 <li><h3>Tal i dit eget tempo</h3><p>Ordforråd, gemt lyd og forudindlæst tale ligger klar på enheden, så du aldrig skal vente på appen – heller ikke uden internet.</p></li>
 </ul>
+</section>
+
+<section class="pillar" id="customisable">
+<h2><span>Kan tilpasses.</span> <span>På dine vilkår.</span></h2>
+<div class="race">
+<div class="pane wm">
+<div class="head"><span class="brand"><img src="../assets/logo.svg" alt="">Wingmate</span><span class="pill ok"><i></i>På dine vilkår</span></div>
+<ul class="clist">
+<li><div><b>Skrivning, fraser, symboler og taler</b><span>Skift frit mellem fritekst, gemte fraser, symbolskærme og forberedte oplæg i én app.</span></div></li>
+<li><div><b>Hvilket som helst gitter</b><span>Start med færdige 4×4, 6×6 eller 8×8 kerneordstavler, eller byg dine egne med sammenslåede felter, farver og fotos.</span></div></li>
+<li><div><b>Alle betjeningsformer</b><span>Berøringstider, berøringsslip, dwell, scanning med én kontakt samt øjen- og hovedstyring er indbygget.</span></div></li>
+<li><div><b>Frit stemmevalg og åbne formater</b><span>Brug enhedens stemmer eller egen nøgle til Azure, Google Cloud eller ElevenLabs. OBF/OBZ, Grid 3-eksport og PDF.</span></div></li>
+</ul>
+<p class="meta">Samme muligheder på Android, iPhone, iPad og Mac</p>
+</div>
+<div class="pane slow">
+<div class="head"><span class="brand">Andre ASK-apps (iOS og Android)</span><span class="pill wait">Låst fast</span></div>
+<ul class="clist">
+<li><div><b>Opdelt i flere apps</b><span>Ofte kun skrivning eller kun symboler – så man må skifte mellem eller købe flere apps.</span></div></li>
+<li><div><b>Låst til én platform</b><span>Mange symbol-apps findes kun til iPad, eller har begrænsede udgaver på Android.</span></div></li>
+<li><div><b>Faste opsætninger og stemmer</b><span>Begrænsede gittermuligheder, låste stemmepakker og få indstillinger for timing og berøring.</span></div></li>
+<li><div><b>Lukkede filformater</b><span>Egne backup-formater, der gør det svært at tage sit ordforråd med til en anden app.</span></div></li>
+</ul>
+<p class="meta">Typiske begrænsninger i andre ASK-apps til iOS og Android</p>
+</div>
+</div>
 </section>
 
 <section class="press" id="press">
@@ -297,7 +341,59 @@ footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav 
 </div>
 </section>
 
-<section class="state"><p id="state">Wingmate er udviklet af en superbruger af ASK. Appen er gratis, open source og gemmer dine beskeder og skærme på din egen enhed.</p></section>
+<section class="pillar" id="private">
+<h2><span>Privat.</span> <span>Bliver på din enhed.</span></h2>
+<div class="race">
+<div class="pane wm">
+<div class="head"><span class="brand"><img src="../assets/logo.svg" alt="">Wingmate</span><span class="pill ok"><i></i>På din enhed</span></div>
+<ul class="clist">
+<li><div><b>Ingen konto kræves</b><span>Installér og begynd at tale med det samme – uden login, tilmelding eller brugerprofil.</span></div></li>
+<li><div><b>Lokalt først og virker offline</b><span>Beskeder, fraser og skærme ligger på din egen enhed og fungerer uden internet.</span></div></li>
+<li><div><b>Din egen sky – kun hvis du vil</b><span>Synkronisér skærme via din egen Google Drev, OneDrive eller iCloud – aldrig en Wingmate-server.</span></div></li>
+<li><div><b>Open source og gennemsigtig</b><span>Frivillig funktionsstatistik er slået fra som standard, rører aldrig det du skriver eller siger, og koden er åben under GPL 3.0.</span></div></li>
+</ul>
+<p class="meta">Privat som standard på Android, iOS, iPadOS og Mac</p>
+</div>
+<div class="pane slow">
+<div class="head"><span class="brand">Andre ASK-apps (iOS og Android)</span><span class="pill wait">Konto og sky</span></div>
+<ul class="clist">
+<li><div><b>Kontokrav</b><span>Kræver oprettelse af konto eller login for at synkronisere, tage backup eller komme i gang.</span></div></li>
+<li><div><b>Leverandørens servere</b><span>Ordforråd, logfiler og brugerprofiler gemmes på virksomhedens egne servere.</span></div></li>
+<li><div><b>Lukket kildekode</b><span>Ingen mulighed for at kontrollere, hvilke data der sendes ud fra enheden.</span></div></li>
+<li><div><b>Afhængig af nettet</b><span>Funktioner eller stemmer går i stå, når forbindelsen ryger.</span></div></li>
+</ul>
+<p class="meta">Typiske kompromiser i andre ASK-apps til iOS og Android</p>
+</div>
+</div>
+</section>
+
+<section class="pillar" id="free">
+<h2><span>Gratis.</span> <span>Ingen abonnementer.</span></h2>
+<div class="race">
+<div class="pane wm">
+<div class="head"><span class="brand"><img src="../assets/logo.svg" alt="">Wingmate</span><span class="pill ok"><i></i>0 kr. for altid</span></div>
+<div class="price"><strong>0 kr.</strong><span>Ingen prøveperioder · ingen betalingsmure · GPL 3.0</span></div>
+<ul class="clist">
+<li><div><b>Alt er med fra start</b><span>Symbolskærme, startordforråd, skrivning, opkald, taler, tilgængelighed og synkronisering er inkluderet.</span></div></li>
+<li><div><b>Alle dine enheder</b><span>Brug Wingmate på Android, iPhone, iPad og Mac uden at betale flere gange.</span></div></li>
+<li><div><b>Ingen tilkøbspakker</b><span>Skift sprog og hent nye ordforråd helt uden køb i appen.</span></div></li>
+</ul>
+<p class="meta">Valgfri online-stemmer bruger din egen nøgle hos udbyderen, hvis du vælger at tilføje en</p>
+</div>
+<div class="pane slow">
+<div class="head"><span class="brand">Andre ASK-apps (iOS og Android)</span><span class="pill wait">Betaling eller abonnement</span></div>
+<div class="price"><strong>700–2.500+ kr.</strong><span>eller løbende månedsabonnement</span></div>
+<ul class="clist">
+<li><div><b>Høj engangspris eller abonnement</b><span>Flere tusinde kroner i køb eller fast månedlig betaling for at beholde sin stemme.</span></div></li>
+<li><div><b>Betaling pr. platform</b><span>Køb på iPad kan sjældent flyttes med over til Android-telefoner eller tablets.</span></div></li>
+<li><div><b>Ekstra betaling for tilvalg</b><span>Tilkøb for ekstra sprog, symbolpakker eller ekstra stemmer.</span></div></li>
+</ul>
+<p class="meta">Typiske priser for kommercielle ASK-apps til iOS og Android</p>
+</div>
+</div>
+</section>
+
+<section class="state"><p id="state">Wingmate er udviklet af en superbruger af ASK. Hurtig, kan tilpasses, privat og gratis – bygget til at blive på din egen enhed.</p></section>
 
 <section class="facts"><dl>
 <div><dt>Startordforråd</dt><dd>Kom hurtigt i gang med færdige kerneordstavler på dansk, engelsk eller tysk i 4×4, 6×6 eller 8×8, hvor kendte ord bliver på samme plads, når ordforrådet vokser.</dd></div>
