@@ -3,254 +3,25 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Wingmate — AAC Communication, as it should be.</title>
-<meta name="description" content="AAC Communication, as it should be. Fast, customisable, private, and free open-source AAC for Android, iPhone, iPad, and Mac.">
-<meta property="og:title" content="Wingmate — AAC Communication, as it should be.">
-<meta property="og:description" content="Fast. Customisable. Private. Free. Open-source AAC for Android, iPhone, iPad, and Mac.">
+<title>Wingmate: AAC Communication, as it should be.</title>
+<meta name="description" content="Free, open-source AAC app for Android, iPhone, iPad, and Mac. Type, use saved phrases, or talk with symbols.">
+<meta property="og:title" content="Wingmate: AAC Communication, as it should be.">
+<meta property="og:description" content="Free, open-source AAC app for Android, iPhone, iPad, and Mac. Type, use saved phrases, or talk with symbols.">
 <meta name="theme-color" content="#000000">
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml">
 <link rel="alternate" hreflang="en" href="./">
 <link rel="alternate" hreflang="da" href="da/">
-<style>
-@font-face{font-family:Atkinson;src:url(assets/atkinson.woff2) format("woff2");font-weight:200 800;font-display:swap}
-:root{color-scheme:dark;--bg:#000;--ink:#f6f6f4;--dim:#a3a3a6;--panel:#121214;--edge:#343438;--go:#fff176;
---pad:max(20px,calc((100vw - 1280px)/2),4vw)}
-*{box-sizing:border-box;min-width:0}
-html,body{overflow-x:clip}
-html{scroll-padding-top:72px}
-body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.5 Atkinson,Verdana,sans-serif}
-img{max-width:100%;display:block}
-h1,h2,h3,p,ul,dl,dd,figure{margin:0;padding:0}ul{list-style:none}
-a{color:inherit;text-underline-offset:.2em}
-:focus-visible{outline:3px solid var(--go);outline-offset:4px;border-radius:8px}
-h1,h2{font-weight:650;letter-spacing:-.05em;line-height:.98}
-h1{font-size:clamp(46px,6.300vw,88px)}
-h2{font-size:clamp(42px,7vw,104px)}
-h1 span,h2 span{display:block}h2 span+span{padding-left:clamp(20px,9vw,140px)}
-section{padding-inline:var(--pad)}
-
-header{position:sticky;top:0;z-index:20;display:flex;align-items:center;gap:6px 26px;padding:12px var(--pad);background:#000d;backdrop-filter:blur(14px);border-bottom:1px solid #1d1d20;font-size:16px}
-header>a{text-decoration:none;color:var(--dim);padding:8px 0}header>a:hover{color:var(--ink)}
-header .logo{display:flex;align-items:center;gap:10px;margin-right:auto;color:var(--ink);font-weight:650;font-size:19px}.logo img{width:34px;height:32px}
-.btns{display:flex;flex-wrap:wrap;gap:10px}
-.btn{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:8px 24px;border-radius:14px;background:var(--go);color:#111;font-weight:650;text-decoration:none}
-.btn.alt{background:none;color:var(--ink);box-shadow:inset 0 0 0 1.500px #5b5b60}
-.btn:hover{text-decoration:underline}
-
-.tile{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;aspect-ratio:1;border-radius:14%;background:var(--c);color:#111;font-weight:700;line-height:1;overflow:hidden;container-type:inline-size}
-.tile img{flex:1;min-height:0;width:78%;object-fit:contain;margin-top:5cqw}
-.tile b{margin:3cqw 0 9cqw;font-size:19cqw;letter-spacing:-.02em;white-space:nowrap}
-.folder{background:#26262a;color:var(--ink);box-shadow:inset 0 0 0 1px #5b6a72;justify-content:center}
-
-/* Hero: one sentence across two iPads */
-.hero{padding-block:clamp(32px,5vh,60px) 40px;text-align:center}
-.hero h1{font-size:clamp(36px,4.500vw,64px);line-height:1.02;max-width:20ch;margin-inline:auto;text-wrap:balance}
-.pillars{display:flex;flex-wrap:wrap;justify-content:center;gap:10px 14px;margin:20px auto 18px}
-.pillars a{display:inline-flex;align-items:center;gap:8px;padding:7px 16px;border-radius:99px;background:#141417;border:1px solid #2e2e34;font-size:18px;font-weight:650;letter-spacing:-.02em;text-decoration:none;color:var(--ink)}
-.pillars a::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--go)}
-.pillars a:hover{border-color:#5b5b64;background:#1c1c21}
-.hero p{font-size:20px;color:var(--dim);margin:0 auto 22px;max-width:56ch;text-wrap:balance}
-.hero .btns{justify-content:center}
-.set{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,2.200vw,30px);margin-top:clamp(34px,5vh,52px);text-align:left}
-.scr{container-type:inline-size}
-.pad{aspect-ratio:4/3;background:#0b0b0c;border:1px solid #47474c;border-radius:5cqw;box-shadow:0 0 0 1cqw #17171a;padding:2.600cqw;display:grid;grid-template-rows:25cqw minmax(0,1fr);gap:2cqw}
-.typ .pad{grid-template-rows:25cqw auto minmax(0,1fr)}
-.field{display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) 14cqw;gap:2cqw}
-.field .push{align-self:stretch;aspect-ratio:auto;width:auto;border-radius:3cqw;font-size:4.600cqw}.field .push::after{border-radius:3cqw}
-.toks,.field .say{background:#232327;border-radius:3cqw}
-.toks{display:grid;grid-template:minmax(0,1fr)/repeat(3,minmax(0,1fr));gap:1.500cqw;padding:1.500cqw}
-.tok{display:flex;flex-direction:column;align-items:center;background:#fff;color:#111;border-radius:2cqw;padding:1cqw 0 1.800cqw}
-.tok img{flex:1;min-height:0;width:80%;object-fit:contain}.tok b{font-size:8.200cqw;font-weight:650;letter-spacing:-.035em;line-height:.95}
-.field .say{margin:0;max-width:none;padding:2.800cqw 3.200cqw;color:var(--ink);font-size:8.800cqw;font-weight:620;letter-spacing:-.035em;line-height:1.08;text-wrap:balance}
-.say .w{white-space:nowrap}.say .c{position:relative}
-.say .c.end::after{content:"";position:absolute;right:-.09em;top:.08em;bottom:.02em;width:.055em;border-radius:1em;background:#0a84ff}
-.pad .chips{display:flex;gap:1.300cqw;overflow:hidden;font-size:max(12px,2.800cqw)}.pad .chips span{flex:none;padding:.35em 1.100em;border-radius:2em;background:#232327;font-weight:600}.pad .chips span:first-child{background:#0b3d6e}
-.pad .saved{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:1fr;gap:1.500cqw}.pad .saved span{background:#1b1b1e;border-radius:2.400cqw;padding:2.200cqw;font-size:max(12px,2.900cqw);line-height:1.25}
-.cells{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}.cells .tile{aspect-ratio:1.300;border-radius:9px}.cells .tile b{font-size:15cqw;margin:1cqw 0 6cqw}
-.tri{display:grid;place-items:center;background:#0a84ff;border-radius:9px;aspect-ratio:1.500}
-.tri::before{content:"";border:solid transparent;border-width:.5em 0 .5em .85em;border-left-color:#fff}
-
-
-/* Phones */
-.ph{background:#0b0b0c;border:1px solid #55555b;border-radius:44px;box-shadow:0 0 0 5px #17171a;aspect-ratio:9/19;padding:16px 14px 14px;display:flex;flex-direction:column;gap:9px;font-size:15px;line-height:1.3;overflow:hidden}
-.ph .top{display:flex;justify-content:space-between;font-size:14px;font-weight:650;padding:0 10px 4px}
-.ph .name{font-weight:650;text-align:center;font-size:17px}
-.ph .msg{display:grid;grid-template-columns:minmax(0,1fr) 50px;gap:8px;align-items:end}
-.ph .msg p{background:#232327;border-radius:16px;padding:12px;font-size:17px;font-weight:550}
-.ph .tri{border-radius:50%;aspect-ratio:1;font-size:17px;padding-left:4px}
-.ph .chips{display:flex;gap:6px;overflow:hidden}.ph .chips span{flex:none;padding:7px 13px;border-radius:16px;background:#232327;font-weight:600}.ph .chips span:first-child{background:#0b3d6e}
-.ph .ph2{display:grid;grid-template-columns:1fr 1fr;gap:7px}.ph .ph2 span{background:#1b1b1e;border-radius:12px;padding:10px;min-height:62px}
-.ph .fill{flex:1}
-.sym .cells{gap:1.200cqw;grid-auto-rows:minmax(0,1fr)}.sym .cells .tile{aspect-ratio:auto;border-radius:2cqw}.sym .cells .tile b{font-size:18cqw}
-.ph .cells{grid-template-columns:repeat(4,1fr);grid-auto-rows:1fr;flex:1}.ph .cells .tile{aspect-ratio:auto}.ph .cells .tile b{font-size:21cqw}
-.ph .live{display:flex;gap:10px;align-items:center;background:#0e3b1e;color:#b9f3c8;border-radius:16px;padding:12px;font-weight:600}
-.ph .live i{width:10px;height:10px;border-radius:50%;background:#4ade80;flex:none}
-.ph .para{background:#1b1b1e;border-radius:14px;padding:14px;font-size:16px;flex:1}.ph .para.on{background:#0a84ff;color:#fff;font-weight:600}
-.ph .wide{background:#232327;border-radius:14px;padding:13px;text-align:center;font-weight:650}
-
-/* Tell */
-.tell{padding-block:clamp(80px,12vw,160px)}
-.pin{display:grid;align-content:center;gap:clamp(24px,4.500vh,48px)}
-.dock{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(10px,1.500vw,20px);background:var(--panel);border:1px solid var(--edge);border-radius:28px;padding:clamp(10px,1.500vw,20px);width:min(100%,760px);justify-self:center}
-.dock ul{display:flex;gap:clamp(8px,1.200vw,16px)}.dock li{width:clamp(76px,21vw,140px)}
-.push{align-self:center;width:clamp(56px,10vw,112px);aspect-ratio:1;border-radius:50%;background:#0a84ff;display:grid;place-items:center;font-size:clamp(18px,3vw,34px);padding-left:.25em;position:relative}
-.push::before{content:"";border:solid transparent;border-width:.6em 0 .6em 1em;border-left-color:#fff}
-.push::after{content:"";position:absolute;inset:0;border-radius:50%;border:3px solid #0a84ff;opacity:0}
-.loud{font-size:clamp(50px,10.500vw,152px);font-weight:700;letter-spacing:-.055em;line-height:.95;text-align:center}
-.loud span{display:inline-block;margin-right:.2em}.loud span:last-child{margin:0}
-.back{justify-self:end;background:#26262a;border-radius:24px 24px 6px 24px;padding:16px 24px;font-size:clamp(20px,2.200vw,28px);font-weight:550;transform:rotate(2deg)}
-
-/* Speed */
-.speed{padding-block:clamp(60px,9vw,130px)}
-.race{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(18px,2.400vw,28px);margin-top:clamp(40px,6vw,76px)}
-.pane{background:var(--panel);border:1px solid var(--edge);border-radius:28px;padding:clamp(18px,2.400vw,28px);display:flex;flex-direction:column;gap:18px}
-.pane.wm{border-color:#4a4a52;box-shadow:0 24px 60px #000a}
-.pane.slow{background:#09090b;border-color:#232328;color:var(--dim)}
-.pane .head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px}
-.pane .brand{display:flex;align-items:center;gap:10px;font-weight:650;font-size:18px;color:var(--ink)}.pane .brand img{width:26px;height:24px}
-.pane.slow .brand{color:var(--dim)}
-.pill{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:99px;font-size:14px;font-weight:600}
-.pill.ok{background:#0e3b1e;color:#b9f3c8}.pill.ok i{width:8px;height:8px;border-radius:50%;background:#4ade80}
-.pill.wait{background:#1c1c20;color:var(--dim)}
-.spin{width:12px;height:12px;border-radius:50%;border:2px solid #48484f;border-top-color:#a3a3a6}
-.pane .app{display:grid;gap:12px;flex:1}
-.pane .bar{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:10px;align-items:center;background:#232327;border-radius:16px;padding:10px 10px 10px 16px;font-size:18px;font-weight:600;--c:#fff}
-.pane .bar .tri{border-radius:12px;aspect-ratio:1;font-size:14px}
-.pane .mini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.pane .mini .tile{aspect-ratio:1.200;border-radius:11px}.pane .mini .tile b{font-size:17cqw;margin:1cqw 0 6cqw}
-.pane .stall{position:relative;display:grid;gap:12px;flex:1;align-content:start}
-.pane .skelbar{height:64px;border-radius:16px;background:#16161a}
-.pane .skel{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.pane .skel span{aspect-ratio:1.200;border-radius:11px;background:#16161a}
-.pane .overlay{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;background:#09090bcc;border-radius:16px;text-align:center}
-.wheel{width:38px;height:38px;border-radius:50%;border:3px solid #2b2b32;border-top-color:#a3a3a6}
-.overlay p{font-size:16px;font-weight:600;color:#b8b8be}
-.track{width:160px;height:6px;border-radius:99px;background:#232328;overflow:hidden}.track i{display:block;height:100%;width:34%;border-radius:99px;background:#5b5b64}
-.pane .meta{font-size:15px;color:var(--dim)}
-.clist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;flex:1;align-content:start}
-.clist li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start;background:#1a1a1f;border-radius:14px;padding:14px 16px;font-size:16px;line-height:1.4;color:var(--ink)}
-.clist li b{display:block;font-size:17px;margin-bottom:3px}
-.clist li span{color:var(--dim);font-size:15px}
-.clist li::before{content:"✓";color:#4ade80;font-weight:700;font-size:16px;line-height:1.35}
-.solo{margin-top:clamp(36px,5vw,60px)}
-.freebox{display:grid;grid-template-columns:minmax(220px,340px) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:center}
-.price{display:grid;gap:8px;padding:8px 4px}
-.price strong{font-size:clamp(56px,6.5vw,88px);font-weight:700;letter-spacing:-.05em;line-height:.95;color:var(--go)}
-.price span{font-size:17px;color:var(--dim)}
-.pillar{padding-block:clamp(60px,9vw,120px)}
-.points{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px clamp(24px,4vw,56px);margin-top:clamp(40px,5vw,64px)}
-.points h3{font-size:24px;letter-spacing:-.03em;line-height:1.15;margin-bottom:8px}.points p{color:var(--dim)}
-
-.press{padding-block:clamp(60px,9vw,130px)}
-.ways{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:40px clamp(20px,3vw,48px);margin-top:clamp(48px,7vw,100px)}
-.ways li:nth-child(even){margin-top:clamp(0px,5vw,72px)}
-.ways h3{font-size:26px;letter-spacing:-.03em;line-height:1.1;margin:22px 0 6px}.ways p{color:var(--dim)}
-.demo{position:relative;height:190px;display:grid;place-items:center}.demo .tile{width:138px}
-.three{display:grid;grid-template-columns:repeat(3,76px);gap:8px}.three .tile{width:auto}
-.finger,.gaze{position:absolute;left:50%;top:50%;width:46px;height:46px;margin:-23px;border-radius:50%}
-.finger{border:4px solid #fff;background:#fff5;translate:26px 34px}
-.gaze{background:radial-gradient(#ff3b5c 0 30%,#ff3b5c55 32% 100%)}
-.ringer{position:absolute;width:172px;height:172px;transform:rotate(-90deg);fill:none;stroke:#fff;stroke-width:6;stroke-dasharray:100;stroke-linecap:round}
-.scan .tile:nth-child(3){outline:5px solid #ff3b30}
-.hold{display:none;margin-top:44px;min-height:46px;padding:8px 20px;border-radius:12px;border:1.500px solid #5b5b60;background:none;color:var(--ink);font:600 16px Atkinson,Verdana,sans-serif;cursor:pointer}
-
-/* Fan of phones */
-.fan{padding-block:clamp(60px,9vw,130px) clamp(100px,13vw,180px)}
-.row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(14px,2vw,30px);margin-top:clamp(40px,6vw,90px);align-items:start}
-.row figure{transform:translateY(var(--y)) rotate(var(--r))}
-.row figcaption{font-size:clamp(20px,1.900vw,26px);font-weight:600;letter-spacing:-.03em;line-height:1.1;margin-bottom:18px;min-height:2.200em;display:flex;align-items:end}
-
-.state{padding-block:clamp(60px,10vw,150px)}
-.state p{font-size:clamp(31px,5.200vw,76px);line-height:1.08;letter-spacing:-.045em;font-weight:620;text-wrap:pretty}
-
-.facts{padding-block:clamp(40px,7vw,100px)}
-.facts dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:44px clamp(28px,4vw,64px)}
-.facts dt{font-size:24px;font-weight:650;letter-spacing:-.03em;line-height:1.15;margin-bottom:8px}.facts dd{color:var(--dim)}
-.voice{color:var(--ink);font-weight:600;white-space:nowrap}
-.wave{display:inline-flex;align-items:center;gap:2px;height:1em;margin:0 .15em 0 .3em;vertical-align:-.12em}
-.wave i{width:3px;height:100%;border-radius:2px;background:var(--c);transform:scaleY(.3)}.wave i:nth-child(2){transform:scaleY(.75)}.wave i:nth-child(3){transform:scaleY(.5)}
-
-.last{padding-block:clamp(70px,10vw,150px) 0;text-align:center;overflow:clip}
-.last .btns{justify-content:center;margin-top:36px}.last>p{color:var(--dim);margin-top:18px}
-.pile{display:flex;justify-content:center;align-items:end;margin:clamp(40px,6vw,80px) auto 0;max-width:1100px}
-.pile .tile{flex:0 1 150px;margin-inline:-.4%;rotate:var(--r);translate:0 var(--y)}
-footer{border-top:1px solid var(--edge);padding:28px var(--pad) 40px;color:var(--dim);font-size:16px;display:grid;gap:12px;position:relative;background:#000}
-footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav a{padding:8px 0}
-
-#air{display:none}
-/* Motion: only with .move, which the script adds unless the visitor asked for less */
-.move #air{display:block;position:fixed;inset:0;z-index:10;pointer-events:none;overflow:clip}
-.move #air .tile{position:absolute;left:0;top:0;width:150px;will-change:transform;box-shadow:0 18px 40px #000a}
-.move .dock .tile{visibility:hidden}
-.move #air .tile{visibility:hidden}.move #air .tile b{font-size:var(--f)}
-.move .tell{height:300vh;padding-block:0}
-.move .pin{position:sticky;top:58px;height:calc(100svh - 58px)}
-.move .hero h1,.move .hero .in{animation:up .8s cubic-bezier(.2,.8,.2,1) backwards}.move .hero .in{animation-delay:.1s}
-.move .pad{animation:pad 1s .1s cubic-bezier(.2,.8,.2,1) backwards}.move .typ .pad{animation-delay:.22s}
-.move .tok{animation:pop .45s calc(.9s + var(--n)*.4s) cubic-bezier(.2,1.400,.4,1) backwards}
-.move .sym .hit{animation:tap .4s calc(.75s + var(--n)*.4s)}
-.move .say{--at:2.200s}.move .say .c{animation:show 1ms calc(var(--at) + var(--n)*.06s) backwards}
-.move .say .c::after{content:"";position:absolute;right:-.09em;top:.08em;bottom:.02em;width:.055em;border-radius:1em;background:#0a84ff;opacity:0;animation:caret .06s calc(var(--at) + var(--n)*.06s) step-end}
-.move .say .c.end::after{opacity:1;animation:show 1ms calc(var(--at) + var(--n)*.06s) backwards}
-.move .sym .push::after{animation:ring .8s 2s ease-out}.move .typ .push::after{animation:ring .9s calc(2.400s + var(--len)*.06s) ease-out 2}
-.move .ring.push::after{animation:ring .9s ease-out infinite;opacity:1}
-.move .hold{display:inline-block}
-.move .touch .tile{animation:press 2.400s ease-in-out infinite}.move .touch .finger{animation:finger 2.400s ease-in-out infinite}
-.move .ringer{animation:fill 3s linear infinite}.move .hover .tile{animation:chosen 3s linear infinite}
-.move .scan .tile{outline:5px solid #0000;animation:step 3.600s step-end infinite;animation-delay:calc(var(--n)*1.200s - 3.600s)}
-.move .gaze{animation:look 4.800s ease-in-out infinite}.move .eyes .tile{animation:seen 4.800s ease-in-out infinite;animation-delay:calc(var(--n)*2.400s - 4.800s)}
-.move .talk .voice{animation:voice 1.150s calc(var(--n)*1.150s + .3s) backwards}
-.move .talk .wave i{animation:wave .38s calc(var(--n)*1.150s + .3s) ease-in-out 3}.move .talk .wave i:nth-child(2){animation-duration:.29s;animation-iteration-count:4}.move .talk .wave i:nth-child(3){animation-duration:.23s;animation-iteration-count:5}
-.move .race:not(.go) .wm .app{opacity:.01;transform:translateY(8px)}
-.move .race.go .wm .app{animation:snap .22s ease-out both}
-.move .race.go .wm .mini .tile:nth-child(2){animation:tap .26s .38s}
-.move .race.go .wm .wave i{animation:wave .38s .45s ease-in-out 4}.move .race.go .wm .wave i:nth-child(2){animation-duration:.29s;animation-iteration-count:5}.move .race.go .wm .wave i:nth-child(3){animation-duration:.23s;animation-iteration-count:7}
-.move .spin,.move .wheel{animation:spin 1.1s linear infinite}
-.move .skel span,.move .skelbar{animation:pulse 1.8s ease-in-out infinite}
-.move .race.go .track i{animation:crawl 3.57s linear forwards}
-.move .stop *{animation-play-state:paused}
-@keyframes up{from{transform:translateY(50px);opacity:0}}
-@keyframes pad{from{transform:translateY(120px);opacity:0}}
-@keyframes show{from{opacity:0}}
-@keyframes caret{from,to{opacity:1}}
-@keyframes pop{from{scale:0;opacity:0}}
-@keyframes tap{50%{transform:scale(.86)}}
-@keyframes ring{to{transform:scale(1.500);opacity:0}}
-@keyframes press{0%,35%,70%,100%{transform:none}45%,58%{transform:scale(.9)}}
-@keyframes finger{0%,100%{transform:translate(60px,60px);opacity:0}35%,70%{transform:none;opacity:1}45%,58%{transform:scale(.8);opacity:1}}
-@keyframes fill{0%,12%{stroke-dashoffset:100}70%,100%{stroke-dashoffset:0}}
-@keyframes chosen{0%,70%,100%{transform:none}78%{transform:scale(1.1)}}
-@keyframes step{0%{outline-color:#ff3b30}33.300%,100%{outline-color:#0000}}
-@keyframes snap{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-@keyframes spin{to{transform:rotate(360deg)}}
-@keyframes pulse{50%{opacity:.45}}
-@keyframes crawl{from{width:8%}to{width:38%}}
-@keyframes voice{12%,85%{color:var(--c)}}
-@keyframes wave{50%{transform:scaleY(1.150)}}
-@keyframes look{0%,38%,100%{transform:translateX(-68px)}50%,88%{transform:translateX(68px)}}
-@keyframes seen{0%,34%{transform:scale(1.080)}46%,100%{transform:scale(.9);opacity:.55}}
-.eyes .duo{display:flex;gap:16px}.eyes .duo .tile{width:112px}
-
-@media(max-width:900px){
-.race,.points,.clist,.freebox{grid-template-columns:minmax(0,1fr)}
-.hero{display:flex;flex-direction:column}.hero h1{margin:0 auto}.set{order:1;grid-template-columns:minmax(0,1fr);width:min(100%,620px);margin:28px auto 0}.hero .in{order:2;margin-top:12px}
-.ways{grid-template-columns:repeat(2,minmax(0,1fr))}.facts dl{grid-template-columns:repeat(2,minmax(0,1fr))}
-.row{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:calc(var(--pad)*-1);padding:20px var(--pad) 30px;gap:26px}.row figure{flex:0 0 264px;scroll-snap-align:center;transform:rotate(calc(var(--r)*.4))}.row figcaption{min-height:0}}
-@media(max-width:560px){header>a:not(.logo):not(:last-child){display:none}
-.ways,.facts dl{grid-template-columns:minmax(0,1fr)}.ways li:nth-child(even){margin-top:0}.demo{justify-content:start}.demo .tile{position:relative}.pile .tile:nth-child(n+7){display:none}
-.touch .tile,.hover .tile{margin-left:17px}.ringer{left:0}.finger{left:86px}.gaze{left:120px}
-.back{font-size:19px}}
-</style>
+<link rel="stylesheet" href="assets/site.css">
 </head>
 <body>
-<header><a class="logo" href="./"><img src="assets/logo.svg" alt="">Wingmate</a><a href="manual/en/">Manual</a><a href="da/" hreflang="da" lang="da">Dansk</a><a href="https://github.com/Jdreioe/Wingmate">Source code</a><a href="#get">Get the app</a></header>
+<header><a class="logo" href="./"><img src="assets/logo.svg" alt="">Wingmate</a><a href="manual/en/">Manual</a><a href="da/" hreflang="da" lang="da">Dansk</a><a class="code" href="https://github.com/Jdreioe/Wingmate">Source code</a><a class="get" href="#get">Get the app</a></header>
 <div id="air" aria-hidden="true"></div>
 <main>
 <section class="hero" id="hero">
 <h1>AAC Communication, as it should be.</h1>
 <div class="in">
-<ul class="pillars" aria-label="Core principles"><li><a href="#fast">Fast.</a></li><li><a href="#customisable">Customisable.</a></li><li><a href="#private">Private.</a></li><li><a href="#free">Free.</a></li></ul>
-<p>Type freely, tap saved phrases, or communicate with symbols on Android, iPhone, iPad, and Mac.</p>
+<ul class="pillars" aria-label="Core principles"><li><a href="#fast" style="--p:var(--y)">Fast.</a></li><li><a href="#customisable" style="--p:var(--g)">Customisable.</a></li><li><a href="#private" style="--p:var(--b)">Private.</a></li><li><a href="#free" style="--p:var(--s)">Free.</a></li></ul>
+<p>Type, use saved phrases, or talk with symbols on Android, iPhone, iPad, and Mac.</p>
 <div class="btns"><a class="btn" href="https://play.google.com/store/apps/details?id=com.hojmoseit.wingmate">Get it on Google Play</a><a class="btn alt" href="https://testflight.apple.com/join/A3gQrMvE">iPhone, iPad &amp; Mac beta</a></div></div>
 <div class="set" aria-hidden="true">
 <div class="scr sym"><div class="pad"><div class="field"><div class="toks" id="toks"></div><div class="push"></div></div><div class="cells" id="six"></div></div></div>
@@ -266,115 +37,83 @@ footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav 
 <p class="back" id="back">Thank you! So do you.</p>
 </div></section>
 
-<section class="speed" id="fast">
-<h2><span>Fast.</span> <span>Opens in under 0.4s.</span></h2>
+<section class="promise" id="fast" style="--p:var(--y)">
+<h2 class="big"><span>Fast.</span> <span>Opens in under 0.4s.</span></h2>
+<p class="lead">Launch time in seconds.</p>
 <div class="race" id="race">
-<div class="pane wm">
-<div class="head"><span class="brand"><img src="assets/logo.svg" alt="">Wingmate</span><span class="pill ok"><i></i>0.29s iOS · 0.38s Android</span></div>
-<div class="app" aria-hidden="true">
-<div class="bar"><span>Ready when you are<span class="wave"><i></i><i></i><i></i><i></i></span></span><span class="tri"></span></div>
-<div class="mini"><div class="tile" data-w="I"></div><div class="tile" data-w="want"></div><div class="tile" data-w="go"></div><div class="tile" data-w="more"></div><div class="tile" data-w="yes"></div><div class="tile" data-w="no"></div><div class="tile" data-w="help"></div><div class="tile" data-w="good"></div></div>
+<h3>iPad Pro</h3>
+<dl>
+<div class="us" style="--t:.29"><dt>Wingmate</dt><dd><i></i><span>0.29s</span></dd></div>
+<div style="--t:.63"><dt>Fastest other app</dt><dd><i></i><span>0.63s</span></dd></div>
+<div style="--t:3.2"><dt>Average of 5 others</dt><dd><i></i><span>3.2s</span></dd></div>
+<div style="--t:9.5"><dt>Slowest other app</dt><dd><i></i><span>9.5s</span></dd></div>
+</dl>
+<h3>Pixel 9</h3>
+<dl>
+<div class="us" style="--t:.38"><dt>Wingmate</dt><dd><i></i><span>0.38s</span></dd></div>
+<div style="--t:.4"><dt>Fastest other app</dt><dd><i></i><span>0.40s</span></dd></div>
+<div style="--t:4.7"><dt>Average of 4 others</dt><dd><i></i><span>4.7s</span></dd></div>
+<div style="--t:16"><dt>Slowest other app</dt><dd><i></i><span>16s</span></dd></div>
+</dl>
 </div>
-<p class="meta">Cold launch into a 2,700-word screen · 0.29s on iPad Pro · 0.38s on Pixel 9</p>
-</div>
-<div class="pane slow">
-<div class="head"><span class="brand">Other AAC apps (iOS &amp; Android)</span><span class="pill wait"><i class="spin"></i>3.2s iOS · 4.7s Android</span></div>
-<div class="stall" aria-hidden="true">
-<div class="skelbar"></div>
-<div class="skel"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
-<div class="overlay"><i class="wheel"></i><p>Loading…</p><div class="track"><i></i></div></div>
-</div>
-<p class="meta">Cold launch across 5 iOS apps (0.6s–9.5s, 3.2s avg) and 4 Android apps (0.4s–16s, 4.7s avg)</p>
-</div>
-</div>
-<ul class="points">
-<li><h3>How we measured launch time</h3><p>We closed each app completely, then timed it from the start of the opening animation until the communication screen appeared. The fastest other app took 0.63s on iPad Pro and 0.40s on Pixel 9.</p></li>
-<li><h3>Fast even with large vocabularies</h3><p>Even 2,700-word screens open and turn pages immediately, keeping up no matter how fast you tap or type.</p></li>
-<li><h3>Talk at your own pace</h3><p>Your vocabularies, saved audio, and preloaded speech stay ready on your device so you never wait on the app — even offline.</p></li>
+<button class="quiet" id="again" type="button">Show result</button>
+<ul class="points two">
+<li><h3>How we measured</h3><p>We closed each app completely, then timed it from the start of the opening animation until the communication screen appeared. Wingmate opened a 2,700-word vocabulary.</p></li>
+<li><h3>Works offline</h3><p>Your screens and phrases work in airplane mode with your device’s own voices.</p></li>
 </ul>
 </section>
 
-<section class="pillar" id="customisable">
-<h2><span>Customisable.</span> <span>Built around you.</span></h2>
-<div class="solo">
-<div class="pane wm">
-<div class="head"><span class="brand"><img src="assets/logo.svg" alt="">Wingmate</span><span class="pill ok"><i></i>Your setup</span></div>
-<ul class="clist">
-<li><div><b>Typing, phrases, symbols &amp; speeches</b><span>Switch freely between typing, saved phrases, symbol screens, phone calls, and prepared talks in one app.</span></div></li>
-<li><div><b>Any grid &amp; layout</b><span>Start with 4×4, 6×6, or 8×8 starter vocabularies in Danish, English, or German — or build custom grids with merged buttons, colours, and photos.</span></div></li>
-<li><div><b>Every access method</b><span>Touch timing, slide-to-release, hover dwell, switch scanning, and eye or head tracking are built in.</span></div></li>
-<li><div><b>Your choice of voices &amp; open formats</b><span>Use built-in device voices or your own Azure, Google Cloud, or ElevenLabs key. Import/export OBF/OBZ, export to Grid 3, or print pages as PDF.</span></div></li>
-</ul>
-<p class="meta">Android, iPhone, iPad, and Mac — keeping your vocabularies portable</p>
-</div>
+<section class="promise" id="customisable" style="--p:var(--g)">
+<h2 class="big"><span>Customisable.</span> <span>Start with 4×4, 6×6, or 8×8.</span></h2>
+<div class="grow">
+<div><h3>Words stay in the same place</h3><p>When you move to a bigger size, each word keeps its row and column. The starter vocabularies come in Danish, English, and German.</p><p>You can also build your own screens, merge buttons, change colours, and add photos.</p>
+<fieldset class="sizes" id="sizes" hidden><legend>Size</legend><label><input type="radio" name="size" value="4" checked>4×4</label><label><input type="radio" name="size" value="6">6×6</label><label><input type="radio" name="size" value="8">8×8</label></fieldset>
+<p class="now" id="now" aria-live="polite">About 450 words on large buttons.</p></div>
+<div class="frame" aria-hidden="true"><div class="board" id="board" style="--of:4"></div></div>
 </div>
 </section>
 
 <section class="press" id="press">
-<h2><span>Use it</span> <span>your way.</span></h2>
+<h2>Finger, mouse, switch, or eyes.</h2>
 <ul class="ways">
-<li><div class="demo touch" aria-hidden="true"><div class="tile" data-w="go"></div><span class="finger"></span></div><h3>Touch</h3><p>Adjust hold duration, slide-to-release, and repeat filtering so every tap registers cleanly.</p></li>
-<li><div class="demo hover" aria-hidden="true"><div class="tile" data-w="more"></div><svg class="ringer" viewBox="0 0 172 172"><circle cx="86" cy="86" r="82" pathLength="100"/></svg></div><h3>Hover</h3><p>Dwell over a button with a mouse or pointer to select it without clicking.</p></li>
-<li><div class="demo scan" aria-hidden="true"><div class="three"><div class="tile" style="--n:0" data-w="stop"></div><div class="tile" style="--n:1" data-w="play"></div><div class="tile" style="--n:2" data-w="eat"></div></div></div><h3>One switch</h3><p>Let the highlight scan across the screen and press your switch when it reaches your button.</p></li>
-<li><div class="demo eyes" aria-hidden="true"><div class="duo"><div class="tile" style="--n:0" data-w="yes"></div><div class="tile" style="--n:1" data-w="no"></div></div><span class="gaze"></span></div><h3>Eyes or head</h3><p>Works with your device’s built-in eye and head tracking, with custom pointer highlights and rest mode.</p></li>
+<li><div class="demo touch" aria-hidden="true"><div class="duo"><div class="tile" data-w="go"></div><div class="tile" data-w="stop"></div></div><span class="finger"></span></div><h3>Finger</h3><p>If you touch the wrong button, slide to the right one before you let go. Wingmate can also ignore accidental double taps.</p></li>
+<li><div class="demo hover" aria-hidden="true"><div class="tile" data-w="more"></div><svg class="ringer" viewBox="0 0 172 172"><circle cx="86" cy="86" r="82" pathLength="100"/></svg></div><h3>Mouse without clicking</h3><p>Hold the pointer still over a button to select it. You decide how long it takes.</p></li>
+<li><div class="demo scan" aria-hidden="true"><div class="three"><div class="tile" style="--n:0" data-w="stop"></div><div class="tile" style="--n:1" data-w="play"></div><div class="tile" style="--n:2" data-w="eat"></div></div></div><h3>Switch</h3><p>The buttons are highlighted in turn. Press your switch when the highlight is on the one you want.</p></li>
+<li><div class="demo eyes" aria-hidden="true"><div class="duo"><div class="tile" style="--n:0" data-w="yes"></div><div class="tile" style="--n:1" data-w="no"></div></div><span class="gaze"></span></div><h3>Eyes or head</h3><p>Move the pointer with your eyes or head, and hold it on a button to select it. Your device needs to support eye or head tracking.</p></li>
 </ul>
-<button class="hold" id="hold" type="button" aria-pressed="false">Pause motion</button>
+<button class="quiet" id="hold" type="button" aria-pressed="false">Stop animations</button>
 </section>
 
 <section class="fan" id="fan">
-<h2><span>One app for</span> <span>every conversation.</span></h2>
+<h2>Typing, symbols, calls, and speeches.</h2>
 <div class="row" tabindex="0" role="group" aria-label="Four things Wingmate can do">
-<figure style="--r:-6deg;--y:30px"><figcaption>Type freely and save common phrases.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="name">Wingmate</div><div class="fill"></div><div class="msg"><p>Two coffees, please. One without milk.</p><span class="tri"></span></div><div class="chips"><span>All</span><span>Café</span><span>Work</span><span>+</span></div><div class="ph2"><span>Can I pay by card?</span><span>That’s all, thanks</span><span>Is this seat taken?</span><span>Just a second</span></div></div></figure>
-<figure style="--r:3deg;--y:-14px"><figcaption>Communicate with symbol screens.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="msg"><p>we play</p><span class="tri"></span></div><div class="cells" id="four"></div></div></figure>
-<figure style="--r:-3deg;--y:64px"><figcaption>Speak into calls and other apps.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="live"><i></i><span>Active in this call or app</span></div><div class="wide">Introduce me</div><div class="fill"></div><div class="msg"><p>I’d like to move my appointment to Friday.</p><span class="tri"></span></div><div class="chips"><span>All</span><span>Calls</span><span>+</span></div><div class="ph2"><span>Please hold on</span><span>Can you repeat that?</span></div></div></figure>
-<figure style="--r:7deg;--y:4px"><figcaption>Deliver prepared talks.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="name">Wedding speech</div><div class="para">Good evening, everyone.</div><div class="para on">I have known these two for eleven years, and I still have questions.</div><div class="para">So please raise your glasses.</div><div class="ph2"><div class="wide">Previous</div><div class="wide">Next</div></div></div></figure>
+<figure><figcaption>Type and save phrases.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="name">Wingmate</div><div class="fill"></div><div class="msg"><p>Two coffees, please. One without milk.</p><span class="tri"></span></div><div class="chips"><span>All</span><span>Café</span><span>Work</span><span>+</span></div><div class="ph2"><span>Can I pay by card?</span><span>That’s all, thanks</span><span>Is this seat taken?</span><span>Just a second</span></div></div></figure>
+<figure><figcaption>Talk with symbols.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="msg"><p>we play</p><span class="tri"></span></div><div class="cells" id="four"></div></div></figure>
+<figure><figcaption>Speak into calls and other apps.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="live"><i></i><span>Active in this call or app</span></div><div class="wide">Introduce me</div><div class="fill"></div><div class="msg"><p>I’d like to move my appointment to Friday.</p><span class="tri"></span></div><div class="chips"><span>All</span><span>Calls</span><span>+</span></div><div class="ph2"><span>Please hold on</span><span>Can you repeat that?</span></div></div></figure>
+<figure><figcaption>Give a speech.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="name">Wedding speech</div><div class="para">Good evening, everyone.</div><div class="para on">I have known these two for eleven years, and I still have questions.</div><div class="para">So please raise your glasses.</div><div class="ph2"><div class="wide">Previous</div><div class="wide">Next</div></div></div></figure>
 </div>
 </section>
-
-<section class="pillar" id="private">
-<h2><span>Private.</span> <span>Stays on your device.</span></h2>
-<div class="solo">
-<div class="pane wm">
-<div class="head"><span class="brand"><img src="assets/logo.svg" alt="">Wingmate</span><span class="pill ok"><i></i>Private by default</span></div>
-<ul class="clist">
-<li><div><b>No account needed</b><span>Install Wingmate and start talking right away — no sign-up, no login, no profile.</span></div></li>
-<li><div><b>Local-first &amp; works offline</b><span>Your messages, phrases, screens, and device voices stay on your device and work without an internet connection.</span></div></li>
-<li><div><b>Your own cloud, only if you want it</b><span>Sync screens with family, teachers, or therapists through your own Google Drive, OneDrive, or iCloud — never a Wingmate server.</span></div></li>
-<li><div><b>Open source &amp; verifiable</b><span>Optional usage statistics are off by default, never include what you type or say, and the source code is public under GPL 3.0.</span></div></li>
-</ul>
-<p class="meta">Built so your words stay under your control</p>
-</div>
-</div>
-</section>
-
-<section class="pillar" id="free">
-<h2><span>Free.</span> <span>No subscriptions.</span></h2>
-<div class="solo">
-<div class="pane wm">
-<div class="head"><span class="brand"><img src="assets/logo.svg" alt="">Wingmate</span><span class="pill ok"><i></i>Free &amp; open source</span></div>
-<div class="freebox">
-<div class="price"><strong>$0</strong><span>No trials, no paywalls, no subscriptions. Licensed under GPL 3.0.</span></div>
-<ul class="clist">
-<li><div><b>Every feature included</b><span>Symbol screens, starter vocabularies, typing, calls, speeches, access settings, and sync.</span></div></li>
-<li><div><b>All your devices</b><span>Use Wingmate on Android, iPhone, iPad, and Mac without buying twice.</span></div></li>
-<li><div><b>No paid add-on packs</b><span>Switch languages and download starter vocabularies with no in-app purchases.</span></div></li>
-<li><div><b>Optional cloud voices</b><span>Built-in device voices are always free; cloud voices use your own provider key if you choose to connect one.</span></div></li>
-</ul>
-</div>
-</div>
-</div>
-</section>
-
-<section class="state"><p id="state">Wingmate is developed by a power user of AAC. Fast, customisable, private, and free — built to stay on your own device.</p></section>
 
 <section class="facts"><dl>
-<div><dt>Starter vocabularies</dt><dd>Get started right away with Danish, English, or German vocabularies in 4×4, 6×6, or 8×8 layouts, keeping familiar words in the same spots as you grow.</dd></div>
-<div><dt>Voices</dt><dd id="voices">Speak with built-in <span class="voice" style="--n:0;--c:#fff176">device voices<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>, or connect your own <span class="voice" style="--n:1;--c:#81d4fa">Microsoft Azure<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>, <span class="voice" style="--n:2;--c:#f48fb1">Google Cloud<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>, or <span class="voice" style="--n:3;--c:#a5d6a7">ElevenLabs<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span> API key for cloud voices.</dd></div>
-<div><dt>Works offline</dt><dd>Your screens, phrases, and device voices stay on your device so Wingmate keeps working without an internet connection.</dd></div>
-<div><dt>Private by default</dt><dd>Your messages and screens stay local. Optional usage analytics are off by default and never include what you type or say.</dd></div>
-<div><dt>Editing &amp; sharing</dt><dd>Sync screens via Google Drive, OneDrive, or iCloud so family, teachers, or therapists can help update vocabulary from their own device, with an optional editing PIN.</dd></div>
+<div><dt>Voices</dt><dd id="voices">Speak with built-in <span class="voice" style="--n:0;--c:#fff176">device voices<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>, or connect your own <span class="voice" style="--n:1;--c:#81d4fa">Microsoft Azure<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>, <span class="voice" style="--n:2;--c:#f48fb1">Google Cloud<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>, or <span class="voice" style="--n:3;--c:#a5d6a7">ElevenLabs<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span> API key.</dd></div>
+<div><dt>Editing and sharing</dt><dd>Sync screens through Google Drive, OneDrive, or iCloud, so others can edit them from their own device. You can lock editing with a PIN.</dd></div>
 <div><dt>Open formats</dt><dd>Import and export Open Board Format (OBF/OBZ) files, export screens to Smartbox Grid 3, or print pages as PDF.</dd></div>
 </dl></section>
+
+<section class="promise" id="private" style="--p:var(--b)">
+<h2 class="big"><span>Private.</span> <span>Stays on your device.</span></h2>
+<div class="keep">
+<div class="here"><h3>Stored on your device</h3><ul><li>What you type and say</li><li>Saved phrases</li><li>Screens, photos, and recordings</li><li>Speech history and word predictions</li></ul></div>
+<div class="off"><h3>Off until you turn it on</h3><ul><li><b>Screen sync</b><em>Off</em><span>Uses your own Google Drive, OneDrive, or iCloud.</span></li><li><b>Online voices</b><em>Off</em><span>The text is sent to the provider you choose.</span></li><li><b>Usage statistics</b><em>Off</em><span>Does not include what you type or say.</span></li></ul></div>
+</div>
+</section>
+
+<section class="promise" id="free" style="--p:var(--s)">
+<h2 class="big"><span>Free.</span> <span>No subscriptions.</span></h2>
+<p class="lead">Every feature is included, and the <a href="https://github.com/Jdreioe/Wingmate">source code</a> is open under GPL 3.0. Online voices use your own account with the voice provider.</p>
+</section>
+
+<section class="state"><p id="state">Wingmate is developed by a power user of AAC.</p></section>
 
 <section class="last" id="get">
 <h2>Get Wingmate</h2>
@@ -386,62 +125,25 @@ footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav 
 <footer><nav aria-label="Footer"><a href="manual/en/">Manual</a><a href="da/" hreflang="da" lang="da">Dansk</a><a href="https://github.com/Jdreioe/Wingmate/blob/main/PRIVACY_POLICY.md">Privacy policy</a><a href="https://github.com/Jdreioe/Wingmate/releases">Wingmate Call</a><a href="https://github.com/Jdreioe/Wingmate">Source code, GPL 3.0</a><a href="https://github.com/Jdreioe/Wingmate/issues">Report a problem</a></nav>
 <p>Logo by Anna Thaulov. Pictograms by Sergio Palao, from <a href="https://arasaac.org">ARASAAC</a> (Government of Aragón), licensed <a href="https://creativecommons.org/licenses/by-nc-sa/4.0/">CC BY-NC-SA 4.0</a>.</p></footer>
 <script>
-{
-const $=i=>document.getElementById(i),all=(s,r=document)=>[...r.querySelectorAll(s)];
-const C={y:'#fff176',g:'#a5d6a7',b:'#81d4fa',p:'#ce93d8',s:'#f48fb1',o:'#e0e0e0'};
-const board=['I y,want g,go g,more b,good b,what p','you y,like g,help g,all_done b,bad b,where p','it y,stop g,yes s,no s,big b,who p','we y,have g,play g,not o,little b,in o','they y,eat g,look g,again b,that o,on o'].map(r=>r.split(',').map(c=>{const[w,k]=c.split(' ');return[w.replace('_',' '),k]}));
-const kind=Object.fromEntries(board.flat());
-const face=w=>`<img src="assets/${w.toLowerCase().replace(' ','-')}.webp" alt=""><b>${w}</b>`;
-const tile=(w,x='')=>`<div class="tile" style="--c:${C[kind[w]]};${x}">${face(w)}</div>`;
-const folder=n=>`<div class="tile folder"><b>${n}</b></div>`;
-$('four').innerHTML=board.slice(0,4).flatMap(r=>r.slice(0,4)).map(c=>tile(c[0])).join('')+['Chat','Food','Feelings','More'].map(folder).join('');
-$('six').innerHTML=[0,1,4].flatMap(r=>board[r]).map(c=>tile(c[0])).join('');
-$('toks').innerHTML=['Say','what','you'].map((w,i)=>`<span class="tok" style="--n:${i}">${face(w)}</span>`).join('');
-const cell=w=>all('#six .tile').find(t=>t.textContent===w);
-['what','you'].forEach((w,i)=>{cell(w).classList.add('hit');cell(w).style.setProperty('--n',i+1)});
-all('.tile[data-w]').forEach(t=>{t.style.setProperty('--c',C[kind[t.dataset.w]]);t.innerHTML=face(t.dataset.w)});
-$('dock').innerHTML=['you','look','good'].map(w=>`<li>${tile(w)}</li>`).join('');
-$('pile').innerHTML=[['I',-9,6],['help',5,-4],['we',-4,10],['like',11,0],['stop',-12,4],['more',7,12],['who',-6,-2],['eat',13,8],['on',-8,2]].map(([w,r,y])=>tile(w,`--r:${r}deg;--y:${y}px`)).join('');
-const span=(text,cls='')=>{const e=document.createElement('span');e.textContent=text;if(cls)e.className=cls;return e};
-const spaced=list=>list.flatMap((e,i)=>i?[' ',e]:[e]);
-$('state').replaceChildren(...spaced($('state').textContent.split(' ').map(w=>span(w))));
-
-const calm=matchMedia('(prefers-reduced-motion:reduce)');calm.addEventListener('change',()=>location.reload());
-if(!calm.matches){
- const root=document.documentElement;root.classList.add('move');
- const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),ease=t=>t*t*(3-2*t),mix=(a,b,t)=>a+(b-a)*t;
- // The message types itself once
- {const say=$('say');let n=0;say.replaceChildren(...spaced(say.textContent.split(' ').map(w=>{const word=span('','w');word.append(...[...w].map(c=>{const e=span(c,'c');e.style.setProperty('--n',n++);return e}));n++;return word})));say.querySelector('.w:last-child .c:last-child').classList.add('end');say.parentElement.style.setProperty('--len',n)}
- // Three words lift off the symbol board and land in the message bar
- const from=['you','look','good'].map(cell),to=all('#dock li');
- $('air').innerHTML=['you','look','good'].map((w,i)=>`<div class="tile" style="--c:${C[kind[w]]}">${face(w)}</div>`).join('');
- const flyers=all('#air .tile'),loud=all('#loud span'),words=all('#state span'),figs=all('.row figure'),wide=matchMedia('(min-width:901px)');
- const box=e=>{let x=0,y=0,n=e;while(n){x+=n.offsetLeft;y+=n.offsetTop;n=n.offsetParent}return{x,y,w:e.offsetWidth,h:e.offsetHeight}};
- let due=0;
- const frame=()=>{due=0;const H=innerHeight,Y=scrollY,tell=$('tell').getBoundingClientRect();
-  flyers.forEach((f,i)=>{const a=box(from[i]),b=to[i].getBoundingClientRect(),t=ease(clamp((H*(1-i*.08)-tell.top)/(H*.86)));
-   const s=mix(a.w,b.width,t)/150,h=150*mix(a.h/a.w,1,t);
-   const x=mix(a.x+a.w/2,b.left+b.width/2,t)+Math.sin(t*Math.PI)*[-60,40,-30][i]*innerWidth/1360,y=mix(a.y-Y+a.h/2,b.top+b.width/2,t);
-   f.style.visibility=t>0&&!(b.bottom<-60&&t===1)?'visible':'hidden';f.style.height=h+'px';f.style.setProperty('--f',mix(18,19,t)+'cqw');
-   f.style.transform=`translate(${x-75}px,${y-h/2}px) rotate(${Math.sin(t*Math.PI)*[-50,40,60][i]}deg) scale(${s})`});
-  const p=clamp(-tell.top/(tell.height-H)),said=clamp((p-.14)/.4);
-  $('push').classList.toggle('ring',p>.08&&p<.62);$('push').style.scale=p>.05&&p<.11?.88:1;
-  loud.forEach((e,i)=>{const t=ease(clamp(said*3-i));e.style.opacity=mix(.2,1,t);e.style.transform=`translateY(${mix(.12,0,t)}em)`});
-  const r=ease(clamp((p-.66)/.16));$('back').style.opacity=r;$('back').style.transform=`translateX(${mix(140,0,r)}px) rotate(${mix(10,2,r)}deg)`;
-  const st=$('state').getBoundingClientRect(),lit=clamp((H*.82-st.top)/(st.height+H*.3))*words.length;
-  words.forEach((e,i)=>{e.style.color=i<lit?'':'#77777c'});
-  if(wide.matches){const g=$('fan').getBoundingClientRect(),k=1-clamp((H-g.top)/(H*1.05));figs.forEach((e,i)=>{e.style.translate=`0 ${ease(k)*(160+i*110)}px`})}else figs.forEach(e=>{e.style.translate=''});
- };
- const ask=()=>{due||=requestAnimationFrame(frame)};
- addEventListener('scroll',ask,{passive:true});addEventListener('resize',ask);document.fonts?.ready.then(ask);frame();
- $('hold').onclick=e=>{const on=$('press').classList.toggle('stop');e.target.setAttribute('aria-pressed',on);e.target.textContent=on?'Play motion':'Pause motion'};
- // Each voice takes a turn when the text comes into view
- new IntersectionObserver(e=>$('voices').classList.toggle('talk',e[0].isIntersecting),{threshold:.6}).observe($('voices'));
- new IntersectionObserver(e=>$('race').classList.toggle('go',e[0].isIntersecting),{threshold:.35}).observe($('race'));
- // The last tiles drop into a pile
- new IntersectionObserver((e,o)=>{if(!e[0].isIntersecting)return;o.disconnect();[...$('pile').children].forEach((t,i)=>t.animate([{transform:`translateY(-${innerHeight*.8}px) rotate(${i%2?70:-60}deg)`,opacity:0,easing:'cubic-bezier(.5,0,.9,.6)'},{opacity:1,offset:.15,easing:'cubic-bezier(.5,0,.9,.6)'},{transform:'none',offset:.62,easing:'ease-out'},{transform:'translateY(-26px) rotate(4deg)',offset:.78,easing:'ease-in'},{transform:'none'}],{duration:900,delay:(i*5%9)*80,fill:'backwards'}))},{threshold:.4}).observe($('pile'));
-}
-}
+const site={
+base:"",
+core:[
+ "I/i/y, want/want/g, go/go/g, more/more/b, good/good/b, what/what/p, can/can/g, my/my/y",
+ "you/you/y, like/like/g, help/help/g, all done/all-done/b, bad/bad/b, where/where/p, need/need/g, me/me/y",
+ "it/it/y, stop/stop/g, yes/yes/s, no/no/s, big/big/b, who/who/p, get/get/g, this/this/o",
+ "we/we/y, have/have/g, play/play/g, not/not/o, little/little/b, in/in/o, put/put/g, here/here/b",
+ "they/they/y, eat/eat/g, look/look/g, again/again/b, that/that/o, on/on/o, make/make/g, there/there/b",
+ "he/he/y, do/do/g, see/see/g, some/some/o, different/different/b, how/how/p, open/open/g, up/up/o",
+ "she/she/y, drink/drink/g, feel/feel/g, now/now/b, same/same/b, why/why/p, is/is/g, and/and/o"],
+folders:["Chat", "Food", "Feelings", "People", "Activities", "Places", "Body", "More topics"],
+say:["Say", "what", "you"],
+fly:["you", "look", "good"],
+pile:["I", "help", "we", "like", "stop", "more", "who", "eat", "on"],
+sizes:{"4": "About 450 words on large buttons.", "6": "About 2,700 words.", "8": "About 2,700 words. Each page has more of them, so you turn pages less."},
+race:["Show result", "Run again"],
+hold:["Stop animations", "Start animations"]
+};
 </script>
+<script src="assets/site.js"></script>
 </body>
 </html>
