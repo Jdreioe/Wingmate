@@ -126,17 +126,16 @@ header .logo{display:flex;align-items:center;gap:10px;margin-right:auto;color:va
 .overlay p{font-size:16px;font-weight:600;color:#b8b8be}
 .track{width:160px;height:6px;border-radius:99px;background:#232328;overflow:hidden}.track i{display:block;height:100%;width:34%;border-radius:99px;background:#5b5b64}
 .pane .meta{font-size:15px;color:var(--dim)}
-.clist{display:grid;gap:10px;flex:1;align-content:start}
-.clist li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start;background:#1a1a1f;border-radius:14px;padding:12px 14px;font-size:16px;line-height:1.4;color:var(--ink)}
-.clist li b{display:block;font-size:16px;margin-bottom:2px}
+.clist{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;flex:1;align-content:start}
+.clist li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;align-items:start;background:#1a1a1f;border-radius:14px;padding:14px 16px;font-size:16px;line-height:1.4;color:var(--ink)}
+.clist li b{display:block;font-size:17px;margin-bottom:3px}
 .clist li span{color:var(--dim);font-size:15px}
 .clist li::before{content:"✓";color:#4ade80;font-weight:700;font-size:16px;line-height:1.35}
-.pane.slow .clist li{background:#111114;color:#b2b2b8}
-.pane.slow .clist li::before{content:"–";color:#686872}
-.price{display:flex;align-items:baseline;gap:12px;padding:6px 4px 2px}
-.price strong{font-size:clamp(42px,4.5vw,60px);font-weight:700;letter-spacing:-.05em;line-height:1;color:var(--go)}
-.price span{font-size:16px;color:var(--dim)}
-.pane.slow .price strong{color:#8a8a93}
+.solo{margin-top:clamp(36px,5vw,60px)}
+.freebox{display:grid;grid-template-columns:minmax(220px,340px) minmax(0,1fr);gap:clamp(20px,3vw,40px);align-items:center}
+.price{display:grid;gap:8px;padding:8px 4px}
+.price strong{font-size:clamp(56px,6.5vw,88px);font-weight:700;letter-spacing:-.05em;line-height:.95;color:var(--go)}
+.price span{font-size:17px;color:var(--dim)}
 .pillar{padding-block:clamp(60px,9vw,120px)}
 .points{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px clamp(24px,4vw,56px);margin-top:clamp(40px,5vw,64px)}
 .points h3{font-size:24px;letter-spacing:-.03em;line-height:1.15;margin-bottom:8px}.points p{color:var(--dim)}
@@ -231,7 +230,7 @@ footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav 
 .eyes .duo{display:flex;gap:16px}.eyes .duo .tile{width:112px}
 
 @media(max-width:900px){
-.race,.points{grid-template-columns:minmax(0,1fr)}
+.race,.points,.clist,.freebox{grid-template-columns:minmax(0,1fr)}
 .hero{display:flex;flex-direction:column}.hero h1{margin:0 auto}.set{order:1;grid-template-columns:minmax(0,1fr);width:min(100%,620px);margin:28px auto 0}.hero .in{order:2;margin-top:12px}
 .ways{grid-template-columns:repeat(2,minmax(0,1fr))}.facts dl{grid-template-columns:repeat(2,minmax(0,1fr))}
 .row{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:calc(var(--pad)*-1);padding:20px var(--pad) 30px;gap:26px}.row figure{flex:0 0 264px;scroll-snap-align:center;transform:rotate(calc(var(--r)*.4))}.row figcaption{min-height:0}}
@@ -296,26 +295,16 @@ footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav 
 
 <section class="pillar" id="customisable">
 <h2><span>Kan tilpasses.</span> <span>På dine vilkår.</span></h2>
-<div class="race">
+<div class="solo">
 <div class="pane wm">
-<div class="head"><span class="brand"><img src="../assets/logo.svg" alt="">Wingmate</span><span class="pill ok"><i></i>På dine vilkår</span></div>
+<div class="head"><span class="brand"><img src="../assets/logo.svg" alt="">Wingmate</span><span class="pill ok"><i></i>Din opsætning</span></div>
 <ul class="clist">
-<li><div><b>Skrivning, fraser, symboler og taler</b><span>Skift frit mellem fritekst, gemte fraser, symbolskærme og forberedte oplæg i én app.</span></div></li>
-<li><div><b>Hvilket som helst gitter</b><span>Start med færdige 4×4, 6×6 eller 8×8 kerneordstavler, eller byg dine egne med sammenslåede felter, farver og fotos.</span></div></li>
+<li><div><b>Skrivning, fraser, symboler og taler</b><span>Skift frit mellem fritekst, gemte fraser, symbolskærme, opkald og forberedte oplæg i én app.</span></div></li>
+<li><div><b>Hvilket som helst gitter</b><span>Start med færdige 4×4, 6×6 eller 8×8 kerneordstavler på dansk, engelsk eller tysk – eller byg dine egne med sammenslåede felter, farver og fotos.</span></div></li>
 <li><div><b>Alle betjeningsformer</b><span>Berøringstider, berøringsslip, dwell, scanning med én kontakt samt øjen- og hovedstyring er indbygget.</span></div></li>
-<li><div><b>Frit stemmevalg og åbne formater</b><span>Brug enhedens stemmer eller egen nøgle til Azure, Google Cloud eller ElevenLabs. OBF/OBZ, Grid 3-eksport og PDF.</span></div></li>
+<li><div><b>Frit stemmevalg og åbne formater</b><span>Brug enhedens stemmer eller din egen nøgle til Azure, Google Cloud eller ElevenLabs. Importér/eksportér OBF/OBZ, eksportér til Grid 3, eller udskriv som PDF.</span></div></li>
 </ul>
-<p class="meta">Samme muligheder på Android, iPhone, iPad og Mac</p>
-</div>
-<div class="pane slow">
-<div class="head"><span class="brand">Andre ASK-apps (iOS og Android)</span><span class="pill wait">Låst fast</span></div>
-<ul class="clist">
-<li><div><b>Opdelt i flere apps</b><span>Ofte kun skrivning eller kun symboler – så man må skifte mellem eller købe flere apps.</span></div></li>
-<li><div><b>Låst til én platform</b><span>Mange symbol-apps findes kun til iPad, eller har begrænsede udgaver på Android.</span></div></li>
-<li><div><b>Faste opsætninger og stemmer</b><span>Begrænsede gittermuligheder, låste stemmepakker og få indstillinger for timing og berøring.</span></div></li>
-<li><div><b>Lukkede filformater</b><span>Egne backup-formater, der gør det svært at tage sit ordforråd med til en anden app.</span></div></li>
-</ul>
-<p class="meta">Typiske begrænsninger i andre ASK-apps til iOS og Android</p>
+<p class="meta">Android, iPhone, iPad og Mac – med åbne formater, du kan tage med dig</p>
 </div>
 </div>
 </section>
@@ -343,52 +332,34 @@ footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav 
 
 <section class="pillar" id="private">
 <h2><span>Privat.</span> <span>Bliver på din enhed.</span></h2>
-<div class="race">
+<div class="solo">
 <div class="pane wm">
-<div class="head"><span class="brand"><img src="../assets/logo.svg" alt="">Wingmate</span><span class="pill ok"><i></i>På din enhed</span></div>
+<div class="head"><span class="brand"><img src="../assets/logo.svg" alt="">Wingmate</span><span class="pill ok"><i></i>Privat som standard</span></div>
 <ul class="clist">
-<li><div><b>Ingen konto kræves</b><span>Installér og begynd at tale med det samme – uden login, tilmelding eller brugerprofil.</span></div></li>
-<li><div><b>Lokalt først og virker offline</b><span>Beskeder, fraser og skærme ligger på din egen enhed og fungerer uden internet.</span></div></li>
-<li><div><b>Din egen sky – kun hvis du vil</b><span>Synkronisér skærme via din egen Google Drev, OneDrive eller iCloud – aldrig en Wingmate-server.</span></div></li>
-<li><div><b>Open source og gennemsigtig</b><span>Frivillig funktionsstatistik er slået fra som standard, rører aldrig det du skriver eller siger, og koden er åben under GPL 3.0.</span></div></li>
+<li><div><b>Ingen konto kræves</b><span>Installér Wingmate og begynd at tale med det samme – uden login, tilmelding eller brugerprofil.</span></div></li>
+<li><div><b>Lokalt først og virker offline</b><span>Dine beskeder, fraser, skærme og enhedens stemmer ligger på din egen enhed og fungerer uden internet.</span></div></li>
+<li><div><b>Din egen sky – kun hvis du vil</b><span>Synkronisér skærme med familie, lærere eller terapeuter via din egen Google Drev, OneDrive eller iCloud – aldrig en Wingmate-server.</span></div></li>
+<li><div><b>Open source og gennemsigtig</b><span>Frivillig funktionsstatistik er slået fra som standard, rører aldrig det du skriver eller siger, og kildekoden er åben under GPL 3.0.</span></div></li>
 </ul>
-<p class="meta">Privat som standard på Android, iOS, iPadOS og Mac</p>
-</div>
-<div class="pane slow">
-<div class="head"><span class="brand">Andre ASK-apps (iOS og Android)</span><span class="pill wait">Konto og sky</span></div>
-<ul class="clist">
-<li><div><b>Kontokrav</b><span>Kræver oprettelse af konto eller login for at synkronisere, tage backup eller komme i gang.</span></div></li>
-<li><div><b>Leverandørens servere</b><span>Ordforråd, logfiler og brugerprofiler gemmes på virksomhedens egne servere.</span></div></li>
-<li><div><b>Lukket kildekode</b><span>Ingen mulighed for at kontrollere, hvilke data der sendes ud fra enheden.</span></div></li>
-<li><div><b>Afhængig af nettet</b><span>Funktioner eller stemmer går i stå, når forbindelsen ryger.</span></div></li>
-</ul>
-<p class="meta">Typiske kompromiser i andre ASK-apps til iOS og Android</p>
+<p class="meta">Bygget så dine ord bliver under din kontrol</p>
 </div>
 </div>
 </section>
 
 <section class="pillar" id="free">
 <h2><span>Gratis.</span> <span>Ingen abonnementer.</span></h2>
-<div class="race">
+<div class="solo">
 <div class="pane wm">
-<div class="head"><span class="brand"><img src="../assets/logo.svg" alt="">Wingmate</span><span class="pill ok"><i></i>0 kr. for altid</span></div>
-<div class="price"><strong>0 kr.</strong><span>Ingen prøveperioder · ingen betalingsmure · GPL 3.0</span></div>
+<div class="head"><span class="brand"><img src="../assets/logo.svg" alt="">Wingmate</span><span class="pill ok"><i></i>Gratis open source</span></div>
+<div class="freebox">
+<div class="price"><strong>0 kr.</strong><span>Ingen prøveperioder, ingen betalingsmure, ingen abonnementer. Licens: GPL 3.0.</span></div>
 <ul class="clist">
-<li><div><b>Alt er med fra start</b><span>Symbolskærme, startordforråd, skrivning, opkald, taler, tilgængelighed og synkronisering er inkluderet.</span></div></li>
+<li><div><b>Alt er med fra start</b><span>Symbolskærme, startordforråd, skrivning, opkald, taler, tilgængelighed og synkronisering.</span></div></li>
 <li><div><b>Alle dine enheder</b><span>Brug Wingmate på Android, iPhone, iPad og Mac uden at betale flere gange.</span></div></li>
-<li><div><b>Ingen tilkøbspakker</b><span>Skift sprog og hent nye ordforråd helt uden køb i appen.</span></div></li>
+<li><div><b>Ingen tilkøbspakker</b><span>Skift sprog og hent startordforråd helt uden køb i appen.</span></div></li>
+<li><div><b>Valgfri online-stemmer</b><span>Enhedens stemmer er altid gratis; online-stemmer bruger din egen nøgle hos udbyderen, hvis du tilføjer en.</span></div></li>
 </ul>
-<p class="meta">Valgfri online-stemmer bruger din egen nøgle hos udbyderen, hvis du vælger at tilføje en</p>
 </div>
-<div class="pane slow">
-<div class="head"><span class="brand">Andre ASK-apps (iOS og Android)</span><span class="pill wait">Betaling eller abonnement</span></div>
-<div class="price"><strong>700–2.500+ kr.</strong><span>eller løbende månedsabonnement</span></div>
-<ul class="clist">
-<li><div><b>Høj engangspris eller abonnement</b><span>Flere tusinde kroner i køb eller fast månedlig betaling for at beholde sin stemme.</span></div></li>
-<li><div><b>Betaling pr. platform</b><span>Køb på iPad kan sjældent flyttes med over til Android-telefoner eller tablets.</span></div></li>
-<li><div><b>Ekstra betaling for tilvalg</b><span>Tilkøb for ekstra sprog, symbolpakker eller ekstra stemmer.</span></div></li>
-</ul>
-<p class="meta">Typiske priser for kommercielle ASK-apps til iOS og Android</p>
 </div>
 </div>
 </section>
