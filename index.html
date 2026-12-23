@@ -96,16 +96,35 @@ header .logo{display:flex;align-items:center;gap:10px;margin-right:auto;color:va
 .loud span{display:inline-block;margin-right:.2em}.loud span:last-child{margin:0}
 .back{justify-self:end;background:#26262a;border-radius:24px 24px 6px 24px;padding:16px 24px;font-size:clamp(20px,2.200vw,28px);font-weight:550;transform:rotate(2deg)}
 
-/* Press */
+/* Speed */
 .speed{padding-block:clamp(60px,9vw,130px)}
-.race{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(32px,5vw,80px);align-items:center;margin-top:clamp(40px,6vw,84px)}
-.quick{display:grid;gap:16px;background:var(--panel);border:1px solid var(--edge);border-radius:32px;padding:clamp(18px,2.600vw,34px)}
-.quick p{width:fit-content;max-width:92%;font-weight:600;letter-spacing:-.02em;line-height:1.15}
-.ask{background:#2b2b30;border-radius:24px 24px 24px 6px;padding:14px 22px;font-size:clamp(19px,1.900vw,26px)}
-.ans{justify-self:end;background:#0a84ff;color:#fff;border-radius:28px 28px 6px 28px;padding:clamp(14px,1.500vw,18px) clamp(20px,2.200vw,28px);white-space:nowrap;font-size:clamp(27px,3.900vw,54px);--c:#fff;transform-origin:20% 160%}
-.quick .saved{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}.quick .saved span{position:relative;background:#232327;border-radius:18px;padding:16px 18px;min-height:76px;font-size:18px;line-height:1.25}
-.quick .saved .hot{background:#0b3d6e;z-index:1}.quick .finger{left:auto;right:22px;top:auto;bottom:-12px;margin:0;translate:none}
-.race ul{display:grid;gap:clamp(26px,3vw,40px)}.race h3{font-size:clamp(25px,2.300vw,32px);letter-spacing:-.03em;line-height:1.1;margin-bottom:8px}.race li p{color:var(--dim)}
+.race{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(18px,2.400vw,28px);margin-top:clamp(40px,6vw,76px)}
+.pane{background:var(--panel);border:1px solid var(--edge);border-radius:28px;padding:clamp(18px,2.400vw,28px);display:flex;flex-direction:column;gap:18px}
+.pane.wm{border-color:#4a4a52;box-shadow:0 24px 60px #000a}
+.pane.slow{background:#09090b;border-color:#232328;color:var(--dim)}
+.pane .head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pane .brand{display:flex;align-items:center;gap:10px;font-weight:650;font-size:18px;color:var(--ink)}.pane .brand img{width:26px;height:24px}
+.pane.slow .brand{color:var(--dim)}
+.pill{display:inline-flex;align-items:center;gap:8px;padding:5px 12px;border-radius:99px;font-size:14px;font-weight:600}
+.pill.ok{background:#0e3b1e;color:#b9f3c8}.pill.ok i{width:8px;height:8px;border-radius:50%;background:#4ade80}
+.pill.wait{background:#1c1c20;color:var(--dim)}
+.spin{width:12px;height:12px;border-radius:50%;border:2px solid #48484f;border-top-color:#a3a3a6}
+.pane .app{display:grid;gap:12px;flex:1}
+.pane .bar{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:10px;align-items:center;background:#232327;border-radius:16px;padding:10px 10px 10px 16px;font-size:18px;font-weight:600;--c:#fff}
+.pane .bar .tri{border-radius:12px;aspect-ratio:1;font-size:14px}
+.pane .mini{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.pane .mini .tile{aspect-ratio:1.200;border-radius:11px}.pane .mini .tile b{font-size:17cqw;margin:1cqw 0 6cqw}
+.pane .stall{position:relative;display:grid;gap:12px;flex:1;align-content:start}
+.pane .skelbar{height:64px;border-radius:16px;background:#16161a}
+.pane .skel{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.pane .skel span{aspect-ratio:1.200;border-radius:11px;background:#16161a}
+.pane .overlay{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;background:#09090bcc;border-radius:16px;text-align:center}
+.wheel{width:38px;height:38px;border-radius:50%;border:3px solid #2b2b32;border-top-color:#a3a3a6}
+.overlay p{font-size:16px;font-weight:600;color:#b8b8be}
+.track{width:160px;height:6px;border-radius:99px;background:#232328;overflow:hidden}.track i{display:block;height:100%;width:34%;border-radius:99px;background:#5b5b64}
+.pane .meta{font-size:15px;color:var(--dim)}
+.points{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px clamp(24px,4vw,56px);margin-top:clamp(40px,5vw,64px)}
+.points h3{font-size:24px;letter-spacing:-.03em;line-height:1.15;margin-bottom:8px}.points p{color:var(--dim)}
 
 .press{padding-block:clamp(60px,9vw,130px)}
 .ways{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:40px clamp(20px,3vw,48px);margin-top:clamp(48px,7vw,100px)}
@@ -167,10 +186,13 @@ footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav 
 .move .gaze{animation:look 4.800s ease-in-out infinite}.move .eyes .tile{animation:seen 4.800s ease-in-out infinite;animation-delay:calc(var(--n)*2.400s - 4.800s)}
 .move .talk .voice{animation:voice 1.150s calc(var(--n)*1.150s + .3s) backwards}
 .move .talk .wave i{animation:wave .38s calc(var(--n)*1.150s + .3s) ease-in-out 3}.move .talk .wave i:nth-child(2){animation-duration:.29s;animation-iteration-count:4}.move .talk .wave i:nth-child(3){animation-duration:.23s;animation-iteration-count:5}
-.move .quick:not(.go) p,.move .quick:not(.go) .finger{opacity:0}.move .quick:not(.go) .hot{background:#232327}
-.move .go .ask{animation:pop .35s .15s cubic-bezier(.2,1.200,.4,1) backwards}.move .go .finger{animation:poke 1.900s .75s ease-out both}
-.move .go .hot{animation:hot .1s 1.300s backwards,tap .22s 1.260s}.move .go .ans{animation:pop .2s 1.340s cubic-bezier(.2,1.100,.4,1) backwards}
-.move .go .wave i{animation:wave .38s 1.450s ease-in-out 4}.move .go .wave i:nth-child(2){animation-duration:.29s;animation-iteration-count:5}.move .go .wave i:nth-child(3){animation-duration:.23s;animation-iteration-count:7}
+.move .race:not(.go) .wm .app{opacity:.01;transform:translateY(8px)}
+.move .race.go .wm .app{animation:snap .22s ease-out both}
+.move .race.go .wm .mini .tile:nth-child(2){animation:tap .26s .38s}
+.move .race.go .wm .wave i{animation:wave .38s .45s ease-in-out 4}.move .race.go .wm .wave i:nth-child(2){animation-duration:.29s;animation-iteration-count:5}.move .race.go .wm .wave i:nth-child(3){animation-duration:.23s;animation-iteration-count:7}
+.move .spin,.move .wheel{animation:spin 1.1s linear infinite}
+.move .skel span,.move .skelbar{animation:pulse 1.8s ease-in-out infinite}
+.move .race.go .track i{animation:crawl 6s cubic-bezier(.1,.7,.2,1) forwards}
 .move .stop *{animation-play-state:paused}
 @keyframes up{from{transform:translateY(50px);opacity:0}}
 @keyframes pad{from{transform:translateY(120px);opacity:0}}
@@ -184,8 +206,10 @@ footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav 
 @keyframes fill{0%,12%{stroke-dashoffset:100}70%,100%{stroke-dashoffset:0}}
 @keyframes chosen{0%,70%,100%{transform:none}78%{transform:scale(1.1)}}
 @keyframes step{0%{outline-color:#ff3b30}33.300%,100%{outline-color:#0000}}
-@keyframes poke{0%{transform:translate(50px,60px);opacity:0}26%{transform:none;opacity:1}30%{transform:scale(.75)}38%{transform:none;opacity:1}70%{opacity:1}100%{opacity:0}}
-@keyframes hot{from{background:#232327}}
+@keyframes snap{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes pulse{50%{opacity:.45}}
+@keyframes crawl{from{width:8%}to{width:38%}}
 @keyframes voice{12%,85%{color:var(--c)}}
 @keyframes wave{50%{transform:scaleY(1.150)}}
 @keyframes look{0%,38%,100%{transform:translateX(-68px)}50%,88%{transform:translateX(68px)}}
@@ -193,7 +217,7 @@ footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav 
 .eyes .duo{display:flex;gap:16px}.eyes .duo .tile{width:112px}
 
 @media(max-width:900px){
-.race{grid-template-columns:minmax(0,1fr)}
+.race,.points{grid-template-columns:minmax(0,1fr)}
 .hero{display:flex;flex-direction:column}.hero h1{margin:0 auto}.set{order:1;grid-template-columns:minmax(0,1fr);width:min(100%,620px);margin:28px auto 0}.hero .in{order:2;margin-top:12px}
 .ways{grid-template-columns:repeat(2,minmax(0,1fr))}.facts dl{grid-template-columns:repeat(2,minmax(0,1fr))}
 .row{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:calc(var(--pad)*-1);padding:20px var(--pad) 30px;gap:26px}.row figure{flex:0 0 264px;scroll-snap-align:center;transform:rotate(calc(var(--r)*.4))}.row figcaption{min-height:0}}
@@ -227,9 +251,31 @@ footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav 
 </div></section>
 
 <section class="speed" id="speed">
-<h2><span>Answer while</span> <span>it still matters.</span></h2>
-<div class="race"><div class="quick" id="quick" aria-hidden="true"><p class="ask">Do you want anything to drink?</p><p class="ans">A coffee, please<span class="wave"><i></i><i></i><i></i><i></i></span></p><div class="saved"><span>Just water, thanks</span><span class="hot">A coffee, please<i class="finger"></i></span><span>Give me a moment</span><span>No, thank you</span></div></div>
-<ul><li><h3>One tap</h3><p>A saved phrase speaks as soon as you tap it.</p></li><li><h3>No waiting for the internet</h3><p>Device voices can speak without a connection.</p></li><li><h3>Ready before you press</h3><p>Turn on Preload speech, and your cloud voice prepares every button on a screen in advance.</p></li></ul></div>
+<h2><span>You’re already talking.</span> <span>Theirs are still loading.</span></h2>
+<div class="race" id="race" aria-hidden="true">
+<div class="pane wm">
+<div class="head"><span class="brand"><img src="assets/logo.svg" alt="">Wingmate</span><span class="pill ok"><i></i>Ready</span></div>
+<div class="app">
+<div class="bar"><span>Ready when you are<span class="wave"><i></i><i></i><i></i><i></i></span></span><span class="tri"></span></div>
+<div class="mini"><div class="tile" data-w="I"></div><div class="tile" data-w="want"></div><div class="tile" data-w="go"></div><div class="tile" data-w="more"></div><div class="tile" data-w="yes"></div><div class="tile" data-w="no"></div><div class="tile" data-w="help"></div><div class="tile" data-w="good"></div></div>
+</div>
+<p class="meta">Native UI · Opens immediately · 2,700 words with zero lag</p>
+</div>
+<div class="pane slow">
+<div class="head"><span class="brand">Other AAC apps</span><span class="pill wait"><i class="spin"></i>Loading…</span></div>
+<div class="stall">
+<div class="skelbar"></div>
+<div class="skel"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+<div class="overlay"><i class="wheel"></i><p>Loading vocabulary…</p><div class="track"><i></i></div></div>
+</div>
+<p class="meta">Splash screens · Frozen taps · Waiting to answer</p>
+</div>
+</div>
+<ul class="points">
+<li><h3>Opens right away</h3><p>Built native in Jetpack Compose and SwiftUI. No web wrappers, no splash screens, no waiting when someone asks you a question.</p></li>
+<li><h3>2,700 words, zero stutter</h3><p>Large symbol vocabularies open and flip pages at full frame rate, keeping up no matter how fast you tap or type.</p></li>
+<li><h3>Talk at your own pace</h3><p>Local-first storage, cached audio, and optional speech preloading keep every tap responsive, even offline.</p></li>
+</ul>
 </section>
 
 <section class="press" id="press">
@@ -325,7 +371,7 @@ if(!calm.matches){
  $('hold').onclick=e=>{const on=$('press').classList.toggle('stop');e.target.setAttribute('aria-pressed',on);e.target.textContent=on?'Play motion':'Pause motion'};
  // Each voice takes a turn when the text comes into view
  new IntersectionObserver(e=>$('voices').classList.toggle('talk',e[0].isIntersecting),{threshold:.6}).observe($('voices'));
- new IntersectionObserver(e=>$('quick').classList.toggle('go',e[0].isIntersecting),{threshold:.55}).observe($('quick'));
+ new IntersectionObserver(e=>$('race').classList.toggle('go',e[0].isIntersecting),{threshold:.35}).observe($('race'));
  // The last tiles drop into a pile
  new IntersectionObserver((e,o)=>{if(!e[0].isIntersecting)return;o.disconnect();[...$('pile').children].forEach((t,i)=>t.animate([{transform:`translateY(-${innerHeight*.8}px) rotate(${i%2?70:-60}deg)`,opacity:0,easing:'cubic-bezier(.5,0,.9,.6)'},{opacity:1,offset:.15,easing:'cubic-bezier(.5,0,.9,.6)'},{transform:'none',offset:.62,easing:'ease-out'},{transform:'translateY(-26px) rotate(4deg)',offset:.78,easing:'ease-in'},{transform:'none'}],{duration:900,delay:(i*5%9)*80,fill:'backwards'}))},{threshold:.4}).observe($('pile'));
 }
