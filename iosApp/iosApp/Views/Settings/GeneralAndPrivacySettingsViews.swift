@@ -181,6 +181,10 @@ struct PrivacySettingsView: View {
             } footer: {
                 Text("settings.general.analytics.footer")
             }
+
+            Section {
+                Link("about.privacy_policy", destination: WingmateLinks.privacyPolicy)
+            }
         }
         .navigationTitle(Text("settings.category.privacy"))
         .navigationBarTitleDisplayMode(.inline)

@@ -976,3 +976,28 @@
 "settings.speech.calls.action.allow" = "Tillad tale i opkald";
 "settings.speech.calls.name_label" = "Dit navn";
 "typing.call.introduce" = "Præsentér mig";
+
+/* Permission before an online voice is used */
+"cloud_consent.title" = "Send tekst til %@?";
+"cloud_consent.text" = "Når du bruger denne stemme, sendes den tekst, du beder Wingmate om at sige, til %@, som laver den om til tale.";
+"cloud_consent.recordings" = "Hvis du kloner en stemme, sendes den optagelse, du vælger, også.";
+"cloud_consent.account" = "Wingmate bruger din egen konto hos %@. Deres vilkår, priser og regler for opbevaring gælder.";
+"cloud_consent.alternative" = "Du kan bruge stemmerne på denne enhed i stedet og skifte når som helst i Indstillinger.";
+"cloud_consent.provider_privacy" = "Privatlivspolitik for %@";
+"cloud_consent.allow" = "Tillad at sende til %@";
+"cloud_consent.decline" = "Ikke nu";
+
+/* About */
+"settings.category.about" = "Om og support";
+"settings.category.about.subtitle" = "Version, privatlivspolitik, hjælp og medvirkende";
+"about.version" = "Version";
+"about.privacy_policy" = "Wingmates privatlivspolitik";
+"about.support" = "Support";
+"about.help" = "Få hjælp";
+"about.email" = "E-mail";
+"about.credits" = "Medvirkende";
+"about.credits.developer" = "Udviklet af Jonas Dreiøe.";
+"about.credits.logo" = "Logo af Anna Thaulov.";
+"about.credits.symbols" = "ARASAAC-piktogrammerne er lavet af Sergio Palao, tilhører Aragoniens regering (Spanien) og har licensen CC BY-NC-SA. Symboler, du finder med søgning, kommer fra OpenSymbols og beholder licensen fra deres egen samling.";
+"about.source" = "Kildekode på GitHub";
+"about.license" = "Wingmate er fri software under GNU GPL 3.0.";

@@ -1,0 +1,40 @@
+Wingmate taler for mennesker, der ikke kan regne med deres egen stemme. Skriv en besked, eller byg den med ord og symboler, så siger Wingmate den højt.
+
+Appen er udviklet af Jonas Dreiøe, som har cerebral parese og bygger på sine egne erfaringer med kommunikationshjælpemidler.
+
+SKRIVNING
+• Skriv hvad som helst, og afspil det
+• Gem de fraser, du bruger tit, og sortér dem i kategorier
+• Parkér en besked, mens du svarer nogen, og skift tilbage bagefter
+• Sæt et symbol, et foto eller din egen optagelse på en frase
+
+SKÆRME
+• Byg dine egne tavler med ord, symboler, fotos og lyde på sider, der hænger sammen
+• Start med et færdigt ordforråd på cirka 450 eller 2.700 ord på dansk, engelsk eller tysk
+• Find et ord, og se, hvor det ligger på tavlen
+• Importér og eksportér OBF- og OBZ-tavler, eksportér til Grid 3, eller gem en tavle som PDF til udskrift
+• Sæt en tale ind, og afspil den bid for bid
+
+DIN STEMME
+• Brug stemmerne på din iPhone eller iPad, også din Personlige stemme
+• Eller forbind din egen konto hos ElevenLabs, Microsoft Azure eller Google Cloud. De kræver internet og kan koste penge
+• Lær Wingmate at udtale navne og ord
+• Tal i telefonopkald og opkaldsapps på iOS 18.2 eller nyere
+
+TRYK PÅ DIN MÅDE
+• Vælg, hvor længe et tryk skal vare, og undgå utilsigtede gentagelser
+• Vælg ved at holde markøren stille, med kontaktscanning eller med en valgtast
+• Virker med øjensporing, hovedsporing og Kontaktbetjening i iOS
+• Hør, hvad en knap siger, før du vælger den
+
+PRIVAT FRA STARTEN
+• Ingen konto, ingen reklamer og intet at købe
+• Dine beskeder gemmes på din enhed
+• Tavler og fraser virker uden internet
+• Del kun en tavle via iCloud, Google Drev eller OneDrive, hvis du vil have hjælp til at redigere den
+
+Wingmate har åben kildekode under GNU GPL 3.0.
+
+Wingmate er et kommunikationshjælpemiddel og ikke medicinsk udstyr. Brug den ikke som din eneste måde at tilkalde hjælp på i en nødsituation.
+
+ARASAAC-piktogrammerne er lavet af Sergio Palao, tilhører Aragoniens regering (Spanien) og har licensen CC BY-NC-SA.

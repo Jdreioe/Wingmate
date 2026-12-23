@@ -973,3 +973,28 @@
 "settings.speech.calls.action.allow" = "Sprechen in Anrufen erlauben";
 "settings.speech.calls.name_label" = "Dein Name";
 "typing.call.introduce" = "Stell mich vor";
+
+/* Permission before an online voice is used */
+"cloud_consent.title" = "Text an %@ senden?";
+"cloud_consent.text" = "Wenn du diese Stimme verwendest, wird der Text, den Wingmate sprechen soll, an %@ gesendet und dort in Sprache umgewandelt.";
+"cloud_consent.recordings" = "Wenn du eine Stimme klonst, wird auch die ausgewählte Aufnahme gesendet.";
+"cloud_consent.account" = "Wingmate nutzt dein eigenes Konto bei %@. Es gelten deren Bedingungen, Preise und Speicherregeln.";
+"cloud_consent.alternative" = "Du kannst stattdessen die Stimmen auf diesem Gerät verwenden und jederzeit in den Einstellungen wechseln.";
+"cloud_consent.provider_privacy" = "Datenschutzerklärung von %@";
+"cloud_consent.allow" = "Senden an %@ erlauben";
+"cloud_consent.decline" = "Nicht jetzt";
+
+/* About */
+"settings.category.about" = "Info und Support";
+"settings.category.about.subtitle" = "Version, Datenschutz, Hilfe und Mitwirkende";
+"about.version" = "Version";
+"about.privacy_policy" = "Datenschutzerklärung von Wingmate";
+"about.support" = "Support";
+"about.help" = "Hilfe erhalten";
+"about.email" = "E-Mail";
+"about.credits" = "Mitwirkende";
+"about.credits.developer" = "Entwickelt von Jonas Dreiøe.";
+"about.credits.logo" = "Logo von Anna Thaulov.";
+"about.credits.symbols" = "Die ARASAAC-Piktogramme stammen von Sergio Palao, gehören der Regierung von Aragonien (Spanien) und stehen unter der Lizenz CC BY-NC-SA. Über die Suche gefundene Symbole kommen von OpenSymbols und behalten die Lizenz ihrer Sammlung.";
+"about.source" = "Quellcode auf GitHub";
+"about.license" = "Wingmate ist freie Software unter der GNU GPL 3.0.";

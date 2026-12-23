@@ -1,0 +1,40 @@
+Wingmate spricht für Menschen, die sich nicht auf ihre eigene Stimme verlassen können. Schreib eine Nachricht oder setze sie aus Wörtern und Symbolen zusammen, und Wingmate spricht sie aus.
+
+Entwickelt wird die App von Jonas Dreiøe. Er hat Zerebralparese und stützt sich auf seine eigenen Erfahrungen mit Kommunikationshilfen.
+
+SCHREIBEN
+• Schreib, was du willst, und spiel es ab
+• Speichere häufige Phrasen und ordne sie in Kategorien
+• Halte eine Nachricht zurück, während du jemandem antwortest, und wechsle dann wieder zu ihr
+• Füge einer Phrase ein Symbol, ein Foto oder eine eigene Aufnahme hinzu
+
+TAFELN
+• Baue eigene Tafeln mit Wörtern, Symbolen, Fotos und Tönen auf verknüpften Seiten
+• Starte mit einem fertigen Wortschatz von etwa 450 oder 2.700 Wörtern auf Deutsch, Englisch oder Dänisch
+• Finde ein Wort und sieh, wo es auf der Tafel liegt
+• Importiere und exportiere OBF- und OBZ-Tafeln, exportiere nach Grid 3 oder speichere eine Tafel als PDF zum Drucken
+• Füge eine Rede ein und spiel sie Abschnitt für Abschnitt ab
+
+DEINE STIMME
+• Nutze die Stimmen auf deinem iPhone oder iPad, auch deine Eigene Stimme
+• Oder verbinde dein eigenes Konto bei ElevenLabs, Microsoft Azure oder Google Cloud. Diese Dienste brauchen Internet und können Geld kosten
+• Bring Wingmate bei, wie Namen und Wörter ausgesprochen werden
+• Sprich in Telefonaten und Anruf-Apps ab iOS 18.2
+
+BEDIENE ES AUF DEINE ART
+• Lege fest, wie lange ein Druck dauern muss, und ignoriere versehentliche Wiederholungen
+• Auswahl durch Verweilen, Scanning mit Schalter oder eine Auswahltaste
+• Funktioniert mit Augen- und Kopferfassung und Schaltersteuerung in iOS
+• Höre, was eine Taste sagt, bevor du sie auswählst
+
+PRIVAT
+• Kein Konto, keine Werbung, nichts zu kaufen
+• Deine Nachrichten werden auf deinem Gerät gespeichert
+• Tafeln und Phrasen funktionieren ohne Internet
+• Teile eine Tafel nur dann über iCloud, Google Drive oder OneDrive, wenn du Hilfe beim Bearbeiten möchtest
+
+Wingmate ist Open Source unter der GNU GPL 3.0.
+
+Wingmate ist eine Kommunikationshilfe und kein Medizinprodukt. Verlass dich im Notfall nicht allein darauf, um Hilfe zu rufen.
+
+Die ARASAAC-Piktogramme stammen von Sergio Palao, gehören der Regierung von Aragonien (Spanien) und stehen unter der Lizenz CC BY-NC-SA.

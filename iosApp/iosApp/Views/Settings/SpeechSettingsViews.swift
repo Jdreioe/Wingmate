@@ -12,6 +12,8 @@ struct SpeechSettingsView: View {
     @State private var showElevenLabsSetup = false
     @State private var showElevenLabsUsage = false
     @State private var voiceCreation: ElevenLabsVoiceCreation?
+    @State private var consentRequest: CloudSpeechProvider?
+    @State private var afterConsent: (() -> Void)?
 
     private var languages: [String] {
         speech.availableLanguages.isEmpty ? [speech.primaryLanguage] : speech.availableLanguages
@@ -39,9 +41,11 @@ struct SpeechSettingsView: View {
                 Picker("settings.speech.engine", selection: Binding(
                     get: { speech.ttsEngine },
                     set: { engine in
-                        let changed = speech.ttsEngine != engine
-                        speech.setTtsEngine(engine)
-                        if changed { speech.refreshElevenLabsUsage() }
+                        withConsent(engine: engine) {
+                            let changed = speech.ttsEngine != engine
+                            speech.setTtsEngine(engine)
+                            if changed { speech.refreshElevenLabsUsage() }
+                        }
                     }
                 )) {
                     Text("settings.speech.engine.system").tag("SYSTEM")
@@ -53,7 +57,7 @@ struct SpeechSettingsView: View {
 
                 if speech.ttsEngine == "AZURE_USER_RESOURCE" || speech.ttsEngine == "AZURE_MANAGED" {
                     Button {
-                        showAzureSetup = true
+                        withConsent(engine: speech.ttsEngine) { showAzureSetup = true }
                     } label: {
                         SettingsNavigationLabel(
                             title: "settings.speech.azure.configure",
@@ -62,10 +66,12 @@ struct SpeechSettingsView: View {
                     }
                 }
                 if speech.ttsEngine == "ELEVENLABS" {
-                    Button("elevenlabs.setup") { showElevenLabsSetup = true }
+                    Button("elevenlabs.setup") {
+                        withConsent(engine: speech.ttsEngine) { showElevenLabsSetup = true }
+                    }
                 }
                 if speech.ttsEngine == "GOOGLE_CLOUD" {
-                    Button { showGoogleSetup = true } label: {
+                    Button { withConsent(engine: speech.ttsEngine) { showGoogleSetup = true } } label: {
                         SettingsNavigationLabel(
                             title: "settings.speech.google.configure",
                             value: speech.googleConfigured ? "settings.speech.google.configured" : "settings.speech.google.not_configured"
@@ -143,6 +149,20 @@ struct SpeechSettingsView: View {
         .sheet(isPresented: $showGoogleSetup) {
             GoogleTtsSetupView(speech: speech, onClose: { showGoogleSetup = false })
         }
+        .cloudSpeechConsent(speech: speech, request: $consentRequest) { _ in
+            afterConsent?()
+            afterConsent = nil
+        }
+    }
+
+    /// Runs `action` at once for the device voice or an allowed service, and otherwise asks first.
+    private func withConsent(engine: String, action: @escaping () -> Void) {
+        guard let provider = CloudSpeechProvider(engineId: engine), !speech.isCloudSpeechAllowed(provider) else {
+            action()
+            return
+        }
+        afterConsent = action
+        consentRequest = provider
     }
 
     private var elevenLabsSection: some View {

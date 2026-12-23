@@ -10,6 +10,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
     case privacy
     case general
     case pronunciation
+    case about
 
     var id: String { rawValue }
 
@@ -22,6 +23,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         case .privacy: "settings.category.privacy"
         case .general: "settings.category.general"
         case .pronunciation: "pronunciation.title"
+        case .about: "settings.category.about"
         }
     }
 
@@ -38,6 +40,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         case .privacy: "settings.category.privacy.subtitle"
         case .general: "settings.category.general.subtitle"
         case .pronunciation: "settings.category.pronunciation.subtitle"
+        case .about: "settings.category.about.subtitle"
         }
     }
 
@@ -50,6 +53,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         case .privacy: "hand.raised.fill"
         case .general: "gearshape"
         case .pronunciation: "character.book.closed"
+        case .about: "info.circle"
         }
     }
 
@@ -62,6 +66,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         case .privacy: .indigo
         case .general: .green
         case .pronunciation: .purple
+        case .about: .gray
         }
     }
 
@@ -77,6 +82,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         case .privacy: keywords = "privacy history cache analytics reporting logging data"
         case .general: keywords = "general power battery low power saving oled startup screens keyboard setup"
         case .pronunciation: keywords = "pronunciation dictionary phoneme ipa words"
+        case .about: keywords = "about version support help contact email credits licence license privacy policy arasaac"
         }
         return title.contains(query) || keywords.contains(query)
     }
@@ -206,6 +212,8 @@ struct SettingsView: View {
             GeneralSettingsView(model: model, settings: model.settings, onRestartSetup: onRestartSetup)
         case .pronunciation:
             PronunciationDictionaryView(model: model.pronunciationDictionary)
+        case .about:
+            AboutSettingsView()
         }
     }
 }

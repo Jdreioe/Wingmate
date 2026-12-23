@@ -974,3 +974,28 @@
 "settings.speech.calls.action.allow" = "Allow speaking into calls";
 "settings.speech.calls.name_label" = "Your name";
 "typing.call.introduce" = "Introduce me";
+
+/* Permission before an online voice is used */
+"cloud_consent.title" = "Send text to %@?";
+"cloud_consent.text" = "When you use this voice, the text you ask Wingmate to speak is sent to %@, which turns it into speech.";
+"cloud_consent.recordings" = "If you clone a voice, the recording you choose is sent too.";
+"cloud_consent.account" = "Wingmate uses your own %@ account. Their terms, prices and storage rules apply.";
+"cloud_consent.alternative" = "You can use the voices on this device instead, and switch at any time in Settings.";
+"cloud_consent.provider_privacy" = "%@ privacy policy";
+"cloud_consent.allow" = "Allow sending to %@";
+"cloud_consent.decline" = "Not now";
+
+/* About */
+"settings.category.about" = "About and support";
+"settings.category.about.subtitle" = "Version, privacy policy, help and credits";
+"about.version" = "Version";
+"about.privacy_policy" = "Wingmate privacy policy";
+"about.support" = "Support";
+"about.help" = "Get help";
+"about.email" = "Email";
+"about.credits" = "Credits";
+"about.credits.developer" = "Developed by Jonas Dreiøe.";
+"about.credits.logo" = "Logo by Anna Thaulov.";
+"about.credits.symbols" = "ARASAAC pictograms are by Sergio Palao, belong to the Government of Aragón (Spain), and are licensed CC BY-NC-SA. Symbols found through search come from OpenSymbols and keep the licence of their own collection.";
+"about.source" = "Source code on GitHub";
+"about.license" = "Wingmate is free software under the GNU GPL 3.0.";

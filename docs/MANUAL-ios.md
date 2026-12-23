@@ -494,8 +494,9 @@ Du kan søge med **Søg i indstillinger**. **Udtaleordbog** er sit eget punkt p�
 | **Visning og layout** | **Partnerskærm**, knaptekster og symboler, gitter, **Høj kontrast**, **Automatiske Fitzgerald-ordtypefarver**, størrelse, beskedlinje |
 | **Tilgængelighed** | **Berøring og timing**, **Feedback og logning** (med **Tale ved valg**), **Markørfremhævning**, **Scanning** |
 | **Synkronisering** | Google Drev, OneDrive eller en mappe til skærme. Skærmene virker stadig offline. Deling med iCloud starter du fra skærmens menu |
-| **Privatliv** | **Vis talehistorik**, **Næste beskeder (eksperimentelt)**, **Sætningscache for skærme**, **Dataindsamling** (**Rapportering af funktionsbrug**, **Standardiseret logning (OBL)**), sikkerhedskopi |
+| **Privatliv** | **Vis talehistorik**, **Næste beskeder (eksperimentelt)**, **Sætningscache for skærme**, **Dataindsamling** (**Rapportering af funktionsbrug**, **Standardiseret logning (OBL)**), sikkerhedskopi, link til privatlivspolitikken |
 | **Generelt** | **Åbn ved opstart**, **Redigeringsadgang**, **Genstart opsætningsguide** |
+| **Om og support** | Version, privatlivspolitik, hjælp, e-mail, medvirkende og kildekode |
 
 Andre valg, der er gode at kende:
 

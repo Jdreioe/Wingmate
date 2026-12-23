@@ -123,6 +123,7 @@ final class SpeechSettingsModel: ObservableObject {
     @Published private(set) var secondaryLanguage: String = "en-US"
     @Published private(set) var lastFailureKind: NativeFailureKind? = nil
 
+    private static let allowedCloudSpeechKey = "allowed_cloud_speech_providers"
     private let service: any SpeechSettingsService
     private let defaults: UserDefaults
     private var voiceRefreshTask: Task<Void, Never>?
@@ -186,6 +187,17 @@ final class SpeechSettingsModel: ObservableObject {
         self.ttsEngine = ttsEngine
         defaults.set(useSystemTts, forKey: "use_system_tts")
         defaults.set(ttsEngine, forKey: "tts_engine")
+    }
+
+    /// Whether the Communicator has agreed to send text to this online service.
+    func isCloudSpeechAllowed(_ provider: CloudSpeechProvider) -> Bool {
+        (defaults.stringArray(forKey: Self.allowedCloudSpeechKey) ?? []).contains(provider.rawValue)
+    }
+
+    func allowCloudSpeech(_ provider: CloudSpeechProvider) {
+        guard !isCloudSpeechAllowed(provider) else { return }
+        let allowed = defaults.stringArray(forKey: Self.allowedCloudSpeechKey) ?? []
+        defaults.set(allowed + [provider.rawValue], forKey: Self.allowedCloudSpeechKey)
     }
 
     func refreshAzureConfiguration() async {

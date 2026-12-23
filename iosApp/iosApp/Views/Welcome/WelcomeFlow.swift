@@ -14,6 +14,7 @@ struct WelcomeFlow: View {
     @State var showAzureSetup = false
     @State var showGoogleSetup = false
     @State var showElevenLabsSetup = false
+    @State var consentRequest: CloudSpeechProvider? = nil
     @State var selectedVoice: Shared.Voice? = nil
     /// The per-language system voice choices, reloaded when the voice picker closes.
     @State var systemVoiceChoices: [String: String] = SystemVoicePreferences.all
@@ -170,6 +171,9 @@ struct WelcomeFlow: View {
                     completeProviderSetup(.elevenLabs)
                 }
             )
+        }
+        .cloudSpeechConsent(speech: speech, request: $consentRequest) { _ in
+            proceedFromEngineStep()
         }
         .onAppear {
             checkTtsConfiguration()

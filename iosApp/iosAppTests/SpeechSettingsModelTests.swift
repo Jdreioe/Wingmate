@@ -37,6 +37,25 @@ final class SpeechSettingsModelTests: XCTestCase {
         XCTAssertNil(model.lastFailureKind)
     }
 
+    func testCloudSpeechNeedsPermissionPerServiceAndRemembersIt() {
+        let model = SpeechSettingsModel(service: FakeSpeechSettingsService(), defaults: defaults)
+        XCTAssertFalse(model.isCloudSpeechAllowed(.google))
+
+        model.allowCloudSpeech(.google)
+
+        let relaunched = SpeechSettingsModel(service: FakeSpeechSettingsService(), defaults: defaults)
+        XCTAssertTrue(relaunched.isCloudSpeechAllowed(.google))
+        XCTAssertFalse(relaunched.isCloudSpeechAllowed(.azure))
+        XCTAssertFalse(relaunched.isCloudSpeechAllowed(.elevenLabs))
+    }
+
+    func testEveryOnlineEngineIsCoveredByPermissionAndTheDeviceVoiceIsNot() {
+        for provider in WelcomeTtsProvider.allCases {
+            XCTAssertEqual(CloudSpeechProvider(engineId: provider.engineId) != nil, provider.requiresSetup)
+        }
+        XCTAssertEqual(CloudSpeechProvider(engineId: "AZURE_MANAGED"), .azure)
+    }
+
     func testSetTtsEngineRollsBackStateAndDefaultsOnFailure() async {
         let service = FakeSpeechSettingsService()
         service.updateTtsEngineHandler = { _ in throw FakeSpeechError.storage }

@@ -505,6 +505,10 @@ extension WelcomeFlow {
     }
 
     func proceed(with provider: WelcomeTtsProvider) {
+        if let cloud = CloudSpeechProvider(engineId: provider.engineId), !speech.isCloudSpeechAllowed(cloud) {
+            consentRequest = cloud
+            return
+        }
         if !provider.requiresSetup || provider.isConfigured(in: speech) {
             speech.setTtsEngine(provider.engineId)
             withAnimation(.easeInOut(duration: 0.4)) {
