@@ -47,20 +47,18 @@ Wingmate er en gratis app til alternativ og supplerende kommunikation (ASK), der
 
 Jonas Dreiøe har lavet Wingmate. Han har selv cerebral parese og bruger den slags hjælpemidler hver dag.
 
-Du kan kommunikere på to måder og skifte frit mellem dem:
+Du kan kommunikere på to måder og skifte mellem dem:
 
 - **Skrivning** – skriv din egen tekst, eller tryk på gemte fraser, så Wingmate læser op.
 - **Skærme** – tryk på symboler og knapper fordelt på sider, der hænger sammen.
 
 Den besked, du er i gang med, bliver liggende – også når du skifter mellem Skrivning og Skærme, lukker appen eller genstarter telefonen – indtil du selv rydder den.
 
-### Wingmate følger med dig gennem livet
-
-Du behøver ikke skifte app, når dine behov ændrer sig. Wingmate kan vokse med dig, uanset om du bruger symbolskærme, tastatur eller begge dele:
+### Hvad du kan bruge Wingmate til
 
 - **Kommunikation med skærme** – opbyg **Skærme** med symboler, billeder og tekst, fra de første kerneord til et stort hverdagsordforråd. Familie, hjælpere og pædagoger kan opdatere skærmene fra deres egen enhed (se [Del skærme](#del-skærme)).
 - **Skole og institution** – lærere kan lave skærme til elever og dele dem via Google Drev eller OneDrive (se [Del skærme](#del-skærme)), eller sende dem direkte som filer (se [Import og eksport](#import-og-eksport)).
-- **Skrivning med tastatur** – vil du skrive frit, bruger du **Skrivning** alene eller sammen med dine skærme, som altid kun er et par tryk væk (se [De to arbejdsområder](#de-to-arbejdsområder)).
+- **Skrivning med tastatur** – vil du skrive frit, bruger du **Skrivning** alene eller sammen med dine skærme (se [De to arbejdsområder](#de-to-arbejdsområder)).
 - **Oplæg og taler** – hent en tale direkte fra Word, Google Docs eller udklipsholderen som en **Taleskærm**, hvor hvert afsnit bliver sin egen knap (se [Opret eller importér en skærm](#opret-eller-importér-en-skærm)).
 
 ### Dine data

@@ -49,18 +49,16 @@ Wingmate is developed by Jonas Dreiøe, who has cerebral palsy and uses communic
 
 You can communicate in two ways and switch between them at any time:
 
-- **Typing** – type freely or tap saved phrases and have Wingmate read them aloud.
+- **Typing** – type your own text or tap saved phrases, and Wingmate reads them aloud.
 - **Screens** – tap symbols and buttons arranged across linked pages.
 
 Your active message stays put across workspace switches, app restarts, and device reboots until you clear it yourself.
 
-### Built to grow with you
-
-You do not need to switch apps as your needs change. Wingmate works whether you rely on symbol screens, a keyboard, or both:
+### What you can use Wingmate for
 
 - **Symbol screens** – build **Screens** with symbols, photos, and text, from early core words to a full everyday vocabulary. Family, supporters, and teachers can update screens from their own devices (see [Share screens](#share-screens)).
 - **School and support** – teachers can create screens for students and share them via Google Drive or OneDrive (see [Share screens](#share-screens)), or exchange them as files (see [Import and export](#import-and-export)).
-- **Free typing** – use **Typing** on its own or alongside symbol screens, which are always just a couple of taps away (see [The two workspaces](#the-two-workspaces)).
+- **Typing with a keyboard** – use **Typing** on its own or alongside symbol screens (see [The two workspaces](#the-two-workspaces)).
 - **Talks and presentations** – bring in a prepared speech from Word, Google Docs, or the clipboard as a **Speech screen** where each paragraph becomes its own speak button (see [Create or import a screen](#create-or-import-a-screen)).
 
 ### Your data
@@ -111,12 +109,12 @@ To choose where Wingmate opens on launch, go to **Settings → System and data �
 
 ## Typing
 
-In Typing you can write free text or tap saved phrases — words and sentences you use often.
+In Typing you can write free text or tap saved phrases, which are words and sentences you use often.
 
 ### Type and speak
 
 - Enter text in the message box at the top.
-- Tap the round play button (▶) — or **Play** in the right panel on a tablet — to speak your message. While speaking, you can use **Pause**, **Resume**, and **Stop**.
+- Tap the round play button (▶), or **Play** in the right panel on a tablet, to speak your message. While speaking, you can use **Pause**, **Resume**, and **Stop**.
 - On a phone, switch between the keyboard and your saved phrases using the button to the left of the text box (keyboard icon to open the keyboard, **+** to return to your phrases).
 - On a tablet, use **Show keyboard** and **Hide keyboard** in the right panel.
 
@@ -229,7 +227,7 @@ Open a screen and tap buttons to speak, add words to the message bar, or open li
 
 ### Find word
 
-**Find word** highlights the step-by-step path to any word on the currently open screen — handy both for learners and supporters modeling vocabulary.
+**Find word** highlights the step-by-step path to any word on the currently open screen. It helps both learners and supporters modeling vocabulary.
 
 1. Open a screen, tap **Menu**, and choose **Find word**.
 2. Type the word in **Search for a word…** and tap a result.
@@ -302,7 +300,7 @@ In the button editor, choose whether a button adds/speaks text or opens another 
 
 You can also assign **Special actions** (such as spelling, space, backspace, clear sentence, go home, speak sentence, and word prediction) and reorder multiple actions.
 
-Under **Alternate actions** in the button editor, you can assign extra actions to **Double tap or double-click**, **Triple tap or triple-click**, **Hold**, or **Right-click** — such as alternate speech, opening another page, or a special action — without changing the primary tap. When **Hold to select**, **Select on touch**, **Touch Exit**, or TalkBack touch exploration is enabled, alternate actions remain reachable through accessibility actions (and on touch-only devices via TalkBack, Switch Access, or keyboard `Menu` / `Shift+F10`).
+Under **Alternate actions** in the button editor, you can assign extra actions to **Double tap or double-click**, **Triple tap or triple-click**, **Hold**, or **Right-click** (such as alternate speech, opening another page, or a special action) without changing the primary tap. When **Hold to select**, **Select on touch**, **Touch Exit**, or TalkBack touch exploration is enabled, alternate actions remain reachable through accessibility actions (and on touch-only devices via TalkBack, Switch Access, or keyboard `Menu` / `Shift+F10`).
 
 With **After selection**, decide whether a page stays put, returns to the previous page, or jumps back to the start page (globally under **Settings → Display and layout**, or per screen/page). On self-returning pages, a **Stay here** button appears in the top right so you can select several buttons in a row; it resets automatically when you leave the page.
 
@@ -346,7 +344,7 @@ Sync runs automatically or when you tap **Sync now**. If the same screen was edi
 
 ## Editing locks and parental controls
 
-Wingmate includes two ways to prevent accidental changes: an app-wide editing code and a per-screen lock. Both restrict editing and settings only, leaving communication always open.
+Wingmate includes two ways to prevent accidental changes: an app-wide editing code and a per-screen lock. Both restrict editing and settings only. You can still communicate.
 
 ### App-wide editing code
 
@@ -415,7 +413,7 @@ Use **Pronunciation dictionary** on the main **Settings** page to customize how 
 
 ## Speak into calls and apps
 
-On Android 14 or newer, Wingmate can route spoken output directly into phone calls and other apps using the microphone — such as video calls and voice chats — so the other person hears the same speech you hear, from both **Typing** and **Screens**.
+On Android 14 or newer, Wingmate can route spoken output directly into phone calls and other apps using the microphone, such as video calls and voice chats, so the other person hears the same speech you hear, from both **Typing** and **Screens**.
 
 Because Android restricts regular apps from sending audio into another app’s microphone, this requires two companion apps: **Wingmate Call** (a small add-on from Wingmate) and **Shizuku** (which grants the call-audio permission).
 
@@ -462,7 +460,7 @@ Pages, button positions and spans, labels, vocalizations, colors, and supported 
 
 ## Backups
 
-A backup bundles your screens, phrases, settings, images, recordings, speech history, voice selections, and pronunciation dictionary from this device into a single `.wingmate-backup` file — useful when switching phones or keeping a copy safe.
+A backup bundles your screens, phrases, settings, images, recordings, speech history, voice selections, and pronunciation dictionary from this device into a single `.wingmate-backup` file. Use it when you switch phones or want to keep a copy safe.
 
 Find **Backup Wingmate** under **Settings → System and data**:
 
@@ -538,13 +536,13 @@ Wingmate works with touch, mouse, trackpad, keyboard, switches, and operating-sy
 
 **Device voices are missing or sound wrong.** System voices are managed in Android’s own **Settings**, usually under **Accessibility → Text-to-speech output** (exact wording varies by phone).
 
-**A board file won’t import.** Wingmate reports the specific issue — for example, a damaged file, unsupported format, size limit, or password protection.
+**A board file won’t import.** Wingmate reports the specific issue, for example a damaged file, unsupported format, size limit, or password protection.
 
 **Can’t edit a screen.** Check whether the screen is **Locked** in the **Screens** library and whether an editing code is set under **Parental controls**.
 
 **Forgot the editing code.** The code is stored locally only and cannot be reset inside the app. Reach out to the developer if you are stuck (see [Send feedback](#send-feedback)).
 
-**History or “Likely next” isn’t showing.** Turn on **Show speech history** and then **Likely next messages (experimental)** under **Settings → Privacy**. After speaking a few different messages, suggestions start appearing — including in the bar above the keyboard.
+**History or “Likely next” isn’t showing.** Turn on **Show speech history** and then **Likely next messages (experimental)** under **Settings → Privacy**. After speaking a few different messages, suggestions start appearing, including in the bar above the keyboard.
 
 **Symbol search returns nothing or feels slow.** Online search requires internet unless you have downloaded ARASAAC under **Settings → System and data → Offline symbols**. Also check **Settings → Parental controls** to make sure online search isn’t disabled or sensitive drawings filtered.
 

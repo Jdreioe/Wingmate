@@ -51,18 +51,16 @@ Wingmate is developed by Jonas Dreiøe, who has cerebral palsy and uses communic
 
 You can communicate in two ways and switch between them at any time:
 
-- **Typing** (in the app: **Keyboard and phrases**) – type freely or tap saved phrases and have Wingmate read them aloud.
+- **Typing** (in the app: **Keyboard and phrases**) – type your own text or tap saved phrases, and Wingmate reads them aloud.
 - **Screens** – tap symbols and buttons arranged across linked pages.
 
 Your active message stays put across workspace switches, app restarts, and device reboots until you clear it yourself.
 
-### Built to grow with you
-
-You do not need to switch apps as your needs change. Wingmate works whether you rely on symbol screens, a keyboard, or both:
+### What you can use Wingmate for
 
 - **Symbol screens** – build **Screens** with symbols, photos, and text, from early core words to a full everyday vocabulary. Family, supporters, and teachers can update screens from their own devices (see [Share screens](#share-screens)).
 - **School and support** – teachers can create screens for students and share them via Google Drive, OneDrive, or iCloud (see [Share screens](#share-screens)), or export them as files (see [Export and printing](#export-and-printing)).
-- **Free typing** – use **Typing** on its own or alongside symbol screens, which are always just a couple of taps away (see [The two workspaces](#the-two-workspaces)).
+- **Typing with a keyboard** – use **Typing** on its own or alongside symbol screens (see [The two workspaces](#the-two-workspaces)).
 - **Talks and presentations** – bring in a prepared speech from Word, Google Docs, or the clipboard as a **Speech screen** where each paragraph becomes its own speak button (see [Create a screen](#create-a-screen)).
 
 ### Your data
@@ -88,13 +86,13 @@ The first time you open Wingmate, a short setup guides you through the basics. E
 If you already use Wingmate on another device, tap **Restore backup** on the first screen to bring your data over right away (see [Backups](#backups)).
 
 1. Tap **Next** on the welcome screen.
-2. Choose **Keyboard and phrases** (Typing) or **Screens** — or tap **A quick tour** first to see both.
+2. Choose **Keyboard and phrases** (Typing) or **Screens**, or tap **A quick tour** first to see both.
 3. Choose **System Text-to-Speech** for built-in voices, or an online provider (**Microsoft Azure**, **Google Cloud**, or **ElevenLabs**) if you have your own API key (see [Voices](#voices)).
 
    <img src="images/ios/iphone-welcome-stemmemotor.png" alt="Choosing a speech engine during setup on iPhone" width="300">
 
 4. Pick your voice:
-   - With **System Text-to-Speech**, preview the current voice with the speaker icon, or tap **Choose voice** (or **Change voice**) to pick from built-in voices — including **Enhanced**, **Premium**, and **Personal Voice** (tap **Allow Personal Voice** if shown). You can download additional system voices in the iOS **Settings** app under **Accessibility → Spoken Content → Voices**, then select them here in Wingmate.
+   - With **System Text-to-Speech**, preview the current voice with the speaker icon, or tap **Choose voice** (or **Change voice**) to pick from built-in voices, including **Enhanced**, **Premium**, and **Personal Voice** (tap **Allow Personal Voice** if shown). You can download additional system voices in the iOS **Settings** app under **Accessibility → Spoken Content → Voices**, then select them here in Wingmate.
    - With an online voice, tap **Choose voice**, pick a voice and language, and tap **Next**.
 5. Test your voice with **Play** and tap **Next**.
 6. Choose whether to enable **Share anonymous analytics** (off by default) and tap **Next**.
@@ -125,12 +123,12 @@ On foldable Duo layouts, action buttons sit below the phrases on the outer displ
 
 ## Typing
 
-In Typing you can write free text or tap saved phrases — words and sentences you use often.
+In Typing you can write free text or tap saved phrases, which are words and sentences you use often.
 
 ### Type and speak
 
 - Enter text in the message box (iPad’s keyboard also provides standard word suggestions while typing).
-- Tap the round play button (▶) on iPhone — or **Play** in the right column on iPad — to speak your message. While speaking, use **Pause**, **Resume**, and **Stop**.
+- Tap the round play button (▶) on iPhone, or **Play** in the right column on iPad, to speak your message. While speaking, use **Pause**, **Resume**, and **Stop**.
 - On iPhone, switch between the keyboard and phrases using the button to the left of the text box.
 - On iPad, use **Show keyboard** and **Hide keyboard** in the right column.
 
@@ -252,7 +250,7 @@ Buttons:
 Pages and screen:
 
 - Tap **Add page** at the top to create a new page.
-- Tap the current page’s name (for example **Home**) for **Rename page**, **Resize page**, **Page background**, **Page background image**, and **Page settings** — plus **Set as start page** and **Delete page** on non-home pages.
+- Tap the current page’s name (for example **Home**) for **Rename page**, **Resize page**, **Page background**, **Page background image**, and **Page settings**. Other pages also have **Set as start page** and **Delete page**.
 - Tap the **Editing …** title at the top for **Rename screen** and **Screen settings**.
 - Tap **Done** when finished.
 
@@ -331,7 +329,7 @@ Changes sync automatically or via **Sync now** under **Settings → Sync**. If t
 
 ## Editing locks and parental controls
 
-Wingmate includes two ways to prevent accidental changes: an app-wide editing code and a per-screen lock. Both restrict editing and settings only, leaving communication always open.
+Wingmate includes two ways to prevent accidental changes: an app-wide editing code and a per-screen lock. Both restrict editing and settings only. You can still communicate.
 
 ### App-wide editing code
 
@@ -396,7 +394,7 @@ Use **Pronunciation dictionary** on the main **Settings** page to customize how 
 
 ## Speak into calls and apps
 
-On iOS 18.2 or newer, Wingmate can speak directly into phone calls and other apps using the microphone through Apple’s built-in **Add Audio in Calls** feature — no extra apps needed.
+On iOS 18.2 or newer, Wingmate can speak directly into phone calls and other apps using the microphone through Apple’s built-in **Add Audio in Calls** feature. You need no extra apps.
 
 Set it up under **Settings → Speech & Language → Speak into calls and apps**:
 
@@ -421,7 +419,7 @@ Pages, button positions and spans, labels, vocalizations, colors, and supported 
 
 ## Backups
 
-A backup bundles your screens, phrases, settings, images, recordings, speech history, voice selections, and pronunciation dictionary from this device into a single `.wingmate-backup` file — useful when switching devices or keeping a copy safe.
+A backup bundles your screens, phrases, settings, images, recordings, speech history, voice selections, and pronunciation dictionary from this device into a single `.wingmate-backup` file. Use it when you switch devices or want to keep a copy safe.
 
 Find **Backup Wingmate** under **Settings → Privacy**:
 
@@ -500,7 +498,7 @@ Scanning timing is controlled under **Switch Control** in iOS Settings.
 
 ### Eye, head, and switch control
 
-Wingmate works with touch, mouse, trackpad, keyboard, switches, and built-in iOS accessibility features — including Eye Tracking, Head Tracking, **Switch Control**, and Voice Control under iOS **Settings → Accessibility**. See [HEAD_EYE_TRACKING.md](HEAD_EYE_TRACKING.md) for details.
+Wingmate works with touch, mouse, trackpad, keyboard, switches, and built-in iOS accessibility features, including Eye Tracking, Head Tracking, **Switch Control**, and Voice Control under iOS **Settings → Accessibility**. See [HEAD_EYE_TRACKING.md](HEAD_EYE_TRACKING.md) for details.
 
 ## Troubleshooting
 
@@ -516,7 +514,7 @@ Wingmate works with touch, mouse, trackpad, keyboard, switches, and built-in iOS
 
 **Forgot the editing code.** The code is stored locally only and cannot be reset inside the app. Reach out to the developer if you are stuck (see [Send feedback](#send-feedback)).
 
-**History or “Likely next” isn’t showing.** Turn on **Show speech history** and then **Likely next messages (experimental)** under **Settings → Privacy**. After speaking a few different messages, suggestions start appearing — including above the keyboard.
+**History or “Likely next” isn’t showing.** Turn on **Show speech history** and then **Likely next messages (experimental)** under **Settings → Privacy**. After speaking a few different messages, suggestions start appearing, including above the keyboard.
 
 **Symbol search returns nothing or feels slow.** Online search requires internet. Also check **Settings → Parental controls** to make sure online search isn’t disabled or sensitive drawings filtered.
 
