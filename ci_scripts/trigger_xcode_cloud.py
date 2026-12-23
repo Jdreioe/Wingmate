@@ -23,7 +23,7 @@ from typing import Any
 
 API_BASE_URL = "https://api.appstoreconnect.apple.com"
 ALLOWED_API_HOST = "api.appstoreconnect.apple.com"
-RELEASE_TAG_RE = re.compile(r"^(staging|prod)/([0-9]+\.[0-9]+\.[0-9]+)$")
+RELEASE_TAG_RE = re.compile(r"^(staging|prod)/(v[0-9]{2}-[0-9]{2}-[0-9]{4})$")
 ACTIVE_PROGRESS_STATES = {"PENDING", "RUNNING"}
 
 
@@ -32,11 +32,11 @@ class TriggerError(RuntimeError):
 
 
 def parse_release_tag(tag: str) -> tuple[str, str]:
-    """Validate and split a release tag such as `staging/1.9.0`."""
+    """Validate and split a release tag such as `staging/v23-12-2026`."""
     match = RELEASE_TAG_RE.match(tag.strip())
     if not match:
         raise TriggerError(
-            f"Unsupported release tag {tag!r}. Expected staging/X.Y.Z or prod/X.Y.Z."
+            f"Unsupported release tag {tag!r}. Expected staging/vDD-MM-YYYY or prod/vDD-MM-YYYY."
         )
     return match.group(1), match.group(2)
 
@@ -428,7 +428,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         description="Trigger an Xcode Cloud build run via the App Store Connect API."
     )
-    parser.add_argument("--tag", required=True, help="Release tag (e.g. staging/1.9.0)")
+    parser.add_argument("--tag", required=True, help="Release tag (e.g. staging/v23-12-2026)")
     parser.add_argument(
         "--skip-if-active",
         action="store_true",

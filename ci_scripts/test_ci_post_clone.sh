@@ -19,6 +19,7 @@ setup_fake_repo() {
   local dir="$1"
   mkdir -p "$dir/ci_scripts" "$dir/iosApp/ci_scripts" "$dir/iosApp/Configuration"
   cp "$REPO_ROOT/ci_scripts/ci_post_clone.sh" "$dir/ci_scripts/ci_post_clone.sh"
+  cp "$REPO_ROOT/ci_scripts/release_version.sh" "$dir/ci_scripts/release_version.sh"
   cp "$REPO_ROOT/iosApp/ci_scripts/ci_post_clone.sh" "$dir/iosApp/ci_scripts/ci_post_clone.sh"
   cp "$REPO_ROOT/iosApp/Configuration/Config.xcconfig" "$dir/iosApp/Configuration/Config.xcconfig"
   chmod +x "$dir/ci_scripts/ci_post_clone.sh" "$dir/iosApp/ci_scripts/ci_post_clone.sh"
@@ -40,7 +41,7 @@ setup_fake_repo "$FAKE_REPO"
   CI_PRIMARY_REPOSITORY_PATH="$FAKE_REPO" \
   CI_XCODE_CLOUD=TRUE \
   REQUIRE_RELEASE_TAG=TRUE \
-  CI_TAG="staging/1.10.1" \
+  CI_TAG="staging/v23-12-2026" \
   CI_BUILD_NUMBER="205" \
   WINGMATE_APTABASE_APP_KEY="  A-EU-0000000000  " \
   WINGMATE_GOOGLE_IOS_CLIENT_ID="  123456789012-abcDEF_0123-xyz.apps.googleusercontent.com  " \
@@ -50,7 +51,7 @@ setup_fake_repo "$FAKE_REPO"
 )
 
 CFG="$FAKE_REPO/iosApp/Configuration/Config.xcconfig"
-assert_file_contains "$CFG" "MARKETING_VERSION=1.10.1"
+assert_file_contains "$CFG" "MARKETING_VERSION=2026.12.23"
 assert_file_contains "$CFG" "CURRENT_PROJECT_VERSION=205"
 assert_file_contains "$CFG" "APTABASE_APP_KEY = A-EU-0000000000"
 assert_file_contains "$CFG" "WINGMATE_GOOGLE_IOS_CLIENT_ID = 123456789012-abcDEF_0123-xyz.apps.googleusercontent.com"
@@ -116,6 +117,18 @@ if (
   echo "FAIL: expected invalid Microsoft client ID to be rejected" >&2
   exit 1
 fi
+
+for bad_tag in staging/1.13.0 staging/v31-02-2027; do
+  if (
+    cd "$FAKE_REPO_3/iosApp/ci_scripts"
+    CI_XCODE_CLOUD=TRUE REQUIRE_RELEASE_TAG=TRUE CI_TAG="$bad_tag" CI_BUILD_NUMBER=1 \
+    WINGMATE_CI_CONFIGURE_ONLY=1 \
+    ./ci_post_clone.sh >/dev/null 2>&1
+  ); then
+    echo "FAIL: expected release tag $bad_tag to be rejected" >&2
+    exit 1
+  fi
+done
 
 echo "Test 6: Info.plist is valid XML and registers both OAuth callback URL schemes"
 python3 - "$REPO_ROOT/iosApp/iosApp/Info.plist" <<'PY'
