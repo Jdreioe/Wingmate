@@ -41,6 +41,12 @@ struct SymbolBoardWorkspaceView: View {
     @State var speechParagraphsPerPage = 4
     @State var speechImportFailed = false
     @State var speechLink = ""
+    /// Set while the speech fields hold an existing Screen's text; nil creates a new Screen.
+    @State var speechEdit: SpeechEditSession?
+    @State var speechLostButtons: Int?
+    @State var showSpeechDiscard = false
+    @State var pendingSpeechEditId: String?
+    @State var openSpeechAfterUnlock: String?
     @State var speechDocumentStatus: SpeechDocumentStatus = .idle
     @State var isPickingSpeechDocument = false
     @State var speechDocumentTask: Task<Void, Never>?
@@ -332,6 +338,10 @@ struct SymbolBoardWorkspaceView: View {
                 openRemoteAfterUnlock = false
                 showRemoteScreen = true
             }
+            if let id = openSpeechAfterUnlock {
+                openSpeechAfterUnlock = nil
+                Task { await openSpeechEditor(boardSetId: id) }
+            }
         }) {
             EditingAccessPinSheet(editingAccess: model.editingAccess, mode: pinMode, onSuccess: {
                 showEditingAccessSheet = false
@@ -342,6 +352,7 @@ struct SymbolBoardWorkspaceView: View {
                 pendingDeleteBoardSetId = nil
                 pendingBoardLockId = nil
                 pendingRemoteScreen = false
+                pendingSpeechEditId = nil
             })
         }
         .onChange(of: editingSelectedPhotoItem) { _, newItem in

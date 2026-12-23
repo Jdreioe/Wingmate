@@ -13,6 +13,9 @@ import io.github.jdreioe.wingmate.domain.obf.BoardSetGraph
 import io.github.jdreioe.wingmate.domain.obf.ObfGrid
 import io.github.jdreioe.wingmate.domain.obf.ObfKeyboardLayout
 import io.github.jdreioe.wingmate.domain.obf.ScreenKind
+import io.github.jdreioe.wingmate.domain.obf.SpeechScreenEdit
+import io.github.jdreioe.wingmate.domain.obf.SpeechScreenSource
+import io.github.jdreioe.wingmate.domain.obf.SpeechUpdateResult
 import io.github.jdreioe.wingmate.domain.obf.requireValid
 import io.github.jdreioe.wingmate.domain.obf.OBF_SCREEN_SETTINGS_EXTENSION
 import io.github.jdreioe.wingmate.domain.obf.encodeBoardSettings
@@ -284,6 +287,33 @@ class BoardSetUseCase(
         )
         return saveBoardSetGraph(graph).getOrThrow().boardSet
     }
+
+    /** The text of a speech Screen for editing, or null when it is locked or no longer a plain speech. */
+    suspend fun speechSource(boardSetId: String): SpeechScreenSource? =
+        editableSpeech(boardSetId)?.let { graph -> SpeechScreenEdit.source(graph) }
+
+    /**
+     * Saves edited speech text into the same Screen, keeping its settings and sync link. Unless
+     * [allowLostButtons], nothing is saved when customized Buttons would disappear.
+     */
+    suspend fun updateSpeech(
+        boardSetId: String,
+        edited: SpeechScreenSource,
+        previousLabel: String,
+        nextLabel: String,
+        allowLostButtons: Boolean,
+    ): SpeechUpdateResult {
+        val update = editableSpeech(boardSetId)
+            ?.let { graph -> SpeechScreenEdit.update(graph, edited, previousLabel, nextLabel) }
+            ?: return SpeechUpdateResult.NotEditable
+        if (update.lostButtons > 0 && !allowLostButtons) {
+            return SpeechUpdateResult.WouldLoseButtons(update.lostButtons)
+        }
+        return SpeechUpdateResult.Saved(saveBoardSetGraph(update.graph).getOrThrow().boardSet)
+    }
+
+    private suspend fun editableSpeech(boardSetId: String): BoardSetGraph? =
+        loadBoardSetGraph(boardSetId)?.takeIf { it.boardSet.kind == ScreenKind.User && !it.boardSet.isLocked }
 
     suspend fun createCalculatorBoardSet(name: String = "Calculator"): ObfBoardSet =
         createBoardSetFromBoards(name, CalculatorBoardTemplate.boards())

@@ -37,6 +37,8 @@ struct ScreenPreview: Equatable {
     var columns: Int
     var backgroundHex: String?
     var cells: [ScreenPreviewCell]
+    /// The Page was generated from a speech, so its Screen can offer Edit speech.
+    var isSpeech = false
 }
 
 /// A starter vocabulary shown before it is installed.

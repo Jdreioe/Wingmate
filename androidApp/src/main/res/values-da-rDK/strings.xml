@@ -671,6 +671,18 @@
     <string name="dictionary_easy_help">Brug velkendte bogstaver og bindestreger til at vise lyden. Du behøver ikke kende IPA.</string>
     <string name="dictionary_advanced_options">Avancerede fonetiske indstillinger</string>
     <string name="update_dismiss">Afvis</string>
+    <string name="speech_edit_title">Rediger tale</string>
+    <string name="speech_edit_saved">Talen er opdateret.</string>
+    <string name="speech_edit_error">Talen kunne ikke gemmes. Din tekst er stadig her. Prøv igen.</string>
+    <string name="speech_edit_unavailable">Skærmen er ændret for meget til at blive redigeret som tekst. Brug Rediger til at ændre knapperne.</string>
+    <string name="speech_edit_discard_title">Kassér ændringer?</string>
+    <string name="speech_edit_discard_message">Dine ændringer til talen er ikke gemt.</string>
+    <string name="speech_edit_lose_title">Erstat tilpassede knapper?</string>
+    <plurals name="speech_edit_lose_message">
+        <item quantity="one">%1$d knap med eget udseende, egen optagelse eller handling passer ikke længere til teksten og bliver fjernet.</item>
+        <item quantity="other">%1$d knapper med eget udseende, egen optagelse eller handling passer ikke længere til teksten og bliver fjernet.</item>
+    </plurals>
+    <string name="speech_edit_save_anyway">Gem alligevel</string>
     <string name="speech_import_title">Importér tale</string>
     <string name="speech_import_help">Tom linje = ny knap. # Overskrift = ny side.</string>
     <string name="speech_import_name">Talens navn</string>

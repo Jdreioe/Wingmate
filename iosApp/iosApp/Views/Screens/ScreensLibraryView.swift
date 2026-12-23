@@ -51,6 +51,7 @@ extension SymbolBoardWorkspaceView {
                                         await requestEnterEditing(boardSetId: set.id)
                                     }
                                 },
+                                onEditSpeech: { editSpeech(boardSetId: set.id) },
                                 onDuplicate: {
                                     Task { await model.screens.duplicateBoardSet(id: set.id) }
                                 },
@@ -133,6 +134,7 @@ struct BoardSetLibraryCard: View {
     let loadPreview: () async -> ScreenPreview?
     let onOpen: () -> Void
     let onEdit: () -> Void
+    let onEditSpeech: () -> Void
     let onDuplicate: () -> Void
     let onToggleLock: () -> Void
     let onExport: () -> Void
@@ -207,6 +209,11 @@ struct BoardSetLibraryCard: View {
                 }
 
                 Menu {
+                    if !set.isLocked, preview?.isSpeech == true {
+                        Button(action: onEditSpeech) {
+                            Label("speech_edit.title", systemImage: "doc.text")
+                        }
+                    }
                     Button(action: onDuplicate) {
                         Label("board_sets.library.duplicate", systemImage: "doc.on.doc")
                     }

@@ -59,6 +59,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Fullscreen
 import androidx.compose.material.icons.filled.FullscreenExit
@@ -107,6 +108,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
@@ -156,6 +158,7 @@ import io.github.jdreioe.wingmate.domain.obf.BoardSetGraph
 import io.github.jdreioe.wingmate.domain.toScreenButtons
 import io.github.jdreioe.wingmate.domain.obf.ScreenKind
 import io.github.jdreioe.wingmate.domain.obf.SpeechDocumentSource
+import io.github.jdreioe.wingmate.domain.obf.SpeechScreenEdit
 import io.github.jdreioe.wingmate.domain.obf.ObfBoard
 import io.github.jdreioe.wingmate.domain.obf.ObfBoardSet
 import io.github.jdreioe.wingmate.domain.obf.ObfButton
@@ -345,6 +348,28 @@ fun BoardSetManagerRoot(
         )
     }
 
+    // Editing a speech's text rewrites its Pages, so it needs Editing access like Edit does.
+    var unlockSpeechId by rememberSaveable { mutableStateOf<String?>(null) }
+    fun editSpeech(target: ObfBoardSet) {
+        remoteScope.launch {
+            if (editingAccessController?.requiresUnlock() == true) unlockSpeechId = target.id
+            else viewModel.onAction(BoardSetManagerAction.EditSpeechClicked(target.id))
+        }
+    }
+    unlockSpeechId?.let { id ->
+        if (editingAccessController != null) {
+            EditingAccessDialog(
+                controller = editingAccessController,
+                mode = EditingAccessDialogMode.Unlock,
+                onDismiss = { unlockSpeechId = null },
+                onSuccess = {
+                    unlockSpeechId = null
+                    viewModel.onAction(BoardSetManagerAction.EditSpeechClicked(id))
+                },
+            )
+        }
+    }
+
     if (state.showCreateDialog || state.showSpeechImport) {
         CreateBoardSetDialog(
             state = state,
@@ -360,6 +385,7 @@ fun BoardSetManagerRoot(
             status = state.status,
             importAvailable = boardImportService != null,
             onManageRemote = ::manageRemote,
+            onEditSpeech = ::editSpeech,
             loadPreview = loadPreview,
             onAction = viewModel::onAction,
         )
@@ -441,6 +467,7 @@ internal fun BoardSetManagerScreen(
     status: LibraryStatus?,
     importAvailable: Boolean,
     onManageRemote: ((ObfBoardSet?) -> Unit)? = null,
+    onEditSpeech: (ObfBoardSet) -> Unit = {},
     onAction: (BoardSetManagerAction) -> Unit,
     loadPreview: suspend (String) -> ObfBoard? = { null },
 ) {
@@ -463,6 +490,7 @@ internal fun BoardSetManagerScreen(
         onManageRemote = onManageRemote,
         onOpen = { onAction(BoardSetManagerAction.OpenClicked(it.id)) },
         onEdit = { onAction(BoardSetManagerAction.EditClicked(it.id)) },
+        onEditSpeech = onEditSpeech,
         onDuplicate = { onAction(BoardSetManagerAction.DuplicateClicked(it.id)) },
         onToggleLock = { onAction(BoardSetManagerAction.ToggleLockClicked(it.id)) },
         onDelete = { onAction(BoardSetManagerAction.DeleteClicked(it.id)) },
@@ -522,6 +550,7 @@ internal fun BoardSetLibraryScreen(
     onDuplicate: (ObfBoardSet) -> Unit,
     onToggleLock: (ObfBoardSet) -> Unit,
     onDelete: (ObfBoardSet) -> Unit,
+    onEditSpeech: (ObfBoardSet) -> Unit = {},
     loadPreview: suspend (String) -> ObfBoard? = { null },
 ) {
     // A large window shows the library as one readable column with its actions above it,
@@ -657,6 +686,7 @@ internal fun BoardSetLibraryScreen(
                                 loadPreview = loadPreview,
                                 onOpen = { onOpen(boardSet) },
                                 onEdit = { onEdit(boardSet) },
+                                onEditSpeech = { onEditSpeech(boardSet) },
                                 onDuplicate = { onDuplicate(boardSet) },
                                 onToggleLock = { onToggleLock(boardSet) },
                                 onDelete = { onDelete(boardSet) }
@@ -715,7 +745,8 @@ internal fun BoardSetLibraryCard(
     onEdit: () -> Unit,
     onDuplicate: () -> Unit,
     onToggleLock: () -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onEditSpeech: () -> Unit = {},
 ) {
     val previewBoard by produceState<ObfBoard?>(
         initialValue = null,
@@ -827,6 +858,16 @@ internal fun BoardSetLibraryCard(
                         expanded = menuExpanded,
                         onDismissRequest = { menuExpanded = false },
                     ) {
+                        if (!boardSet.isLocked && previewBoard?.let(SpeechScreenEdit::isSpeechPage) == true) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.speech_edit_title)) },
+                                leadingIcon = { Icon(Icons.Default.Description, contentDescription = null) },
+                                onClick = {
+                                    menuExpanded = false
+                                    onEditSpeech()
+                                },
+                            )
+                        }
                         DropdownMenuItem(
                             text = { Text(stringResource(R.string.board_sets_duplicate)) },
                             leadingIcon = { Icon(Icons.Default.ContentCopy, contentDescription = null) },

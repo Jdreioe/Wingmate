@@ -753,6 +753,16 @@
 "boardset.print_preparing" = "Preparing PDF…";
 
 // Speech import
+"speech_edit.title" = "Edit speech";
+"speech_edit.error" = "The speech could not be saved. Your text is still here. Try again.";
+"speech_edit.unavailable" = "This Screen has changed too much to edit as text. Use Edit to change its Buttons.";
+"speech_edit.discard_title" = "Discard changes?";
+"speech_edit.discard_message" = "Your changes to this speech have not been saved.";
+"speech_edit.discard" = "Discard";
+"speech_edit.keep_editing" = "Keep editing";
+"speech_edit.lose_title" = "Replace customized Buttons?";
+"speech_edit.lose_message" = "Buttons with their own look, recording or action that no longer match the text and will be removed: %d";
+"speech_edit.save_anyway" = "Save anyway";
 "speech_import.title" = "Import speech";
 "speech_import.help" = "Blank line = new Button. # Heading = new Page.";
 "speech_import.name" = "Speech name";

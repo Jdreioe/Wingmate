@@ -671,6 +671,18 @@
     <string name="voice_settings_recommendation">Choose Azure TTS for the best quality and language support, or System TTS for offline use and privacy.</string>
     <string name="voice_settings_keep_current">Keep current</string>
     <string name="update_dismiss">Dismiss</string>
+    <string name="speech_edit_title">Edit speech</string>
+    <string name="speech_edit_saved">Speech updated.</string>
+    <string name="speech_edit_error">The speech could not be saved. Your text is still here. Try again.</string>
+    <string name="speech_edit_unavailable">This Screen has changed too much to edit as text. Use Edit to change its Buttons.</string>
+    <string name="speech_edit_discard_title">Discard changes?</string>
+    <string name="speech_edit_discard_message">Your changes to this speech have not been saved.</string>
+    <string name="speech_edit_lose_title">Replace customized Buttons?</string>
+    <plurals name="speech_edit_lose_message">
+        <item quantity="one">%1$d Button with its own look, recording or action no longer matches the text and will be removed.</item>
+        <item quantity="other">%1$d Buttons with their own look, recording or action no longer match the text and will be removed.</item>
+    </plurals>
+    <string name="speech_edit_save_anyway">Save anyway</string>
     <string name="speech_import_title">Import speech</string>
     <string name="speech_import_help">Blank line = new Button. # Heading = new Page.</string>
     <string name="speech_import_name">Speech name</string>

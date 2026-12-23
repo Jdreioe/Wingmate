@@ -827,6 +827,9 @@ QString WingmateController::localizeCoreError(const QString& kind, const QString
     if (rawMessage == QLatin1String("screen_edit_active")) {
         return i18n("Finish editing the Screen before making this change.");
     }
+    if (rawMessage == QLatin1String("speech_not_editable")) {
+        return i18n("This Screen has changed too much to edit as text. Edit its Buttons instead.");
+    }
     if (rawMessage == QLatin1String("editing_locked")) {
         return i18n("Editing is locked. Unlock Editing Access first.");
     }
@@ -2814,6 +2817,39 @@ void WingmateController::commitSpeechImport(const QString& name, const QString& 
             emit screenCreated(bs.value(QStringLiteral("id")).toString(), bs.value(QStringLiteral("rootBoardId")).toString());
         }
     }, true, Pool::Network);
+}
+
+void WingmateController::loadSpeechSource(const QString& screenId) {
+    runAsync(QStringLiteral("screens.speechSource"), {{QStringLiteral("boardSetId"), screenId}},
+             [this, screenId](const CoreReply& r) {
+        if (!r.ok) return;
+        const QJsonObject source = r.data.toObject();
+        emit speechSourceLoaded(screenId, source.value(QStringLiteral("name")).toString(),
+                                source.value(QStringLiteral("text")).toString(),
+                                source.value(QStringLiteral("paragraphsPerPage")).toInt());
+    });
+}
+
+void WingmateController::updateSpeech(const QString& screenId, const QString& name, const QString& text,
+                                      int paragraphsPerPage, bool allowLostButtons) {
+    runAsync(QStringLiteral("screens.updateSpeech"), {
+        {QStringLiteral("boardSetId"), screenId},
+        {QStringLiteral("name"), name},
+        {QStringLiteral("text"), text},
+        {QStringLiteral("paragraphsPerPage"), paragraphsPerPage},
+        {QStringLiteral("previousLabel"), i18n("Previous")},
+        {QStringLiteral("nextLabel"), i18n("Next")},
+        {QStringLiteral("allowLostButtons"), allowLostButtons}
+    }, [this, name](const CoreReply& r) {
+        const QJsonObject obj = r.data.toObject();
+        const int lostButtons = r.ok ? obj.value(QStringLiteral("lostButtons")).toInt() : 0;
+        const bool saved = r.ok && lostButtons == 0;
+        if (saved) {
+            applyScreens(obj.value(QStringLiteral("screens")));
+            showBanner(i18n("Updated speech Screen: %1", name));
+        }
+        emit speechUpdateFinished(saved, lostButtons);
+    });
 }
 
 void WingmateController::loadStarterCatalog() {

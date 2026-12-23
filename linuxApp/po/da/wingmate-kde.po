@@ -3546,3 +3546,55 @@ msgstr "Bliv her: Til"
 #, kde-format
 msgid "Stay Here: Off"
 msgstr "Bliv her: Fra"
+
+#, kde-format
+msgid "Edit Speech"
+msgstr "Rediger tale"
+
+#, kde-format
+msgid "Edit Speech…"
+msgstr "Rediger tale…"
+
+#, kde-format
+msgid "Previous"
+msgstr "Forrige"
+
+#, kde-format
+msgid "Next"
+msgstr "Næste"
+
+#, kde-format
+msgid "Keep Editing"
+msgstr "Fortsæt redigering"
+
+#, kde-format
+msgid "Save Anyway"
+msgstr "Gem alligevel"
+
+#, kde-format
+msgid "Discard Changes"
+msgstr "Kassér ændringer"
+
+#, kde-format
+msgid "Your changes to this speech have not been saved."
+msgstr "Dine ændringer til talen er ikke gemt."
+
+#, kde-format
+msgid "Updated speech Screen: %1"
+msgstr "Opdaterede tale-Skærm: %1"
+
+#, kde-format
+msgid "This Screen has changed too much to edit as text. Edit its Buttons instead."
+msgstr "Skærmen er ændret for meget til at blive redigeret som tekst. Rediger knapperne i stedet."
+
+#, kde-format
+msgid "Preview: 1 page"
+msgid_plural "Preview: %1 pages"
+msgstr[0] "Forhåndsvisning: 1 side"
+msgstr[1] "Forhåndsvisning: %1 sider"
+
+#, kde-format
+msgid "1 Button with its own look, recording or action no longer matches the text and will be removed."
+msgid_plural "%1 Buttons with their own look, recording or action no longer match the text and will be removed."
+msgstr[0] "1 knap med eget udseende, egen optagelse eller handling passer ikke længere til teksten og bliver fjernet."
+msgstr[1] "%1 knapper med eget udseende, egen optagelse eller handling passer ikke længere til teksten og bliver fjernet."

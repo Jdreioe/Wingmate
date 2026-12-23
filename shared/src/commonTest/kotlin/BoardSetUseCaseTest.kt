@@ -11,6 +11,7 @@ import io.github.jdreioe.wingmate.domain.obf.ObfKeyboardLayout
 import io.github.jdreioe.wingmate.domain.obf.ObfLoadBoard
 import io.github.jdreioe.wingmate.domain.obf.BoardActivationBehavior
 import io.github.jdreioe.wingmate.domain.obf.BoardSettingsOverrides
+import io.github.jdreioe.wingmate.domain.obf.SpeechUpdateResult
 import io.github.jdreioe.wingmate.domain.obf.pageSettingsOverrides
 import io.github.jdreioe.wingmate.domain.obf.withPageSettingsOverrides
 import io.github.jdreioe.wingmate.domain.SpeechSegment
@@ -29,8 +30,10 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class BoardSetUseCaseTest {
@@ -58,6 +61,34 @@ class BoardSetUseCaseTest {
         val second = useCase.importSpeech("Min tale", speech, 2, "Forrige", "Næste")
         assertNotEquals(created.id, second.id)
         assertEquals(2, useCase.listBoardSets().size)
+    }
+
+    @Test
+    fun editedSpeechTextIsSavedIntoTheSameScreenAndAsksBeforeDroppingACustomizedButton() = runBlocking {
+        val created = useCase.importSpeech("Min tale", "Hej.\n\nTak.\n\nFarvel.", 2, "Forrige", "Næste")
+        val graph = assertNotNull(useCase.loadBoardSetGraph(created.id))
+        useCase.saveBoardSetGraph(graph.copy(boards = graph.boards.map { board ->
+            board.copy(buttons = board.buttons.map { if (it.vocalization == "Tak.") it.copy(backgroundColor = "#ff0000") else it })
+        })).getOrThrow()
+        val source = assertNotNull(useCase.speechSource(created.id))
+        assertEquals("Hej.\n\nTak.\n\nFarvel.", source.text)
+        suspend fun save(text: String, allowLostButtons: Boolean = false) =
+            useCase.updateSpeech(created.id, source.copy(text = text), "Forrige", "Næste", allowLostButtons)
+        suspend fun spoken() = assertNotNull(useCase.loadBoardSetGraph(created.id))
+            .boards.flatMap { it.buttons }.mapNotNull { it.vocalization }
+
+        assertEquals(SpeechUpdateResult.WouldLoseButtons(1), save("Hej."))
+        assertEquals(listOf("Hej.", "Tak.", "Farvel."), spoken())
+
+        val saved = assertIs<SpeechUpdateResult.Saved>(save("Hej.", allowLostButtons = true)).boardSet
+        assertEquals(created.id, saved.id)
+        assertEquals(listOf("Hej."), spoken())
+        assertEquals(1, useCase.listBoardSets().size)
+
+        useCase.toggleLocked(created.id)
+        assertNull(useCase.speechSource(created.id))
+        assertEquals(SpeechUpdateResult.NotEditable, save("Låst."))
+        assertEquals(listOf("Hej."), spoken())
     }
 
     @Test

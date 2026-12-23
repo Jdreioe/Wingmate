@@ -401,7 +401,8 @@ final class ScreensModel: ObservableObject {
             rows: max(1, Int(board.grid?.rows ?? 1)),
             columns: max(1, Int(board.grid?.columns ?? 1)),
             backgroundHex: board.backgroundColor,
-            cells: visible
+            cells: visible,
+            isSpeech: SpeechScreenEdit.shared.isSpeechPage(board: board)
         )
     }
 
@@ -466,6 +467,49 @@ final class ScreensModel: ObservableObject {
             if error.isNativeCancellation || Task.isCancelled { return nil }
             boardStatusMessage = NSLocalizedString("speech_import.error", comment: "")
             return nil
+        }
+    }
+
+    /// The speech Screen's text for editing. Explains itself in the library when there is none.
+    func speechDraft(id: String) async -> SpeechDraft? {
+        do {
+            if let source = try await service.speechSource(id: id) {
+                return SpeechDraft(
+                    name: source.name, text: source.text, paragraphsPerPage: Int(source.paragraphsPerPage)
+                )
+            }
+            boardStatusMessage = NSLocalizedString("speech_edit.unavailable", comment: "")
+        } catch {
+            if error.isNativeCancellation || Task.isCancelled { return nil }
+            boardStatusMessage = NSLocalizedString("speech_edit.unavailable", comment: "")
+        }
+        return nil
+    }
+
+    /// Saves an edited speech into its own Screen, keeping the Screen's settings and sync link.
+    func updateSpeech(id: String, draft: SpeechDraft, allowLostButtons: Bool) async -> SpeechUpdateOutcome {
+        guard !isCreatingBoardSet else { return .failed }
+        isCreatingBoardSet = true
+        defer { isCreatingBoardSet = false }
+        do {
+            let result = try await service.updateSpeech(
+                id: id,
+                edited: SpeechScreenSource(
+                    name: draft.name, text: draft.text, paragraphsPerPage: Int32(draft.paragraphsPerPage)
+                ),
+                previousLabel: NSLocalizedString("speech_import.previous", comment: ""),
+                nextLabel: NSLocalizedString("speech_import.next", comment: ""),
+                allowLostButtons: allowLostButtons
+            )
+            if let lost = result as? SpeechUpdateResultWouldLoseButtons {
+                return .wouldLoseButtons(Int(lost.count))
+            }
+            guard result is SpeechUpdateResultSaved else { return .failed }
+            await loadBoardSets()
+            if selectedBoardSetId == id { await selectBoardSet(id: id) }
+            return .saved
+        } catch {
+            return .failed
         }
     }
 

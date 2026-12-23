@@ -164,6 +164,7 @@ internal fun CreateBoardSetDialog(
         if (
             inDetailStep &&
             draft.template == BoardSetTemplate.Speech &&
+            speechDraft.boardSetId == null &&
             speechColumns == 2 &&
             speechDraft.text.isEmpty() &&
             speechDraft.paragraphsPerPage == SpeechScreenImport.DEFAULT_PARAGRAPHS_PER_PAGE
@@ -199,13 +200,16 @@ internal fun CreateBoardSetDialog(
     }
     BackHandler(enabled = true, onBack = handleBack)
 
+    state.speechEditPrompt?.let { SpeechEditPromptDialog(it, onAction) }
+
     val surfaceColor = MaterialTheme.colorScheme.surfaceContainerLowest
     val isSpeech = draft.template == BoardSetTemplate.Speech
     val topBarTitle = stringResource(
         if (!inDetailStep) {
             R.string.board_dialog_new_set
         } else when (draft.template) {
-            BoardSetTemplate.Speech -> R.string.new_screen_speech_title
+            BoardSetTemplate.Speech ->
+                if (speechDraft.boardSetId == null) R.string.new_screen_speech_title else R.string.speech_edit_title
             BoardSetTemplate.Starter -> R.string.board_dialog_template_starter
             BoardSetTemplate.Blank -> R.string.board_dialog_template_blank
             BoardSetTemplate.Keyboard -> R.string.board_dialog_template_keyboard
@@ -219,7 +223,8 @@ internal fun CreateBoardSetDialog(
     val primaryLabel = stringResource(
         when (draft.template) {
             BoardSetTemplate.Starter -> R.string.board_dialog_download
-            BoardSetTemplate.Speech -> R.string.speech_import_create
+            BoardSetTemplate.Speech ->
+                if (speechDraft.boardSetId == null) R.string.speech_import_create else R.string.common_save
             else -> R.string.board_dialog_create
         }
     )

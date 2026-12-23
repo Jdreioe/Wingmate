@@ -698,6 +698,7 @@ extension SymbolBoardWorkspaceView {
         }
         pendingBoardLockId = set.id
         pendingBoardLockUnlocks = set.isLocked
+        pendingSpeechEditId = nil
         pinMode = model.editingAccess.enabled ? .unlock : .create
         showEditingAccessSheet = true
     }
@@ -708,6 +709,12 @@ extension SymbolBoardWorkspaceView {
             // Present remote storage once the PIN sheet has finished dismissing.
             pendingRemoteScreen = false
             openRemoteAfterUnlock = true
+            return
+        }
+        if let speechId = pendingSpeechEditId {
+            // Same as remote storage: the PIN sheet has to be gone first.
+            pendingSpeechEditId = nil
+            openSpeechAfterUnlock = speechId
             return
         }
         if let lockId = pendingBoardLockId {
@@ -737,6 +744,7 @@ extension SymbolBoardWorkspaceView {
                 pendingDeleteRemote = deleteRemote
                 pendingEditingBoardSetId = nil
                 pendingBoardLockId = nil
+                pendingSpeechEditId = nil
                 pinMode = .unlock
                 showEditingAccessSheet = true
             }
@@ -755,10 +763,78 @@ extension SymbolBoardWorkspaceView {
                 pendingDeleteBoardSetId = nil
                 pendingBoardLockId = nil
                 pendingRemoteScreen = true
+                pendingSpeechEditId = nil
                 pinMode = .unlock
                 showEditingAccessSheet = true
             }
         }
+    }
+
+    /// Editing a speech's text rewrites its Pages, so it is protected by Editing access.
+    func editSpeech(boardSetId: String) {
+        Task {
+            if await model.editingAccess.isAuthorized() {
+                await openSpeechEditor(boardSetId: boardSetId)
+            } else {
+                pendingEditingBoardSetId = nil
+                pendingDeleteBoardSetId = nil
+                pendingBoardLockId = nil
+                pendingRemoteScreen = false
+                pendingSpeechEditId = boardSetId
+                pinMode = .unlock
+                showEditingAccessSheet = true
+            }
+        }
+    }
+
+    @MainActor
+    func openSpeechEditor(boardSetId: String) async {
+        guard let draft = await model.screens.speechDraft(id: boardSetId) else { return }
+        speechEdit = SpeechEditSession(boardSetId: boardSetId, saved: draft, newSpeech: speechFields)
+        speechFields = draft
+        speechLink = ""
+        speechShowLinkInput = false
+        speechShowTextEditor = true
+        createBoardsetKind = .speech
+        createBoardsetInDetail = true
+        showCreateBoardsetSheet = true
+    }
+
+    /// The speech fields as one value.
+    var speechFields: SpeechDraft {
+        get { SpeechDraft(name: speechName, text: speechText, paragraphsPerPage: speechParagraphsPerPage) }
+        nonmutating set {
+            speechName = newValue.name
+            speechText = newValue.text
+            speechParagraphsPerPage = newValue.paragraphsPerPage
+        }
+    }
+
+    var speechHasUnsavedEdits: Bool {
+        speechEdit.map { $0.saved != speechFields } ?? false
+    }
+
+    func saveSpeechEdit(allowLostButtons: Bool) {
+        guard let edit = speechEdit else { return }
+        speechImportFailed = false
+        Task {
+            switch await model.screens.updateSpeech(
+                id: edit.boardSetId, draft: speechFields, allowLostButtons: allowLostButtons
+            ) {
+            case .saved: showCreateBoardsetSheet = false
+            case .wouldLoseButtons(let count): speechLostButtons = count
+            case .failed: speechImportFailed = true
+            }
+        }
+    }
+
+    /// Puts the fields back to the new speech that was there before editing an existing one.
+    func endSpeechEdit() {
+        guard let edit = speechEdit else { return }
+        speechFields = edit.newSpeech
+        speechLink = ""
+        createBoardsetKind = .blank
+        speechEdit = nil
     }
 
     /// An iCloud share link was tapped: show the Screen if it is already here, otherwise offer to open it.
@@ -784,6 +860,7 @@ extension SymbolBoardWorkspaceView {
             pendingEditingBoardSetId = boardSetId
             pendingDeleteBoardSetId = nil
             pendingBoardLockId = nil
+            pendingSpeechEditId = nil
             pinMode = .unlock
             showEditingAccessSheet = true
         }

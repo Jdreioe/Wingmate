@@ -339,6 +339,11 @@ public:
     Q_INVOKABLE void exportScreenPdf(const QString& screenId, const QString& screenName, const QString& path);
     Q_INVOKABLE void previewSpeechImport(const QString& name, const QString& text, int paragraphsPerPage);
     Q_INVOKABLE void commitSpeechImport(const QString& name, const QString& text, int paragraphsPerPage);
+    /// Reads a speech Screen back as text; answers with speechSourceLoaded.
+    Q_INVOKABLE void loadSpeechSource(const QString& screenId);
+    /// Saves edited text into the same Screen; answers with speechUpdateFinished.
+    Q_INVOKABLE void updateSpeech(const QString& screenId, const QString& name, const QString& text,
+                                  int paragraphsPerPage, bool allowLostButtons);
     Q_INVOKABLE void loadStarterCatalog();
     Q_INVOKABLE void previewStarterScreen(int cells, const QString& languageCode);
     Q_INVOKABLE void installStarterScreen(int cells, const QString& languageCode);
@@ -439,6 +444,9 @@ signals:
     void starterCatalogChanged();
     void starterPreviewChanged();
     void speechImportPreviewChanged();
+    void speechSourceLoaded(const QString& screenId, const QString& name, const QString& text, int paragraphsPerPage);
+    /// When not saved, lostButtons is how many customized Buttons need confirmation, or 0 after an error.
+    void speechUpdateFinished(bool saved, int lostButtons);
     void callAudioChanged();
     void availableMicrophonesChanged();
     void desktopIntegrationChanged();

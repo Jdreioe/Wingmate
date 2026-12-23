@@ -9,6 +9,29 @@ enum SpeechDocumentOutcome: Equatable {
     case cancelled
 }
 
+/// The speech fields of the New Screen sheet.
+struct SpeechDraft: Equatable {
+    var name = ""
+    var text = ""
+    var paragraphsPerPage = 4
+}
+
+/// What saving an edited speech into its Screen did.
+enum SpeechUpdateOutcome: Equatable {
+    case saved
+    /// Nothing was saved yet: this many customized Buttons no longer match the text.
+    case wouldLoseButtons(Int)
+    case failed
+}
+
+/// An existing speech Screen open in the speech editor.
+struct SpeechEditSession: Equatable {
+    let boardSetId: String
+    let saved: SpeechDraft
+    /// An unfinished new speech, put back when editing ends.
+    let newSpeech: SpeechDraft
+}
+
 /// Reading a document into the speech draft. A failure keeps the draft as it was.
 enum SpeechDocumentStatus: Equatable {
     case idle

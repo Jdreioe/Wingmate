@@ -799,6 +799,52 @@ private slots:
         QTRY_COMPARE(count(), 1);
     }
 
+    void editedSpeechSavesIntoTheSameScreenAndConfirmsLostButtons() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{QStringLiteral("welcomeFlowCompleted"), true}});
+        QSignalSpy created(&controller, &WingmateController::screenCreated);
+        controller.commitSpeechImport(QStringLiteral("Talk"), QStringLiteral("One.\n\nTwo."), 4);
+        QTRY_COMPARE(created.size(), 1);
+        const QString screenId = created.first().at(0).toString();
+        const QString pageId = created.first().at(1).toString();
+        QCOMPARE(controller.screens().size(), 1);
+        QVERIFY(controller.screens().first().toMap().value(QStringLiteral("isSpeech")).toBool());
+        controller.upsertButtonMap({{QStringLiteral("boardId"), pageId}, {QStringLiteral("row"), 1}, {QStringLiteral("col"), 0},
+                                    {QStringLiteral("label"), QStringLiteral("Two.")},
+                                    {QStringLiteral("vocalization"), QStringLiteral("Two.")},
+                                    {QStringLiteral("backgroundColor"), QStringLiteral("#ff0000")}});
+
+        QQmlApplicationEngine engine;
+        loadMainWindow(engine, controller);
+        QVERIFY(!engine.rootObjects().isEmpty());
+        QObject* dialog = findNamed(engine.rootObjects().first(), QStringLiteral("speechImportDialog"));
+        QVERIFY(dialog);
+        controller.loadSpeechSource(screenId);
+        QTRY_VERIFY(dialog->property("opened").toBool());
+        QObject* text = findNamed(dialog, QStringLiteral("speechTextArea"));
+        QVERIFY(text);
+        QCOMPARE(text->property("text").toString(), QStringLiteral("One.\n\nTwo."));
+
+        text->setProperty("text", QStringLiteral("One.\n\nThree."));
+        QVERIFY(dialog->property("hasChanges").toBool());
+        QVERIFY(QMetaObject::invokeMethod(findNamed(dialog, QStringLiteral("speechSaveBtn")), "clicked"));
+        QTRY_COMPARE(dialog->property("lostButtons").toInt(), 1);
+        QVERIFY(dialog->property("opened").toBool());
+        QVERIFY(QMetaObject::invokeMethod(findNamed(dialog, QStringLiteral("speechConfirmBtn")), "clicked"));
+        QTRY_VERIFY(!dialog->property("opened").toBool());
+
+        QCOMPARE(controller.screens().size(), 1);
+        QCOMPARE(controller.screens().first().toMap().value(QStringLiteral("boardSet")).toMap().value(QStringLiteral("id")).toString(), screenId);
+        QSignalSpy loaded(&controller, &WingmateController::speechSourceLoaded);
+        controller.loadSpeechSource(screenId);
+        QTRY_COMPARE(loaded.size(), 1);
+        QCOMPARE(loaded.first().at(2).toString(), QStringLiteral("One.\n\nThree."));
+    }
+
     void bulkVisibilityShowsScopeAndCountAndKeepsAWayBackToEditing() {
         QTemporaryDir tmp;
         QVERIFY(tmp.isValid());
@@ -1854,7 +1900,7 @@ Window {
         controller.addPhrase(QStringLiteral("Need water"), {}, {}, {}, {});
         controller.addPhrase(QStringLiteral("Thank you"), {}, {}, {}, {});
         controller.editMessageText(QStringLiteral("Hel"));
-        QTRY_VERIFY(!controller.typing().value(QStringLiteral("phrases")).toList().isEmpty());
+        QTRY_COMPARE(controller.typing().value(QStringLiteral("phrases")).toList().size(), 3);
 
         const QVariantList navItems = {
             QVariantMap{{QStringLiteral("id"), QStringLiteral("all")}, {QStringLiteral("label"), QStringLiteral("All Phrases")}}
