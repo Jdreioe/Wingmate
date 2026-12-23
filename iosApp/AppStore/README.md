@@ -28,22 +28,21 @@ or the app itself (App Review Guideline 2.3.10).
 
 ### App Privacy
 
-These answers must match `iosApp/iosApp/PrivacyInfo.xcprivacy` and `PRIVACY_POLICY.md`. Feature usage
-reporting (Aptabase) is off until the person turns it on, but still has to be declared:
+These answers must match `iosApp/iosApp/PrivacyInfo.xcprivacy` and `PRIVACY_POLICY.md`. Leave every
+other data type unticked.
 
 | Data type | Used for | Linked to the person | Tracking |
 |---|---|---|---|
-| Product Interaction | Analytics | No | No |
-| Coarse Location (country) | Analytics | No | No |
-
-Text to be spoken, and voice samples for cloning, go to ElevenLabs, Azure or Google Cloud only when
-someone connects their own account there. Wingmate never receives them. The cautious answer is to declare these too,
-and then add them to the privacy manifest:
-
-| Data type | Used for | Linked to the person | Tracking |
-|---|---|---|---|
-| Other User Content | App Functionality | Yes | No |
+| Coarse Location (country and region) | Analytics | No | No |
 | Audio Data | App Functionality | Yes | No |
+| Other User Content | App Functionality | Yes | No |
+| Product Interaction | Analytics | No | No |
+
+- Product Interaction and Coarse Location come from feature usage reporting (Aptabase). It is off
+  until the person turns it on, but still has to be declared.
+- Other User Content is text spoken with an ElevenLabs, Azure or Google Cloud voice, and Audio Data
+  is a recording for cloning a voice. They go to the person's own account with that service, and
+  only when they connect one. Wingmate never receives them.
 
 ## Before the production tag
 
