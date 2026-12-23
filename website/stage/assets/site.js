@@ -66,12 +66,14 @@ if(!calm.matches){
  const ask=()=>{due||=requestAnimationFrame(frame)};
  addEventListener('scroll',ask,{passive:true});addEventListener('resize',ask);document.fonts?.ready.then(ask);frame();
  $('hold').onclick=e=>{const on=$('press').classList.toggle('stop');e.target.setAttribute('aria-pressed',on);e.target.textContent=site.hold[+on]};
- // The launch race runs in real time: a bar that stands for 3.2 seconds takes 3.2 seconds to fill
- {const bars=all('#race i').map(i=>({i,t:parseFloat(i.closest('div').style.getPropertyValue('--t'))})),again=$('again');let runs=[];
+ // Each line grows in real time, and a mark appears when that app was ready
+ {const again=$('again'),sec=e=>1000*parseFloat(e.style.getPropertyValue(e.tagName==='LI'?'--t':'--end'));let runs=[];
   const done=()=>{runs.forEach(a=>a.cancel());runs=[];again.textContent=site.race[1]};
   const go=()=>{done();again.textContent=site.race[0];
-   runs=bars.flatMap(({i,t})=>[i.animate([{width:0,minWidth:0},{}],{duration:t*1000,fill:'backwards'}),i.nextElementSibling.animate([{opacity:0},{opacity:0,offset:.999},{opacity:1}],{duration:t*1000,fill:'backwards'})]);
-   const all=runs;Promise.all(all.map(a=>a.finished)).then(()=>{if(runs===all)done()},()=>{})};
+   const from=wide.matches?'inset(0 100% 0 0)':'inset(0 0 100% 0)';
+   const now=runs=[...all('#race figure').map(f=>f.querySelector('i').animate([{clipPath:from},{clipPath:'inset(0)'}],{duration:sec(f)})),
+    ...all('#race li').map(e=>e.animate([{opacity:0},{opacity:1}],{delay:sec(e),duration:120,fill:'backwards'}))];
+   Promise.all(now.map(a=>a.finished)).then(()=>{if(runs===now)done()},()=>{})};
   again.onclick=()=>runs.length?done():go();
   again.textContent=site.race[1];
   new IntersectionObserver((e,o)=>{if(e[0].isIntersecting){o.disconnect();go()}},{threshold:.5}).observe($('race'))}
