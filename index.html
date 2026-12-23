@@ -40,27 +40,31 @@ header .logo{display:flex;align-items:center;gap:10px;margin-right:auto;color:va
 .tile b{margin:3cqw 0 9cqw;font-size:19cqw;letter-spacing:-.02em;white-space:nowrap}
 .folder{background:#26262a;color:var(--ink);box-shadow:inset 0 0 0 1px #5b6a72;justify-content:center}
 
-/* Hero: typing in the middle, symbols around it */
-.hero{padding-block:clamp(36px,6vh,72px) 40px;text-align:center}
-.hero p{font-size:20px;color:var(--dim);margin:22px auto 26px;max-width:56ch;text-wrap:balance}.hero p strong{color:var(--ink);font-weight:600}
+/* Hero: one sentence across two iPads */
+.hero{padding-block:clamp(32px,5vh,60px) 40px;text-align:center}
+.hero h1{font-size:clamp(36px,4.200vw,58px);line-height:1.04;max-width:22ch;margin-inline:auto;text-wrap:balance}
+.hero p{font-size:20px;color:var(--dim);margin:18px auto 22px;max-width:56ch;text-wrap:balance}
 .hero .btns{justify-content:center}
-.hero small{display:block;margin-top:14px;font-size:16px;color:var(--dim)}
-.set{position:relative;width:min(100%,900px);margin:clamp(44px,6vh,72px) auto 0;text-align:left}
-.pad{background:#0b0b0c;border:1px solid #47474c;border-radius:36px;box-shadow:0 0 0 6px #17171a;padding:clamp(16px,2.400vw,30px);display:grid;gap:clamp(12px,1.500vw,18px)}
-.field{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:clamp(10px,1.500vw,18px)}
-.field .say{margin:0;max-width:none;background:#232327;border-radius:22px;padding:clamp(18px,2.600vw,32px);min-height:clamp(150px,17vw,200px);color:var(--ink);font-size:clamp(30px,4.600vw,56px);font-weight:620;letter-spacing:-.035em;line-height:1.08;text-wrap:wrap}
+.hero small{display:block;margin-top:12px;font-size:16px;color:var(--dim)}
+.set{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(20px,2.200vw,30px);margin-top:clamp(34px,5vh,52px);text-align:left}
+.scr{container-type:inline-size}
+.pad{aspect-ratio:4/3;background:#0b0b0c;border:1px solid #47474c;border-radius:5cqw;box-shadow:0 0 0 1cqw #17171a;padding:2.600cqw;display:grid;grid-template-rows:25cqw minmax(0,1fr);gap:2cqw}
+.typ .pad{grid-template-rows:25cqw auto minmax(0,1fr)}
+.field{display:grid;grid-template:minmax(0,1fr)/minmax(0,1fr) 14cqw;gap:2cqw}
+.field .push{align-self:stretch;aspect-ratio:auto;width:auto;border-radius:3cqw;font-size:4.600cqw}.field .push::after{border-radius:3cqw}
+.toks,.field .say{background:#232327;border-radius:3cqw}
+.toks{display:grid;grid-template:minmax(0,1fr)/repeat(3,minmax(0,1fr));gap:1.500cqw;padding:1.500cqw}
+.tok{display:flex;flex-direction:column;align-items:center;background:#fff;color:#111;border-radius:2cqw;padding:1cqw 0 1.800cqw}
+.tok img{flex:1;min-height:0;width:80%;object-fit:contain}.tok b{font-size:8.200cqw;font-weight:650;letter-spacing:-.035em;line-height:.95}
+.field .say{margin:0;max-width:none;padding:2.800cqw 3.200cqw;color:var(--ink);font-size:8.800cqw;font-weight:620;letter-spacing:-.035em;line-height:1.08;text-wrap:balance}
 .say .w{white-space:nowrap}.say .c{position:relative}
 .say .c.end::after{content:"";position:absolute;right:-.09em;top:.08em;bottom:.02em;width:.055em;border-radius:1em;background:#0a84ff}
-.field .push{align-self:stretch;aspect-ratio:auto;width:clamp(64px,12vw,128px);border-radius:22px}.field .push::after{border-radius:22px}
-.pad .chips{display:flex;gap:8px;overflow:hidden}.pad .chips span{flex:none;padding:8px 18px;border-radius:20px;background:#232327;font-weight:600}.pad .chips span:first-child{background:#0b3d6e}
-.pad .saved{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.pad .saved span{background:#1b1b1e;border-radius:16px;padding:16px;min-height:84px;font-size:18px;line-height:1.3}
-.slot{position:absolute;width:var(--w);left:var(--l);top:var(--t);transform:rotate(var(--r));z-index:3}
-.slot .tile{box-shadow:0 18px 40px #000a}
+.pad .chips{display:flex;gap:1.300cqw;overflow:hidden;font-size:max(12px,2.800cqw)}.pad .chips span{flex:none;padding:.35em 1.100em;border-radius:2em;background:#232327;font-weight:600}.pad .chips span:first-child{background:#0b3d6e}
+.pad .saved{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:1fr;gap:1.500cqw}.pad .saved span{background:#1b1b1e;border-radius:2.400cqw;padding:2.200cqw;font-size:max(12px,2.900cqw);line-height:1.25}
 .cells{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}.cells .tile{aspect-ratio:1.300;border-radius:9px}.cells .tile b{font-size:15cqw;margin:1cqw 0 6cqw}
 .tri{display:grid;place-items:center;background:#0a84ff;border-radius:9px;aspect-ratio:1.500}
 .tri::before{content:"";border:solid transparent;border-width:.5em 0 .5em .85em;border-left-color:#fff}
 
-@media(min-width:901px){.hero h1{font-size:clamp(60px,6.700vw,92px)}.hero h1 span{display:inline-block}}
 
 /* Phones */
 .ph{background:#0b0b0c;border:1px solid #55555b;border-radius:44px;box-shadow:0 0 0 5px #17171a;aspect-ratio:9/19;padding:16px 14px 14px;display:flex;flex-direction:column;gap:9px;font-size:15px;line-height:1.3;overflow:hidden}
@@ -72,6 +76,7 @@ header .logo{display:flex;align-items:center;gap:10px;margin-right:auto;color:va
 .ph .chips{display:flex;gap:6px;overflow:hidden}.ph .chips span{flex:none;padding:7px 13px;border-radius:16px;background:#232327;font-weight:600}.ph .chips span:first-child{background:#0b3d6e}
 .ph .ph2{display:grid;grid-template-columns:1fr 1fr;gap:7px}.ph .ph2 span{background:#1b1b1e;border-radius:12px;padding:10px;min-height:62px}
 .ph .fill{flex:1}
+.sym .cells{gap:1.200cqw;grid-auto-rows:minmax(0,1fr)}.sym .cells .tile{aspect-ratio:auto;border-radius:2cqw}.sym .cells .tile b{font-size:18cqw}
 .ph .cells{grid-template-columns:repeat(4,1fr);grid-auto-rows:1fr;flex:1}.ph .cells .tile{aspect-ratio:auto}.ph .cells .tile b{font-size:21cqw}
 .ph .live{display:flex;gap:10px;align-items:center;background:#0e3b1e;color:#b9f3c8;border-radius:16px;padding:12px;font-weight:600}
 .ph .live i{width:10px;height:10px;border-radius:50%;background:#4ade80;flex:none}
@@ -129,15 +134,18 @@ footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav 
 /* Motion: only with .move, which the script adds unless the visitor asked for less */
 .move #air{display:block;position:fixed;inset:0;z-index:10;pointer-events:none;overflow:clip}
 .move #air .tile{position:absolute;left:0;top:0;width:150px;will-change:transform;box-shadow:0 18px 40px #000a}
-.move [data-go] .tile,.move .dock .tile{visibility:hidden}
+.move .dock .tile{visibility:hidden}
+.move #air .tile{visibility:hidden}.move #air .tile b{font-size:var(--f)}
 .move .tell{height:300vh;padding-block:0}
 .move .pin{position:sticky;top:58px;height:calc(100svh - 58px)}
-.move .hero h1 span,.move .hero .in{animation:up .8s cubic-bezier(.2,.8,.2,1) backwards}.move .hero h1 span+span{animation-delay:.08s}.move .hero .in{animation-delay:.18s}
-.move .pad{animation:pad 1s .1s cubic-bezier(.2,.8,.2,1) backwards}.move .say .c{animation:show 1ms calc(.9s + var(--n)*.06s) backwards}
-.move .say .c::after{content:"";position:absolute;right:-.09em;top:.08em;bottom:.02em;width:.055em;border-radius:1em;background:#0a84ff;opacity:0;animation:caret .06s calc(.9s + var(--n)*.06s) step-end}
-.move .say .c.end::after{opacity:1;animation:show 1ms calc(.9s + var(--n)*.06s) backwards}
-.move .field .push::after{animation:ring .9s calc(1.100s + var(--len)*.06s) ease-out 2}
-.move .slot>.tile,.move #air .pop{animation:pop .6s calc(.45s + var(--n)*.07s) cubic-bezier(.2,1.400,.4,1) backwards}
+.move .hero h1,.move .hero .in{animation:up .8s cubic-bezier(.2,.8,.2,1) backwards}.move .hero .in{animation-delay:.1s}
+.move .pad{animation:pad 1s .1s cubic-bezier(.2,.8,.2,1) backwards}.move .typ .pad{animation-delay:.22s}
+.move .tok{animation:pop .45s calc(.9s + var(--n)*.4s) cubic-bezier(.2,1.400,.4,1) backwards}
+.move .sym .hit{animation:tap .4s calc(.75s + var(--n)*.4s)}
+.move .say{--at:2.200s}.move .say .c{animation:show 1ms calc(var(--at) + var(--n)*.06s) backwards}
+.move .say .c::after{content:"";position:absolute;right:-.09em;top:.08em;bottom:.02em;width:.055em;border-radius:1em;background:#0a84ff;opacity:0;animation:caret .06s calc(var(--at) + var(--n)*.06s) step-end}
+.move .say .c.end::after{opacity:1;animation:show 1ms calc(var(--at) + var(--n)*.06s) backwards}
+.move .sym .push::after{animation:ring .8s 2s ease-out}.move .typ .push::after{animation:ring .9s calc(2.400s + var(--len)*.06s) ease-out 2}
 .move .ring.push::after{animation:ring .9s ease-out infinite;opacity:1}
 .move .hold{display:inline-block}
 .move .touch .tile{animation:press 2.400s ease-in-out infinite}.move .touch .finger{animation:finger 2.400s ease-in-out infinite}
@@ -150,6 +158,7 @@ footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav 
 @keyframes show{from{opacity:0}}
 @keyframes caret{from,to{opacity:1}}
 @keyframes pop{from{scale:0;opacity:0}}
+@keyframes tap{50%{transform:scale(.86)}}
 @keyframes ring{to{transform:scale(1.500);opacity:0}}
 @keyframes press{0%,35%,70%,100%{transform:none}45%,58%{transform:scale(.9)}}
 @keyframes finger{0%,100%{transform:translate(60px,60px);opacity:0}35%,70%{transform:none;opacity:1}45%,58%{transform:scale(.8);opacity:1}}
@@ -161,12 +170,10 @@ footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav 
 .eyes .duo{display:flex;gap:16px}.eyes .duo .tile{width:112px}
 
 @media(max-width:900px){
-.pad .saved{grid-template-columns:repeat(2,minmax(0,1fr))}
-.set{margin-bottom:56px}.slot:nth-of-type(2){left:-2%;top:-52px}.slot:nth-of-type(3){left:8%;top:calc(100% - 22px)}.slot:nth-of-type(4){left:78%;top:calc(100% - 26px)}.slot:nth-of-type(5){left:84%;top:-40px}
+.hero{display:flex;flex-direction:column}.hero h1{margin:0 auto}.set{order:1;grid-template-columns:minmax(0,1fr);width:min(100%,620px);margin:28px auto 0}.hero .in{order:2;margin-top:12px}
 .ways{grid-template-columns:repeat(2,minmax(0,1fr))}.facts dl{grid-template-columns:repeat(2,minmax(0,1fr))}
 .row{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:calc(var(--pad)*-1);padding:20px var(--pad) 30px;gap:26px}.row figure{flex:0 0 264px;scroll-snap-align:center;transform:rotate(calc(var(--r)*.4))}.row figcaption{min-height:0}.fan>p{margin-top:36px}}
 @media(max-width:560px){header>a:not(.logo):not(:last-child){display:none}
-.pad{border-radius:28px}.pad .saved span{font-size:16px;min-height:64px;padding:12px}.set{margin-top:64px}
 .ways,.facts dl{grid-template-columns:minmax(0,1fr)}.ways li:nth-child(even){margin-top:0}.demo{justify-content:start}.demo .tile{position:relative}.pile .tile:nth-child(n+7){display:none}
 .touch .tile,.hover .tile{margin-left:17px}.ringer{left:0}.finger{left:86px}.gaze{left:120px}
 .back{font-size:19px}}
@@ -177,18 +184,15 @@ footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav 
 <div id="air" aria-hidden="true"></div>
 <main>
 <section class="hero" id="hero">
-<h1><span>Say what you</span> <span>want to say.</span></h1>
-<div class="in"><p>Wingmate speaks for <strong>people who can’t rely on their voice</strong>. Type what you want to say, or tap words and symbols.</p>
+<h1>Wingmate speaks for people who can’t rely on their voice.</h1>
+<div class="in"><p>Type what you want to say, or tap words and symbols.</p>
 <div class="btns"><a class="btn" href="https://play.google.com/store/apps/details?id=com.hojmoseit.wingmate">Get it on Google Play</a><a class="btn alt" href="https://testflight.apple.com/join/A3gQrMvE">iPhone and iPad beta</a></div>
 <small>Free, with no account.</small></div>
 <div class="set" aria-hidden="true">
-<div class="pad"><div class="field"><p class="say" id="say">Could I get a window seat?</p><div class="push"></div></div>
-<div class="chips"><span>All</span><span>Travel</span><span>Café</span><span>+</span></div>
-<div class="saved"><span>Hi, how are you?</span><span>One moment, I’m typing</span><span>Where is the platform?</span><span>Thank you</span></div></div>
-<div class="slot" data-go="0" style="--w:clamp(70px,14%,128px);--l:-9%;--t:-10%;--r:-13deg;--n:0" data-w="you"></div>
-<div class="slot" data-go="1" style="--w:clamp(60px,11%,100px);--l:-10%;--t:62%;--r:9deg;--n:1" data-w="look"></div>
-<div class="slot" data-go="2" style="--w:clamp(70px,14%,128px);--l:98%;--t:56%;--r:11deg;--n:2" data-w="good"></div>
-<div class="slot" data-far=".16" style="--w:clamp(52px,10%,92px);--l:99%;--t:-6%;--r:12deg;--n:3" data-w="yes"></div>
+<div class="scr sym"><div class="pad"><div class="field"><div class="toks" id="toks"></div><div class="push"></div></div><div class="cells" id="six"></div></div></div>
+<div class="scr typ"><div class="pad"><div class="field"><p class="say" id="say">what you want to say</p><div class="push"></div></div>
+<div class="chips"><span>All</span><span>Travel</span><span>Café</span><span>Family</span><span>+</span></div>
+<div class="saved"><span>Hi, how are you?</span><span>One moment, I’m typing</span><span>Where is the platform?</span><span>Could I get a window seat?</span><span>Can I pay by card?</span><span>Thank you</span></div></div></div>
 </div>
 </section>
 
@@ -251,7 +255,10 @@ const face=w=>`<img src="assets/${w.toLowerCase().replace(' ','-')}.webp" alt=""
 const tile=(w,x='')=>`<div class="tile" style="--c:${C[kind[w]]};${x}">${face(w)}</div>`;
 const folder=n=>`<div class="tile folder"><b>${n}</b></div>`;
 $('four').innerHTML=board.slice(0,4).flatMap(r=>r.slice(0,4)).map(c=>tile(c[0])).join('')+['Chat','Food','Feelings','More'].map(folder).join('');
-all('.slot').forEach(s=>s.innerHTML=tile(s.dataset.w));
+$('six').innerHTML=[0,1,4].flatMap(r=>board[r]).map(c=>tile(c[0])).join('');
+$('toks').innerHTML=['Say','what','you'].map((w,i)=>`<span class="tok" style="--n:${i}">${face(w)}</span>`).join('');
+const cell=w=>all('#six .tile').find(t=>t.textContent===w);
+['what','you'].forEach((w,i)=>{cell(w).classList.add('hit');cell(w).style.setProperty('--n',i+1)});
 all('.tile[data-w]').forEach(t=>{t.style.setProperty('--c',C[kind[t.dataset.w]]);t.innerHTML=face(t.dataset.w)});
 $('dock').innerHTML=['you','look','good'].map(w=>`<li>${tile(w)}</li>`).join('');
 $('pile').innerHTML=[['I',-9,6],['help',5,-4],['we',-4,10],['like',11,0],['stop',-12,4],['more',7,12],['who',-6,-2],['eat',13,8],['on',-8,2]].map(([w,r,y])=>tile(w,`--r:${r}deg;--y:${y}px`)).join('');
@@ -263,19 +270,18 @@ if(!calm.matches){
  const clamp=(v,a=0,b=1)=>Math.min(b,Math.max(a,v)),ease=t=>t*t*(3-2*t),mix=(a,b,t)=>a+(b-a)*t;
  // The message types itself once
  {const say=$('say');let n=0;say.innerHTML=say.textContent.split(' ').map(w=>`<span class="w">${[...w].map(c=>`<span class="c" style="--n:${n++}">${c}</span>`).join('')}</span>`+(n++,'')).join(' ');say.querySelector('.w:last-child .c:last-child').classList.add('end');say.parentElement.style.setProperty('--len',n)}
- // Three words travel from the hero into the message bar
- const from=all('[data-go]'),to=all('#dock li'),tilt=[-13,9,11];
+ // Three words lift off the symbol board and land in the message bar
+ const from=['you','look','good'].map(cell),to=all('#dock li');
  $('air').innerHTML=['you','look','good'].map((w,i)=>`<div class="tile" style="--c:${C[kind[w]]}">${face(w)}</div>`).join('');
- const flyers=all('#air .tile'),far=all('[data-far]'),loud=all('#loud span'),words=all('#state span'),figs=all('.row figure'),wide=matchMedia('(min-width:901px)');
- const box=e=>{let x=0,y=0,n=e;while(n){x+=n.offsetLeft;y+=n.offsetTop;n=n.offsetParent}return{x,y,w:e.offsetWidth}};
- let due=0,start=performance.now();
+ const flyers=all('#air .tile'),loud=all('#loud span'),words=all('#state span'),figs=all('.row figure'),wide=matchMedia('(min-width:901px)');
+ const box=e=>{let x=0,y=0,n=e;while(n){x+=n.offsetLeft;y+=n.offsetTop;n=n.offsetParent}return{x,y,w:e.offsetWidth,h:e.offsetHeight}};
+ let due=0;
  const frame=()=>{due=0;const H=innerHeight,Y=scrollY,tell=$('tell').getBoundingClientRect();
   flyers.forEach((f,i)=>{const a=box(from[i]),b=to[i].getBoundingClientRect(),t=ease(clamp((H*(1-i*.08)-tell.top)/(H*.86)));
-   const pop=clamp((performance.now()-start-450-i*90)/450),s=mix(a.w,b.width,t)/150*(1-(1-pop)**3);
-   const x=mix(a.x+a.w/2,b.left+b.width/2,t)+Math.sin(t*Math.PI)*[-60,40,-30][i]*innerWidth/1360,y=mix(a.y-Y+a.w/2,b.top+b.width/2,t);
-   if(pop<1)ask();f.style.visibility=b.bottom<-60&&t===1?'hidden':'';
-   f.style.transform=`translate(${x-75}px,${y-75}px) rotate(${mix(tilt[i],0,t)+Math.sin(t*Math.PI)*[-50,40,60][i]}deg) scale(${s})`});
-  far.forEach(e=>{e.style.translate=`0 ${-Y*e.dataset.far}px`});
+   const s=mix(a.w,b.width,t)/150,h=150*mix(a.h/a.w,1,t);
+   const x=mix(a.x+a.w/2,b.left+b.width/2,t)+Math.sin(t*Math.PI)*[-60,40,-30][i]*innerWidth/1360,y=mix(a.y-Y+a.h/2,b.top+b.width/2,t);
+   f.style.visibility=t>0&&!(b.bottom<-60&&t===1)?'visible':'hidden';f.style.height=h+'px';f.style.setProperty('--f',mix(18,19,t)+'cqw');
+   f.style.transform=`translate(${x-75}px,${y-h/2}px) rotate(${Math.sin(t*Math.PI)*[-50,40,60][i]}deg) scale(${s})`});
   const p=clamp(-tell.top/(tell.height-H)),said=clamp((p-.14)/.4);
   $('push').classList.toggle('ring',p>.08&&p<.62);$('push').style.scale=p>.05&&p<.11?.88:1;
   loud.forEach((e,i)=>{const t=ease(clamp(said*3-i));e.style.opacity=mix(.2,1,t);e.style.transform=`translateY(${mix(.12,0,t)}em)`});
