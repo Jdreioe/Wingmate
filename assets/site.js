@@ -21,7 +21,6 @@ $('dock').innerHTML=site.fly.map(w=>`<li>${tile(w)}</li>`).join('');
 $('pile').innerHTML=site.pile.map((w,i)=>tile(w,`--r:${[-9,5,-4,11,-12,7,-6,13,-8][i]}deg;--y:${[6,-4,10,0,4,12,-2,8,2][i]}px`)).join('');
 const span=(text,cls='')=>{const e=document.createElement('span');e.textContent=text;if(cls)e.className=cls;return e};
 const spaced=list=>list.flatMap((e,i)=>i?[' ',e]:[e]);
-$('state').replaceChildren(...spaced($('state').textContent.split(' ').map(w=>span(w))));
 
 // One board at three sizes. Words never change row or column, so a smaller size is the corner of a bigger one
 {
@@ -49,7 +48,7 @@ if(!calm.matches){
  // Three words lift off the symbol board and land in the message bar
  const from=site.fly.map(cell),to=all('#dock li');
  $('air').innerHTML=site.fly.map(w=>tile(w)).join('');
- const flyers=all('#air .tile'),loud=all('#loud span'),words=all('#state span'),figs=all('.row figure'),wide=matchMedia('(min-width:1101px)');
+ const flyers=all('#air .tile'),loud=all('#loud span'),figs=all('.row figure'),wide=matchMedia('(min-width:1101px)');
  const box=e=>{let x=0,y=0,n=e;while(n){x+=n.offsetLeft;y+=n.offsetTop;n=n.offsetParent}return{x,y,w:e.offsetWidth,h:e.offsetHeight}};
  let due=0;
  const frame=()=>{due=0;const H=innerHeight,Y=scrollY,tell=$('tell').getBoundingClientRect();
@@ -62,8 +61,6 @@ if(!calm.matches){
   $('push').classList.toggle('ring',p>.08&&p<.62);$('push').style.scale=p>.05&&p<.11?.88:1;
   loud.forEach((e,i)=>{const t=ease(clamp(said*3-i));e.style.opacity=mix(.2,1,t);e.style.transform=`translateY(${mix(.12,0,t)}em)`});
   const r=ease(clamp((p-.66)/.16));$('back').style.opacity=r;$('back').style.transform=`translateX(${mix(140,0,r)}px) rotate(${mix(10,2,r)}deg)`;
-  const st=$('state').getBoundingClientRect(),lit=clamp((H*.82-st.top)/(st.height+H*.3))*words.length;
-  words.forEach((e,i)=>{e.style.color=i<lit?'':'#77777c'});
   if(wide.matches){const g=$('fan').getBoundingClientRect(),k=1-clamp((H-g.top)/(H*1.05));figs.forEach((e,i)=>{e.style.translate=`0 ${ease(k)*(60+i*50)}px`})}else figs.forEach(e=>{e.style.translate=''});
  };
  const ask=()=>{due||=requestAnimationFrame(frame)};
