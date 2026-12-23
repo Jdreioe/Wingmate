@@ -17,8 +17,11 @@ Used only when the person records a sound for a phrase or a sample for cloning a
 SPEAKING INTO CALLS
 Uses the public AVAudioSession microphone injection API on iOS 18.2 or later. Turn on iOS Settings > Accessibility > Audio & Visual > Add Audio in Calls, then allow Wingmate in Wingmate Settings > Speech & Language > Speak into calls and apps. Test it in a real phone or FaceTime call.
 
-EDITING PIN
-Optional code of 4 to 8 digits set in the app, so boards are not changed by accident. It is off by default and never blocks communication.
+PARENTAL CONTROLS
+In Wingmate Settings > Parental controls. An optional code of 4 to 8 digits is needed to edit boards and to change the parental controls. It is off by default and never blocks communication. Symbol search can be turned off.
+
+SYMBOL SEARCH
+Pictures for buttons come from public symbol libraries made for communication and teaching. Drawings of nudity and sex are hidden from search by default. An adult can show them in Parental controls, because some people need them to talk about their body, health or relationships. Drawings about abuse stay available, so anyone can tell what happened to them.
 
 SYNC
 Google Drive, OneDrive and iCloud sharing are optional ways to store a board in the person's own account so someone can help edit it.

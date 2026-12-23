@@ -703,7 +703,6 @@
 "editing_access.change" = "Bearbeitungscode ändern";
 "editing_access.confirm_code" = "Bearbeitungscode bestätigen";
 "editing_access.current_code" = "Aktueller Bearbeitungscode";
-"editing_access.description" = "Optional einen Code zum Bearbeiten verlangen. Kommunikation ist immer möglich.";
 "editing_access.disable" = "Bearbeitungscode deaktivieren";
 "editing_access.enable" = "Bearbeitungscode verlangen";
 "editing_access.incorrect" = "Der Code wurde nicht akzeptiert.";
@@ -963,3 +962,13 @@
 "about.credits.symbols" = "Die ARASAAC-Piktogramme stammen von Sergio Palao, gehören der Regierung von Aragonien (Spanien) und stehen unter der Lizenz CC BY-NC-SA. Über die Suche gefundene Symbole kommen von OpenSymbols und behalten die Lizenz ihrer Sammlung.";
 "about.source" = "Quellcode auf GitHub";
 "about.license" = "Wingmate ist freie Software unter der GNU GPL 3.0.";
+
+"settings.category.parental" = "Kindersicherung";
+"settings.category.parental.subtitle" = "Code, Symbolsuche und sensible Zeichnungen";
+"settings.parental.code.footer" = "Verlange einen Code zum Bearbeiten und zum Ändern der Auswahl auf dieser Seite. Der Code blockiert nie die Kommunikation.";
+"settings.parental.symbols" = "Symbole";
+"settings.parental.symbol_search" = "Symbole online suchen";
+"settings.parental.symbol_search.footer" = "Wenn dies aus ist, kann nicht nach neuen Symbolen gesucht werden. Symbole auf vorhandenen Tasten bleiben, und eigene Fotos können weiter gewählt werden.";
+"settings.parental.sensitive_symbols" = "Zeichnungen von Nacktheit und Sex zeigen";
+"settings.parental.sensitive_symbols.footer" = "In der Symbolsuche ausgeblendet, bis du dies einschaltest. Sie können helfen, wenn jemand über Körper, Gesundheit oder Beziehungen sprechen muss. Zeichnungen zu Missbrauch sind immer auffindbar, damit alle erzählen können, was ihnen passiert ist.";
+"phrase.symbol.error.turned_off" = "Die Symbolsuche ist in den Einstellungen unter Kindersicherung ausgeschaltet.";

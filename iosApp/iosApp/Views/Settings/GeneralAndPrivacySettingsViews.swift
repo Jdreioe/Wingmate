@@ -47,14 +47,6 @@ struct GeneralSettingsView: View {
             }
 
             Section {
-                EditingAccessSettingsView(editingAccess: model.editingAccess)
-            } header: {
-                Text("editing_access.title")
-            } footer: {
-                Text("editing_access.description")
-            }
-
-            Section {
                 Button(action: onRestartSetup) {
                     Label("settings.restart_setup", systemImage: "arrow.counterclockwise")
                 }

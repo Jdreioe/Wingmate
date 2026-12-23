@@ -52,23 +52,26 @@ object SymbolSearchClient {
         data class Failure(val error: OpenSymbolsClient.SearchError) : SearchResponse
     }
 
+    /** Leaves out drawings of nudity and sex unless [includeSensitive] is set. */
     suspend fun search(
         query: String,
         locale: String = "en",
         packageFilter: Package = Package.All,
         prioritizeArasaac: Boolean = false,
+        includeSensitive: Boolean = false,
     ): SearchResponse {
         val normalizedQuery = query.trim()
         if (normalizedQuery.isEmpty()) return SearchResponse.Success(emptyList())
 
         return when (packageFilter) {
-            Package.OpenSymbols -> mapOpenSymbols(OpenSymbolsClient.search(normalizedQuery, locale))
+            Package.OpenSymbols -> mapOpenSymbols(OpenSymbolsClient.search(normalizedQuery, locale), includeSensitive)
             Package.Mulberry -> mapOpenSymbols(
                 OpenSymbolsClient.search(normalizedQuery, locale, OpenSymbolsClient.Repository.Mulberry),
+                includeSensitive,
                 Source.Mulberry,
             )
-            Package.Arasaac -> searchArasaac(normalizedQuery, locale)
-            Package.All -> searchAll(normalizedQuery, locale, prioritizeArasaac)
+            Package.Arasaac -> searchArasaac(normalizedQuery, locale, includeSensitive)
+            Package.All -> searchAll(normalizedQuery, locale, prioritizeArasaac, includeSensitive)
         }
     }
 
@@ -76,15 +79,17 @@ object SymbolSearchClient {
         query: String,
         locale: String,
         prioritizeArasaac: Boolean,
+        includeSensitive: Boolean,
     ): SearchResponse = coroutineScope {
-        val openSymbols = async { mapOpenSymbols(OpenSymbolsClient.search(query, locale)) }
+        val openSymbols = async { mapOpenSymbols(OpenSymbolsClient.search(query, locale), includeSensitive) }
         val mulberry = async {
             mapOpenSymbols(
                 OpenSymbolsClient.search(query, locale, OpenSymbolsClient.Repository.Mulberry),
+                includeSensitive,
                 Source.Mulberry,
             )
         }
-        val arasaac = async { searchArasaac(query, locale) }
+        val arasaac = async { searchArasaac(query, locale, includeSensitive) }
         val responses = listOf(openSymbols.await(), mulberry.await(), arasaac.await())
         val successful = responses.filterIsInstance<SearchResponse.Success>()
         if (successful.isEmpty()) {
@@ -99,13 +104,14 @@ object SymbolSearchClient {
         )
     }
 
-    private fun mapOpenSymbols(
+    internal fun mapOpenSymbols(
         response: OpenSymbolsClient.SearchResponse,
+        includeSensitive: Boolean,
         forcedSource: Source? = null,
     ): SearchResponse = when (response) {
         is OpenSymbolsClient.SearchResponse.Failure -> SearchResponse.Failure(response.error)
         is OpenSymbolsClient.SearchResponse.Success -> SearchResponse.Success(
-            response.symbols.map { symbol ->
+            response.symbols.filter { includeSensitive || !SensitiveSymbols.isSensitiveOpenSymbol(it) }.map { symbol ->
                 SymbolResult(
                     id = "opensymbols:${symbol.id}",
                     name = symbol.name,
@@ -116,31 +122,33 @@ object SymbolSearchClient {
         )
     }
 
-    private suspend fun searchArasaac(query: String, locale: String): SearchResponse {
+    private suspend fun searchArasaac(query: String, locale: String, includeSensitive: Boolean): SearchResponse {
         val language = OpenSymbolsClient.normalizeLocale(locale)
         val url = "$ARASAAC_SEARCH_URL/$language/bestsearch/${query.encodeURLPathPart()}"
         return try {
             val response = httpClient.get(url)
             if (!response.status.isSuccess()) return SearchResponse.Failure(OpenSymbolsClient.SearchError.Server)
-            val pictograms = json.decodeFromString<List<ArasaacPictogram>>(response.bodyAsText())
-            SearchResponse.Success(
-                pictograms.mapNotNull { pictogram ->
-                    val name = pictogram.keywords.firstOrNull()?.keyword?.trim().orEmpty()
-                    if (name.isEmpty()) return@mapNotNull null
-                    SymbolResult(
-                        id = "arasaac:${pictogram.id}",
-                        name = name,
-                        imageUrl = "$ARASAAC_IMAGE_URL/${pictogram.id}?download=false&resolution=500",
-                        source = Source.Arasaac,
-                    )
-                }
-            )
+            SearchResponse.Success(parseArasaac(response.bodyAsText(), includeSensitive))
         } catch (error: CancellationException) {
             throw error
         } catch (_: Throwable) {
             SearchResponse.Failure(OpenSymbolsClient.SearchError.Network)
         }
     }
+
+    internal fun parseArasaac(body: String, includeSensitive: Boolean): List<SymbolResult> =
+        json.decodeFromString<List<ArasaacPictogram>>(body)
+            .filter { includeSensitive || !SensitiveSymbols.isSensitiveArasaac(it.id, it.sex) }
+            .mapNotNull { pictogram ->
+                val name = pictogram.keywords.firstOrNull()?.keyword?.trim().orEmpty()
+                if (name.isEmpty()) return@mapNotNull null
+                SymbolResult(
+                    id = "arasaac:${pictogram.id}",
+                    name = name,
+                    imageUrl = "$ARASAAC_IMAGE_URL/${pictogram.id}?download=false&resolution=500",
+                    source = Source.Arasaac,
+                )
+            }
 
     internal fun orderCombinedResults(
         symbols: List<SymbolResult>,
@@ -165,6 +173,7 @@ object SymbolSearchClient {
     private data class ArasaacPictogram(
         @SerialName("_id") val id: Long,
         val keywords: List<ArasaacKeyword> = emptyList(),
+        val sex: Boolean = false,
     )
 
     @Serializable

@@ -12,9 +12,9 @@ can be found in the app, not who it is made for.
   They include words for medicine, pain and body parts, because people need to be able to say when
   something is wrong.
 - **Symbol search.** When you choose a picture for a button or a phrase, you can search large public
-  symbol libraries. They are made for communication and teaching, and they also have simple drawings
-  about the body, sexuality and violence. These let someone ask for help or tell what happened to
-  them. A drawing like that appears when someone searches for the word.
+  symbol libraries made for communication and teaching. Drawings of nudity and sex are hidden unless
+  someone turns them on in Settings. Simple drawings about violence and abuse can be found by
+  searching for the word, so anyone can ask for help or tell what happened to them.
 - **Word suggestions.** They come from a list of common words and from what has been written before in
   the app, so a word someone has used can be suggested again.
 - **Spoken text.** Wingmate says what is written, and does not censor it.
@@ -30,7 +30,16 @@ can be found in the app, not who it is made for.
 
 ## What a parent or teacher can do
 
-- **Use an editing PIN.** Under **Settings → General**, you can require a code before Screens can be edited.
+Go to **Settings → Parental controls**. There you can:
+
+- **Set a code.** It is needed to edit Screens and to change the parental controls. It never stops
+  anyone from speaking.
+- **Keep drawings of nudity and sex hidden.** They are hidden from the start. A teenager or adult may
+  need them to talk about their body, health or relationships.
+- **Turn off symbol search.** Then no new symbols can be searched for. The ones already on buttons stay.
+
+You can also:
+
 - **Lock a single screen** so its pages and buttons cannot be changed.
 - **Leave online voices off.** They are only used if someone sets one up with their own account. The
   voices on the device need no account.
@@ -50,9 +59,9 @@ man kan støde på i appen, ikke hvem den er lavet til.
 - **Ord fra hverdagen.** De færdige ordforråd handler blandt andet om mad, følelser, skole og helbred.
   Der er også ord for medicin, smerter og kropsdele, fordi man skal kunne sige, når noget er galt.
 - **Symbolsøgning.** Når du vælger et billede til en knap eller en frase, kan du søge i store,
-  offentlige symbolsamlinger. De er lavet til kommunikation og undervisning og har også enkle
-  tegninger om krop, seksualitet og vold. Med dem kan man bede om hjælp eller fortælle, hvad der er
-  sket. Sådan en tegning kommer frem, når nogen søger efter ordet.
+  offentlige symbolsamlinger, som er lavet til kommunikation og undervisning. Tegninger af nøgenhed og
+  sex er skjult, medmindre nogen slår dem til i indstillingerne. Enkle tegninger om vold og overgreb
+  kan findes ved at søge efter ordet, så alle kan bede om hjælp eller fortælle, hvad der er sket.
 - **Ordforslag.** De kommer fra en liste med almindelige ord og fra det, der før er skrevet i appen.
   Et ord, nogen har brugt, kan derfor blive foreslået igen.
 - **Oplæsning.** Wingmate siger det, der står, og censurerer det ikke.
@@ -68,8 +77,17 @@ man kan støde på i appen, ikke hvem den er lavet til.
 
 ### Det kan forældre og lærere gøre
 
-- **Brug en redigeringskode.** Under **Indstillinger → Generelt** kan du kræve en kode, før skærme kan
-  redigeres.
+Gå til **Indstillinger → Forældrekontrol**. Her kan du:
+
+- **Sætte en kode.** Den skal bruges for at redigere skærme og for at ændre forældrekontrollen. Den
+  forhindrer aldrig nogen i at tale.
+- **Lade tegninger af nøgenhed og sex være skjult.** Det er de fra starten. En teenager eller voksen
+  kan have brug for dem til at tale om krop, helbred eller forhold.
+- **Slå symbolsøgning fra.** Så kan man ikke søge efter nye symboler. Dem, der allerede er på
+  knapperne, bliver.
+
+Du kan også:
+
 - **Lås en enkelt skærm**, så dens sider og knapper ikke kan ændres.
 - **Lad være med at sætte stemmer på nettet op.** De bruges kun, hvis nogen sætter dem op med deres
   egen konto. Stemmerne på enheden kræver ingen konto.

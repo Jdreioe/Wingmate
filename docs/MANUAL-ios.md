@@ -26,6 +26,7 @@ Manualen er til dig, der bruger Wingmate, og til familie, hjælpere, lærere og 
   - [Skærm- og sideindstillinger](#skærm--og-sideindstillinger)
   - [Del skærme](#del-skærme)
 - [Låsning af redigering](#låsning-af-redigering)
+  - [Forældrekontrol](#forældrekontrol)
 - [Stemmer](#stemmer)
 - [Eksport og udskrift](#eksport-og-udskrift)
 - [Sikkerhedskopi](#sikkerhedskopi)
@@ -382,7 +383,7 @@ Der er to låse. Begge stopper kun redigering. Du kan altid tale.
 
 ### Redigeringskode for hele appen
 
-**Redigeringsadgang** er en valgfri kode til hele appen. Du finder den under **Indstillinger → Generelt**.
+**Redigeringsadgang** er en valgfri kode til hele appen. Du finder den under **Indstillinger → Forældrekontrol**. Er koden sat, skal den også tastes for at ændre valgene i [Forældrekontrol](#forældrekontrol).
 
 1. Tryk **Kræv redigeringskode**.
 2. Tast en kode på 4 til 8 cifre, og tryk på fluebenet (✓) nederst til højre. VoiceOver kalder det **OK**.
@@ -400,6 +401,13 @@ Bagefter kan du trykke **Skift redigeringskode** eller **Deaktivér redigeringsk
 ### Lås på en enkelt skærm
 
 **Lås skærm** fryser sider og knapper på en skærm. Du finder **Lås skærm** og **Lås skærm op** under **Flere handlinger** ved skærmen i oversigten **Skærme**. Sider og knapper kan ikke ændres, før du trykker **Lås skærm op**. Er redigeringskoden tændt, skal den tastes for at låse eller låse op. En låst skærm har en hængelås i øverste højre hjørne i oversigten, og **Rediger** er grå. VoiceOver læser den som **Låst**. Du kan stadig åbne den og tale.
+
+### Forældrekontrol
+
+Under **Indstillinger → Forældrekontrol** kan du også bestemme, hvad symbolsøgningen viser:
+
+- **Søg efter symboler på nettet** – slå det fra, hvis der ikke skal kunne søges efter nye symboler. Symboler, der allerede er på knapperne, bliver, og du kan stadig vælge dine egne fotos.
+- **Vis tegninger af nøgenhed og sex** – er slået fra, til du selv slår det til. Tegninger om overgreb kan altid findes, så alle kan fortælle, hvad der er sket dem.
 
 ## Stemmer
 
@@ -495,7 +503,8 @@ Du kan søge med **Søg i indstillinger**. **Udtaleordbog** er sit eget punkt p�
 | **Tilgængelighed** | **Berøring og timing**, **Feedback og logning** (med **Tale ved valg**), **Markørfremhævning**, **Scanning** |
 | **Synkronisering** | Google Drev, OneDrive eller en mappe til skærme. Skærmene virker stadig offline. Deling med iCloud starter du fra skærmens menu |
 | **Privatliv** | **Vis talehistorik**, **Næste beskeder (eksperimentelt)**, **Sætningscache for skærme**, **Dataindsamling** (**Rapportering af funktionsbrug**, **Standardiseret logning (OBL)**), sikkerhedskopi, link til privatlivspolitikken |
-| **Generelt** | **Åbn ved opstart**, **Redigeringsadgang**, **Genstart opsætningsguide** |
+| **Forældrekontrol** | **Redigeringsadgang**, **Søg efter symboler på nettet**, **Vis tegninger af nøgenhed og sex** |
+| **Generelt** | **Åbn ved opstart**, **Genstart opsætningsguide** |
 | **Om og support** | Version, privatlivspolitik, hjælp, e-mail, medvirkende og kildekode |
 
 Andre valg, der er gode at kende:
@@ -561,7 +570,7 @@ Wingmate kan bruges med finger, mus, pegefelt, tastatur, kontakt og den markør,
 
 **Historik eller «Sandsynligt næste» vises ikke.** Gå til **Indstillinger → Privatliv**. Tænd **Vis talehistorik**, og tænd derefter **Næste beskeder (eksperimentelt)**. Læs en besked op, så vises **Historik**. Læs endnu en anden besked op. Når Wingmate har noget at foreslå, vises **Sandsynligt næste** også. Når tastaturet er fremme, vises forslagene også i en række over tastaturet.
 
-**Søgningen finder ingen symboler, eller den er langsom.** Søgningen kræver net. Har du søgt mange gange lige efter hinanden, beder appen dig vente og prøve igen.
+**Søgningen finder ingen symboler, eller den er langsom.** Søgningen kræver net, og den kan være slået fra under **Indstillinger → Forældrekontrol**. Tegninger af nøgenhed og sex er skjult, til du slår dem til samme sted. Har du søgt mange gange lige efter hinanden, beder appen dig vente og prøve igen.
 
 **Appen er på et andet sprog end forventet.** Appen bruger enhedens sprog, hvis det findes i Wingmate. Dansk findes.
 

@@ -60,6 +60,10 @@ _Avoid_: Suggestions Category, Predictions Page
 Optional device-level protection against accidental or unwanted vocabulary changes in Typing and Screens. It never blocks communication, does not identify a person or assign roles, and may be used by the Communicator or a trusted Supporter.
 _Avoid_: Authorization, Editor role
 
+**Parental controls**:
+Device-level choices about what symbol search may show: whether it is on, and whether it includes drawings of nudity and sex. Changing them needs the Editing access code when one is set. They never block communication or hide drawings about abuse.
+_Avoid_: Child mode, Content filter
+
 ### Typing vocabulary
 
 **Phrase**:

@@ -99,6 +99,10 @@ class SettingsFacade(
     @Throws(NativeFailure::class, CancellationException::class)
     suspend fun updateSwipeBetweenPages(enabled: Boolean) = updateSettings { it.copy(swipeBetweenPages = enabled) }
     @Throws(NativeFailure::class, CancellationException::class)
+    suspend fun updateSymbolSearchEnabled(enabled: Boolean) = updateSettings { it.copy(symbolSearchEnabled = enabled) }
+    @Throws(NativeFailure::class, CancellationException::class)
+    suspend fun updateShowSensitiveSymbols(enabled: Boolean) = updateSettings { it.copy(showSensitiveSymbols = enabled) }
+    @Throws(NativeFailure::class, CancellationException::class)
     suspend fun updateLikelyNextPageEnabled(enabled: Boolean) = updateSettings { it.copy(likelyNextPageEnabled = enabled) }
     @Throws(NativeFailure::class, CancellationException::class)
     suspend fun updateDwellToSelectMillis(millis: Long) = updateSettings { it.copy(dwellToSelectMillis = millis.coerceIn(0, 5_000)) }

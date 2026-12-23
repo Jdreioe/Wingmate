@@ -8,6 +8,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
     case accessibility
     case sync
     case privacy
+    case parental
     case general
     case pronunciation
     case about
@@ -21,6 +22,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         case .accessibility: "settings.category.accessibility"
         case .sync: "settings.category.sync"
         case .privacy: "settings.category.privacy"
+        case .parental: "settings.category.parental"
         case .general: "settings.category.general"
         case .pronunciation: "pronunciation.title"
         case .about: "settings.category.about"
@@ -38,6 +40,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         case .accessibility: "settings.category.accessibility.subtitle"
         case .sync: "settings.category.sync.subtitle"
         case .privacy: "settings.category.privacy.subtitle"
+        case .parental: "settings.category.parental.subtitle"
         case .general: "settings.category.general.subtitle"
         case .pronunciation: "settings.category.pronunciation.subtitle"
         case .about: "settings.category.about.subtitle"
@@ -51,6 +54,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         case .accessibility: "accessibility"
         case .sync: "arrow.triangle.2.circlepath.icloud"
         case .privacy: "hand.raised.fill"
+        case .parental: "figure.and.child.holdinghands"
         case .general: "gearshape"
         case .pronunciation: "character.book.closed"
         case .about: "info.circle"
@@ -64,6 +68,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         case .accessibility: .pink
         case .sync: .blue
         case .privacy: .indigo
+        case .parental: .teal
         case .general: .green
         case .pronunciation: .purple
         case .about: .gray
@@ -80,6 +85,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         case .accessibility: keywords = "accessibility scanning dwell hold feedback sound logging"
         case .sync: keywords = "sync icloud google drive onedrive folder remote screens backup cloud"
         case .privacy: keywords = "privacy history cache analytics reporting logging data"
+        case .parental: keywords = "parental controls parents child kids family school teacher editing code pin lock restrict symbol search nudity sex"
         case .general: keywords = "general power battery low power saving oled startup screens keyboard setup"
         case .pronunciation: keywords = "pronunciation dictionary phoneme ipa words"
         case .about: keywords = "about version support help contact email credits licence license privacy policy arasaac"
@@ -208,6 +214,8 @@ struct SettingsView: View {
             SyncSettingsView(model: model)
         case .privacy:
             PrivacySettingsView(model: model, settings: model.settings, backup: model.backup)
+        case .parental:
+            ParentalControlsSettingsView(settings: model.settings, editingAccess: model.editingAccess)
         case .general:
             GeneralSettingsView(model: model, settings: model.settings, onRestartSetup: onRestartSetup)
         case .pronunciation:

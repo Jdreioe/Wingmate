@@ -1,5 +1,6 @@
 package io.github.jdreioe.wingmate.application
 
+import io.github.jdreioe.wingmate.domain.Settings
 import io.github.jdreioe.wingmate.infrastructure.OpenSymbolsClient
 import io.github.jdreioe.wingmate.infrastructure.SymbolSearchClient
 
@@ -8,6 +9,9 @@ enum class SymbolSearchStatus {
 
     /** This build has no OpenSymbols proxy; retrying will not help. */
     NotConfigured,
+
+    /** Someone turned symbol search off in Parental controls. */
+    TurnedOff,
 
     /** The symbol service asked to slow down; retry later. */
     Throttled,
@@ -32,19 +36,23 @@ data class SymbolSearchResult(
     val symbols: List<NativeSymbol> = emptyList(),
 ) {
     val isSuccess: Boolean get() = status == SymbolSearchStatus.Success
-    val isRetryable: Boolean get() = status != SymbolSearchStatus.Success && status != SymbolSearchStatus.NotConfigured
+    val isRetryable: Boolean get() = status != SymbolSearchStatus.Success &&
+        status != SymbolSearchStatus.NotConfigured && status != SymbolSearchStatus.TurnedOff
 }
 
 /**
  * Native boundary to the shared symbol search, so ranking and package rules stay
- * in [SymbolSearchClient]. The OpenSymbols proxy is configured once at startup.
+ * in [SymbolSearchClient]. It reads the Parental controls itself, so no picker can
+ * forget them. The OpenSymbols proxy is configured once at startup.
  */
 class SymbolSearchFacade(
+    private val currentSettings: () -> Settings,
     private val searchSymbols: suspend (
         query: String,
         locale: String,
         packageFilter: SymbolSearchClient.Package,
         prioritizeArasaac: Boolean,
+        includeSensitive: Boolean,
     ) -> SymbolSearchClient.SearchResponse,
 ) {
     /** [symbolPackage] is a package wire value (`all`, `opensymbols`, `mulberry`, `arasaac`). */
@@ -53,13 +61,16 @@ class SymbolSearchFacade(
         locale: String,
         symbolPackage: String,
         prioritizeArasaac: Boolean,
-    ): SymbolSearchResult =
-        when (
+    ): SymbolSearchResult {
+        val settings = currentSettings()
+        if (!settings.symbolSearchEnabled) return SymbolSearchResult(SymbolSearchStatus.TurnedOff)
+        return when (
             val response = searchSymbols(
                 query,
                 locale,
                 SymbolSearchClient.Package.fromWireValue(symbolPackage),
                 prioritizeArasaac,
+                settings.showSensitiveSymbols,
             )
         ) {
             is SymbolSearchClient.SearchResponse.Success -> SymbolSearchResult(
@@ -70,6 +81,7 @@ class SymbolSearchFacade(
             )
             is SymbolSearchClient.SearchResponse.Failure -> SymbolSearchResult(response.error.toStatus())
         }
+    }
 }
 
 private fun OpenSymbolsClient.SearchError.toStatus(): SymbolSearchStatus = when (this) {

@@ -49,7 +49,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlin.time.Clock
 
-internal enum class SettingsTab { Speech, Display, Accessibility, Sync, Privacy, General }
+internal enum class SettingsTab { Speech, Display, Accessibility, Sync, Privacy, ParentalControls, General }
 
 /** One settings destination; replaces the previous three nullable navigation flags. */
 internal sealed interface SettingsRoute {
@@ -170,6 +170,8 @@ internal sealed interface SettingsAction {
 
     data class HistoryVisibleChanged(val checked: Boolean) : SettingsAction
     data class LikelyNextPageChanged(val checked: Boolean) : SettingsAction
+    data class SymbolSearchEnabledChanged(val checked: Boolean) : SettingsAction
+    data class ShowSensitiveSymbolsChanged(val checked: Boolean) : SettingsAction
     data class BoardSetSentenceCachingChanged(val boardSetId: String, val enabled: Boolean) : SettingsAction
     data class UsageLoggingChanged(val checked: Boolean) : SettingsAction
     data class FeatureReportingChanged(val checked: Boolean) : SettingsAction
@@ -413,6 +415,7 @@ internal class SettingsViewModel(
 
     private val updateMutex = Mutex()
     private var lastFailedUpdate: ((Settings) -> Settings)? = null
+    private var updateAwaitingUnlock: ((Settings) -> Settings)? = null
     private var initialized = false
     private var elevenLabsUsageJob: Job? = null
 
@@ -587,6 +590,12 @@ internal class SettingsViewModel(
             is SettingsAction.LikelyNextPageChanged -> persist {
                 it.copy(likelyNextPageEnabled = action.checked)
             }
+            is SettingsAction.SymbolSearchEnabledChanged -> persistWhenUnlocked {
+                it.copy(symbolSearchEnabled = action.checked)
+            }
+            is SettingsAction.ShowSensitiveSymbolsChanged -> persistWhenUnlocked {
+                it.copy(showSensitiveSymbols = action.checked)
+            }
             is SettingsAction.BoardSetSentenceCachingChanged ->
                 setSentenceCaching(action.boardSetId, action.enabled)
             is SettingsAction.UsageLoggingChanged -> persist {
@@ -620,8 +629,11 @@ internal class SettingsViewModel(
                 EditingAccessDialogMode.Disable
             )
             SettingsAction.EditingAccessLockNowClicked -> operations.lockEditingAccess()
-            SettingsAction.EditingAccessDialogDismissed -> _state.update {
-                it.copy(editingAccessDialog = null)
+            SettingsAction.EditingAccessDialogDismissed -> {
+                _state.update { it.copy(editingAccessDialog = null) }
+                val update = updateAwaitingUnlock
+                updateAwaitingUnlock = null
+                if (update != null && !editingLocked()) persist(update)
             }
 
             is SettingsAction.DictionaryEntryAdded -> addDictionaryEntry(
@@ -753,6 +765,22 @@ internal class SettingsViewModel(
             }
         }
     }
+
+    /** Saves a Parental controls choice, after asking for the editing code if one is set. */
+    private fun persistWhenUnlocked(update: (Settings) -> Settings) {
+        viewModelScope.launch {
+            operations.refreshEditingAccess()
+            if (editingLocked()) {
+                updateAwaitingUnlock = update
+                showEditingAccessDialog(EditingAccessDialogMode.Unlock)
+            } else {
+                persist(update)
+            }
+        }
+    }
+
+    private fun editingLocked(): Boolean =
+        operations.editingAccessState?.value?.let { it.enabled && !it.unlocked } ?: false
 
     private fun updateLocally(update: (Settings) -> Settings) {
         _state.update { it.copy(settings = update(it.settings)) }

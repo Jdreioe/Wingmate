@@ -48,20 +48,25 @@ other data type unticked.
 
 `AGE_SUITABILITY.md` explains these answers to families. Put its address in Age Suitability URL.
 
+With these answers the rating should be 9+.
+
 | Question | Answer | Why |
 |---|---|---|
-| Mature or Suggestive Themes | Infrequent | Symbol search has drawings about sexuality and abuse |
-| Sexual Content or Nudity | Infrequent | Symbol search has drawings of the body |
-| Graphic Sexual Content and Nudity | None | Any other answer cannot be published on the App Store |
+| Parental Controls | Yes | Settings > Parental controls: a code, hidden drawings, and symbol search on or off |
+| Mature or Suggestive Themes | Infrequent | Symbol search has drawings about abuse |
+| Sexual Content or Nudity | None | Hidden in symbol search unless someone turns it on in Parental controls |
+| Graphic Sexual Content and Nudity | None | The same. Any other answer cannot be published on the App Store |
 | Cartoon or Fantasy Violence | Infrequent | Symbol search has drawings for words such as "hit" and "shoot" |
 | Realistic Violence, and Prolonged Graphic or Sadistic Realistic Violence | None | Simple line drawings only |
 | Guns or Other Weapons | Infrequent | Symbol search has drawings of weapons |
-| Medical or Treatment Information | Infrequent | Words and symbols for medicine and pain |
+| Alcohol, Tobacco, or Drug Use or References | None | Only words and symbols to talk with, such as "beer" and "wine" |
+| Medical or Treatment Information, and Health or Wellness Topics | None | Words for medicine and pain, but no advice |
 | User-Generated Content | No | Screens are only shared with people someone chooses |
 | Unrestricted Web Access | No | Links open in the device's own browser |
 
-- [ ] Before answering None to Graphic Sexual Content: ARASAAC marks 74 pictograms as sexual, some of
-      them of sexual acts, and symbol search does not hide them.
+Three answers are a judgement: Sexual Content or Nudity, Alcohol, and Medical. App Review could read
+any of them as Infrequent, and each would make the rating 13+. `review/notes.txt` tells App Review
+about the drawings and the switch.
 
 ## Before the production tag
 

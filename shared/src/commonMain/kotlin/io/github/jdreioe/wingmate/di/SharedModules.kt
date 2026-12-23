@@ -203,7 +203,10 @@ internal val typingModule: Module = module {
     singleOf(::TypingScreenUseCase)
     singleOf(::TypingScreenFacade)
     singleOf(::PredictionFacade)
-    single { SymbolSearchFacade(SymbolSearchClient::search) }
+    single {
+        val settingsStateManager = get<SettingsStateManager>()
+        SymbolSearchFacade(settingsStateManager::getCurrentSettings, SymbolSearchClient::search)
+    }
 }
 
 /** Shared active/held Message session, playback queue, and History access. */

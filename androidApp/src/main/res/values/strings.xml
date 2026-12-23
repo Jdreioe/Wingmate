@@ -86,7 +86,6 @@
     <string name="board_workspace_hide_hidden">Hide temporarily revealed buttons</string>
     <string name="board_workspace_temporarily_revealed">Temporarily revealed hidden button</string>
     <string name="editing_access_title">Editing access</string>
-    <string name="editing_access_description">Optionally require a code for editing. Communication is always available.</string>
     <string name="editing_access_enable">Require an editing code</string>
     <string name="editing_access_change">Change editing code</string>
     <string name="editing_access_disable">Disable editing code</string>
@@ -992,4 +991,13 @@
     <string name="phone_call_introduce">Introduce me</string>
     <string name="phone_call_name_label">Your name</string>
     <string name="phone_call_speak_failed">Couldn\'t speak into the call or app. The phrase only played on this phone.</string>
+    <string name="ui_settings_parental_title">Parental controls</string>
+    <string name="ui_settings_parental_desc">Code, symbol search and sensitive drawings</string>
+    <string name="ui_settings_parental_code_desc">Require a code to edit and to change the choices on this page. The code never blocks communication.</string>
+    <string name="ui_settings_parental_symbols_title">Symbols</string>
+    <string name="ui_settings_symbol_search_title">Search for symbols online</string>
+    <string name="ui_settings_symbol_search_desc">When this is off, no new symbols can be searched for. Symbols already on buttons stay, and you can still choose your own photos.</string>
+    <string name="ui_settings_sensitive_symbols_title">Show drawings of nudity and sex</string>
+    <string name="ui_settings_sensitive_symbols_desc">Hidden in symbol search unless you turn this on. They can help when someone needs to talk about their body, health or relationships. Drawings about abuse can always be found, so anyone can tell what has happened to them.</string>
+    <string name="symbol_search_turned_off">Symbol search is turned off in Settings, under Parental controls.</string>
 </resources>

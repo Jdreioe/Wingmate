@@ -16,6 +16,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.intl.Locale
 import androidx.compose.ui.unit.dp
 import coil3.compose.SubcomposeAsyncImage
+import io.github.jdreioe.wingmate.application.SettingsStateManager
 import io.github.jdreioe.wingmate.infrastructure.ImageCacher
 import io.github.jdreioe.wingmate.infrastructure.OpenSymbolsClient
 import io.github.jdreioe.wingmate.infrastructure.SymbolSearchClient
@@ -42,6 +43,7 @@ fun OpenSymbolsSearchDialog(
     var prioritizeArasaac by remember { mutableStateOf(false) }
     val koin = getKoin()
     val imageCacher = remember(koin) { koin.getOrNull<ImageCacher>() }
+    val settings = remember(koin) { koin.get<SettingsStateManager>().getCurrentSettings() }
     val notConfiguredMessage = stringResource(R.string.opensymbols_not_configured)
     val normalizedQuery = searchQuery.trim()
     val locale = Locale.current.language
@@ -70,6 +72,7 @@ fun OpenSymbolsSearchDialog(
                 locale = locale,
                 packageFilter = packageFilter,
                 prioritizeArasaac = prioritizeArasaac,
+                includeSensitive = settings.showSensitiveSymbols,
             )
         ) {
             is SymbolSearchClient.SearchResponse.Success -> results = response.symbols
@@ -81,6 +84,16 @@ fun OpenSymbolsSearchDialog(
         isLoading = false
     }
     
+    if (!settings.symbolSearchEnabled) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            title = { Text(stringResource(R.string.opensymbols_search_title)) },
+            text = { Text(stringResource(R.string.symbol_search_turned_off)) },
+            confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_ok)) } },
+        )
+        return
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.opensymbols_search_title)) },

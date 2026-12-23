@@ -519,7 +519,6 @@
 "editing_access.wait" = "Too many attempts. Wait a moment and try again.";
 "editing_access.entered" = "%d digits entered";
 "editing_access.delete_digit" = "Delete digit";
-"editing_access.description" = "Optionally require a code for editing. Communication is always available.";
 "editing_access.unavailable" = "Secure storage is unavailable on this device.";
 "editing_access.current_code" = "Current editing code";
 "editing_access.new_code" = "New editing code (4–8 digits)";
@@ -964,3 +963,13 @@
 "about.credits.symbols" = "ARASAAC pictograms are by Sergio Palao, belong to the Government of Aragón (Spain), and are licensed CC BY-NC-SA. Symbols found through search come from OpenSymbols and keep the licence of their own collection.";
 "about.source" = "Source code on GitHub";
 "about.license" = "Wingmate is free software under the GNU GPL 3.0.";
+
+"settings.category.parental" = "Parental controls";
+"settings.category.parental.subtitle" = "Code, symbol search and sensitive drawings";
+"settings.parental.code.footer" = "Require a code to edit and to change the choices on this page. The code never blocks communication.";
+"settings.parental.symbols" = "Symbols";
+"settings.parental.symbol_search" = "Search for symbols online";
+"settings.parental.symbol_search.footer" = "When this is off, no new symbols can be searched for. Symbols already on buttons stay, and you can still choose your own photos.";
+"settings.parental.sensitive_symbols" = "Show drawings of nudity and sex";
+"settings.parental.sensitive_symbols.footer" = "Hidden in symbol search unless you turn this on. They can help when someone needs to talk about their body, health or relationships. Drawings about abuse can always be found, so anyone can tell what has happened to them.";
+"phrase.symbol.error.turned_off" = "Symbol search is turned off in Settings, under Parental controls.";

@@ -292,6 +292,8 @@ private final class FakeCommunicationService: CommunicationService {
 private final class StubAppSettingsService: AppSettingsService {
     func loadSnapshot(fallbackUseSystemTts: Bool) async throws -> AppSettingsSnapshot { AppSettingsSnapshot() }
     func updateLikelyNextPageEnabled(_ enabled: Bool) async throws {}
+    func updateSymbolSearchEnabled(_ enabled: Bool) async throws {}
+    func updateShowSensitiveSymbols(_ enabled: Bool) async throws {}
     func updateSelectOnTouchDown(_ enabled: Bool) async throws {}
     func updateSelectOnTouchExit(_ enabled: Bool) async throws {}
     func updateSwipeBetweenPages(_ enabled: Bool) async throws {}

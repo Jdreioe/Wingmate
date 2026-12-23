@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Accessibility
 import androidx.compose.material.icons.filled.ChevronRight
+import androidx.compose.material.icons.filled.FamilyRestroom
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
@@ -163,6 +164,20 @@ internal fun SettingsHomePage(
                 stringResource(R.string.ui_settings_usage_logging_title),
                 stringResource(R.string.ui_settings_usage_logging_desc),
                 "history", "cache", "privacy", "analytics", "logging", "data"
+            )
+        ),
+        SettingsCategoryItem(
+            tab = SettingsTab.ParentalControls,
+            title = stringResource(R.string.ui_settings_parental_title),
+            subtitle = stringResource(R.string.ui_settings_parental_desc),
+            icon = Icons.Filled.FamilyRestroom,
+            iconContainerColor = Color(0xFF80CBC4),
+            iconColor = Color(0xFF004D40),
+            keywords = listOf(
+                stringResource(R.string.editing_access_title),
+                stringResource(R.string.ui_settings_symbol_search_title),
+                stringResource(R.string.ui_settings_sensitive_symbols_title),
+                "parental", "parents", "child", "family", "school", "code", "pin", "lock", "symbol search"
             )
         ),
         SettingsCategoryItem(

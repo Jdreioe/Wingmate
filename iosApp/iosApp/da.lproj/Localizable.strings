@@ -492,7 +492,6 @@
 "editing_access.wait" = "For mange forsøg. Vent et øjeblik, og prøv igen.";
 "editing_access.entered" = "%d cifre indtastet";
 "editing_access.delete_digit" = "Slet ciffer";
-"editing_access.description" = "Kræv eventuelt en kode til redigering. Kommunikation er altid tilgængelig.";
 "editing_access.unavailable" = "Sikker lagring er ikke tilgængelig på denne enhed.";
 "editing_access.current_code" = "Nuværende redigeringskode";
 "editing_access.new_code" = "Ny redigeringskode (4–8 cifre)";
@@ -966,3 +965,13 @@
 "about.credits.symbols" = "ARASAAC-piktogrammerne er lavet af Sergio Palao, tilhører Aragoniens regering (Spanien) og har licensen CC BY-NC-SA. Symboler, du finder med søgning, kommer fra OpenSymbols og beholder licensen fra deres egen samling.";
 "about.source" = "Kildekode på GitHub";
 "about.license" = "Wingmate er fri software under GNU GPL 3.0.";
+
+"settings.category.parental" = "Forældrekontrol";
+"settings.category.parental.subtitle" = "Kode, symbolsøgning og følsomme tegninger";
+"settings.parental.code.footer" = "Kræv en kode for at redigere og for at ændre valgene på denne side. Koden blokerer aldrig kommunikation.";
+"settings.parental.symbols" = "Symboler";
+"settings.parental.symbol_search" = "Søg efter symboler på nettet";
+"settings.parental.symbol_search.footer" = "Når det er slået fra, kan man ikke søge efter nye symboler. Symboler, der allerede er på knapperne, bliver, og du kan stadig vælge dine egne fotos.";
+"settings.parental.sensitive_symbols" = "Vis tegninger af nøgenhed og sex";
+"settings.parental.sensitive_symbols.footer" = "De er skjult i symbolsøgningen, medmindre du slår det til. De kan hjælpe, når nogen har brug for at tale om krop, helbred eller forhold. Tegninger om overgreb kan altid findes, så alle kan fortælle, hvad der er sket dem.";
+"phrase.symbol.error.turned_off" = "Symbolsøgning er slået fra i Indstillinger under Forældrekontrol.";

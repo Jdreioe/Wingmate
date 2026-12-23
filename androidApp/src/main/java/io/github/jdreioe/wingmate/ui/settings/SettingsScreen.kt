@@ -668,6 +668,17 @@ private fun CategoryContent(
                     onAction(SettingsAction.FeatureReportingChanged(checked))
                 }
             )
+            SettingsTab.ParentalControls -> ParentalControlsSection(
+                editingAccessState = editingAccessState.takeIf { editingAccessAvailable },
+                symbolSearchEnabled = settings.symbolSearchEnabled,
+                onSymbolSearchEnabledChange = { onAction(SettingsAction.SymbolSearchEnabledChanged(it)) },
+                showSensitiveSymbols = settings.showSensitiveSymbols,
+                onShowSensitiveSymbolsChange = { onAction(SettingsAction.ShowSensitiveSymbolsChanged(it)) },
+                onEditingAccessConfigure = { onAction(SettingsAction.EditingAccessConfigureClicked) },
+                onEditingAccessUnlock = { onAction(SettingsAction.EditingAccessUnlockClicked) },
+                onEditingAccessDisable = { onAction(SettingsAction.EditingAccessDisableClicked) },
+                onEditingAccessLockNow = { onAction(SettingsAction.EditingAccessLockNowClicked) }
+            )
             SettingsTab.General -> GeneralSection(
                 onBackToWelcome = onBackToWelcome,
                 startupMode = settings.startupMode,
@@ -679,7 +690,6 @@ private fun CategoryContent(
                 arasaacProgress = state.arasaacProgress,
                 arasaacDownloadError = state.arasaacDownloadFailed,
                 arasaacFailedCount = state.arasaacFailedCount,
-                editingAccessState = editingAccessState.takeIf { editingAccessAvailable },
                 backupWorking = state.backupWorking,
                 backupStatusMessage = state.backupStatus?.let { message ->
                     when (message) {
@@ -696,11 +706,7 @@ private fun CategoryContent(
                 },
                 onDownloadArasaac = { onAction(SettingsAction.DownloadArasaacClicked) },
                 onCreateBackup = { onAction(SettingsAction.CreateBackupClicked) },
-                onRestoreBackup = { onAction(SettingsAction.RestoreBackupClicked) },
-                onEditingAccessConfigure = { onAction(SettingsAction.EditingAccessConfigureClicked) },
-                onEditingAccessUnlock = { onAction(SettingsAction.EditingAccessUnlockClicked) },
-                onEditingAccessDisable = { onAction(SettingsAction.EditingAccessDisableClicked) },
-                onEditingAccessLockNow = { onAction(SettingsAction.EditingAccessLockNowClicked) }
+                onRestoreBackup = { onAction(SettingsAction.RestoreBackupClicked) }
             )
         }
         Spacer(Modifier.height(16.dp))
@@ -714,6 +720,7 @@ internal fun settingsCategoryTitle(tab: SettingsTab): String = when (tab) {
     SettingsTab.Accessibility -> stringResource(R.string.ui_settings_accessibility_title)
     SettingsTab.Sync -> stringResource(R.string.ui_settings_sync_title)
     SettingsTab.Privacy -> stringResource(R.string.ui_settings_privacy_title)
+    SettingsTab.ParentalControls -> stringResource(R.string.ui_settings_parental_title)
     SettingsTab.General -> stringResource(R.string.ui_settings_general_title)
 }
 

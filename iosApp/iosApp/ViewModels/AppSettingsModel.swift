@@ -54,6 +54,8 @@ struct AppSettingsSnapshot: Equatable {
     var featureUsageReportingEnabled: Bool = false
     var historyVisible: Bool = true
     var likelyNextPageEnabled: Bool = false
+    var symbolSearchEnabled: Bool = true
+    var showSensitiveSymbols: Bool = false
     var userName: String = ""
     var powerSavingOptimizationsEnabled: Bool = true
 }
@@ -63,6 +65,8 @@ struct AppSettingsSnapshot: Equatable {
 protocol AppSettingsService {
     func loadSnapshot(fallbackUseSystemTts: Bool) async throws -> AppSettingsSnapshot
     func updateLikelyNextPageEnabled(_ enabled: Bool) async throws
+    func updateSymbolSearchEnabled(_ enabled: Bool) async throws
+    func updateShowSensitiveSymbols(_ enabled: Bool) async throws
     func updateSelectOnTouchDown(_ enabled: Bool) async throws
     func updateSelectOnTouchExit(_ enabled: Bool) async throws
     func updateSwipeBetweenPages(_ enabled: Bool) async throws
@@ -160,12 +164,16 @@ struct SharedAppSettingsService: AppSettingsService {
             featureUsageReportingEnabled: settings.featureUsageReportingEnabled,
             historyVisible: settings.historyVisible,
             likelyNextPageEnabled: settings.likelyNextPageEnabled,
+            symbolSearchEnabled: settings.symbolSearchEnabled,
+            showSensitiveSymbols: settings.showSensitiveSymbols,
             userName: settings.userName,
             powerSavingOptimizationsEnabled: settings.powerSavingOptimizationsEnabled
         )
     }
 
     func updateLikelyNextPageEnabled(_ enabled: Bool) async throws { try await resolveFacade().updateLikelyNextPageEnabled(enabled: enabled) }
+    func updateSymbolSearchEnabled(_ enabled: Bool) async throws { try await resolveFacade().updateSymbolSearchEnabled(enabled: enabled) }
+    func updateShowSensitiveSymbols(_ enabled: Bool) async throws { try await resolveFacade().updateShowSensitiveSymbols(enabled: enabled) }
     func updateSelectOnTouchDown(_ enabled: Bool) async throws { try await resolveFacade().updateSelectOnTouchDown(enabled: enabled) }
     func updateSelectOnTouchExit(_ enabled: Bool) async throws { try await resolveFacade().updateSelectOnTouchExit(enabled: enabled) }
     func updateSwipeBetweenPages(_ enabled: Bool) async throws { try await resolveFacade().updateSwipeBetweenPages(enabled: enabled) }
@@ -274,6 +282,8 @@ final class AppSettingsModel: ObservableObject {
     @Published private(set) var featureUsageReportingEnabled: Bool = false
     @Published private(set) var historyVisible: Bool = true
     @Published private(set) var likelyNextPageEnabled: Bool = false
+    @Published private(set) var symbolSearchEnabled: Bool = true
+    @Published private(set) var showSensitiveSymbols: Bool = false
     @Published private(set) var startupUsesScreens: Bool = false
     @Published private(set) var startupBoardSetId: String? = nil
     @Published private(set) var userName: String = ""
@@ -393,6 +403,8 @@ final class AppSettingsModel: ObservableObject {
         featureUsageReportingEnabled = snapshot.featureUsageReportingEnabled
         historyVisible = snapshot.historyVisible
         likelyNextPageEnabled = snapshot.likelyNextPageEnabled
+        symbolSearchEnabled = snapshot.symbolSearchEnabled
+        showSensitiveSymbols = snapshot.showSensitiveSymbols
         selectOnTouchDown = snapshot.selectOnTouchDown
         selectOnTouchExit = snapshot.selectOnTouchExit
         swipeBetweenPages = snapshot.swipeBetweenPages
@@ -414,6 +426,24 @@ final class AppSettingsModel: ObservableObject {
             afterSave: onChanged
         ) { service in
             try await service.updateLikelyNextPageEnabled(enabled)
+        }
+    }
+
+    @discardableResult
+    func setSymbolSearchEnabled(_ enabled: Bool) -> Task<Bool, Never> {
+        let previous = symbolSearchEnabled
+        symbolSearchEnabled = enabled
+        return persistSetting(key: "symbolSearchEnabled", rollback: { self.symbolSearchEnabled = previous }) { service in
+            try await service.updateSymbolSearchEnabled(enabled)
+        }
+    }
+
+    @discardableResult
+    func setShowSensitiveSymbols(_ enabled: Bool) -> Task<Bool, Never> {
+        let previous = showSensitiveSymbols
+        showSensitiveSymbols = enabled
+        return persistSetting(key: "showSensitiveSymbols", rollback: { self.showSensitiveSymbols = previous }) { service in
+            try await service.updateShowSensitiveSymbols(enabled)
         }
     }
 
