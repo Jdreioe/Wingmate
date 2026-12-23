@@ -10,7 +10,7 @@
   - `duo-open-*` and `duo-closed-*`: iPhone Duo (2853 × 2007 and 1398 × 2034), uploaded together as one
     set. They add a "made for iPhone Duo" badge to the product page and are required from April 2027.
 
-The support and privacy URLs, and the starter vocabularies the app downloads, point at the
+The support, privacy and age suitability URLs, and the starter vocabularies the app downloads, point at the
 `main` branch. Merge to `main` before submitting.
 
 Never name other platforms or app stores in the listing, screenshots, release notes, review notes
@@ -21,7 +21,7 @@ or the app itself (App Review Guideline 2.3.10).
 - [ ] Paste the texts and upload the screenshots. Primary category Utilities, secondary Education.
 - [ ] App Review: paste `review/notes.txt` and add a contact name, phone number and email.
 - [ ] App Privacy: see below.
-- [ ] Age rating questionnaire.
+- [ ] Age rating: see below.
 - [ ] EU Digital Services Act trader status.
 - [ ] Content rights: the app shows third-party content (ARASAAC pictograms, CC BY-NC-SA, credited in Settings > About).
 - [ ] Price Free, and availability.
@@ -43,6 +43,25 @@ other data type unticked.
 - Other User Content is text spoken with an ElevenLabs, Azure or Google Cloud voice, and Audio Data
   is a recording for cloning a voice. They go to the person's own account with that service, and
   only when they connect one. Wingmate never receives them.
+
+### Age rating
+
+`AGE_SUITABILITY.md` explains these answers to families. Put its address in Age Suitability URL.
+
+| Question | Answer | Why |
+|---|---|---|
+| Mature or Suggestive Themes | Infrequent | Symbol search has drawings about sexuality and abuse |
+| Sexual Content or Nudity | Infrequent | Symbol search has drawings of the body |
+| Graphic Sexual Content and Nudity | None | Any other answer cannot be published on the App Store |
+| Cartoon or Fantasy Violence | Infrequent | Symbol search has drawings for words such as "hit" and "shoot" |
+| Realistic Violence, and Prolonged Graphic or Sadistic Realistic Violence | None | Simple line drawings only |
+| Guns or Other Weapons | Infrequent | Symbol search has drawings of weapons |
+| Medical or Treatment Information | Infrequent | Words and symbols for medicine and pain |
+| User-Generated Content | No | Screens are only shared with people someone chooses |
+| Unrestricted Web Access | No | Links open in the device's own browser |
+
+- [ ] Before answering None to Graphic Sexual Content: ARASAAC marks 74 pictograms as sexual, some of
+      them of sexual acts, and symbol search does not hide them.
 
 ## Before the production tag
 
