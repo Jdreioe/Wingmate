@@ -97,7 +97,7 @@ meals | salad_bowl | N | salad bowl | salatskål | Salatschüssel
 meals | wrap | N | wrap | wrap | Wrap | wrap (text only)
 meals | toast_sandwich | N | toasted sandwich | toast | Toast | toast
 meals | open_sandwich | N | open sandwich | smørrebrød | belegtes Brot
-meals | quiche | N | quiche | tærte | Quiche | pie
+meals | quiche | N | quiche | tærte | Quiche | quiche
 meals | kebab | N | kebab | kebab | Döner
 meals | porridge_rice | N | rice pudding | risengrød | Milchreis
 meals | leftovers | N | leftovers | rester | Reste
@@ -182,7 +182,7 @@ meat_fish | veggie_burger | N | veggie burger | grøntsagsbøf | Gemüsebratling
 dairy | cheese
 dairy | yogurt
 dairy | milk
-dairy | cream | N | cream | fløde | Sahne
+dairy | cream | N | cream | fløde | Sahne | cooking cream
 dairy | sour_cream | N | sour cream | creme fraiche | saure Sahne
 dairy | cottage_cheese | N | cottage cheese | hytteost | Hüttenkäse
 dairy | buttermilk | N | buttermilk | kærnemælk | Buttermilch
@@ -225,7 +225,7 @@ ingredients | sweet | D | sweet | sød | süß
 ingredients | sour | D | sour | sur | sauer
 ingredients | bitter | D | bitter | bitter | bitter
 cooking | cook
-cooking | bake | V | bake | bage | backen
+cooking | bake | V | bake | bage | backen | roll dough
 cooking | fry | V | fry | stege | braten
 cooking | boil | V | boil | koge | aufkochen | boil
 cooking | cut | V | cut | skære | schneiden
@@ -254,7 +254,7 @@ cooking | burnt | D | burnt | brændt på | angebrannt | burnt
 cooking | frozen | D | frozen | frossen | gefroren
 cooking | fresh | D | fresh | frisk | frisch
 cooking | more_please | S | more, please | mere, tak | mehr, bitte | more
-cooking | im_full | S | I'm full | jeg er mæt | ich bin satt | full
+cooking | im_full | S | I'm full | jeg er mæt | ich bin satt | full after eating
 cooking | delicious_meal | S | that was delicious | det smagte godt | das war lecker | delicious
 cooking | eat_up | V | finish eating | spise op | aufessen | eat
 cooking | chew | V | chew | tygge | kauen

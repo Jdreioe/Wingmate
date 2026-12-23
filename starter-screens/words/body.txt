@@ -81,7 +81,7 @@ health | tired_body | D | exhausted | udmattet | erschöpft
 health | sore | D | sore | øm | wund
 health | swollen | D | swollen | hævet | geschwollen
 health | broken_bone | N | broken bone | knoglebrud | Knochenbruch | fracture
-health | feel_better | D | better | bedre | besser
+health | feel_better | D | better | bedre | besser | feel better
 health | feel_worse | D | worse | værre | schlechter
 health | pain_scale | N | how much it hurts | hvor ondt det gør | wie stark es wehtut | pain scale
 health | little_pain | D | a little pain | lidt ondt | tut ein bisschen weh | little pain

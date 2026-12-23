@@ -26,7 +26,7 @@ manners | please
 manners | thank_you
 manners | sorry
 manners | thanks_a_lot | S | thanks a lot | tusind tak | vielen Dank | thank you
-manners | youre_welcome | S | you're welcome | selv tak | gern geschehen | welcome
+manners | youre_welcome | S | you're welcome | selv tak | gern geschehen | you're welcome
 manners | excuse_me | S | excuse me | undskyld mig | Entschuldigen Sie bitte | excuse me
 manners | no_thank_you | S | no, thank you | nej tak | nein, danke | no thanks
 manners | yes_please | S | yes, please | ja tak | ja, bitte | yes please
@@ -37,7 +37,7 @@ manners | bless_you | S | bless you | prosit | Gesundheit | sneeze
 manners | no_problem | S | no problem | det er ok | kein Problem | ok
 manners | my_fault | S | it was my fault | det var min skyld | das war meine Schuld | fault
 manners | its_okay | S | it's okay | det gør ikke noget | macht nichts | ok
-manners | after_you | S | after you | efter dig | nach dir | after
+manners | after_you | S | after you | efter dig | nach dir | after you
 manners | here_you_go | S | here you go | værsgo | bitte schön | give
 opinions | like_it
 opinions | dont_like_it
@@ -102,13 +102,13 @@ repair | start_over | S | start over | start forfra | nochmal von vorne | restar
 repair | its_on_my_talker | S | look at my talker | kig på min talemaskine | schau auf meinen Talker | look
 repair | i_use_talker | S | I talk with this device | jeg taler med denne talemaskine | ich spreche mit diesem Gerät | communication device
 repair | almost | S | almost | næsten | fast | almost
-repair | close_guess | S | you're close | du er tæt på | du bist nah dran | near
+repair | close_guess | S | you're close | du er tæt på | du bist nah dran | close guess
 repair | spell_it | S | I'll spell it | jeg staver det | ich buchstabiere es | spell
 repair | its_a_person | S | it's a person | det er en person | es ist eine Person | person
 repair | its_a_place | S | it's a place | det er et sted | es ist ein Ort | places
 repair | its_a_thing | S | it's a thing | det er en ting | es ist ein Ding | object
 repair | i_dont_remember | S | I don't remember | det kan jeg ikke huske | ich weiß es nicht mehr | forget
-repair | never_mind | S | never mind | glem det | egal | forget
+repair | never_mind | S | never mind | glem det | egal | never mind
 phrases | i_want_to_go | S | I want to go | jeg vil gerne gå | ich will gehen | go
 phrases | i_want_to_stay | S | I want to stay | jeg vil gerne blive | ich will bleiben | stay
 phrases | i_am_hungry | S | I'm hungry | jeg er sulten | ich habe Hunger | hungry

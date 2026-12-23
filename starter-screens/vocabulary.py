@@ -325,7 +325,7 @@ WORDS = {
     "shoes": (N, "shoes", "sko", "Schuhe", "shoe"),
     "socks": (N, "socks", "strømper", "Socken", "sock"),
     "boots": (N, "boots", "støvler", "Stiefel", "boot"),
-    "gloves": (N, "gloves", "vanter", "Handschuhe", "mittens"),
+    "gloves": (N, "gloves", "vanter", "Handschuhe", "gloves"),
     "scarf": (N, "scarf", "halstørklæde", "Schal"),
     "pajamas": (N, "pajamas", "nattøj", "Schlafanzug", "pyjamas"),
     "underwear": (N, "underwear", "underbukser", "Unterhose", "underpants"),
