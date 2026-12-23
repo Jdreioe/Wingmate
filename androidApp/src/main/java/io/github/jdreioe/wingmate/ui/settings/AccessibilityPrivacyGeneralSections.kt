@@ -345,52 +345,22 @@ internal fun PrivacySection(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+/** While an editing code is set, it is needed to change the choices here. */
 @Composable
-internal fun GeneralSection(
-    onBackToWelcome: (() -> Unit)? = null,
-    startupMode: StartupMode,
-    startupBoardSetId: String?,
-    powerSavingOptimizationsEnabled: Boolean,
-    availableBoardSets: List<ObfBoardSet>,
-    arasaacAvailable: Boolean,
-    cachedArasaacSymbols: Int,
-    arasaacProgress: ArasaacDownloadProgress?,
-    arasaacDownloadError: Boolean,
-    arasaacFailedCount: Int,
+internal fun ParentalControlsSection(
     editingAccessState: EditingAccessState?,
-    backupWorking: Boolean,
-    backupStatusMessage: String?,
-    onStartupModeChange: (StartupMode) -> Unit,
-    onStartupBoardSetChange: (String?) -> Unit,
-    onPowerSavingOptimizationsChange: (Boolean) -> Unit,
-    onDownloadArasaac: () -> Unit,
-    onCreateBackup: () -> Unit,
-    onRestoreBackup: () -> Unit,
+    symbolSearchEnabled: Boolean,
+    onSymbolSearchEnabledChange: (Boolean) -> Unit,
+    showSensitiveSymbols: Boolean,
+    onShowSensitiveSymbolsChange: (Boolean) -> Unit,
     onEditingAccessConfigure: () -> Unit,
     onEditingAccessUnlock: () -> Unit,
     onEditingAccessDisable: () -> Unit,
     onEditingAccessLockNow: () -> Unit
 ) {
-    SettingsGroup(title = stringResource(R.string.ui_settings_power_title)) {
-        SettingsSwitch(
-            checked = powerSavingOptimizationsEnabled,
-            onCheckedChange = onPowerSavingOptimizationsChange,
-            title = stringResource(R.string.ui_settings_power_saving_title),
-            description = stringResource(R.string.ui_settings_power_saving_desc),
-        )
-    }
-
-    BackupSettingsGroup(
-        working = backupWorking,
-        statusMessage = backupStatusMessage,
-        onCreateBackup = onCreateBackup,
-        onRestoreBackup = onRestoreBackup
-    )
-
     SettingsGroup(title = stringResource(R.string.editing_access_title)) {
         Text(
-            stringResource(R.string.editing_access_description),
+            stringResource(R.string.ui_settings_parental_code_desc),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -427,6 +397,63 @@ internal fun GeneralSection(
             ) { Text(stringResource(R.string.editing_access_lock_now)) }
         }
     }
+
+    SettingsGroup(title = stringResource(R.string.ui_settings_parental_symbols_title)) {
+        SettingsSwitch(
+            checked = symbolSearchEnabled,
+            onCheckedChange = onSymbolSearchEnabledChange,
+            title = stringResource(R.string.ui_settings_symbol_search_title),
+            description = stringResource(R.string.ui_settings_symbol_search_desc)
+        )
+        if (symbolSearchEnabled) {
+            SettingsGroupDivider()
+            SettingsSwitch(
+                checked = showSensitiveSymbols,
+                onCheckedChange = onShowSensitiveSymbolsChange,
+                title = stringResource(R.string.ui_settings_sensitive_symbols_title),
+                description = stringResource(R.string.ui_settings_sensitive_symbols_desc)
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun GeneralSection(
+    onBackToWelcome: (() -> Unit)? = null,
+    startupMode: StartupMode,
+    startupBoardSetId: String?,
+    powerSavingOptimizationsEnabled: Boolean,
+    availableBoardSets: List<ObfBoardSet>,
+    arasaacAvailable: Boolean,
+    cachedArasaacSymbols: Int,
+    arasaacProgress: ArasaacDownloadProgress?,
+    arasaacDownloadError: Boolean,
+    arasaacFailedCount: Int,
+    backupWorking: Boolean,
+    backupStatusMessage: String?,
+    onStartupModeChange: (StartupMode) -> Unit,
+    onStartupBoardSetChange: (String?) -> Unit,
+    onPowerSavingOptimizationsChange: (Boolean) -> Unit,
+    onDownloadArasaac: () -> Unit,
+    onCreateBackup: () -> Unit,
+    onRestoreBackup: () -> Unit
+) {
+    SettingsGroup(title = stringResource(R.string.ui_settings_power_title)) {
+        SettingsSwitch(
+            checked = powerSavingOptimizationsEnabled,
+            onCheckedChange = onPowerSavingOptimizationsChange,
+            title = stringResource(R.string.ui_settings_power_saving_title),
+            description = stringResource(R.string.ui_settings_power_saving_desc),
+        )
+    }
+
+    BackupSettingsGroup(
+        working = backupWorking,
+        statusMessage = backupStatusMessage,
+        onCreateBackup = onCreateBackup,
+        onRestoreBackup = onRestoreBackup
+    )
 
     SettingsGroup(title = stringResource(R.string.ui_settings_startup_mode_title)) {
         Text(

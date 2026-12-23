@@ -379,6 +379,47 @@ class SettingsViewModelTest {
         assertTrue(operations.settings.powerSavingOptimizationsEnabled)
     }
 
+    @Test
+    fun `parental controls save at once without an editing code`() = runTest {
+        val operations = FakeSettingsOperations()
+        val viewModel = SettingsViewModel(SavedStateHandle(), operations)
+        viewModel.onAction(SettingsAction.Initialize)
+        assertTrue(operations.settings.symbolSearchEnabled)
+        assertFalse(operations.settings.showSensitiveSymbols)
+
+        viewModel.onAction(SettingsAction.ShowSensitiveSymbolsChanged(true))
+        viewModel.onAction(SettingsAction.SymbolSearchEnabledChanged(false))
+
+        assertTrue(operations.settings.showSensitiveSymbols)
+        assertFalse(operations.settings.symbolSearchEnabled)
+        assertNull(viewModel.state.value.editingAccessDialog)
+    }
+
+    @Test
+    fun `parental controls ask for the editing code before they change`() = runTest {
+        val operations = FakeSettingsOperations()
+        operations.editingAccess.value = EditingAccessState(enabled = true, unlocked = false)
+        val viewModel = SettingsViewModel(SavedStateHandle(), operations)
+        viewModel.onAction(SettingsAction.Initialize)
+
+        viewModel.onAction(SettingsAction.ShowSensitiveSymbolsChanged(true))
+        assertEquals(EditingAccessDialogMode.Unlock, viewModel.state.value.editingAccessDialog)
+        viewModel.onAction(SettingsAction.EditingAccessDialogDismissed)
+        assertFalse(operations.settings.showSensitiveSymbols)
+
+        // A cancelled choice must not be saved by a later unlock.
+        operations.editingAccess.value = EditingAccessState(enabled = true, unlocked = true)
+        viewModel.onAction(SettingsAction.EditingAccessDialogDismissed)
+        assertFalse(operations.settings.showSensitiveSymbols)
+
+        operations.editingAccess.value = EditingAccessState(enabled = true, unlocked = false)
+        viewModel.onAction(SettingsAction.ShowSensitiveSymbolsChanged(true))
+        operations.editingAccess.value = EditingAccessState(enabled = true, unlocked = true)
+        viewModel.onAction(SettingsAction.EditingAccessDialogDismissed)
+        assertTrue(operations.settings.showSensitiveSymbols)
+        assertTrue(viewModel.state.value.settings.showSensitiveSymbols)
+    }
+
     private fun boardSet(id: String) = ObfBoardSet(
         id = id,
         name = "Set $id",
@@ -390,8 +431,8 @@ class SettingsViewModelTest {
 
     private class FakeSettingsOperations : SettingsOperations {
         override val arasaacAvailable: Boolean = true
-        override val editingAccessState: StateFlow<EditingAccessState>? =
-            MutableStateFlow(EditingAccessState())
+        val editingAccess = MutableStateFlow(EditingAccessState())
+        override val editingAccessState: StateFlow<EditingAccessState>? = editingAccess
 
         var settings: Settings = Settings()
         var loadError: Exception? = null

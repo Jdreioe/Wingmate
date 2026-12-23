@@ -163,16 +163,16 @@ more_describing | old_thing | D | worn out | slidt | abgenutzt | old
 more_describing | clean_thing | D | tidy | ryddeligt | ordentlich | tidy
 more_describing | messy | D | messy | rodet | unordentlich
 more_describing | busy_place | D | crowded | fyldt med mennesker | voll | crowd
-more_describing | empty_place | D | deserted | mennesketomt | menschenleer | empty
+more_describing | empty_place | D | deserted | mennesketomt | menschenleer | deserted
 more_describing | open_adj | D | open | åbent | offen
 more_describing | closed_adj | D | closed | lukket | zu | closed
 more_describing | broken_adj | D | broken down | gået i stykker | kaputtgegangen | broken
 more_describing | working | D | working | virker | funktioniert | working
 more_describing | locked | D | locked | låst | abgeschlossen
 more_describing | free | D | free | gratis | kostenlos
-more_describing | full_up | D | full up | proppet | vollgestopft | full
+more_describing | full_up | D | full up | proppet | vollgestopft | stuffed full
 more_describing | real | D | real | ægte | echt
-more_describing | pretend_adj | D | pretend | for sjov | nur gespielt | toy
+more_describing | pretend_adj | D | pretend | for sjov | nur gespielt | just pretend
 more_describing | special | D | special | særlig | besonders
 more_describing | normal | D | normal | normal | normal
 more_describing | strange_adj | D | strange | underlig | seltsam | strange

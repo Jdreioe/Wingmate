@@ -2,11 +2,11 @@ name: Deploy Google Play open beta release
 
 on:
   push:
-    tags: ["v*.*.*"]
+    tags: ["v[0-9][0-9]-[0-9][0-9]-[0-9][0-9][0-9][0-9]"]
   workflow_dispatch:
     inputs:
       version:
-        description: "Semantic version to publish, for example 0.8.0"
+        description: "Release to publish, for example v23-12-2026"
         required: true
         type: string
 
@@ -75,38 +75,19 @@ jobs:
           REQUESTED_VERSION: ${{ inputs.version }}
         run: |
           if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
-            if [[ ! "$GITHUB_REF_NAME" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
-              echo "Expected a release tag such as v0.8.0" >&2
-              exit 1
-            fi
-            version_name="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
+            release_name="$GITHUB_REF_NAME"
           else
-            version_name="$REQUESTED_VERSION"
-            if [[ ! "$version_name" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
-              echo "Expected a version such as 0.8.0" >&2
-              exit 1
-            fi
+            release_name="$REQUESTED_VERSION"
           fi
 
-          major="${BASH_REMATCH[1]}"
-          minor="${BASH_REMATCH[2]}"
-          patch="${BASH_REMATCH[3]}"
-          if (( 10#$minor > 999 || 10#$patch > 999 )); then
-            echo "Minor and patch versions must be between 0 and 999" >&2
-            exit 1
-          fi
+          # The version code is deterministic so the production workflow can
+          # promote this exact build.
+          release="$(bash ci_scripts/release_version.sh "$release_name")"
+          version_code="$(sed -n 's/^ANDROID_VERSION_CODE=//p' <<< "$release")"
 
-          # Deterministic so the production workflow can promote this exact build.
-          # The base places tagged releases above codes produced by the old workflow.
-          version_code=$((1000000000 + 10#$major * 1000000 + 10#$minor * 1000 + 10#$patch))
-          if (( version_code < 1 || version_code > 2100000000 )); then
-            echo "Calculated Android version code is outside Google's supported range" >&2
-            exit 1
-          fi
-
-          echo "WINGMATE_VERSION_NAME=$version_name" >> "$GITHUB_ENV"
+          echo "WINGMATE_VERSION_NAME=$release_name" >> "$GITHUB_ENV"
           echo "WINGMATE_VERSION_CODE=$version_code" >> "$GITHUB_ENV"
-          echo "release_tag=v$version_name" >> "$GITHUB_OUTPUT"
+          echo "release_tag=$release_name" >> "$GITHUB_OUTPUT"
 
       - name: Prepare tagged Play Store release notes
         run: bash ci_scripts/prepare_play_release_notes.sh "${{ steps.version.outputs.release_tag }}" beta

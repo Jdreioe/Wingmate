@@ -8,6 +8,7 @@ import io.github.jdreioe.wingmate.application.NativeFailureKind
 import io.github.jdreioe.wingmate.application.NoopFeatureUsageReporter
 import io.github.jdreioe.wingmate.application.SettingsUseCase
 import io.github.jdreioe.wingmate.domain.BoardRepository
+import io.github.jdreioe.wingmate.domain.FileStorage
 import io.github.jdreioe.wingmate.domain.obf.BoardSettingsOverrides
 import io.github.jdreioe.wingmate.domain.obf.ObfBoard
 import io.github.jdreioe.wingmate.domain.obf.ObfImage
@@ -164,6 +165,40 @@ class BoardsFacadeTest {
         assertNotNull(cleared)
         assertTrue(cleared.buttons.isEmpty())
         assertTrue(cleared.images.isEmpty())
+    }
+
+    @Test
+    fun offlineSymbolsAreShownAndEditingAButtonKeepsThem() = runBlocking {
+        val boards = InMemoryBoardRepository()
+        val facade = facade(
+            boards = boards,
+            files = object : FileStorage by NoFiles {
+                override fun urlFor(fileName: String) = "file:///documents/$fileName"
+            },
+        )
+        val boardId = facade.createBoardSet("Test", rows = 1, columns = 2, rootBoardName = "Home").rootBoardId
+        val symbol = ObfImage(id = "arasaac-1", path = "boardsets/a/images/arasaac-1.png")
+        suspend fun edit(col: Int, label: String, imageUrl: String?) = facade.upsertBoardCellButton(
+            boardId = boardId, row = 0, col = col, label = label, vocalization = null,
+            backgroundColor = null, borderColor = null, linkedBoardId = null,
+            imageUrl = imageUrl, clearImage = false, actions = emptyList(), wordType = null,
+        )
+        edit(0, "I", null)
+        val board = edit(1, "me", null)
+        boards.saveBoard(board.copy(images = listOf(symbol), buttons = board.buttons.map { it.copy(imageId = symbol.id) }))
+
+        val shown = "file:///documents/boardsets/a/images/arasaac-1.png"
+        assertEquals(listOf<String?>(shown, shown), facade.listBoardCells(boardId).map { it.imageUrl })
+
+        // Saving a new label sends the shown picture back; the stored image stays as it was.
+        assertEquals(listOf(symbol), edit(0, "I am", shown).images)
+
+        // A new picture on one Button leaves the other Button's shared symbol alone.
+        edit(0, "I am", "https://example.com/new.png")
+        assertEquals(
+            listOf<String?>("https://example.com/new.png", shown),
+            facade.listBoardCells(boardId).map { it.imageUrl },
+        )
     }
 
     @Test
@@ -647,6 +682,7 @@ class BoardsFacadeTest {
         settings: InMemorySettingsRepository = InMemorySettingsRepository(),
         share: ShareService = RecordingShareService(),
         boards: BoardRepository = InMemoryBoardRepository(),
+        files: FileStorage? = null,
     ): BoardsFacade {
         val boardSets = InMemoryBoardSetRepository()
         val boardSetUseCase = BoardSetUseCase(boardSets, boards, NoopFeatureUsageReporter())
@@ -664,7 +700,17 @@ class BoardsFacadeTest {
             boardSetSpeechCache = speechCache,
             shareService = share,
             speechDocuments = NoSpeechDocuments,
+            fileStorage = files,
         )
+    }
+
+    private object NoFiles : FileStorage {
+        override suspend fun save(fileName: String, content: String) = Unit
+        override suspend fun load(fileName: String): String? = null
+        override suspend fun saveBytes(fileName: String, content: ByteArray) = Unit
+        override suspend fun loadBytes(fileName: String): ByteArray? = null
+        override suspend fun exists(fileName: String) = false
+        override suspend fun delete(fileName: String) = Unit
     }
 
     /** These tests do not import documents; that is covered by `SpeechDocumentImporterTest`. */

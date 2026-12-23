@@ -11,9 +11,8 @@ struct WelcomeFlow: View {
     @State var modeTour: String? = nil // "keyboard" or "screens"
     @State var showVoicePicker = false
     @State var showLanguagePicker = false
-    @State var showAzureSetup = false
-    @State var showGoogleSetup = false
-    @State var showElevenLabsSetup = false
+    @State var setupProvider: CloudSpeechProvider? = nil
+    @State var consentRequest: CloudSpeechProvider? = nil
     @State var selectedVoice: Shared.Voice? = nil
     /// The per-language system voice choices, reloaded when the voice picker closes.
     @State var systemVoiceChoices: [String: String] = SystemVoicePreferences.all
@@ -136,40 +135,19 @@ struct WelcomeFlow: View {
                 }
             )
         }
-        .sheet(isPresented: $showAzureSetup) {
-            F0SetupView(
-                onDone: {
-                    showAzureSetup = false
-                    Task {
-                        await speech.refreshAzureConfiguration()
-                        await MainActor.run {
-                            completeProviderSetup(.azure)
-                        }
-                    }
-                },
-                onBack: { showAzureSetup = false }
-            )
-            .padding(.horizontal, 24)
-        }
-        .sheet(isPresented: $showGoogleSetup) {
-            GoogleTtsSetupView(
+        .sheet(item: $setupProvider) { provider in
+            CloudSpeechSetupView(
+                provider: provider,
                 speech: speech,
-                onClose: { showGoogleSetup = false },
+                onClose: { setupProvider = nil },
                 onSaved: {
-                    showGoogleSetup = false
-                    completeProviderSetup(.google)
+                    setupProvider = nil
+                    completeProviderSetup(WelcomeTtsProvider.from(engineId: provider.engineId))
                 }
             )
         }
-        .sheet(isPresented: $showElevenLabsSetup) {
-            ElevenLabsSetupView(
-                speech: speech,
-                onClose: { showElevenLabsSetup = false },
-                onSaved: {
-                    showElevenLabsSetup = false
-                    completeProviderSetup(.elevenLabs)
-                }
-            )
+        .cloudSpeechConsent(speech: speech, request: $consentRequest) { _ in
+            proceedFromEngineStep()
         }
         .onAppear {
             checkTtsConfiguration()

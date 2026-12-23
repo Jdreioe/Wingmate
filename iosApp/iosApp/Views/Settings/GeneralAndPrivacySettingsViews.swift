@@ -47,14 +47,6 @@ struct GeneralSettingsView: View {
             }
 
             Section {
-                EditingAccessSettingsView(editingAccess: model.editingAccess)
-            } header: {
-                Text("editing_access.title")
-            } footer: {
-                Text("editing_access.description")
-            }
-
-            Section {
                 Button(action: onRestartSetup) {
                     Label("settings.restart_setup", systemImage: "arrow.counterclockwise")
                 }
@@ -180,6 +172,10 @@ struct PrivacySettingsView: View {
                 Text("settings.privacy.data_collection")
             } footer: {
                 Text("settings.general.analytics.footer")
+            }
+
+            Section {
+                Link("about.privacy_policy", destination: WingmateLinks.privacyPolicy)
             }
         }
         .navigationTitle(Text("settings.category.privacy"))

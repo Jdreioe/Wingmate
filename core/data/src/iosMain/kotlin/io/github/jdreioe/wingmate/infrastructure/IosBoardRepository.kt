@@ -5,6 +5,7 @@ import io.github.jdreioe.wingmate.domain.obf.ObfBoard
 import kotlin.concurrent.Volatile
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
+import okio.Path.Companion.toPath
 
 class IosBoardRepository : BoardRepository {
     private val json = Json {
@@ -13,10 +14,15 @@ class IosBoardRepository : BoardRepository {
         prettyPrint = false
     }
     private val serializer = ListSerializer(ObfBoard.serializer())
-    private val store = IosPreferencesJsonStore(
-        key = "obf_boards_v1",
+    private val store = IosJsonFileStore(
+        file = "${applicationSupportDirectory()}/wingmate/boards.json".toPath(),
         encode = { json.encodeToString(serializer, it) },
         decode = { json.decodeFromString(serializer, it) },
+        legacy = IosPreferencesJsonStore(
+            key = "obf_boards_v1",
+            encode = { json.encodeToString(serializer, it) },
+            decode = { json.decodeFromString(serializer, it) },
+        ),
     )
     @Volatile
     private var boardIndex: Pair<List<ObfBoard>, Map<String, ObfBoard>>? = null

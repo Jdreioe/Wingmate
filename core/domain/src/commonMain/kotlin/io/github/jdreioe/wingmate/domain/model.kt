@@ -210,6 +210,10 @@ data class Settings(
     // Experiment (#213): a Typing Screen Page of Messages likely to follow the last
     // one, derived from History in memory. Shown only while History is visible.
     val likelyNextPageEnabled: Boolean = false,
+    // Parental controls: whether pictures can be searched for in the online symbol libraries,
+    // and whether the results include drawings of nudity and sex.
+    val symbolSearchEnabled: Boolean = true,
+    val showSensitiveSymbols: Boolean = false,
     // Switch-scanning configuration used by the native iOS accessibility UI.
     val scanningEnabled: Boolean = false,
     val scanPlaybackAreaEnabled: Boolean = true,

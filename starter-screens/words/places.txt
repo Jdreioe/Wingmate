@@ -41,7 +41,7 @@ town | road | N | road | vej | Weg
 town | crossing | N | crosswalk | fodgængerovergang | Zebrastreifen | pedestrian crossing
 town | traffic_light | N | traffic light | trafiklys | Ampel
 town | sidewalk | N | sidewalk | fortov | Gehweg | pavement
-town | town_square | N | square | torv | Platz | square
+town | town_square | N | square | torv | Platz | town square
 town | city | N | city | by | Stadt
 town | village | N | village | landsby | Dorf
 town | museum | N | museum | museum | Museum

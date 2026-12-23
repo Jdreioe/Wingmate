@@ -2,17 +2,12 @@ package io.github.jdreioe.wingmate.infrastructure
 
 import io.github.jdreioe.wingmate.domain.SaidText
 import io.github.jdreioe.wingmate.domain.SaidTextRepository
-import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 import okio.FileSystem
 import okio.Path.Companion.toPath
-import platform.Foundation.NSApplicationSupportDirectory
-import platform.Foundation.NSFileManager
-import platform.Foundation.NSURL
-import platform.Foundation.NSUserDomainMask
 
 /**
  * Speech history in a private Application Support file. History saved by older
@@ -49,10 +44,4 @@ class IosSaidTextRepository : SaidTextRepository {
         }
         file
     }
-}
-
-@OptIn(ExperimentalForeignApi::class)
-private fun applicationSupportDirectory(): String {
-    val urls = NSFileManager.defaultManager.URLsForDirectory(NSApplicationSupportDirectory, NSUserDomainMask)
-    return checkNotNull((urls.firstOrNull() as? NSURL)?.path) { "Application Support is unavailable" }
 }

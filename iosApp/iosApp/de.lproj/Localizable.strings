@@ -80,8 +80,6 @@
 "phrase.add.tile" = "Hinzufügen";
 
 
-"azure.endpoint.placeholder" = "Endpunkt (https://<region>.tts.speech.microsoft.com)";
-"azure.key.placeholder" = "Abonnementschlüssel";
 "common.error" = "Fehler";
 "common.retry" = "Erneut versuchen";
 "common.ok" = "OK";
@@ -268,30 +266,10 @@
 "sentence.box.delete_phrase" = "Aus der Nachricht entfernen";
 
 /* Azure F0 Setup */
-"azure_setup.title" = "Azure TTS Einrichtung";
-"azure_setup.free_tier.title" = "Hochwertige Stimme, kostenlose Stufe";
-"azure_setup.free_tier.desc" = "Azure Text-to-Speech bietet neuronale Stimmen in vielen Sprachen. Die kostenlose F0-Stufe enthält 500.000 Zeichen pro Monat.";
-"azure_setup.portal.title" = "Im Azure Portal einrichten";
-"azure_setup.portal.desc" = "Öffnet eine vorausgefüllte F0-Speech-Bereitstellung im Azure Portal. Funktioniert mit persönlichen Microsoft-Konten.";
-"azure_setup.existing_key.title" = "Bestehenden Schlüssel eingeben";
-"azure_setup.existing_key.desc" = "Hast du bereits eine Speech-Ressource? Füge deren Endpunkt und Schlüssel ein.";
-"azure_setup.create.title" = "Erstelle deine kostenlose Speech-Ressource";
-"azure_setup.in_portal" = "Im Azure Portal:";
-"azure_setup.steps" = "1. Wähle dein Azure-Abonnement und eine Ressourcengruppe.\n2. Wähle eine Region und klicke auf Erstellen.\n3. Öffne nach der Bereitstellung die Speech-Ressourcen und wähle die neue Ressource.\n4. Gehe zu Schlüssel und Endpunkt und kopiere einen Schlüssel sowie den Endpunkt.";
 "azure_setup.open_portal" = "Azure Portal öffnen";
 "azure_setup.open_resources" = "Meine Speech-Ressourcen öffnen";
-"azure_setup.have_credentials" = "Ich habe Endpunkt und Schlüssel";
-"azure_setup.limit" = "Die F0-Stufe erlaubt eine Speech-Ressource pro Abonnement.";
-"azure_setup.credentials.title" = "Azure-Zugangsdaten eingeben";
-"azure_setup.credentials.desc" = "Füge den Endpunkt und einen der Schlüssel aus dem Azure Portal ein.";
 "azure_setup.endpoint.label" = "Endpunkt oder Region";
-"azure_setup.key.label" = "Abonnementschlüssel";
-"azure_setup.save_continue" = "Speichern und weiter";
-"azure_setup.complete.title" = "Alles eingerichtet!";
-"azure_setup.complete.desc" = "Deine Azure Speech-Zugangsdaten wurden sicher auf diesem Gerät gespeichert.";
 "azure_setup.error.endpoint" = "Gib eine gültige Azure-Speech-Region oder einen offiziellen HTTPS-Endpunkt ein.";
-"azure_setup.error.key" = "Gib einen Speech-Abonnementschlüssel ein.";
-"azure_setup.error.save" = "Azure-Zugangsdaten konnten nicht gespeichert werden: %@";
 
 /* Startup Mode Selection & Tour */
 "welcome_mode.title" = "Wie möchtest du kommunizieren?";
@@ -361,37 +339,8 @@
 "settings.speech.engine" = "Sprachausgabe";
 "settings.speech.engine.azure" = "Azure";
 "settings.speech.engine.google" = "Google";
-"settings.speech.google.configure" = "Google Cloud Text-to-Speech";
-"settings.speech.google.configured" = "API-Schlüssel konfiguriert";
-"settings.speech.google.not_configured" = "Nicht konfiguriert";
-"settings.speech.google.api_key" = "Google Cloud API-Schlüssel";
-"settings.speech.google.help" = "Aktiviere Cloud Text-to-Speech und beschränke diesen Schlüssel auf diese API. Der Schlüssel bleibt im Schlüsselbund dieses Geräts und wird nicht gesichert.";
-"settings.speech.google.clear" = "API-Schlüssel löschen";
-"settings.speech.google.clear_failed" = "Der Google Cloud API-Schlüssel konnte nicht gelöscht werden.";
-"settings.speech.google.setup.welcome_title" = "Eigene Google Cloud-Stimme verwenden";
-"settings.speech.google.setup.welcome_description" = "Wingmate kann mit Google Cloud Text-to-Speech und einem API-Schlüssel aus deinem eigenen Google Cloud-Projekt sprechen.";
-"settings.speech.google.setup.guided" = "Geführte Einrichtung";
-"settings.speech.google.setup.have_key" = "Ich habe bereits einen API-Schlüssel";
-"settings.speech.google.setup.cloud_title" = "Google Cloud vorbereiten";
-"settings.speech.google.setup.cloud_steps" = "1. Ein Google Cloud-Projekt auswählen oder erstellen.\n2. Ein Abrechnungskonto verknüpfen.\n3. Cloud Text-to-Speech aktivieren.\n4. Unter Anmeldedaten einen API-Schlüssel erstellen.";
-"settings.speech.google.setup.billing" = "Abrechnung öffnen";
-"settings.speech.google.setup.enable_api" = "Text-to-Speech API aktivieren";
-"settings.speech.google.setup.create_key" = "API-Schlüssel erstellen";
-"settings.speech.google.setup.have_created_key" = "Ich habe den Schlüssel erstellt";
-"settings.speech.google.setup.key_title" = "Schlüssel beschränken und hinzufügen";
-"settings.speech.google.setup.restrict_api" = "Beschränke den Schlüssel auf die Cloud Text-to-Speech API. Gemini-Modelle benötigen zusätzlich einen an ein Dienstkonto mit Vertex AI User gebundenen Autorisierungsschlüssel. Du kannst zusätzlich die Einschränkung für iOS-Apps mit dieser Bundle-ID anwenden:";
-"settings.speech.google.setup.ios_restriction" = "Bundle-ID: %@";
-"settings.speech.google.setup.save_validate" = "Sicher speichern und überprüfen";
-"settings.speech.google.setup.validation_failed" = "Wingmate konnte diesen Schlüssel nicht überprüfen. Prüfe Schlüssel, Verbindung, Abrechnung, API-Zugriff und Einschränkungen. Deine vorherige Einrichtung wurde beibehalten.";
-"settings.speech.google.setup.network_failed" = "Wingmate konnte Google Cloud nicht erreichen. Prüfe die Verbindung und versuche es erneut. Deine vorherige Einrichtung wurde beibehalten.";
-"settings.speech.google.setup.save_failed" = "Wingmate konnte den Schlüssel nicht auf diesem Gerät speichern. Versuche es erneut. Deine vorherige Einrichtung wurde beibehalten.";
-"settings.speech.google.setup.complete_title" = "Google TTS ist bereit";
-"settings.speech.google.setup.complete_description" = "Der Schlüssel wurde überprüft und im Schlüsselbund dieses Geräts gespeichert. Er wird nicht gesichert.";
 "common.back" = "Zurück";
 "settings.speech.engine.system" = "System";
-"settings.speech.azure.configure" = "Azure Speech einrichten";
-"settings.speech.azure.configured" = "Konfiguriert";
-"settings.speech.azure.not_configured" = "Nicht konfiguriert";
 "settings.speech.voice.choose" = "Ausgewählte Stimme";
 "settings.speech.language.none" = "Keine";
 "settings.display.grid" = "Rasterlayout";
@@ -754,7 +703,6 @@
 "editing_access.change" = "Bearbeitungscode ändern";
 "editing_access.confirm_code" = "Bearbeitungscode bestätigen";
 "editing_access.current_code" = "Aktueller Bearbeitungscode";
-"editing_access.description" = "Optional einen Code zum Bearbeiten verlangen. Kommunikation ist immer möglich.";
 "editing_access.disable" = "Bearbeitungscode deaktivieren";
 "editing_access.enable" = "Bearbeitungscode verlangen";
 "editing_access.incorrect" = "Der Code wurde nicht akzeptiert.";
@@ -769,13 +717,6 @@
 "editing_access.entered" = "%d Ziffern eingegeben";
 "editing_access.delete_digit" = "Ziffer löschen";
 "editing_access.unavailable" = "Sicherer Speicher ist auf diesem Gerät nicht verfügbar.";
-"elevenlabs.clear" = "Schlüssel entfernen";
-"elevenlabs.description" = "Verwende Stimmen aus deinem ElevenLabs-Konto, einschließlich persönlicher Stimmklone. Internet erforderlich. Text wird an ElevenLabs gesendet und die Nutzung wird auf dein Kontingent angerechnet.";
-"elevenlabs.error" = "Die Anfrage konnte nicht abgeschlossen werden. Prüfe deine Verbindung, die API-Schlüsselberechtigungen und die verfügbaren Stimmen und versuche es erneut.";
-"elevenlabs.help" = "Erstelle einen Schlüssel mit Lesezugriff auf Voices und Zugriff auf Text to Speech. Aktiviere Lesezugriff auf User für die Nutzungsanzeige, Voice Generation für das Stimmendesign und Schreibzugriff auf Voices zum Klonen.";
-"elevenlabs.key" = "ElevenLabs-API-Schlüssel";
-"elevenlabs.save" = "Sicher speichern und prüfen";
-"elevenlabs.setup" = "ElevenLabs einrichten";
 "elevenlabs.creation.design" = "Stimme entwerfen";
 "elevenlabs.creation.clone" = "Stimme klonen";
 "elevenlabs.creation.description" = "Stimme beschreiben";
@@ -973,3 +914,61 @@
 "settings.speech.calls.action.allow" = "Sprechen in Anrufen erlauben";
 "settings.speech.calls.name_label" = "Dein Name";
 "typing.call.introduce" = "Stell mich vor";
+
+/* Permission before an online voice is used */
+"cloud_consent.title" = "Text an %@ senden?";
+"cloud_consent.provider_privacy" = "Datenschutzerklärung von %@";
+"cloud_consent.allow" = "Senden an %@ erlauben";
+"cloud_consent.allow_save" = "Erlauben und speichern";
+"cloud_consent.decline" = "Nicht jetzt";
+"cloud_consent.text" = "Wenn du diese Stimme verwendest, wird dein Text an %@ gesendet.";
+
+/* Online voice setup */
+"cloud_setup.title" = "%@ einrichten";
+"cloud_setup.configured" = "Schlüssel gespeichert";
+"cloud_setup.not_configured" = "Nicht eingerichtet";
+"cloud_setup.get_key" = "Schlüssel holen";
+"cloud_setup.have_key" = "Ich habe einen Schlüssel";
+"cloud_setup.key" = "Schlüssel";
+"cloud_setup.key_storage" = "Der Schlüssel bleibt im Schlüsselbund dieses Geräts und wird nicht gesichert.";
+"cloud_setup.remove_key" = "Schlüssel entfernen";
+"cloud_setup.error.refused" = "%@ hat den Schlüssel nicht akzeptiert. Prüfe den Schlüssel und die Schritte auf der vorherigen Seite. Es wurde nichts geändert.";
+"cloud_setup.error.network" = "Wingmate konnte %@ nicht erreichen. Prüfe deine Verbindung und versuche es erneut. Es wurde nichts geändert.";
+"cloud_setup.error.storage" = "Wingmate konnte den Schlüssel nicht auf diesem Gerät speichern. Versuche es erneut.";
+"cloud_setup.error.remove" = "Der Schlüssel konnte nicht entfernt werden. Versuche es erneut.";
+"azure_setup.steps" = "1. Öffne das Azure Portal und wähle Abonnement, Ressourcengruppe und Region.\n2. Wähle Erstellen und warte, bis der Vorgang fertig ist.\n3. Öffne deine Speech-Ressourcen und wähle die neue aus.\n4. Kopiere unter Schlüssel und Endpunkt den Endpunkt und einen der Schlüssel.";
+"azure_setup.note" = "Die kostenlose Stufe enthält 500.000 Zeichen pro Monat. Azure erlaubt eine kostenlose Speech-Ressource pro Abonnement.";
+"azure_setup.error.network" = "Wingmate konnte %@ nicht erreichen. Prüfe Endpunkt oder Region und deine Verbindung. Es wurde nichts geändert.";
+"google_setup.steps" = "1. Wähle oder erstelle ein Projekt und verknüpfe ein Abrechnungskonto.\n2. Aktiviere Text-to-Speech.\n3. Erstelle einen API-Schlüssel.\n4. Beschränke den Schlüssel auf die Cloud Text-to-Speech API.";
+"google_setup.note" = "Du kannst den Schlüssel auch auf iOS-Apps mit der Bundle-ID %@ beschränken. Gemini-Stimmen benötigen einen Schlüssel, der an ein Dienstkonto mit der Rolle Vertex AI User gebunden ist.";
+"google_setup.billing" = "Abrechnung öffnen";
+"google_setup.enable_api" = "Text-to-Speech aktivieren";
+"google_setup.create_key" = "API-Schlüssel erstellen";
+"elevenlabs.setup.steps" = "1. Öffne die API-Schlüssel bei ElevenLabs und erstelle einen Schlüssel.\n2. Gib ihm Lesezugriff auf Voices und Zugriff auf Text to Speech.";
+"elevenlabs.setup.note" = "Für die Nutzungsanzeige füge Lesezugriff auf User hinzu, für das Stimmendesign Voice Generation und zum Klonen Schreibzugriff auf Voices.";
+"elevenlabs.setup.open_keys" = "API-Schlüssel öffnen";
+
+/* About */
+"settings.category.about" = "Info und Support";
+"settings.category.about.subtitle" = "Version, Datenschutz, Hilfe und Mitwirkende";
+"about.version" = "Version";
+"about.privacy_policy" = "Datenschutzerklärung von Wingmate";
+"about.support" = "Support";
+"about.help" = "Hilfe erhalten";
+"about.email" = "E-Mail";
+"about.credits" = "Mitwirkende";
+"about.credits.developer" = "Entwickelt von Jonas Dreiøe.";
+"about.credits.logo" = "Logo von Anna Thaulov.";
+"about.credits.symbols" = "Die ARASAAC-Piktogramme stammen von Sergio Palao, gehören der Regierung von Aragonien (Spanien) und stehen unter der Lizenz CC BY-NC-SA. Über die Suche gefundene Symbole kommen von OpenSymbols und behalten die Lizenz ihrer Sammlung.";
+"about.source" = "Quellcode auf GitHub";
+"about.license" = "Wingmate ist freie Software unter der GNU GPL 3.0.";
+
+"settings.category.parental" = "Kindersicherung";
+"settings.category.parental.subtitle" = "Code, Symbolsuche und sensible Zeichnungen";
+"settings.parental.code.footer" = "Verlange einen Code zum Bearbeiten und zum Ändern der Auswahl auf dieser Seite. Der Code blockiert nie die Kommunikation.";
+"settings.parental.symbols" = "Symbole";
+"settings.parental.symbol_search" = "Symbole online suchen";
+"settings.parental.symbol_search.footer" = "Wenn dies aus ist, kann nicht nach neuen Symbolen gesucht werden. Symbole auf vorhandenen Tasten bleiben, und eigene Fotos können weiter gewählt werden.";
+"settings.parental.sensitive_symbols" = "Zeichnungen von Nacktheit und Sex zeigen";
+"settings.parental.sensitive_symbols.footer" = "In der Symbolsuche ausgeblendet, bis du dies einschaltest. Sie können helfen, wenn jemand über Körper, Gesundheit oder Beziehungen sprechen muss. Zeichnungen zu Missbrauch sind immer auffindbar, damit alle erzählen können, was ihnen passiert ist.";
+"phrase.symbol.error.turned_off" = "Die Symbolsuche ist in den Einstellungen unter Kindersicherung ausgeschaltet.";

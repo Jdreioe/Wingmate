@@ -539,6 +539,8 @@ private final class FakeScreensEditingAccessService: EditingAccessService {
 private final class StubScreensAppSettingsService: AppSettingsService {
     func loadSnapshot(fallbackUseSystemTts: Bool) async throws -> AppSettingsSnapshot { AppSettingsSnapshot() }
     func updateLikelyNextPageEnabled(_ enabled: Bool) async throws {}
+    func updateSymbolSearchEnabled(_ enabled: Bool) async throws {}
+    func updateShowSensitiveSymbols(_ enabled: Bool) async throws {}
     func updateSelectOnTouchDown(_ enabled: Bool) async throws {}
     func updateSelectOnTouchExit(_ enabled: Bool) async throws {}
     func updateSwipeBetweenPages(_ enabled: Bool) async throws {}

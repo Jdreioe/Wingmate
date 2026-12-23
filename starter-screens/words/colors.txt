@@ -21,4 +21,4 @@ shapes | checkered | D | checkered | ternet | kariert
 shapes | light_color | D | light | lys | hell | light colour
 shapes | dark_color | D | dark | mørk | dunkel | dark colour
 shapes | rainbow_colors | D | rainbow-colored | regnbuefarvet | regenbogenfarben | rainbow
-shapes | color_word | N | color | farve | Farbe | colour
+shapes | color_word | N | color | farve | Farbe | crayon colours

@@ -62,6 +62,10 @@ typealias SymbolSearch = (_ query: String, _ symbolPackage: String) async -> Sha
 /// The Localizable.strings suffix for a failed symbol search.
 func symbolSearchErrorCode(_ status: Shared.SymbolSearchStatus) -> String {
     // Kotlin/Native lowercases a PascalCase enum entry whole: NotConfigured -> notconfigured.
-    status == .notconfigured ? "missing_proxy" : "search_failed"
+    switch status {
+    case .notconfigured: "missing_proxy"
+    case .turnedoff: "turned_off"
+    default: "search_failed"
+    }
 }
 

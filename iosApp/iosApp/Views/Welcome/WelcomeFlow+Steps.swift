@@ -506,6 +506,11 @@ extension WelcomeFlow {
 
     func proceed(with provider: WelcomeTtsProvider) {
         if !provider.requiresSetup || provider.isConfigured(in: speech) {
+            // Set up before Wingmate asked for permission. A new setup asks on its last step.
+            if let cloud = CloudSpeechProvider(engineId: provider.engineId), !speech.isCloudSpeechAllowed(cloud) {
+                consentRequest = cloud
+                return
+            }
             speech.setTtsEngine(provider.engineId)
             withAnimation(.easeInOut(duration: 0.4)) {
                 currentStep = 3
@@ -516,16 +521,7 @@ extension WelcomeFlow {
     }
 
     func openSetup(for provider: WelcomeTtsProvider) {
-        switch provider {
-        case .system:
-            break
-        case .azure:
-            showAzureSetup = true
-        case .google:
-            showGoogleSetup = true
-        case .elevenLabs:
-            showElevenLabsSetup = true
-        }
+        setupProvider = CloudSpeechProvider(engineId: provider.engineId)
     }
 
     func completeProviderSetup(_ provider: WelcomeTtsProvider) {

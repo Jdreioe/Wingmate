@@ -56,6 +56,21 @@ final class AppSettingsModelTests: XCTestCase {
         XCTAssertNil(model.lastFailureKind)
     }
 
+    func testParentalControlsDefaultToSearchWithoutSensitiveSymbolsAndPersist() async {
+        let service = FakeAppSettingsService()
+        let model = AppSettingsModel(service: service)
+        XCTAssertTrue(model.symbolSearchEnabled)
+        XCTAssertFalse(model.showSensitiveSymbols)
+
+        let saved = await model.setShowSensitiveSymbols(true).value
+        let turnedOff = await model.setSymbolSearchEnabled(false).value
+
+        XCTAssertTrue(saved && turnedOff)
+        XCTAssertTrue(model.showSensitiveSymbols)
+        XCTAssertFalse(model.symbolSearchEnabled)
+        XCTAssertEqual(symbolSearchErrorCode(.turnedoff), "turned_off")
+    }
+
     func testRefreshFailureRecordsFailureKindWithoutCrashing() async {
         let service = FakeAppSettingsService()
         service.loadError = FakeSettingsError.storage
@@ -246,6 +261,8 @@ private final class FakeAppSettingsService: AppSettingsService {
     }
 
     func updateLikelyNextPageEnabled(_ enabled: Bool) async throws { try await record("likelyNext:\(enabled)") }
+    func updateSymbolSearchEnabled(_ enabled: Bool) async throws { try await record("symbolSearch:\(enabled)") }
+    func updateShowSensitiveSymbols(_ enabled: Bool) async throws { try await record("sensitiveSymbols:\(enabled)") }
     func updateSelectOnTouchDown(_ enabled: Bool) async throws { try await record("touchDown:\(enabled)") }
     func updateSelectOnTouchExit(_ enabled: Bool) async throws { try await record("touchExit:\(enabled)") }
     func updateSwipeBetweenPages(_ enabled: Bool) async throws { try await record("swipe:\(enabled)") }

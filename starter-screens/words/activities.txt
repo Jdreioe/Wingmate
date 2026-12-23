@@ -21,7 +21,7 @@ sports | horse_riding | N | horse riding | ridning | Reiten | ride a horse
 sports | skiing | N | skiing | skiløb | Skifahren | ski
 sports | ice_skating | N | ice skating | skøjteløb | Schlittschuhlaufen | ice skate
 sports | sledding | N | sledding | kælkning | Schlittenfahren | sledge
-sports | climbing | N | climbing | klatring | Klettern | climb
+sports | climbing | N | climbing | klatring | Klettern | rock climbing
 sports | skateboard | N | skateboarding | skateboard | Skateboarden | skateboard
 sports | martial_arts | N | karate | karate | Karate
 sports | fishing | N | fishing | fiskeri | Angeln | fish
@@ -101,7 +101,7 @@ games_toys | pretend_play | N | pretend play | rollelege | Rollenspiel | role pl
 games_toys | tickle_game | N | peekaboo | borte-tit-tit | Guck-guck | peekaboo
 games_toys | rattle | N | rattle | rangle | Rassel
 games_toys | play_together | V | play together | lege sammen | zusammen spielen | play together
-games_toys | build_tower | V | build a tower | bygge et tårn | einen Turm bauen | tower
+games_toys | build_tower | V | build a tower | bygge et tårn | einen Turm bauen | stack blocks
 games_toys | shuffle_cards | V | deal cards | give kort | Karten geben | deal cards
 games_toys | roll_dice | V | roll the dice | slå med terningen | würfeln | roll dice
 games_toys | your_go | S | your go | din tur | du bist am Zug | your turn
@@ -130,7 +130,7 @@ music | listen_music | V | listen to music | høre musik | Musik hören | listen
 music | play_instrument | V | play an instrument | spille på et instrument | ein Instrument spielen | play guitar
 music | clap | V | clap | klappe | klatschen
 music | loud_music | D | louder music | højere musik | lautere Musik | loud
-music | quiet_music | D | quieter music | lavere musik | leisere Musik | quiet
+music | quiet_music | D | quieter music | lavere musik | leisere Musik | quieter music
 music | favorite_song | N | my favorite song | min yndlingssang | mein Lieblingslied | song
 music | rock | N | rock | rock | Rock | rock music
 music | pop | N | pop | pop | Pop | pop music
@@ -144,7 +144,7 @@ arts | crayons | N | crayons | farvekridt | Wachsmalstifte | crayon
 arts | colored_pencils | N | colored pencils | farveblyanter | Buntstifte | coloured pencil
 arts | markers | N | markers | tusser | Filzstifte | marker
 arts | paintbrush | N | paintbrush | pensel | Pinsel
-arts | paints | N | paints | maling | Farben | paint
+arts | paints | N | paints | maling | Farben | paint box
 arts | chalk | N | chalk | kridt | Kreide
 arts | clay | N | clay | ler | Ton | modelling clay
 arts | beads | N | beads | perler | Perlen | bead
@@ -200,7 +200,7 @@ outdoor_fun | bug_hunt | V | look for bugs | lede efter insekter | Käfer suchen
 outdoor_fun | feed_ducks | V | feed the ducks | fodre ænderne | Enten füttern | duck
 outdoor_fun | go_fishing | V | go fishing | tage ud at fiske | angeln gehen | fishing
 outdoor_fun | bike_ride | N | bike ride | cykeltur | Fahrradtour | ride a bike
-outdoor_fun | stroll_park | N | walk in the park | tur i parken | Spaziergang im Park | park
+outdoor_fun | stroll_park | N | walk in the park | tur i parken | Spaziergang im Park | stroll in the park
 outdoor_fun | zoo_visit | N | trip to the zoo | tur i zoo | Zoobesuch | zoo
 outdoor_fun | beach_day | N | day at the beach | stranddag | Strandtag | beach
 outdoor_fun | swing_high | V | swing on the swings | gynge på gyngerne | auf der Schaukel schaukeln | swing
@@ -215,7 +215,7 @@ sports | sailing | N | sailing | sejlads | Segeln | sail
 sports | canoe | N | canoe | kano | Kanu
 sports | surfing | N | surfing | surfing | Surfen | surf
 sports | diving | N | diving | udspring | Tauchen | dive
-sports | boxing | N | boxing | boksning | Boxen | box
+sports | boxing | N | boxing | boksning | Boxen | boxing
 sports | wrestling | N | wrestling | brydning | Ringen | wrestle
 sports | archery | N | archery | bueskydning | Bogenschießen
 sports | cycling | N | cycling | cykling | Radsport | cycle

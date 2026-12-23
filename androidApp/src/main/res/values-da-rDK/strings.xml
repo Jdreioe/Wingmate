@@ -86,7 +86,6 @@
     <string name="board_workspace_hide_hidden">Skjul midlertidigt viste knapper</string>
     <string name="board_workspace_temporarily_revealed">Midlertidigt vist skjult knap</string>
     <string name="editing_access_title">Redigeringsadgang</string>
-    <string name="editing_access_description">Kræv eventuelt en kode til redigering. Kommunikation er altid tilgængelig.</string>
     <string name="editing_access_enable">Kræv en redigeringskode</string>
     <string name="editing_access_change">Skift redigeringskode</string>
     <string name="editing_access_disable">Deaktivér redigeringskode</string>
@@ -992,4 +991,13 @@
     <string name="phone_call_introduce">Præsentér mig</string>
     <string name="phone_call_name_label">Dit navn</string>
     <string name="phone_call_speak_failed">Kunne ikke tale i opkaldet eller appen. Sætningen blev kun afspillet på telefonen.</string>
+    <string name="ui_settings_parental_title">Forældrekontrol</string>
+    <string name="ui_settings_parental_desc">Kode, symbolsøgning og følsomme tegninger</string>
+    <string name="ui_settings_parental_code_desc">Kræv en kode for at redigere og for at ændre valgene på denne side. Koden blokerer aldrig kommunikation.</string>
+    <string name="ui_settings_parental_symbols_title">Symboler</string>
+    <string name="ui_settings_symbol_search_title">Søg efter symboler på nettet</string>
+    <string name="ui_settings_symbol_search_desc">Når det er slået fra, kan man ikke søge efter nye symboler. Symboler, der allerede er på knapperne, bliver, og du kan stadig vælge dine egne fotos.</string>
+    <string name="ui_settings_sensitive_symbols_title">Vis tegninger af nøgenhed og sex</string>
+    <string name="ui_settings_sensitive_symbols_desc">De er skjult i symbolsøgningen, medmindre du slår det til. De kan hjælpe, når nogen har brug for at tale om krop, helbred eller forhold. Tegninger om overgreb kan altid findes, så alle kan fortælle, hvad der er sket dem.</string>
+    <string name="symbol_search_turned_off">Symbolsøgning er slået fra i Indstillinger under Forældrekontrol.</string>
 </resources>

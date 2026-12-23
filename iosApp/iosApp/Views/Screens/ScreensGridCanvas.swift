@@ -754,8 +754,9 @@ extension SymbolBoardWorkspaceView {
                 Text(text)
                     .font(.system(size: size, weight: .semibold))
                     .multilineTextAlignment(.center)
-                    .lineLimit(2)
-                    .minimumScaleFactor(0.5)
+                    // A single word shrinks to fit instead of breaking in the middle.
+                    .lineLimit(text.contains(where: \.isWhitespace) ? 2 : 1)
+                    .minimumScaleFactor(0.4)
                     .foregroundStyle(foreground)
                     .frame(maxWidth: .infinity)
             }

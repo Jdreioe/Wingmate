@@ -563,7 +563,7 @@ object AzureTtsClient {
                     outcome = "failed",
                     statusCode = response.status.value,
                 )
-                throw RuntimeException("Failed to fetch voices: ${response.status}")
+                throw AzureVoiceRequestException(response.status.value)
             }
         } catch (e: Exception) {
             OperationalLogger.error(
@@ -616,4 +616,11 @@ object AzureTtsClient {
             "Azure credential requests require an HTTP client with redirects disabled"
         }
     }
+}
+
+/** Azure answered a voice request with an error status. */
+class AzureVoiceRequestException(val statusCode: Int) : IllegalStateException("Failed to fetch voices: HTTP $statusCode") {
+    /** The key does not work with this endpoint, so retrying with the same values won't help. */
+    val rejectedCredential: Boolean
+        get() = statusCode == 400 || statusCode == 401 || statusCode == 403 || statusCode == 404
 }

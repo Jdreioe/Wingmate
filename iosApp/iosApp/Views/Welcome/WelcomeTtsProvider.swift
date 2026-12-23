@@ -156,15 +156,6 @@ enum WelcomeTtsProvider: String, CaseIterable, Identifiable {
     }
 
     var configureTitle: String? {
-        switch self {
-        case .system:
-            return nil
-        case .azure:
-            return NSLocalizedString("settings.speech.azure.configure", comment: "")
-        case .google:
-            return NSLocalizedString("settings.speech.google.configure", comment: "")
-        case .elevenLabs:
-            return NSLocalizedString("elevenlabs.setup", comment: "")
-        }
+        CloudSpeechProvider(engineId: engineId)?.setupTitle
     }
 }

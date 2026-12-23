@@ -224,7 +224,51 @@ enum TopOcclusionClearance {
     }
 }
 
+/// Insets that place a top row of buttons beside the clock and status ring, which iPhone Duo keeps
+/// in the top trailing corner even when the status bar is hidden. A Dynamic Island in the middle
+/// needs no insets, because the row's buttons sit on either side of it.
+struct TopRowInsets: Equatable {
+    static let none = TopRowInsets(top: 0, trailing: 0)
+
+    let top: CGFloat
+    let trailing: CGFloat
+
+    static func from(rects: [CGRect], in containerSize: CGSize, rowHeight: CGFloat = 44) -> TopRowInsets {
+        guard containerSize.width.isFinite, containerSize.height.isFinite,
+              containerSize.width > 0, containerSize.height > 0 else { return .none }
+        let bounds = CGRect(origin: .zero, size: containerSize)
+        let corner = rects
+            .filter { !$0.isNull && !$0.isInfinite && $0.width.isFinite && $0.height.isFinite }
+            .map { $0.intersection(bounds) }
+            .filter {
+                !$0.isNull && !$0.isEmpty
+                    && $0.maxY <= TopOcclusionClearance.maxClearance
+                    && $0.width <= containerSize.width * 0.5
+                    && $0.minX >= containerSize.width * 0.5
+            }
+            .reduce(CGRect.null) { $0.union($1) }
+        guard !corner.isNull else { return .none }
+        return TopRowInsets(
+            top: max(0, corner.midY - rowHeight / 2),
+            trailing: containerSize.width - corner.minX
+        )
+    }
+}
+
 extension GeometryProxy {
+    /// See `TopRowInsets`.
+    var topRowInsets: TopRowInsets {
+        #if compiler(>=6.4.1)
+        if #available(iOS 27.1, *) {
+            let activeRects = reservedRegions(kind: .occlusion)
+                .filter(\.isActive)
+                .map(\.frame)
+            return TopRowInsets.from(rects: activeRects, in: size)
+        }
+        #endif
+        return .none
+    }
+
     /// Active hardware fold division in this geometry proxy's coordinate space (iOS 27.1+ on iPhone Duo).
     var activeFoldDivision: FoldDivision? {
         #if compiler(>=6.4.1)

@@ -37,6 +37,15 @@ class IosFileStorageTest {
     }
 
     @Test
+    fun storedFilesHaveAUrlAndMissingFilesDoNot() = runBlocking {
+        storage.saveBytes("boardsets/a/images/b.png", byteArrayOf(1))
+
+        assertEquals("file://$root/boardsets/a/images/b.png", storage.urlFor("boardsets/a/images/b.png"))
+        assertEquals("file://$root/boardsets/a/images/b.png", storage.urlFor("$root/boardsets/a/images/b.png"))
+        assertEquals(null, storage.urlFor("boardsets/a/images/missing.png"))
+    }
+
+    @Test
     fun bytesRoundTripEmptyContentAndDelete() = runBlocking {
         val fileName = "nested/media.bin"
         val bytes = byteArrayOf(0, 1, 127, -1)
@@ -53,7 +62,7 @@ class IosFileStorageTest {
     }
 
     @Test
-    fun unwritableDestinationThrowsTypedFailure() = runBlocking {
+    fun unwritableDestinationThrowsTypedFailure() = runBlocking<Unit> {
         val unwritableStorage = IosFileStorage("/dev")
 
         assertFailsWith<FileStorageWriteException> {

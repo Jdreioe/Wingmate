@@ -26,7 +26,7 @@ class IosBackupMediaAccess : BackupMediaAccess {
     }
 
     override suspend fun read(path: String): ByteArray? = withContext(Dispatchers.Default) {
-        NSData.dataWithContentsOfFile(path.removePrefix("file://"))?.toByteArray()
+        NSData.dataWithContentsOfFile(IosFileStorage.localPath(path))?.toByteArray()
     }
 
     override suspend fun restore(archiveName: String, bytes: ByteArray): String = withContext(Dispatchers.Default) {

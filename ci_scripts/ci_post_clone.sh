@@ -60,12 +60,12 @@ set_xcconfig_value() {
 # the build. The workflow should use prod/* or staging/* as its tag pattern.
 if [ "${CI_XCODE_CLOUD:-}" = "TRUE" ] && [ "${REQUIRE_RELEASE_TAG:-}" = "TRUE" ]; then
   if [ -z "${CI_TAG:-}" ]; then
-    echo "error: Release builds must be started by a prod/1.x.y or staging/1.x.y tag"
+    echo "error: Release builds must be started by a prod/vDD-MM-YYYY or staging/vDD-MM-YYYY tag"
     exit 1
   fi
 
   RELEASE_CHANNEL="${CI_TAG%%/*}"
-  RELEASE_VERSION="${CI_TAG#*/}"
+  RELEASE_NAME="${CI_TAG#*/}"
 
   case "$RELEASE_CHANNEL" in
     prod|staging) ;;
@@ -75,10 +75,8 @@ if [ "${CI_XCODE_CLOUD:-}" = "TRUE" ] && [ "${REQUIRE_RELEASE_TAG:-}" = "TRUE" ]
       ;;
   esac
 
-  if ! [[ "$RELEASE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    echo "error: Release tags must be prod/X.Y.Z or staging/X.Y.Z"
-    exit 1
-  fi
+  RELEASE_INFO="$(bash ci_scripts/release_version.sh "$RELEASE_NAME")"
+  RELEASE_VERSION="$(sed -n 's/^APPLE_VERSION=//p' <<< "$RELEASE_INFO")"
 
   if ! [[ "${CI_BUILD_NUMBER:-}" =~ ^[0-9]+$ ]]; then
     echo "error: Xcode Cloud did not provide a numeric CI_BUILD_NUMBER"
@@ -87,7 +85,7 @@ if [ "${CI_XCODE_CLOUD:-}" = "TRUE" ] && [ "${REQUIRE_RELEASE_TAG:-}" = "TRUE" ]
 
   set_xcconfig_value "MARKETING_VERSION" "$RELEASE_VERSION"
   set_xcconfig_value "CURRENT_PROJECT_VERSION" "$CI_BUILD_NUMBER"
-  echo "Configured $RELEASE_CHANNEL release version $RELEASE_VERSION (build $CI_BUILD_NUMBER)"
+  echo "Configured $RELEASE_CHANNEL release $RELEASE_NAME as $RELEASE_VERSION (build $CI_BUILD_NUMBER)"
 fi
 
 # === Aptabase app key ===

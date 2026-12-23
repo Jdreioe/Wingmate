@@ -87,7 +87,7 @@ talking | joke_verb | V | joke | lave sjov | Witze machen | joke
 talking | tease | V | tease | drille | ärgern
 talking | complain | V | complain | klage | sich beschweren
 talking | promise | V | promise | love | versprechen
-talking | lie_verb | V | lie | lyve | lügen
+talking | lie_verb | V | lie | lyve | lügen | tell a lie
 talking | argue | V | argue | skændes | streiten
 talking | agree | V | agree | være enig | zustimmen
 talking | disagree | V | disagree | være uenig | widersprechen

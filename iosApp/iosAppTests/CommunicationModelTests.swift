@@ -292,6 +292,8 @@ private final class FakeCommunicationService: CommunicationService {
 private final class StubAppSettingsService: AppSettingsService {
     func loadSnapshot(fallbackUseSystemTts: Bool) async throws -> AppSettingsSnapshot { AppSettingsSnapshot() }
     func updateLikelyNextPageEnabled(_ enabled: Bool) async throws {}
+    func updateSymbolSearchEnabled(_ enabled: Bool) async throws {}
+    func updateShowSensitiveSymbols(_ enabled: Bool) async throws {}
     func updateSelectOnTouchDown(_ enabled: Bool) async throws {}
     func updateSelectOnTouchExit(_ enabled: Bool) async throws {}
     func updateSwipeBetweenPages(_ enabled: Bool) async throws {}
@@ -340,6 +342,9 @@ private final class StubSpeechService: SpeechSettingsService {
     func isGoogleConfigured() async throws -> Bool { false }
     func isElevenLabsConfigured() async throws -> Bool { false }
     func loadElevenLabsSubscriptionUsage() async throws -> ElevenLabsSubscriptionUsage? { nil }
+    func isValidAzureEndpoint(_ endpoint: String) -> Bool { true }
+    func saveAzureKey(_ key: String, endpoint: String) async throws {}
+    func clearAzureKey() async throws {}
     func saveGoogleApiKey(_ apiKey: String) async throws {}
     func clearGoogleApiKey() async throws {}
     func saveElevenLabsApiKey(_ apiKey: String) async throws {}

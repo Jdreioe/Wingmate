@@ -14,6 +14,9 @@ protocol SpeechSettingsService {
     func isGoogleConfigured() async throws -> Bool
     func isElevenLabsConfigured() async throws -> Bool
     func loadElevenLabsSubscriptionUsage() async throws -> ElevenLabsSubscriptionUsage?
+    func isValidAzureEndpoint(_ endpoint: String) -> Bool
+    func saveAzureKey(_ key: String, endpoint: String) async throws
+    func clearAzureKey() async throws
     func saveGoogleApiKey(_ apiKey: String) async throws
     func clearGoogleApiKey() async throws
     func saveElevenLabsApiKey(_ apiKey: String) async throws
@@ -54,6 +57,18 @@ struct SharedSpeechSettingsService: SpeechSettingsService {
 
     func loadElevenLabsSubscriptionUsage() async throws -> ElevenLabsSubscriptionUsage? {
         try await resolveSpeechFacade().loadElevenLabsSubscriptionUsage()
+    }
+
+    func isValidAzureEndpoint(_ endpoint: String) -> Bool {
+        resolveSpeechFacade().isValidAzureSpeechEndpoint(endpoint: endpoint)
+    }
+
+    func saveAzureKey(_ key: String, endpoint: String) async throws {
+        _ = try await resolveSpeechFacade().saveValidatedAzureSpeechConfig(endpoint: endpoint, subscriptionKey: key)
+    }
+
+    func clearAzureKey() async throws {
+        try await resolveSpeechFacade().clearAzureSpeechConfig()
     }
 
     func saveGoogleApiKey(_ apiKey: String) async throws {
@@ -123,6 +138,7 @@ final class SpeechSettingsModel: ObservableObject {
     @Published private(set) var secondaryLanguage: String = "en-US"
     @Published private(set) var lastFailureKind: NativeFailureKind? = nil
 
+    private static let allowedCloudSpeechKey = "allowed_cloud_speech_providers"
     private let service: any SpeechSettingsService
     private let defaults: UserDefaults
     private var voiceRefreshTask: Task<Void, Never>?
@@ -186,6 +202,40 @@ final class SpeechSettingsModel: ObservableObject {
         self.ttsEngine = ttsEngine
         defaults.set(useSystemTts, forKey: "use_system_tts")
         defaults.set(ttsEngine, forKey: "tts_engine")
+    }
+
+    /// Whether the Communicator has agreed to send text to this online service.
+    func isCloudSpeechAllowed(_ provider: CloudSpeechProvider) -> Bool {
+        (defaults.stringArray(forKey: Self.allowedCloudSpeechKey) ?? []).contains(provider.rawValue)
+    }
+
+    func allowCloudSpeech(_ provider: CloudSpeechProvider) {
+        guard !isCloudSpeechAllowed(provider) else { return }
+        let allowed = defaults.stringArray(forKey: Self.allowedCloudSpeechKey) ?? []
+        defaults.set(allowed + [provider.rawValue], forKey: Self.allowedCloudSpeechKey)
+    }
+
+    /// The service behind `engineId`, if it already has a key but is not allowed yet.
+    func cloudSpeechNeedingPermission(engineId: String) async -> CloudSpeechProvider? {
+        guard let provider = CloudSpeechProvider(engineId: engineId), !isCloudSpeechAllowed(provider) else { return nil }
+        await refreshConfiguration(of: provider)
+        return isConfigured(provider) ? provider : nil
+    }
+
+    func isConfigured(_ provider: CloudSpeechProvider) -> Bool {
+        switch provider {
+        case .azure: azureConfigured
+        case .google: googleConfigured
+        case .elevenLabs: elevenLabsConfigured
+        }
+    }
+
+    func refreshConfiguration(of provider: CloudSpeechProvider) async {
+        switch provider {
+        case .azure: await refreshAzureConfiguration()
+        case .google: await refreshGoogleConfiguration()
+        case .elevenLabs: await refreshElevenLabsConfiguration()
+        }
     }
 
     func refreshAzureConfiguration() async {
@@ -261,29 +311,35 @@ final class SpeechSettingsModel: ObservableObject {
         elevenLabsUsage = .loading
     }
 
-    func saveGoogleApiKey(_ apiKey: String) async throws {
-        try await service.saveGoogleApiKey(apiKey)
-        await refreshGoogleConfiguration()
-        _ = await setTtsEngine("GOOGLE_CLOUD").value
+    func isValidAzureEndpoint(_ endpoint: String) -> Bool {
+        service.isValidAzureEndpoint(endpoint)
     }
 
-    func clearGoogleApiKey() async throws {
-        try await service.clearGoogleApiKey()
-        await refreshGoogleConfiguration()
-    }
-
-    func saveElevenLabsApiKey(_ apiKey: String) async throws {
-        try await service.saveElevenLabsApiKey(apiKey)
-        resetElevenLabsUsage()
-        await refreshElevenLabsConfiguration()
-        let engineTask = setTtsEngine("ELEVENLABS")
+    /// Saves the key if the service accepts it, and switches to that service. Only Azure uses
+    /// `endpoint`.
+    func saveKey(_ key: String, endpoint: String = "", for provider: CloudSpeechProvider) async throws {
+        switch provider {
+        case .azure:
+            try await service.saveAzureKey(key, endpoint: endpoint)
+        case .google:
+            try await service.saveGoogleApiKey(key)
+        case .elevenLabs:
+            try await service.saveElevenLabsApiKey(key)
+            resetElevenLabsUsage()
+        }
+        await refreshConfiguration(of: provider)
+        let engineTask = setTtsEngine(provider.engineId)
         refreshElevenLabsUsage()
         _ = await engineTask.value
     }
 
-    func clearElevenLabsApiKey() async throws {
-        try await service.clearElevenLabsApiKey()
-        await refreshElevenLabsConfiguration()
+    func removeKey(of provider: CloudSpeechProvider) async throws {
+        switch provider {
+        case .azure: try await service.clearAzureKey()
+        case .google: try await service.clearGoogleApiKey()
+        case .elevenLabs: try await service.clearElevenLabsApiKey()
+        }
+        await refreshConfiguration(of: provider)
     }
 
     func refreshLanguagePreferences() async {

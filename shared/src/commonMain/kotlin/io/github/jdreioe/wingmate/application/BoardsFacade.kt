@@ -1,6 +1,7 @@
 package io.github.jdreioe.wingmate.application
 
 import io.github.jdreioe.wingmate.domain.BoardRepository
+import io.github.jdreioe.wingmate.domain.FileStorage
 import io.github.jdreioe.wingmate.domain.OperationalLogger
 import io.github.jdreioe.wingmate.domain.Settings
 import io.github.jdreioe.wingmate.domain.obf.AlternateButtonAction
@@ -29,6 +30,7 @@ import io.github.jdreioe.wingmate.domain.obf.ObfButtonShape
 import io.github.jdreioe.wingmate.domain.obf.ObfImage
 import io.github.jdreioe.wingmate.domain.obf.ObfKeyboardLayout
 import io.github.jdreioe.wingmate.domain.obf.ObfLoadBoard
+import io.github.jdreioe.wingmate.domain.obf.ObfMediaSource
 import io.github.jdreioe.wingmate.domain.obf.ObfMediaUrlLoader
 import io.github.jdreioe.wingmate.infrastructure.BoardImportErrorCode
 import io.github.jdreioe.wingmate.domain.obf.ObfSound
@@ -50,6 +52,7 @@ import io.github.jdreioe.wingmate.domain.obf.resolveBoardSettings
 import io.github.jdreioe.wingmate.domain.obf.resolveObfLocalizedString
 import io.github.jdreioe.wingmate.domain.obf.resolvedBackgroundColor
 import io.github.jdreioe.wingmate.domain.obf.moveOrSwapField
+import io.github.jdreioe.wingmate.domain.obf.obfImageSources
 import io.github.jdreioe.wingmate.domain.obf.withFieldSpan
 import io.github.jdreioe.wingmate.domain.obf.withWordType
 import io.github.jdreioe.wingmate.domain.obf.wordType
@@ -251,6 +254,7 @@ class BoardsFacade(
     private val speechDocuments: SpeechDocumentSource,
     private val mediaUrlLoader: ObfMediaUrlLoader? = null,
     private val starterScreenInstaller: StarterScreenInstaller? = null,
+    private val fileStorage: FileStorage? = null,
 ) {
     // --- BoardSet helpers ---
     @Throws(NativeFailure::class, CancellationException::class)
@@ -603,7 +607,7 @@ class BoardsFacade(
                     ),
                     button.wordType?.wireValue,
                     button.borderColor, button.loadBoard?.id,
-                    button.imageId, button.imageId?.let { images[it]?.url }, button.hidden,
+                    button.imageId, images[button.imageId]?.displayUrl(), button.hidden,
                     button.resolvedActions(),
                     button.soundId,
                     board.sounds.firstOrNull { it.id == button.soundId }?.playableUrl(),
@@ -752,9 +756,16 @@ class BoardsFacade(
         var imageId = if (clearImage) null else existing?.imageId
         var images = board.images
         if (!imageUrl.isNullOrBlank()) {
-            imageId = imageId ?: "img-${kotlin.random.Random.nextLong().toString().replace('-', '0')}"
-            val image = ObfImage(id = imageId, url = imageUrl)
-            images = images.filterNot { it.id == imageId } + image
+            // The editor sends back the picture it was shown. Keep the stored image then: it holds
+            // the offline file and the licence.
+            if (images.firstOrNull { it.id == imageId }?.displayUrl() != imageUrl) {
+                // Another Button may show the same stored image and must keep it.
+                val shared = board.buttons.any { it.id != buttonId && it.imageId == imageId }
+                if (imageId == null || shared) {
+                    imageId = "img-${kotlin.random.Random.nextLong().toString().replace('-', '0')}"
+                }
+                images = images.filterNot { it.id == imageId } + ObfImage(id = imageId, url = imageUrl)
+            }
         }
         var soundId = existing?.soundId
         var sounds = board.sounds
@@ -933,7 +944,19 @@ class BoardsFacade(
 
     fun backgroundImageUrl(board: ObfBoard): String? {
         val image = board.images.firstOrNull { it.id == board.backgroundImage?.imageId } ?: return null
-        return image.dataUrl ?: image.data?.let { "data:${image.contentType ?: "image/png"};base64,$it" } ?: image.url
+        return image.displayUrl()
+    }
+
+    /** The picture as a URL the native UI can load: embedded first, then the offline file, then the web. */
+    private fun ObfImage.displayUrl(): String? = obfImageSources(this).firstNotNullOfOrNull { source ->
+        when (source) {
+            is ObfMediaSource.Data ->
+                if (source.value.startsWith("data:")) source.value
+                else "data:${contentType ?: "image/png"};base64,${source.value}"
+            is ObfMediaSource.Url -> source.value
+            is ObfMediaSource.Path -> fileStorage?.urlFor(source.value)
+            is ObfMediaSource.Symbol -> null
+        }
     }
 
     fun backgroundImageFit(board: ObfBoard): String = board.backgroundImage?.fit?.name ?: "Fill"

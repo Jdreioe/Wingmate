@@ -28,6 +28,7 @@ Manualen er til dig, der bruger Wingmate, og til familie, hjælpere, lærere og 
   - [Skærm- og sideindstillinger](#skærm--og-sideindstillinger)
   - [Del skærme](#del-skærme)
 - [Låsning af redigering](#låsning-af-redigering)
+  - [Forældrekontrol](#forældrekontrol)
 - [Stemmer](#stemmer)
 - [Tal i telefonopkald](#tal-i-telefonopkald)
 - [Import og eksport](#import-og-eksport)
@@ -438,7 +439,7 @@ Der er to låse. Begge stopper kun redigering. Du kan altid tale.
 
 ### Redigeringskode for hele appen
 
-**Redigeringsadgang** er en valgfri kode til hele appen. Du finder den under **Indstillinger → System og data**.
+**Redigeringsadgang** er en valgfri kode til hele appen. Du finder den under **Indstillinger → Forældrekontrol**. Er koden sat, skal den også tastes for at ændre valgene i [Forældrekontrol](#forældrekontrol).
 
 1. Tryk **Kræv en redigeringskode**.
 2. Skriv en kode på 4 til 8 cifre under **Redigeringskode**. Der står: «Indtast 4 til 8 cifre. Koden blokerer aldrig kommunikation.»
@@ -453,8 +454,8 @@ Bagefter kan du trykke **Skift redigeringskode**, **Deaktivér redigeringskode**
 > [!WARNING]
 > Wingmate kan ikke nulstille en glemt redigeringskode. Skriv koden ned, og gem den et sikkert sted.
 
-<!-- SCREENSHOT: Settings section Redigeringsadgang, with the description “Kræv eventuelt en kode til redigering. Kommunikation er altid tilgængelig.” and the action Kræv en redigeringskode (or the enabled state with Skift / Deaktivér). -->
-<img src="images/redigeringsadgang.png" alt="Indstillingen Redigeringsadgang under System og data, kortet under Sikkerhedskopiér Wingmate" width="300">
+<!-- SCREENSHOT: Settings section Redigeringsadgang, under Forældrekontrol, with the action Kræv en redigeringskode (or the enabled state with Skift / Deaktivér). -->
+<img src="images/redigeringsadgang.png" alt="Indstillingen Redigeringsadgang" width="300">
 
 ### Lås på en enkelt skærm
 
@@ -462,6 +463,13 @@ Bagefter kan du trykke **Skift redigeringskode**, **Deaktivér redigeringskode**
 
 <!-- SCREENSHOT: Screens library showing a screen with a lock badge on the preview and Rediger disabled. Lås op is under Mere. -->
 <img src="images/laast-skaerm.png" alt="En låst skærm i oversigten" width="300">
+
+### Forældrekontrol
+
+Under **Indstillinger → Forældrekontrol** kan du også bestemme, hvad symbolsøgningen viser:
+
+- **Søg efter symboler på nettet** – slå det fra, hvis der ikke skal kunne søges efter nye symboler. Symboler, der allerede er på knapperne, bliver, og du kan stadig vælge dine egne fotos.
+- **Vis tegninger af nøgenhed og sex** – er slået fra, til du selv slår det til. Tegninger om overgreb kan altid findes, så alle kan fortælle, hvad der er sket dem.
 
 ## Stemmer
 
@@ -604,7 +612,8 @@ Du kan søge med **Søg i Indstillinger**. **Udtaleordbog** er sit eget punkt p�
 | **Tilgængelighed** | Berøring og tid, **Berøringsslip**, betjening, lyd, forhåndsvisning i hovedtelefoner og markering |
 | **Synkronisering** | Google Drev, OneDrive eller en mappe til skærme. Skærmene virker stadig offline |
 | **Privatliv** | **Vis talehistorik**, **Sandsynlige næste beskeder (eksperimentel)**, gemte sætninger, anonym rapportering |
-| **System og data** | **Åbn ved opstart**, redigeringskode, sikkerhedskopi, hentning af ARASAAC-symboler, **Velkomstskærm** |
+| **Forældrekontrol** | Redigeringskode, **Søg efter symboler på nettet**, **Vis tegninger af nøgenhed og sex** |
+| **System og data** | **Åbn ved opstart**, sikkerhedskopi, hentning af ARASAAC-symboler, **Velkomstskærm** |
 
 Andre valg, der er gode at kende:
 
@@ -658,7 +667,7 @@ Wingmate kan bruges med finger, mus, pegefelt, tastatur, kontakt og den markør,
 
 **Historik eller «Sandsynligt næste» vises ikke.** Gå til **Indstillinger → Privatliv**. Tænd **Vis talehistorik**, og tænd derefter **Sandsynlige næste beskeder (eksperimentel)**. Læs så en besked op, så vises **Historik**. Læs endnu en anden besked op. Når Wingmate har noget at foreslå, vises **Sandsynligt næste** også. Når tastaturet er fremme, vises forslagene også i en række over tastaturet.
 
-**Søgningen finder ingen symboler, eller den er langsom.** Søgningen kræver net, medmindre symbolerne allerede ligger på enheden. Har du søgt mange gange lige efter hinanden, beder appen dig vente og prøve igen. Hent ARASAAC ned under **Indstillinger → System og data → Offline-symboler**, så virker det uden net.
+**Søgningen finder ingen symboler, eller den er langsom.** Søgningen kræver net, medmindre symbolerne allerede ligger på enheden. Den kan også være slået fra under **Indstillinger → Forældrekontrol**, og tegninger af nøgenhed og sex er skjult, til du slår dem til samme sted. Har du søgt mange gange lige efter hinanden, beder appen dig vente og prøve igen. Hent ARASAAC ned under **Indstillinger → System og data → Offline-symboler**, så virker det uden net.
 
 **Startordforrådet kan ikke vises eller hentes.** Forhåndsvisningen og selve hentningen kræver internet. Står der **Forhåndsvisningen kræver internet**, så tryk **Prøv igen**, når du er på nettet. Der bliver ikke gemt en halv skærm, hvis hentningen fejler.
 

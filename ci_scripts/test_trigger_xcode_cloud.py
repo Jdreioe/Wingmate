@@ -60,9 +60,9 @@ class FakeClient:
 
 class TriggerXcodeCloudTest(unittest.TestCase):
     def test_parse_release_tag(self):
-        self.assertEqual(txc.parse_release_tag("staging/1.9.0"), ("staging", "1.9.0"))
-        self.assertEqual(txc.parse_release_tag("prod/2.0.1"), ("prod", "2.0.1"))
-        for bad in ("v1.9.0", "staging/1.9", "beta/1.9.0", "main", "staging/v1.9.0"):
+        self.assertEqual(txc.parse_release_tag("staging/v23-12-2026"), ("staging", "v23-12-2026"))
+        self.assertEqual(txc.parse_release_tag("prod/v15-01-2027"), ("prod", "v15-01-2027"))
+        for bad in ("v23-12-2026", "staging/1.9.0", "staging/23-12-2026", "beta/v23-12-2026", "main"):
             with self.assertRaises(txc.TriggerError):
                 txc.parse_release_tag(bad)
 
@@ -213,7 +213,7 @@ class TriggerXcodeCloudTest(unittest.TestCase):
                             {
                                 "id": "ref-deleted",
                                 "attributes": {
-                                    "canonicalName": "refs/tags/staging/1.9.0",
+                                    "canonicalName": "refs/tags/staging/v23-12-2026",
                                     "isDeleted": True,
                                 },
                             }
@@ -240,7 +240,7 @@ class TriggerXcodeCloudTest(unittest.TestCase):
                             {
                                 "id": "ref-tag-190",
                                 "attributes": {
-                                    "canonicalName": "refs/tags/staging/1.9.0",
+                                    "canonicalName": "refs/tags/staging/v23-12-2026",
                                     "isDeleted": False,
                                 },
                             }
@@ -261,7 +261,7 @@ class TriggerXcodeCloudTest(unittest.TestCase):
         ref_id = txc.find_git_reference_id(
             client,
             repository_id="repo-1",
-            tag="staging/1.9.0",
+            tag="staging/v23-12-2026",
             poll_timeout_seconds=30,
             poll_interval_seconds=5,
             sleep_fn=fake_sleep,

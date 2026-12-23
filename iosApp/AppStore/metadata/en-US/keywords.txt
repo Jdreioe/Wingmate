@@ -1,0 +1,1 @@
+speech,text to speech,communication,symbols,nonverbal,voice,cerebral palsy,ALS,autism,aphasia,board

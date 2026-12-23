@@ -51,7 +51,7 @@ household | hanger | N | hanger | bøjle | Kleiderbügel | coat hanger
 household | box | N | box | kasse | Kiste | box
 household | bag_plastic | N | plastic bag | pose | Tüte | plastic bag
 household | candle | N | candle | stearinlys | Kerze
-household | matches | N | matches | tændstikker | Streichhölzer | match
+household | matches | N | matches | tændstikker | Streichhölzer | matchsticks
 household | battery | N | battery | batteri | Batterie
 household | light_switch | N | light switch | kontakt | Lichtschalter | switch
 household | socket | N | outlet | stikkontakt | Steckdose | plug socket
@@ -194,7 +194,7 @@ personal | my_hearing_aid | N | my hearing aid | mit høreapparat | mein Hörger
 personal | my_splints | N | my splints | mine skinner | meine Schienen | splint
 personal | my_walker | N | my walker | min rollator | mein Rollator | walker
 personal | my_charger | N | my charger | min oplader | mein Ladegerät | charger
-personal | lost_it | S | I lost it | jeg har mistet den | ich habe es verloren | lost
+personal | lost_it | S | I lost it | jeg har mistet den | ich habe es verloren | lost item
 personal | where_is_my | Q | where is my...? | hvor er min...? | wo ist mein...? | where
 household | doormat | N | doormat | dørmåtte | Fußmatte
 household | coat_hook | N | coat hook | knage | Garderobenhaken

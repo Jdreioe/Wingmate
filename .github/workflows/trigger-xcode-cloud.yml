@@ -3,12 +3,12 @@ name: Trigger Xcode Cloud release build
 on:
   push:
     tags:
-      - "staging/*.*.*"
-      - "prod/*.*.*"
+      - "staging/v[0-9][0-9]-[0-9][0-9]-[0-9][0-9][0-9][0-9]"
+      - "prod/v[0-9][0-9]-[0-9][0-9]-[0-9][0-9][0-9][0-9]"
   workflow_dispatch:
     inputs:
       tag:
-        description: "Existing iOS release tag to build, for example staging/1.9.0"
+        description: "Existing iOS release tag to build, for example staging/v23-12-2026"
         required: true
         type: string
       clean:
@@ -50,15 +50,19 @@ jobs:
             tag="$INPUT_TAG"
           fi
 
-          if [[ ! "$tag" =~ ^(staging|prod)/([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
-            echo "Expected a release tag such as staging/1.9.0 or prod/1.9.0, got: $tag" >&2
+          if [[ ! "$tag" =~ ^(staging|prod)/(v.+)$ ]]; then
+            echo "Expected a release tag such as staging/v23-12-2026 or prod/v23-12-2026, got: $tag" >&2
             exit 1
           fi
+          bash ci_scripts/release_version.sh "${BASH_REMATCH[2]}"
 
           if ! git rev-parse --verify --quiet "refs/tags/${tag}^{commit}" >/dev/null; then
             echo "Git tag '$tag' does not exist in this repository." >&2
             exit 1
           fi
+
+          # Stop before the build if Apple would refuse the App Store notes.
+          python3 ci_scripts/app_store_notes.py --tag "$tag" --check
 
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
@@ -73,7 +77,7 @@ jobs:
           env-slug: prod
           domain: https://eu.infisical.com
 
-      - name: Trigger Xcode Cloud via App Store Connect API
+      - name: Start the build and fill in the App Store notes
         shell: bash
         env:
           RELEASE_TAG: ${{ steps.release.outputs.tag }}
@@ -134,3 +138,6 @@ jobs:
             args+=(--clean)
           fi
           python3 ci_scripts/trigger_xcode_cloud.py "${args[@]}"
+
+          # Last, so a problem with the notes never stops the build.
+          python3 ci_scripts/app_store_notes.py --tag "$RELEASE_TAG"

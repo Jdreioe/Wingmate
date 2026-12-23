@@ -1,0 +1,40 @@
+Wingmate speaks for people who can't rely on their own voice. Type a message, or build it from words and symbols, and Wingmate says it out loud.
+
+It is developed by Jonas Dreiøe, who has cerebral palsy and draws on his own experience with communication devices.
+
+TYPING
+• Write anything and play it
+• Save the phrases you use often and sort them in categories
+• Hold a message while you answer someone, then swap back
+• Add a symbol, a photo or your own recording to a phrase
+
+SCREENS
+• Build your own boards with words, symbols, photos and sounds on linked pages
+• Start from a ready-made vocabulary of about 450 or 2,700 words in English, Danish or German
+• Find any word and see where it is on the board
+• Import and export OBF and OBZ boards, export to Grid 3, or save a board as a PDF for printing
+• Paste in a speech and play it one part at a time
+
+YOUR VOICE
+• Use the voices on your iPhone or iPad, including your Personal Voice
+• Or connect your own ElevenLabs, Microsoft Azure or Google Cloud account. These services need internet and may charge you
+• Teach Wingmate how to pronounce names and words
+• Speak into phone calls and calling apps on iOS 18.2 or later
+
+PRESS IT YOUR WAY
+• Choose how long a press must last, and ignore accidental repeats
+• Hover to select, switch scanning and a select key
+• Works with Eye Tracking, Head Tracking and Switch Control in iOS
+• Hear what a button says before you choose it
+
+PRIVATE BY DESIGN
+• No account, no ads, nothing to buy
+• Your messages are stored on your device
+• Boards and phrases work without internet
+• Share a board through iCloud, Google Drive or OneDrive only if you want help editing it
+
+Wingmate is open source under the GNU GPL 3.0.
+
+Wingmate is a communication aid and not a medical device. Don't rely on it as your only way to call for help in an emergency.
+
+ARASAAC pictograms are by Sergio Palao, belong to the Government of Aragón (Spain), and are licensed CC BY-NC-SA.

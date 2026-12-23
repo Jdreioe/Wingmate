@@ -1,0 +1,27 @@
+Wingmate is an augmentative and alternative communication (AAC) app. It speaks for people who cannot rely on natural speech.
+
+NO ACCOUNT NEEDED
+All core features work without an account or sign-in. In the setup guide, choose "System Text-to-Speech". Nothing is sold in the app.
+
+HOW TO TRY IT
+1. Finish the setup guide with the system voice.
+2. Typing: write a message and tap Play.
+3. Screens: tap the grid icon, choose Create Your First Screen, then Starter vocabulary, size 4×4 and Download. It downloads about 5 MB from GitHub. Tap some words and then Play.
+
+OPTIONAL ONLINE VOICES
+ElevenLabs, Microsoft Azure and Google Cloud voices use the person's own account and API key. The last step of each setup says that text is sent and to whom, and nothing is saved or sent until the person taps "Allow and save". Wingmate sells no credits or subscriptions for these services.
+
+MICROPHONE
+Used only when the person records a sound for a phrase or a sample for cloning a voice. Voice cloning asks the person to confirm that they have permission to clone the voice.
+
+SPEAKING INTO CALLS
+Uses the public AVAudioSession microphone injection API on iOS 18.2 or later. Turn on iOS Settings > Accessibility > Audio & Visual > Add Audio in Calls, then allow Wingmate in Wingmate Settings > Speech & Language > Speak into calls and apps. Test it in a real phone or FaceTime call.
+
+PARENTAL CONTROLS
+In Wingmate Settings > Parental controls. An optional code of 4 to 8 digits is needed to edit boards and to change the parental controls. It is off by default and never blocks communication. Symbol search can be turned off.
+
+SYMBOL SEARCH
+Pictures for buttons come from public symbol libraries made for communication and teaching. Drawings of nudity and sex are hidden from search by default. An adult can show them in Parental controls, because some people need them to talk about their body, health or relationships. Drawings about abuse stay available, so anyone can tell what happened to them.
+
+SYNC
+Google Drive, OneDrive and iCloud sharing are optional ways to store a board in the person's own account so someone can help edit it.
