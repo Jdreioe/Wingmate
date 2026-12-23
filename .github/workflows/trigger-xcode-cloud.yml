@@ -61,6 +61,9 @@ jobs:
             exit 1
           fi
 
+          # Stop before the build if Apple would refuse the App Store notes.
+          python3 ci_scripts/app_store_notes.py --tag "$tag" --check
+
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
       - name: Fetch Infisical secrets
@@ -74,7 +77,7 @@ jobs:
           env-slug: prod
           domain: https://eu.infisical.com
 
-      - name: Trigger Xcode Cloud via App Store Connect API
+      - name: Start the build and fill in the App Store notes
         shell: bash
         env:
           RELEASE_TAG: ${{ steps.release.outputs.tag }}
@@ -135,3 +138,6 @@ jobs:
             args+=(--clean)
           fi
           python3 ci_scripts/trigger_xcode_cloud.py "${args[@]}"
+
+          # Last, so a problem with the notes never stops the build.
+          python3 ci_scripts/app_store_notes.py --tag "$RELEASE_TAG"

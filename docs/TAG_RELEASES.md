@@ -50,6 +50,18 @@ iOS releases use channel-prefixed tags:
 - You can also re-run any existing tag manually via **Actions → Trigger Xcode
   Cloud release build → Run workflow** (`workflow_dispatch`).
 
+### App Store "What's New"
+
+After it has started the build, a `prod/` tag creates the App Store version and fills in "What's New"
+from `release-notes/vDD-MM-YYYY/app-store/`; see [`release-notes/README.md`](../release-notes/README.md).
+It never submits anything. When the build has arrived, choose it in App Store Connect and submit it.
+
+- The first App Store version has no "What's New". Set that version up by hand with
+  [`iosApp/AppStore/README.md`](../iosApp/AppStore/README.md).
+- If the notes are missing or a language lacks a text, the job fails after the build has started. Nothing
+  is lost: write the text in App Store Connect.
+- A version that is waiting for review is never changed.
+
 ### Required credentials and configuration
 
 Create an App Store Connect API key (App Manager or Admin role) and store these
