@@ -22,7 +22,6 @@ const editions = [
 ];
 const notes = { NOTE: 'Bemærk', TIP: 'Tip', IMPORTANT: 'Vigtigt', WARNING: 'Advarsel', CAUTION: 'Pas på' };
 
-const text = html => html.replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&#39;/g, "'").replace(/&quot;/g, '"');
 const slug = s => s.toLowerCase().replace(/[^\p{L}\p{N}\- _]/gu, '').replace(/ /g, '-'); // same anchors as GitHub
 const attr = s => s.replace(/&(?!\w+;|#)/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 
@@ -83,19 +82,20 @@ mkdirSync(join(out, 'images'), { recursive: true });
 for (const e of editions) {
   let md = readFileSync(join(docs, `MANUAL-${e.id}.md`), 'utf8');
   if (!author.test(md)) throw new Error(`MANUAL-${e.id}.md: the sentence about the developer has changed`);
-  md = md.replace(author, authorOnSite).replace(/^[ \t]*<!--[\s\S]*?-->[ \t]*\n/gm, '').replace(/^## Indhold\n[\s\S]*?(?=^## )/m, '');
+  md = md.replace(author, authorOnSite).replace(/^## Indhold\n[\s\S]*?(?=^## )/m, '');
   e.version = md.match(/Wingmate \*\*([\d.]+)\*\*/)[1];
   const heads = [];
   const marked = new Marked({ gfm: true, renderer: {
     heading({ tokens, depth }) {
-      const html = this.parser.parseInline(tokens), id = slug(text(html));
+      const html = this.parser.parseInline(tokens), title = this.parser.parseInline(tokens, this.parser.textRenderer), id = slug(title);
       if (depth === 1) return `<h1>${html.split(' – ')[0]}</h1>\n`;
-      heads.push({ id, depth, html });
+      heads.push({ id, depth, title });
       return `<h${depth} id="${id}">${html}</h${depth}>\n`;
     },
     link({ href, tokens }) { return `<a href="${link(href)}">${this.parser.parseInline(tokens)}</a>`; },
     image({ href, text }) { return image(href, text, '../'); },
-    html({ text }) { return text.replace(/<img src="([^"]+)" alt="([^"]*)"[^>]*>/g, (_, s, a) => image(s, a, '../')); },
+    // The only HTML the manuals use is <img>; comments and anything else are left out.
+    html({ text }) { return [...text.matchAll(/<img src="([^"]+)" alt="([^"]*)"/g)].map(([, s, a]) => image(s, a, '../')).join(''); },
     blockquote({ tokens }) {
       const body = this.parser.parse(tokens), kind = body.match(/^<p>\[!(\w+)\]\s*/);
       return kind ? `<aside class="note ${kind[1].toLowerCase()}"><b>${notes[kind[1]]}</b>${body.replace(kind[0], '<p>')}</aside>\n` : `<blockquote>${body}</blockquote>\n`;
@@ -111,7 +111,7 @@ for (const e of editions) {
   for (const [, id] of article.matchAll(/href="#([^"]+)"/g)) if (!ids.has(decodeURIComponent(id))) throw new Error(`${e.id}: no heading for #${id}`);
   let toc = '';
   heads.forEach((h, i) => {
-    toc += `<li><a href="#${h.id}">${text(h.html)}</a>`;
+    toc += `<li><a href="#${h.id}">${attr(h.title)}</a>`;
     const next = heads[i + 1]?.depth ?? 2;
     toc += next > h.depth ? '<ul>' : next < h.depth ? '</li></ul></li>' : '</li>';
   });
