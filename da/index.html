@@ -121,6 +121,9 @@ header .logo{display:flex;align-items:center;gap:10px;margin-right:auto;color:va
 .facts{padding-block:clamp(40px,7vw,100px)}
 .facts dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:44px clamp(28px,4vw,64px)}
 .facts dt{font-size:24px;font-weight:650;letter-spacing:-.03em;line-height:1.15;margin-bottom:8px}.facts dd{color:var(--dim)}
+.voice{color:var(--ink);font-weight:600;white-space:nowrap}
+.wave{display:inline-flex;align-items:center;gap:2px;height:1em;margin:0 .15em 0 .3em;vertical-align:-.12em}
+.wave i{width:3px;height:100%;border-radius:2px;background:var(--c);transform:scaleY(.3)}.wave i:nth-child(2){transform:scaleY(.75)}.wave i:nth-child(3){transform:scaleY(.5)}
 
 .last{padding-block:clamp(70px,10vw,150px) 0;text-align:center;overflow:clip}
 .last .btns{justify-content:center;margin-top:36px}.last>p{color:var(--dim);margin-top:18px}
@@ -150,6 +153,8 @@ footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav 
 .move .ringer{animation:fill 3s linear infinite}.move .hover .tile{animation:chosen 3s linear infinite}
 .move .scan .tile{outline:5px solid #0000;animation:step 3.600s step-end infinite;animation-delay:calc(var(--n)*1.200s - 3.600s)}
 .move .gaze{animation:look 4.800s ease-in-out infinite}.move .eyes .tile{animation:seen 4.800s ease-in-out infinite;animation-delay:calc(var(--n)*2.400s - 4.800s)}
+.move .talk .voice{animation:voice 1.150s calc(var(--n)*1.150s + .3s) backwards}
+.move .talk .wave i{animation:wave .38s calc(var(--n)*1.150s + .3s) ease-in-out 3}.move .talk .wave i:nth-child(2){animation-duration:.29s;animation-iteration-count:4}.move .talk .wave i:nth-child(3){animation-duration:.23s;animation-iteration-count:5}
 .move .stop *{animation-play-state:paused}
 @keyframes up{from{transform:translateY(50px);opacity:0}}
 @keyframes pad{from{transform:translateY(120px);opacity:0}}
@@ -163,6 +168,8 @@ footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav 
 @keyframes fill{0%,12%{stroke-dashoffset:100}70%,100%{stroke-dashoffset:0}}
 @keyframes chosen{0%,70%,100%{transform:none}78%{transform:scale(1.1)}}
 @keyframes step{0%{outline-color:#ff3b30}33.300%,100%{outline-color:#0000}}
+@keyframes voice{12%,85%{color:var(--c)}}
+@keyframes wave{50%{transform:scaleY(1.150)}}
 @keyframes look{0%,38%,100%{transform:translateX(-68px)}50%,88%{transform:translateX(68px)}}
 @keyframes seen{0%,34%{transform:scale(1.080)}46%,100%{transform:scale(.9);opacity:.55}}
 .eyes .duo{display:flex;gap:16px}.eyes .duo .tile{width:112px}
@@ -225,7 +232,7 @@ footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav 
 
 <section class="facts"><dl>
 <div><dt>Startordforråd</dt><dd>Kom hurtigt i gang med færdige kerneordstavler på dansk, engelsk eller tysk i 4×4, 6×6 eller 8×8, hvor kendte ord bliver på samme plads, når ordforrådet vokser.</dd></div>
-<div><dt>Stemmer</dt><dd>Brug stemmerne på din enhed, eller tilføj din egen API-nøgle fra Microsoft Azure, Google Cloud eller ElevenLabs for ekstra stemmer.</dd></div>
+<div><dt>Stemmer</dt><dd id="voices">Brug <span class="voice" style="--n:0;--c:#fff176">enhedens stemmer<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>, eller tilføj din egen API-nøgle fra <span class="voice" style="--n:1;--c:#81d4fa">Microsoft Azure<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>, <span class="voice" style="--n:2;--c:#f48fb1">Google Cloud<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span> eller <span class="voice" style="--n:3;--c:#a5d6a7">ElevenLabs<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span> for ekstra stemmer.</dd></div>
 <div><dt>Virker offline</dt><dd>Dine skærme, fraser og indbyggede stemmer ligger lokalt på enheden, så Wingmate virker uden internetforbindelse.</dd></div>
 <div><dt>Privat som standard</dt><dd>Dine beskeder og skærme bliver på enheden. Frivillig funktionsrapportering er slået fra som standard og omfatter aldrig det, du skriver eller siger.</dd></div>
 <div><dt>Redigering og deling</dt><dd>Synkronisér skærme via Google Drev, OneDrive eller iCloud, så familie, lærere eller terapeuter kan opdatere ordforråd fra deres egen enhed – med mulighed for redigeringskode.</dd></div>
@@ -293,6 +300,7 @@ if(!calm.matches){
  const ask=()=>{due||=requestAnimationFrame(frame)};
  addEventListener('scroll',ask,{passive:true});addEventListener('resize',ask);document.fonts?.ready.then(ask);frame();
  $('hold').onclick=e=>{const on=$('press').classList.toggle('stop');e.target.setAttribute('aria-pressed',on);e.target.textContent=on?'Afspil bevægelse':'Sæt bevægelse på pause'};
+ new IntersectionObserver(e=>$('voices').classList.toggle('talk',e[0].isIntersecting),{threshold:.6}).observe($('voices'));
  new IntersectionObserver((e,o)=>{if(!e[0].isIntersecting)return;o.disconnect();[...$('pile').children].forEach((t,i)=>t.animate([{transform:`translateY(-${innerHeight*.8}px) rotate(${i%2?70:-60}deg)`,opacity:0,easing:'cubic-bezier(.5,0,.9,.6)'},{opacity:1,offset:.15,easing:'cubic-bezier(.5,0,.9,.6)'},{transform:'none',offset:.62,easing:'ease-out'},{transform:'translateY(-26px) rotate(4deg)',offset:.78,easing:'ease-in'},{transform:'none'}],{duration:900,delay:(i*5%9)*80,fill:'backwards'}))},{threshold:.4}).observe($('pile'));
 }
 }
