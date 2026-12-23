@@ -1,3 +1,2 @@
-"NSFaceIDUsageDescription" = "Wingmate bruger Face ID til at bekræfte, at det er dig, før redigering låses op.";
 "NSMicrophoneUsageDescription" = "Wingmate optager lyd til gemte fraser og stemmekloning.";
 "NSMicrophoneInjectionUsageDescription" = "Wingmate tilføjer dine talte beskeder til telefonopkald og opkaldsapps.";
