@@ -96,6 +96,16 @@ header .logo{display:flex;align-items:center;gap:10px;margin-right:auto;color:va
 .back{justify-self:end;background:#26262a;border-radius:24px 24px 6px 24px;padding:16px 24px;font-size:clamp(20px,2.200vw,28px);font-weight:550;transform:rotate(2deg)}
 
 /* Betjening */
+.speed{padding-block:clamp(60px,9vw,130px)}
+.race{display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(32px,5vw,80px);align-items:center;margin-top:clamp(40px,6vw,84px)}
+.quick{display:grid;gap:16px;background:var(--panel);border:1px solid var(--edge);border-radius:32px;padding:clamp(18px,2.600vw,34px)}
+.quick p{width:fit-content;max-width:92%;font-weight:600;letter-spacing:-.02em;line-height:1.15}
+.ask{background:#2b2b30;border-radius:24px 24px 24px 6px;padding:14px 22px;font-size:clamp(19px,1.900vw,26px)}
+.ans{justify-self:end;background:#0a84ff;color:#fff;border-radius:28px 28px 6px 28px;padding:clamp(14px,1.500vw,18px) clamp(20px,2.200vw,28px);white-space:nowrap;font-size:clamp(27px,3.900vw,54px);--c:#fff;transform-origin:20% 160%}
+.quick .saved{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}.quick .saved span{position:relative;background:#232327;border-radius:18px;padding:16px 18px;min-height:76px;font-size:18px;line-height:1.25}
+.quick .saved .hot{background:#0b3d6e;z-index:1}.quick .finger{left:auto;right:22px;top:auto;bottom:-12px;margin:0;translate:none}
+.race ul{display:grid;gap:clamp(26px,3vw,40px)}.race h3{font-size:clamp(25px,2.300vw,32px);letter-spacing:-.03em;line-height:1.1;margin-bottom:8px}.race li p{color:var(--dim)}
+
 .press{padding-block:clamp(60px,9vw,130px)}
 .ways{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:40px clamp(20px,3vw,48px);margin-top:clamp(48px,7vw,100px)}
 .ways li:nth-child(even){margin-top:clamp(0px,5vw,72px)}
@@ -155,6 +165,10 @@ footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav 
 .move .gaze{animation:look 4.800s ease-in-out infinite}.move .eyes .tile{animation:seen 4.800s ease-in-out infinite;animation-delay:calc(var(--n)*2.400s - 4.800s)}
 .move .talk .voice{animation:voice 1.150s calc(var(--n)*1.150s + .3s) backwards}
 .move .talk .wave i{animation:wave .38s calc(var(--n)*1.150s + .3s) ease-in-out 3}.move .talk .wave i:nth-child(2){animation-duration:.29s;animation-iteration-count:4}.move .talk .wave i:nth-child(3){animation-duration:.23s;animation-iteration-count:5}
+.move .quick:not(.go) p,.move .quick:not(.go) .finger{opacity:0}.move .quick:not(.go) .hot{background:#232327}
+.move .go .ask{animation:pop .35s .15s cubic-bezier(.2,1.200,.4,1) backwards}.move .go .finger{animation:poke 1.900s .75s ease-out both}
+.move .go .hot{animation:hot .1s 1.300s backwards,tap .22s 1.260s}.move .go .ans{animation:pop .2s 1.340s cubic-bezier(.2,1.100,.4,1) backwards}
+.move .go .wave i{animation:wave .38s 1.450s ease-in-out 4}.move .go .wave i:nth-child(2){animation-duration:.29s;animation-iteration-count:5}.move .go .wave i:nth-child(3){animation-duration:.23s;animation-iteration-count:7}
 .move .stop *{animation-play-state:paused}
 @keyframes up{from{transform:translateY(50px);opacity:0}}
 @keyframes pad{from{transform:translateY(120px);opacity:0}}
@@ -168,6 +182,8 @@ footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav 
 @keyframes fill{0%,12%{stroke-dashoffset:100}70%,100%{stroke-dashoffset:0}}
 @keyframes chosen{0%,70%,100%{transform:none}78%{transform:scale(1.1)}}
 @keyframes step{0%{outline-color:#ff3b30}33.300%,100%{outline-color:#0000}}
+@keyframes poke{0%{transform:translate(50px,60px);opacity:0}26%{transform:none;opacity:1}30%{transform:scale(.75)}38%{transform:none;opacity:1}70%{opacity:1}100%{opacity:0}}
+@keyframes hot{from{background:#232327}}
 @keyframes voice{12%,85%{color:var(--c)}}
 @keyframes wave{50%{transform:scaleY(1.150)}}
 @keyframes look{0%,38%,100%{transform:translateX(-68px)}50%,88%{transform:translateX(68px)}}
@@ -175,6 +191,7 @@ footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav 
 .eyes .duo{display:flex;gap:16px}.eyes .duo .tile{width:112px}
 
 @media(max-width:900px){
+.race{grid-template-columns:minmax(0,1fr)}
 .hero{display:flex;flex-direction:column}.hero h1{margin:0 auto}.set{order:1;grid-template-columns:minmax(0,1fr);width:min(100%,620px);margin:28px auto 0}.hero .in{order:2;margin-top:12px}
 .ways{grid-template-columns:repeat(2,minmax(0,1fr))}.facts dl{grid-template-columns:repeat(2,minmax(0,1fr))}
 .row{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;margin-inline:calc(var(--pad)*-1);padding:20px var(--pad) 30px;gap:26px}.row figure{flex:0 0 264px;scroll-snap-align:center;transform:rotate(calc(var(--r)*.4))}.row figcaption{min-height:0}}
@@ -206,6 +223,12 @@ footer nav{display:flex;flex-wrap:wrap;gap:2px 26px;color:var(--ink)}footer nav 
 <p class="loud" id="loud"><span>Jeg</span> <span>vil</span> <span>spise</span></p>
 <p class="back" id="back">Maden er klar lige om lidt!</p>
 </div></section>
+
+<section class="speed" id="speed">
+<h2><span>Svar, mens</span><span>samtalen kører.</span></h2>
+<div class="race"><div class="quick" id="quick" aria-hidden="true"><p class="ask">Vil du have noget at drikke?</p><p class="ans">En kaffe, tak<span class="wave"><i></i><i></i><i></i><i></i></span></p><div class="saved"><span>Bare vand, tak</span><span class="hot">En kaffe, tak<i class="finger"></i></span><span>Giv mig et øjeblik</span><span>Nej tak</span></div></div>
+<ul><li><h3>Ét tryk</h3><p>En gemt frase bliver læst op, så snart du trykker på den.</p></li><li><h3>Ingen ventetid på nettet</h3><p>Enhedens egne stemmer kan tale uden internet.</p></li><li><h3>Klar, før du trykker</h3><p>Slå Forudindlæs tale til, så gør din online-stemme alle knapper på en skærm klar på forhånd.</p></li></ul></div>
+</section>
 
 <section class="press" id="press">
 <h2><span>Betjen den</span><span>på din måde.</span></h2>
@@ -301,6 +324,7 @@ if(!calm.matches){
  addEventListener('scroll',ask,{passive:true});addEventListener('resize',ask);document.fonts?.ready.then(ask);frame();
  $('hold').onclick=e=>{const on=$('press').classList.toggle('stop');e.target.setAttribute('aria-pressed',on);e.target.textContent=on?'Afspil bevægelse':'Sæt bevægelse på pause'};
  new IntersectionObserver(e=>$('voices').classList.toggle('talk',e[0].isIntersecting),{threshold:.6}).observe($('voices'));
+ new IntersectionObserver(e=>$('quick').classList.toggle('go',e[0].isIntersecting),{threshold:.55}).observe($('quick'));
  new IntersectionObserver((e,o)=>{if(!e[0].isIntersecting)return;o.disconnect();[...$('pile').children].forEach((t,i)=>t.animate([{transform:`translateY(-${innerHeight*.8}px) rotate(${i%2?70:-60}deg)`,opacity:0,easing:'cubic-bezier(.5,0,.9,.6)'},{opacity:1,offset:.15,easing:'cubic-bezier(.5,0,.9,.6)'},{transform:'none',offset:.62,easing:'ease-out'},{transform:'translateY(-26px) rotate(4deg)',offset:.78,easing:'ease-in'},{transform:'none'}],{duration:900,delay:(i*5%9)*80,fill:'backwards'}))},{threshold:.4}).observe($('pile'));
 }
 }
