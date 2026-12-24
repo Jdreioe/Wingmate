@@ -1,5 +1,6 @@
 import SwiftUI
 import Shared
+import UniformTypeIdentifiers
 
 extension SymbolBoardWorkspaceView {
     // MARK: - Library View
@@ -16,6 +17,12 @@ extension SymbolBoardWorkspaceView {
                     Spacer(minLength: 0)
                     Button(action: { manageRemoteScreen(id: nil) }) {
                         Label("remote_screen.open", systemImage: "icloud.and.arrow.down")
+                            .labelStyle(.iconOnly)
+                            .frame(minWidth: 44, minHeight: 44)
+                    }
+                    .buttonStyle(.bordered)
+                    Button(action: { isPickingScreenFile = true }) {
+                        Label("board_sets.import", systemImage: "square.and.arrow.down")
                             .labelStyle(.iconOnly)
                             .frame(minWidth: 44, minHeight: 44)
                     }
@@ -79,13 +86,36 @@ extension SymbolBoardWorkspaceView {
                     .ignoresSafeArea()
                 VStack(spacing: 12) {
                     ProgressView()
-                    Text(LocalizedStringKey(model.screens.isDownloadingStarter ? "boardset.starter.downloading" : "boardset.creating"))
+                    Text(creatingScreenLabel)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 24)
                 }
             }
         }
+        .fileImporter(
+            isPresented: $isPickingScreenFile,
+            // Files has no type of its own for .obf and .obz, and other apps may tag them as anything.
+            allowedContentTypes: ["obz", "obf"].compactMap { UTType(filenameExtension: $0) } + [.data],
+            allowsMultipleSelection: false
+        ) { result in
+            switch result {
+            case .success(let urls):
+                guard let url = urls.first else { return }
+                Task {
+                    if let id = await model.screens.importBoardSet(from: url) {
+                        route = .workspace(boardSetId: id, mode: .run)
+                    }
+                }
+            case .failure:
+                model.screens.boardStatusMessage = NSLocalizedString("board_import.error.unreadable", comment: "")
+            }
+        }
+    }
+
+    private var creatingScreenLabel: LocalizedStringKey {
+        if model.screens.isDownloadingStarter { return "boardset.starter.downloading" }
+        return model.screens.isImportingBoardSet ? "boardset.importing" : "boardset.creating"
     }
 
     var emptyLibraryState: some View {
@@ -114,6 +144,12 @@ extension SymbolBoardWorkspaceView {
                         .padding(.horizontal, 24)
                 }
                 .buttonStyle(.borderedProminent)
+                Button(action: { isPickingScreenFile = true }) {
+                    Label("board_sets.import", systemImage: "square.and.arrow.down")
+                        .font(.headline)
+                        .frame(minHeight: 48)
+                }
+                .buttonStyle(.bordered)
                 Button(action: { manageRemoteScreen(id: nil) }) {
                     Label("remote_screen.open", systemImage: "icloud.and.arrow.down")
                         .font(.headline)

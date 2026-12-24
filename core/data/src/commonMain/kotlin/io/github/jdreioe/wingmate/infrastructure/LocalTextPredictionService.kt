@@ -22,7 +22,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Owns one lazily loaded model for all prediction surfaces. Rebuilds are private:
- * observers see empty suggestions during loading, then a fully trained model.
+ * observers see only seed suggestions (or none) during loading, then a fully trained model.
  * The application scope keeps loading independent of any one screen's lifetime.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -31,11 +31,14 @@ class LocalTextPredictionService(
     private val historyRepository: SaidTextRepository,
     private val loadDictionary: suspend (String) -> List<Pair<String, Int>>,
     scope: CoroutineScope,
+    private val loadSeedCorpus: (String) -> List<String> = { emptyList() },
 ) : TextPredictionService {
     private val refreshes = MutableStateFlow(0L)
     private val models = combine(languages.distinctUntilChanged(), refreshes) { language, _ -> language }
         .transformLatest<String, SimpleNGramPredictionService?> { language ->
-            emit(null)
+            // Everyday sentences suggest words while the dictionary downloads.
+            val seed = loadSeedCorpus(language)
+            emit(if (seed.isEmpty()) null else SimpleNGramPredictionService().apply { trainSeedCorpus(seed) })
             val dictionary = try {
                 // Unavailable downloads must not prevent local-history predictions.
                 withTimeoutOrNull(15_000) { loadDictionary(language) }.orEmpty()
@@ -55,6 +58,7 @@ class LocalTextPredictionService(
             }
             val model = SimpleNGramPredictionService()
             model.setBaseLanguage(dictionary)
+            model.trainSeedCorpus(seed)
             model.train(history, clear = false)
             emit(model)
         }

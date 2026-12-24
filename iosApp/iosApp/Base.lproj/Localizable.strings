@@ -453,6 +453,19 @@
 "welcome_analytics.desc" = "Optionally share anonymous feature-use events. We never send your phrases, speech text, Azure keys, or screen content. You can change this later in Settings.";
 "welcome_analytics.opt_in" = "Share anonymous analytics";
 
+/* Board import */
+"board_sets.import" = "Import Screen";
+"boardset.importing" = "Importing screen…";
+"board_import.error.unreadable" = "The file could not be opened. Pick it again, or check that it is an .obf or .obz file.";
+"board_import.error.not_a_board" = "This file is not a board Wingmate can read. Pick an .obf or .obz file.";
+"board_import.error.damaged" = "This .obz file is damaged or is not a board archive.";
+"board_import.error.incomplete" = "This board file is incomplete: its manifest or its links between pages are missing or wrong.";
+"board_import.error.unsafe" = "This file contains unsafe or duplicate entries, so it was not imported.";
+"board_import.error.encrypted" = "This file is password-protected. Export it again without a password.";
+"board_import.error.too_large" = "This file is too large to import.";
+"board_import.error.media" = "Some pictures or sounds in this file could not be found, so it was not imported.";
+"board_import.error.not_saved" = "The Screen could not be saved on this device. Try again.";
+
 /* BoardSets Library & Workspace */
 "board_sets.library.empty_title" = "No Screens Yet";
 "board_sets.library.empty_body" = "Create a screen to start communicating.";
