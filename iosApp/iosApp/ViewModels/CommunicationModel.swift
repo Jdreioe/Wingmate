@@ -246,7 +246,6 @@ final class CommunicationModel: ObservableObject {
     private let service: any CommunicationService
     private let settings: AppSettingsModel
     private let speech: SpeechSettingsModel
-    private let isInScreensMode: () -> Bool
     private let activeScreenContext: () -> (
         screenId: String,
         pageId: String?,
@@ -269,7 +268,6 @@ final class CommunicationModel: ObservableObject {
         service: any CommunicationService = SharedCommunicationService(),
         settings: AppSettingsModel,
         speech: SpeechSettingsModel,
-        isInScreensMode: @escaping () -> Bool = { false },
         activeScreenContext: @escaping () -> (
             screenId: String,
             pageId: String?,
@@ -286,7 +284,6 @@ final class CommunicationModel: ObservableObject {
         self.service = service
         self.settings = settings
         self.speech = speech
-        self.isInScreensMode = isInScreensMode
         self.activeScreenContext = activeScreenContext
         self.removeFileAtPath = removeFileAtPath
     }
