@@ -1,0 +1,7 @@
+• See how long your messages take to write in Settings → Stats. It is off by default and stays on your device.
+• Get word suggestions in Screens from the start, also offline.
+• Import a speech from Word or Google Docs, and edit it as text later.
+• Long History lists no longer crash Wingmate.
+• Use less battery with black screens and fewer animations.
+• Give a Button more actions with several taps or a hold.
+• Start from new Screen templates.
