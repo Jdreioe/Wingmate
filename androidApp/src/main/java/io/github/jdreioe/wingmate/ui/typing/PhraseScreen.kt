@@ -510,7 +510,8 @@ internal fun PhraseScreenContent(
                             phrases = visiblePhrases,
                             categories = categories,
                             selection = selectedPage,
-                            showHistory = settings.historyVisible && historyItems.isNotEmpty(),
+                            // Kept after a failed load, since the retry is on the History Page.
+                            showHistory = settings.historyVisible && (historyItems.isNotEmpty() || ui.historyFailed),
                             history = historyItems,
                             showLikelyNext = ui.showLikelyNext,
                             likelyNext = ui.likelyNext,

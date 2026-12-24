@@ -99,7 +99,9 @@ post-clone script validates `CI_TAG`, writes the date as `2026.12.23` to
 `MARKETING_VERSION`, and uses Xcode Cloud's `CI_BUILD_NUMBER` as
 `CURRENT_PROJECT_VERSION`. With `REQUIRE_RELEASE_TAG=TRUE`, a non-tag build
 intentionally fails so that a release cannot be created by an ordinary push.
-Other Xcode Cloud workflows are unaffected unless they opt into that variable.
+In a workflow without that variable, a build started by hand or from a branch is
+named after the date of its commit. The version in `Config.xcconfig` is only used
+for local builds.
 
 ## Creating an iOS release
 
