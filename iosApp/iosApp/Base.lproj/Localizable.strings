@@ -453,6 +453,19 @@
 "welcome_analytics.desc" = "Optionally share anonymous feature-use events. We never send your phrases, speech text, Azure keys, or screen content. You can change this later in Settings.";
 "welcome_analytics.opt_in" = "Share anonymous analytics";
 
+/* Board import */
+"board_sets.import" = "Import Screen";
+"boardset.importing" = "Importing screen…";
+"board_import.error.unreadable" = "The file could not be opened. Pick it again, or check that it is an .obf or .obz file.";
+"board_import.error.not_a_board" = "This file is not a board Wingmate can read. Pick an .obf or .obz file.";
+"board_import.error.damaged" = "This .obz file is damaged or is not a board archive.";
+"board_import.error.incomplete" = "This board file is incomplete: its manifest or its links between pages are missing or wrong.";
+"board_import.error.unsafe" = "This file contains unsafe or duplicate entries, so it was not imported.";
+"board_import.error.encrypted" = "This file is password-protected. Export it again without a password.";
+"board_import.error.too_large" = "This file is too large to import.";
+"board_import.error.media" = "Some pictures or sounds in this file could not be found, so it was not imported.";
+"board_import.error.not_saved" = "The Screen could not be saved on this device. Try again.";
+
 /* BoardSets Library & Workspace */
 "board_sets.library.empty_title" = "No Screens Yet";
 "board_sets.library.empty_body" = "Create a screen to start communicating.";
@@ -974,15 +987,46 @@
 "settings.parental.sensitive_symbols.footer" = "Hidden in symbol search unless you turn this on. They can help when someone needs to talk about their body, health or relationships. Drawings about abuse can always be found, so anyone can tell what has happened to them.";
 "phrase.symbol.error.turned_off" = "Symbol search is turned off in Settings, under Parental controls.";
 
-/* Board import */
-"board_sets.import" = "Import Screen";
-"boardset.importing" = "Importing screen…";
-"board_import.error.unreadable" = "The file could not be opened. Pick it again, or check that it is an .obf or .obz file.";
-"board_import.error.not_a_board" = "This file is not a board Wingmate can read. Pick an .obf or .obz file.";
-"board_import.error.damaged" = "This .obz file is damaged or is not a board archive.";
-"board_import.error.incomplete" = "This board file is incomplete: its manifest or its links between pages are missing or wrong.";
-"board_import.error.unsafe" = "This file contains unsafe or duplicate entries, so it was not imported.";
-"board_import.error.encrypted" = "This file is password-protected. Export it again without a password.";
-"board_import.error.too_large" = "This file is too large to import.";
-"board_import.error.media" = "Some pictures or sounds in this file could not be found, so it was not imported.";
-"board_import.error.not_saved" = "The Screen could not be saved on this device. Try again.";
+"stats.title" = "Stats";
+"stats.subtitle" = "Messages, speed and graphs, kept on this device";
+"stats.enable" = "Record stats";
+"stats.enable.footer" = "Measures how long messages take and whether you say or delete them. With the text, it also keeps what you wrote, including messages you deleted. Stats stay on this device until you export them, and are deleted after a year.";
+"stats.text" = "Save the text";
+"stats.text.remove.title" = "Remove saved text?";
+"stats.text.remove.message" = "The text is removed from the stats recorded so far. The numbers stay.";
+"stats.text.remove.action" = "Remove text";
+"stats.failed" = "Stats could not be read or saved. Try again.";
+"stats.period" = "Period";
+"stats.period.days" = "%d days";
+"stats.empty" = "No messages recorded in this period.";
+"stats.messages" = "Messages per day";
+"stats.spoken" = "Spoken";
+"stats.deleted" = "Deleted";
+"stats.deleted_share" = "Deleted instead of spoken";
+"stats.time" = "Time to say a message";
+"stats.time.label" = "Median, from first input to speech";
+"stats.speed" = "Speed";
+"stats.speed.label" = "Words per minute";
+"stats.words.label" = "Words per message";
+"stats.words.one" = "%d word";
+"stats.words.other" = "%d words";
+"stats.sessions" = "Latest sessions";
+"stats.session.one" = "%d message";
+"stats.session.other" = "%d messages";
+"stats.event.spoken_after" = "Spoken after %@";
+"stats.event.deleted_after" = "Deleted after %@";
+"stats.event.repeated" = "Spoken again";
+"stats.event.from_history" = "From History";
+"stats.history.note" = "Messages from before you recorded stats come from History, which doesn't know how long they took or what you deleted.";
+"stats.event.spoken_in_parts" = "Spoken button by button";
+"stats.logging" = "Logging";
+"stats.logging.footer" = "Records usage data in Open Logging Format for clinical review. It stays on this device.";
+"stats.export" = "Export stats";
+"stats.export.footer" = "Export saves all stats, including older messages from History, as a file where you choose. The file is not encrypted.";
+"stats.export.with_text" = "With text";
+"stats.export.without_text" = "Without text";
+"stats.exported" = "Stats exported.";
+"stats.export.failed" = "Stats could not be exported. Try again.";
+"stats.delete" = "Delete all stats";
+"stats.delete.title" = "Delete all stats?";
+"stats.delete.message" = "This cannot be undone. Your speech history is kept, and its messages still show here.";

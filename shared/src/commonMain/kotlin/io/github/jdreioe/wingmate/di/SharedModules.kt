@@ -26,6 +26,7 @@ import io.github.jdreioe.wingmate.application.PhraseUseCase
 import io.github.jdreioe.wingmate.application.PowerSavingState
 import io.github.jdreioe.wingmate.application.PredictionFacade
 import io.github.jdreioe.wingmate.application.PronunciationFacade
+import io.github.jdreioe.wingmate.application.MessageStatsFacade
 import io.github.jdreioe.wingmate.application.QueuedCommunicationSession
 import io.github.jdreioe.wingmate.application.SecureEditingCredentialStorage
 import io.github.jdreioe.wingmate.application.SettingsFacade
@@ -57,6 +58,7 @@ import io.github.jdreioe.wingmate.domain.NoopSoundPlayer
 import io.github.jdreioe.wingmate.domain.NoopSpeechAudioRouter
 import io.github.jdreioe.wingmate.domain.PhraseRepository
 import io.github.jdreioe.wingmate.domain.PronunciationDictionaryRepository
+import io.github.jdreioe.wingmate.domain.MessageStatsRepository
 import io.github.jdreioe.wingmate.domain.SaidTextRepository
 import io.github.jdreioe.wingmate.domain.SettingsRepository
 import io.github.jdreioe.wingmate.domain.SoundPlayer
@@ -79,6 +81,7 @@ import io.github.jdreioe.wingmate.infrastructure.InMemoryCommunicationSessionDat
 import io.github.jdreioe.wingmate.infrastructure.InMemoryConfigRepository
 import io.github.jdreioe.wingmate.infrastructure.InMemoryPhraseRepository
 import io.github.jdreioe.wingmate.infrastructure.InMemoryPronunciationDictionaryRepository
+import io.github.jdreioe.wingmate.infrastructure.InMemoryMessageStatsRepository
 import io.github.jdreioe.wingmate.infrastructure.InMemorySaidTextRepository
 import io.github.jdreioe.wingmate.infrastructure.InMemorySettingsRepository
 import io.github.jdreioe.wingmate.infrastructure.InMemoryVoiceRepository
@@ -139,6 +142,7 @@ internal val coreDefaultsModule: Module = module {
     singleOf(::InMemorySettingsRepository) { bind<SettingsRepository>() }
     singleOf(::InMemoryVoiceRepository) { bind<VoiceRepository>() }
     singleOf(::InMemorySaidTextRepository) { bind<SaidTextRepository>() }
+    singleOf(::InMemoryMessageStatsRepository) { bind<MessageStatsRepository>() }
     singleOf(::InMemoryConfigRepository) { bind<ConfigRepository>() }
     singleOf(::InMemoryCommunicationSessionDataSource) { bind<CommunicationSessionDataSource>() }
     singleOf(::InMemoryPronunciationDictionaryRepository) { bind<PronunciationDictionaryRepository>() }
@@ -226,10 +230,12 @@ internal val communicationModule: Module = module {
             predictionService = get(),
             audioRouter = get(),
             powerSavingState = get(),
+            messageStats = get(),
         )
     }
     singleOf(::CommunicationFacade)
     singleOf(::CommunicationSessionFacade)
+    singleOf(::MessageStatsFacade)
 }
 
 /** Screens workspace: OBF/OBZ/Gridset parsing & export, Screen editing, and caching. */

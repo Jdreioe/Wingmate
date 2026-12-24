@@ -279,8 +279,6 @@ internal fun PrivacySection(
     onLikelyNextPageChange: (Boolean) -> Unit,
     boardSets: List<ObfBoardSet>,
     onBoardSetSentenceCachingChange: (ObfBoardSet, Boolean) -> Unit,
-    usageLoggingEnabled: Boolean,
-    onUsageLoggingChange: (Boolean) -> Unit,
     featureUsageReportingEnabled: Boolean,
     onFeatureReportingChange: (Boolean) -> Unit
 ) {
@@ -334,13 +332,6 @@ internal fun PrivacySection(
             onCheckedChange = onFeatureReportingChange,
             title = stringResource(R.string.ui_settings_feature_reporting_title),
             description = stringResource(R.string.ui_settings_feature_reporting_desc)
-        )
-        SettingsGroupDivider()
-        SettingsSwitch(
-            checked = usageLoggingEnabled,
-            onCheckedChange = onUsageLoggingChange,
-            title = stringResource(R.string.ui_settings_usage_logging_title),
-            description = stringResource(R.string.ui_settings_usage_logging_desc)
         )
     }
 }

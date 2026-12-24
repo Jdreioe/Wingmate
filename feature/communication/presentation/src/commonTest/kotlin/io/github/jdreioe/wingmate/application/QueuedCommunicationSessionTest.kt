@@ -13,6 +13,9 @@ import io.github.jdreioe.wingmate.domain.CommunicationStorageError
 import io.github.jdreioe.wingmate.domain.CommunicationStorageResult
 import io.github.jdreioe.wingmate.domain.Message
 import io.github.jdreioe.wingmate.domain.MessagePart
+import io.github.jdreioe.wingmate.domain.MessageStatsEvent
+import io.github.jdreioe.wingmate.domain.MessageStatsOutcome
+import io.github.jdreioe.wingmate.domain.MessageStatsRepository
 import io.github.jdreioe.wingmate.domain.NoopSpeechAudioRouter
 import io.github.jdreioe.wingmate.domain.SaidText
 import io.github.jdreioe.wingmate.domain.SaidTextRepository
@@ -40,6 +43,42 @@ import kotlin.test.assertTrue
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class QueuedCommunicationSessionTest {
+    @Test
+    fun `stats records spoken and deleted messages only while turned on`() = runTest {
+        val stats = FakeMessageStatsRepository()
+        var settings = Settings()
+        val session = session(messageStats = stats, statsSettings = { settings })
+        runCurrent()
+        fun type(text: String) = session.accept(CommunicationAction.ReplaceMessage(Message(listOf(MessagePart(text)))))
+
+        type("not recorded")
+        session.accept(CommunicationAction.Clear)
+        runCurrent()
+        assertTrue(stats.events.isEmpty())
+
+        settings = settings.copy(messageStatsEnabled = true)
+        type("hello")
+        session.accept(CommunicationAction.SpeakActive(null))
+        session.accept(CommunicationAction.Clear)
+        settings = settings.copy(messageStatsIncludeText = false)
+        type("private")
+        session.accept(CommunicationAction.Clear)
+        runCurrent()
+        assertEquals(
+            listOf(MessageStatsOutcome.Spoken, MessageStatsOutcome.Deleted),
+            stats.events.map { it.outcome },
+        )
+        assertNull(stats.events.last().text)
+
+        type("stopped halfway")
+        settings = settings.copy(messageStatsEnabled = false)
+        session.accept(CommunicationAction.Clear)
+        settings = settings.copy(messageStatsEnabled = true)
+        session.accept(CommunicationAction.SpeakActive(null))
+        runCurrent()
+        assertEquals(2, stats.events.size)
+    }
+
     @Test
     fun `message changes immediately while persistence runs in background`() = runTest {
         val dataSource = FakeSessionDataSource()
@@ -626,6 +665,8 @@ class QueuedCommunicationSessionTest {
         ttsEngine: TtsEngine = TtsEngine.SYSTEM,
         routeAuditoryPreviewToHeadphones: Boolean = false,
         audioRouter: SpeechAudioRouter = NoopSpeechAudioRouter,
+        messageStats: MessageStatsRepository? = null,
+        statsSettings: () -> Settings = { Settings() },
     ) = QueuedCommunicationSession(
         dataSource = dataSource,
         speechService = speechService,
@@ -636,12 +677,24 @@ class QueuedCommunicationSessionTest {
                 historyVisible = true,
                 ttsEngine = ttsEngine,
                 routeAuditoryPreviewToHeadphones = routeAuditoryPreviewToHeadphones,
+                messageStatsEnabled = statsSettings().messageStatsEnabled,
+                messageStatsIncludeText = statsSettings().messageStatsIncludeText,
             )
         },
         scope = backgroundScope,
         predictionService = predictionService,
         audioRouter = audioRouter,
+        messageStats = messageStats,
     )
+}
+
+private class FakeMessageStatsRepository : MessageStatsRepository {
+    val events = mutableListOf<MessageStatsEvent>()
+
+    override suspend fun add(event: MessageStatsEvent) { events += event }
+    override suspend fun list(): List<MessageStatsEvent> = events.toList()
+    override suspend fun removeText() = Unit
+    override suspend fun clear() = events.clear()
 }
 
 private class RecordingAudioRouter(

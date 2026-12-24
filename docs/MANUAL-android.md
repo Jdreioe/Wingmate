@@ -494,7 +494,8 @@ Du åbner **Indstillinger** fra:
 | **Skærm og layout** | Etiketter og symboler, gitteropstilling, kontrast, **Ordtypefarver**, **Smart grammatik**, skrift- og knapstørrelse samt beskedlinje |
 | **Tilgængelighed** | Berøring og timing, **Berøringsslip**, betjening, lyd, **Send forhåndsvisninger til hovedtelefoner** og markør |
 | **Synkronisering** | Google Drev, OneDrive eller lokal synkroniseringsmappe |
-| **Privatliv** | **Vis talehistorik**, **Sandsynlige næste beskeder (eksperimentel)**, **Sætningscache for skærme**, **Standardiseret logning (OBL)** og anonym rapportering |
+| **Statistik** | **Registrér statistik**, **Gem teksten**, grafer over beskeder, tid og tempo, **Eksportér statistik**, **Slet al statistik**, **Standardiseret logning (OBL)** |
+| **Privatliv** | **Vis talehistorik**, **Sandsynlige næste beskeder (eksperimentel)**, **Sætningscache for skærme** og anonym rapportering |
 | **Forældrekontrol** | Redigeringskode, **Søg efter symboler på nettet** og **Vis tegninger af nøgenhed og sex** |
 | **System og data** | **Åbn ved opstart**, **Strøm** (**Strømspareoptimeringer**), sikkerhedskopi, **Offline-symboler** (ARASAAC) og **Velkomstskærm** |
 
@@ -504,7 +505,8 @@ Nogle nyttige indstillinger at kende:
 - **Tale ved valg** (under **Tilgængelighed**): vælg **Straks** eller **Kun sætning** (stille, indtil hele beskeden læses op).
 - **Vis talehistorik** (under **Privatliv**): kun tale afspillet, mens indstillingen er slået til, gemmes i historikken.
 - **Rapportering af funktionsbrug** (under **Privatliv**): frivillig, slået fra som standard og sender aldrig tekst, nøgler eller filstier (se [PRIVACY_POLICY.md](../PRIVACY_POLICY.md)).
-- **Standardiseret logning (OBL)** (under **Privatliv**): lokal brugslog til terapeutisk gennemgang, som bliver på enheden.
+- **Statistik**: viser, hvor lang tid beskeder tager, og hvor tit du sletter en besked i stedet for at sige den. Slået fra, indtil du slår **Registrér statistik** til. Statistikken bliver på enheden, til du vælger **Eksportér statistik**, med eller uden teksten. Ældre beskeder, du har sagt, vises også fra Historik, men uden tider.
+- **Standardiseret logning (OBL)** (under **Statistik**): lokal brugslog til terapeutisk gennemgang, som bliver på enheden.
 - **Velkomstskærm** (under **System og data**): åbner den første opsætningsguide igen.
 
 <img src="images/indstillinger-oversigt.png" alt="Oversigten Indstillinger" width="300">
