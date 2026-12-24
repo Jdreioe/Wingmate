@@ -47,9 +47,11 @@ final class ScreensModelTests: XCTestCase {
         XCTAssertEqual(model.boardStatusMessage, NSLocalizedString("board_import.error.encrypted", comment: ""))
 
         service.importStatus = .success
+        model.pushBoardNavigationStack("page-in-another-screen")
         let imported = await model.importBoardSet(from: file)
         XCTAssertEqual(imported, "imported-1")
         XCTAssertEqual(model.selectedBoardSetId, "imported-1")
+        XCTAssertFalse(model.canNavigateBoardBack)
         XCTAssertNil(model.boardStatusMessage)
         XCTAssertFalse(model.isCreatingBoardSet)
     }

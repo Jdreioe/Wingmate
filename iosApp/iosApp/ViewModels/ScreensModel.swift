@@ -531,9 +531,7 @@ final class ScreensModel: ObservableObject {
                 return nil
             }
             await loadBoardSets()
-            selectedBoardSetId = set.id
-            selectedBoardId = set.rootBoardId
-            await loadSelectedBoard()
+            await selectBoardSet(id: set.id)
             boardStatusMessage = nil
             return set.id
         } catch {
