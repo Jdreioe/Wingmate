@@ -11,6 +11,7 @@ import io.github.jdreioe.wingmate.application.CompleteBackupManager
 import io.github.jdreioe.wingmate.application.EditingAccessController
 import io.github.jdreioe.wingmate.application.PhraseUseCase
 import io.github.jdreioe.wingmate.application.PowerSavingState
+import io.github.jdreioe.wingmate.application.MessageStatsFacade
 import io.github.jdreioe.wingmate.application.PredictionFacade
 import io.github.jdreioe.wingmate.application.PronunciationFacade
 import io.github.jdreioe.wingmate.application.RemoteScreenActions
@@ -92,6 +93,7 @@ class KoinWiringTest {
             assertNotNull(koin.get<BoardsFacade>())
             assertNotNull(koin.get<CommunicationFacade>())
             assertNotNull(koin.get<CommunicationSessionFacade>())
+            assertNotNull(koin.get<MessageStatsFacade>())
             assertNotNull(koin.get<TypingScreenFacade>())
             assertNotNull(koin.get<PredictionFacade>())
             assertNotNull(koin.get<PronunciationFacade>())
