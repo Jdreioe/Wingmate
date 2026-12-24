@@ -145,6 +145,36 @@ class LocalTextPredictionServiceTest {
         }
     }
 
+    @Test
+    fun offlineSeedCorpusProvidesNextWordPredictionsWithoutNetwork() = runBlocking {
+        withServiceScope { scope ->
+            val service = LocalTextPredictionService(
+                languages = MutableStateFlow("da-DK"),
+                historyRepository = History(),
+                loadDictionary = { error("offline") },
+                scope = scope,
+                loadSeedCorpus = OfflineLanguageSeedCorpus::sentencesFor,
+            )
+            val result = service.predictions("Jeg vil ").first { it.words.isNotEmpty() }
+            assertTrue("gerne" in result.words)
+        }
+    }
+
+    @Test
+    fun repeatedPersonalSpeechOutranksTheSeedCorpus() = runBlocking {
+        withServiceScope { scope ->
+            val service = LocalTextPredictionService(
+                languages = MutableStateFlow("en"),
+                historyRepository = History(MutableList(3) { SaidText(saidText = "I am dancing", visibleInHistory = true) }),
+                loadDictionary = { emptyList() },
+                scope = scope,
+                loadSeedCorpus = OfflineLanguageSeedCorpus::sentencesFor,
+            )
+            val result = service.predictions("I am ").first { it.words.isNotEmpty() }
+            assertEquals("dancing", result.words.first())
+        }
+    }
+
     private suspend fun withServiceScope(block: suspend CoroutineScope.(CoroutineScope) -> Unit) =
         withTimeout(5_000) {
             coroutineScope {

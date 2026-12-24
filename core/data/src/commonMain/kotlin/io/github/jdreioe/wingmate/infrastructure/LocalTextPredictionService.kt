@@ -31,13 +31,14 @@ class LocalTextPredictionService(
     private val historyRepository: SaidTextRepository,
     private val loadDictionary: suspend (String) -> List<Pair<String, Int>>,
     scope: CoroutineScope,
+    private val loadSeedCorpus: (String) -> List<String> = { emptyList() },
 ) : TextPredictionService {
     private val refreshes = MutableStateFlow(0L)
     private val models = combine(languages.distinctUntilChanged(), refreshes) { language, _ -> language }
         .transformLatest<String, SimpleNGramPredictionService?> { language ->
             emit(null)
             val dictionary = try {
-                // Unavailable downloads must not prevent local-history predictions.
+                // Unavailable downloads must not prevent seed or local-history predictions.
                 withTimeoutOrNull(15_000) { loadDictionary(language) }.orEmpty()
             } catch (failure: CancellationException) {
                 throw failure
@@ -55,6 +56,7 @@ class LocalTextPredictionService(
             }
             val model = SimpleNGramPredictionService()
             model.setBaseLanguage(dictionary)
+            model.trainSeedCorpus(loadSeedCorpus(language))
             model.train(history, clear = false)
             emit(model)
         }
