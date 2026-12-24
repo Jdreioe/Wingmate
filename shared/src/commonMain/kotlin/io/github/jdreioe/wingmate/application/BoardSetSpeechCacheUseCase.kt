@@ -44,7 +44,7 @@ class BoardSetSpeechCacheUseCase(
     suspend fun cacheBoardSet(boardSetId: String) {
         if (!isPreloadAllowed() || !usesCloudTts()) return
         val set = boardSetRepository.getBoardSet(boardSetId) ?: return
-        val boards = set.boardIds.mapNotNull { boardRepository.getBoard(it) }
+        val boards = boardRepository.getBoards(set.boardIds)
         cacheGraph(BoardSetGraph(set, boards))
     }
 

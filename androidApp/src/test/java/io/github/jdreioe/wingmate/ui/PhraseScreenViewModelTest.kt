@@ -3,6 +3,7 @@ package io.github.jdreioe.wingmate.ui
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.SavedStateHandle
+import io.github.jdreioe.wingmate.TypingVocabulary
 import io.github.jdreioe.wingmate.application.QueuedCommunicationSession
 import io.github.jdreioe.wingmate.application.TypingScreenProjector
 import io.github.jdreioe.wingmate.domain.CategoryItem
@@ -67,6 +68,26 @@ class PhraseScreenViewModelTest {
     @After
     fun tearDown() {
         Dispatchers.resetMain()
+    }
+
+    @Test
+    fun `vocabulary read during app startup is complete in the very first state`() = runTest {
+        val operations = FakePhraseScreenOperations(backgroundScope, BoardActivationBehavior.SpeakOnly, Settings())
+        val category = CategoryItem("drinks", "Drinks", isFolder = true)
+        val preloaded = TypingVocabulary(TypingScreenProjector.defaultTemplate(3), listOf(water), listOf(category))
+        val stalled = object : PhraseScreenOperations by operations {
+            override val preloaded = preloaded
+            override suspend fun phrases(): List<Phrase> = CompletableDeferred<List<Phrase>>().await()
+            override suspend fun categories(): List<CategoryItem> = CompletableDeferred<List<CategoryItem>>().await()
+            override suspend fun template(columns: Int): BoardSetGraph = CompletableDeferred<BoardSetGraph>().await()
+        }
+        val saved = SavedStateHandle(mapOf("pageKind" to "category", "categoryPageId" to "drinks"))
+
+        val state = PhraseScreenViewModel(saved, stalled).state.value
+
+        assertTrue(state.vocabularyReady)
+        assertEquals(listOf(water), state.phrases)
+        assertEquals(TypingPageSelection.Category(category), state.selectedPage)
     }
 
     // --- Speak vs insert: the shared Message activation rules decide ---

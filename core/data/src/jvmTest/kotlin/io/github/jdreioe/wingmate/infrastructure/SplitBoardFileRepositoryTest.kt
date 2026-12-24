@@ -127,4 +127,59 @@ class SplitBoardFileRepositoryTest {
         assertTrue(removed)
         assertEquals(mapOf("legacy-1" to "Legacy Page"), repo.getBoardNames(listOf("legacy-1")))
     }
+
+    @Test
+    fun getBoardsKeepsTheRequestedOrderAndSkipsMissingAndUnrelatedPages() = runBlocking {
+        val root = tempRoot()
+        val ids = (1..40).map { "page-$it" }
+        SplitBoardFileRepository(rootDirectory = root).saveBoards(ids.map { board(it) } + board("unrelated"))
+        val boardsDir = root / SplitBoardFileRepository.BOARDS_DIR_NAME
+        val unrelated = FileSystem.SYSTEM.list(boardsDir).first { path ->
+            path.name.endsWith(".json") && FileSystem.SYSTEM.read(path) { readUtf8() }.contains("\"unrelated\"")
+        }
+        FileSystem.SYSTEM.write(unrelated) { writeUtf8("{corrupt") }
+
+        val requested = ids.reversed() + "missing"
+
+        assertEquals(ids.reversed(), SplitBoardFileRepository(rootDirectory = root).getBoards(requested).map { it.id })
+    }
+
+    @Test
+    fun aLegacyStoreThatOutlivesItsMigrationNeverOverwritesNewerEdits() = runBlocking {
+        val root = tempRoot()
+        // Removing the legacy store fails, e.g. because the disk is full.
+        var removals = 0
+        fun repository() = SplitBoardFileRepository(
+            rootDirectory = root,
+            readLegacy = { listOf(board("a", "Old")) },
+            removeLegacy = { removals++ },
+        )
+        repository().saveBoard(board("a", "Edited"))
+
+        assertEquals("Edited", repository().getBoard("a")?.name)
+        assertEquals(2, removals, "each launch retries the removal")
+    }
+
+    @Test
+    fun anUnreadableLegacyStoreIsReportedAndKept() = runBlocking {
+        var removed = false
+        val repo = SplitBoardFileRepository(
+            rootDirectory = tempRoot(),
+            readLegacy = { throw PersistenceException(PersistenceError.CorruptOrUnsupported) },
+            removeLegacy = { removed = true },
+        )
+
+        assertFailsWith<PersistenceException> { repo.getBoards(listOf("a")) }
+        assertFalse(removed)
+    }
+
+    @Test
+    fun savingAShorterPageLeavesNoTrailingContent() = runBlocking {
+        val root = tempRoot()
+        val repo = SplitBoardFileRepository(rootDirectory = root)
+        repo.saveBoard(board("a", "A very long Page name ".repeat(50)))
+        repo.saveBoard(board("a", "Short"))
+
+        assertEquals("Short", SplitBoardFileRepository(rootDirectory = root).getBoard("a")?.name)
+    }
 }

@@ -102,6 +102,7 @@ class BoardSetManagerViewModelTest {
         )
 
         assertEquals(BoardSetManagerRoute.Library, runViewModel.state.value.route)
+        assertFalse("the launch ends in the library", runViewModel.state.value.isOpeningStartupScreen)
 
         val editViewModel = BoardSetManagerViewModel(SavedStateHandle(), operations)
         editViewModel.onAction(

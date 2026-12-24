@@ -6,6 +6,9 @@ import io.github.jdreioe.wingmate.domain.PersistenceException
 import io.github.jdreioe.wingmate.domain.obf.ObfBoard
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -17,6 +20,8 @@ import okio.ByteString.Companion.encodeUtf8
 import okio.FileSystem
 import okio.IOException
 import okio.Path
+import okio.buffer
+import okio.use
 
 /**
  * Stores each [ObfBoard] in its own JSON file under `<rootDirectory>/boards/<sha256(id)>.json`
@@ -48,6 +53,8 @@ class SplitBoardFileRepository(
     private val migratedMarkerFile: Path = boardsDirectory / MIGRATED_MARKER_NAME
 
     private val mutex = Mutex()
+    /** One batch at a time: a Screen being warmed at startup and then opened is decoded once. */
+    private val batchMutex = Mutex()
     private var migrated = false
     private val boardCache = LinkedHashMap<String, ObfBoard>()
     private val fileNameToId = LinkedHashMap<String, String>()
@@ -59,10 +66,39 @@ class SplitBoardFileRepository(
             boardCache[id]?.let { return@withLock it }
             val file = boardFile(id)
             if (!fileSystem.exists(file)) return@withLock null
-            decodeBoardLocked(file).also { board ->
+            decodeBoard(file).also { board ->
                 boardCache[board.id] = board
                 fileNameToId[file.name] = board.id
             }
+        }
+    }
+
+    override suspend fun getBoards(ids: Collection<String>): List<ObfBoard> = withContext(ioDispatcher) {
+        batchMutex.withLock { loadMissingBoards(ids) }
+    }
+
+    private suspend fun loadMissingBoards(ids: Collection<String>): List<ObfBoard> {
+        val missing = mutex.withLock {
+            ensureMigratedLocked()
+            ids.distinct().filter { it !in boardCache && fileSystem.exists(boardFile(it)) }
+        }
+        // Decoding dominates opening a large Screen, so its Pages are spread over the cores, and
+        // without the lock so another Page can be opened meanwhile.
+        val chunkSize = (missing.size / DECODE_PARALLELISM).coerceAtLeast(MIN_DECODE_CHUNK)
+        val decoded = coroutineScope {
+            missing.chunked(chunkSize).map { chunk ->
+                async { chunk.map { id -> id to runCatching { decodeBoard(boardFile(id)) } } }
+            }.awaitAll().flatten()
+        }
+        return mutex.withLock {
+            for ((id, result) in decoded) {
+                // Edits made during the decode win: a save is already cached, a deletion has no file.
+                val file = boardFile(id)
+                if (id in boardCache || !fileSystem.exists(file)) continue
+                boardCache[id] = result.getOrThrow()
+                fileNameToId[file.name] = id
+            }
+            ids.mapNotNull { boardCache[it] }
         }
     }
 
@@ -121,9 +157,9 @@ class SplitBoardFileRepository(
                 if (!isBoardJsonFile(path)) continue
                 val cachedId = fileNameToId[path.name]
                 val board = if (cachedId != null) {
-                    boardCache[cachedId] ?: decodeBoardLocked(path)
+                    boardCache[cachedId] ?: decodeBoard(path)
                 } else {
-                    decodeBoardLocked(path)
+                    decodeBoard(path)
                 }
                 boardCache[board.id] = board
                 fileNameToId[path.name] = board.id
@@ -156,16 +192,18 @@ class SplitBoardFileRepository(
     private suspend fun ensureMigratedLocked() {
         if (migrated) return
 
+        // The marker is written last, so it proves an earlier migration finished. A legacy store
+        // that outlived it (its removal failed) is stale and must not overwrite newer edits.
+        val markerExists = fileSystem.exists(migratedMarkerFile)
         val legacyBoards = readLegacy?.invoke()
         if (legacyBoards != null) {
-            migrateBoardsLocked(legacyBoards)
+            if (!markerExists) migrateBoardsLocked(legacyBoards)
             removeLegacy?.invoke()
             deleteIfExistsQuietly(legacyMonolithFile)
             migrated = true
             return
         }
 
-        val markerExists = fileSystem.exists(migratedMarkerFile)
         val monolithExists = fileSystem.exists(legacyMonolithFile)
 
         if (monolithExists && !markerExists) {
@@ -225,7 +263,7 @@ class SplitBoardFileRepository(
             }
             for (path in entries) {
                 if (!isBoardJsonFile(path)) continue
-                val board = decodeBoardLocked(path)
+                val board = decodeBoard(path)
                 boardCache[board.id] = board
                 fileNameToId[path.name] = board.id
                 updateNameEntry(rebuilt, board)
@@ -255,7 +293,7 @@ class SplitBoardFileRepository(
         }
     }
 
-    private fun decodeBoardLocked(path: Path): ObfBoard {
+    private fun decodeBoard(path: Path): ObfBoard {
         val raw = try {
             fileSystem.read(path) { readUtf8() }
         } catch (error: IOException) {
@@ -273,7 +311,12 @@ class SplitBoardFileRepository(
             val directory = checkNotNull(target.parent)
             val temporary = directory / "${target.name}.tmp"
             fileSystem.createDirectories(directory)
-            fileSystem.write(temporary) { writeUtf8(content) }
+            fileSystem.openReadWrite(temporary).use { handle ->
+                handle.resize(0)
+                handle.sink().buffer().use { it.writeUtf8(content) }
+                // Reach the disk before the rename: otherwise a power loss can leave an empty Page.
+                handle.flush()
+            }
             fileSystem.atomicMove(temporary, target)
         } catch (error: Exception) {
             throw PersistenceException(PersistenceError.Io, error)
@@ -311,5 +354,7 @@ class SplitBoardFileRepository(
         const val BOARDS_DIR_NAME = "boards"
         const val BOARD_NAMES_INDEX_NAME = "board_names.json"
         const val MIGRATED_MARKER_NAME = ".migrated"
+        private const val DECODE_PARALLELISM = 8
+        private const val MIN_DECODE_CHUNK = 4
     }
 }

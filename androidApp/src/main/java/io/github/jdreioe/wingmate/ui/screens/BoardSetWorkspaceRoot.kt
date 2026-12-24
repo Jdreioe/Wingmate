@@ -28,6 +28,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.hojmoseit.wingmate.R
+import io.github.jdreioe.wingmate.LaunchCompleteWhen
 import io.github.jdreioe.wingmate.application.BoardSetUseCase
 import io.github.jdreioe.wingmate.application.BoardsFacade
 import io.github.jdreioe.wingmate.application.pageSwipeIsActive
@@ -275,9 +276,10 @@ internal fun BoardSetWorkspaceRoot(
     }
     // Page Buttons draw stored images (imported Screens, starter vocabularies, picked photos)
     // from these bytes, keyed by storage path; the renderer itself never reads storage.
-    val pageImageBytes by produceState(emptyMap<String, ByteArray>(), activeBoard?.images) {
+    val loadedImageBytes by produceState<Map<String, ByteArray>?>(null, activeBoard?.images) {
+        val images = activeBoard?.images ?: return@produceState
         value = withContext(Dispatchers.IO) {
-            activeBoard?.images.orEmpty()
+            images
                 .mapNotNull { image -> image.path?.takeIf(String::isNotBlank) }
                 .distinct()
                 .mapNotNull { path ->
@@ -292,6 +294,8 @@ internal fun BoardSetWorkspaceRoot(
                 .toMap()
         }
     }
+    val pageImageBytes = loadedImageBytes.orEmpty()
+    LaunchCompleteWhen(loadedImageBytes != null || workspace.contentStatus is BoardWorkspaceContentStatus.RecoverableFailure)
     LaunchedEffect(communicationState.isInitialized, activeGraph?.boardSet?.id, legacySentenceButtons) {
         val graph = activeGraph ?: return@LaunchedEffect
         if (!communicationState.isInitialized || legacySentenceButtons.isEmpty()) return@LaunchedEffect

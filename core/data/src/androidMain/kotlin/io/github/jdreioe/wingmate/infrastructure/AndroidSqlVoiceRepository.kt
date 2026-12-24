@@ -9,7 +9,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.json.Json
 
 class AndroidSqlVoiceRepository(private val context: Context) : VoiceRepository {
-    private val helper by lazy { AndroidSqlOpenHelper(context) }
+    private val helper by lazy { AndroidSqlOpenHelper.shared(context) }
     private val repositoryDispatcher = Dispatchers.IO.limitedParallelism(1)
     private val json = Json { ignoreUnknownKeys = true }
     private var cachedVoices: List<Voice>? = null

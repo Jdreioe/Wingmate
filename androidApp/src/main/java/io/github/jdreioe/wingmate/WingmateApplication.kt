@@ -10,18 +10,25 @@ import android.os.Bundle
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
 import com.hojmoseit.wingmate.BuildConfig
+import io.github.jdreioe.wingmate.application.BoardSetUseCase
+import io.github.jdreioe.wingmate.application.CategoryUseCase
+import io.github.jdreioe.wingmate.application.PhraseUseCase
+import io.github.jdreioe.wingmate.application.TypingScreenUseCase
+import io.github.jdreioe.wingmate.application.VoiceUseCase
+import io.github.jdreioe.wingmate.domain.CommunicationSession
+import io.github.jdreioe.wingmate.domain.SettingsRepository
 import io.github.jdreioe.wingmate.application.PowerSavingPolicy
 import io.github.jdreioe.wingmate.application.PowerSavingState
 import io.github.jdreioe.wingmate.application.RemoteScreenActions
 import io.github.jdreioe.wingmate.application.SettingsStateManager
-import io.github.jdreioe.wingmate.domain.BoardRepository
-import io.github.jdreioe.wingmate.domain.BoardSetRepository
 import io.github.jdreioe.wingmate.infrastructure.CallAudioSink
 import io.github.jdreioe.wingmate.infrastructure.OpenSymbolsClient
 import io.github.jdreioe.wingmate.infrastructure.SystemVoiceProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import io.github.jdreioe.wingmate.phonecall.WingmateCallBridge
 import org.koin.core.context.loadKoinModules
@@ -30,7 +37,7 @@ import org.koin.dsl.module
 import org.koin.core.context.GlobalContext
 
 class WingmateApplication : Application() {
-    private val warmUpScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val startupScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var startedActivityCount = 0
 
     override fun onCreate() {
@@ -46,6 +53,11 @@ class WingmateApplication : Application() {
                 )
             )
         }
+
+        // First of all: these reads overlap with everything below and with creating the Activity.
+        val preload = startupPreload()
+        loadKoinModules(module { single { preload } })
+        preload.start()
 
         // Keep shared background work (auto-sync, speech preloading, telemetry) aligned with
         // Battery Saver, user opt-in setting, and foreground visibility so backgrounded/low-battery states do not wake the radio.
@@ -93,23 +105,13 @@ class WingmateApplication : Application() {
         callBridge.refresh()
 
         // Remote Screens sync on start and then every 45 s while foregrounded and not in power saving.
-        runCatching { GlobalContext.get().get<RemoteScreenActions>().startAutoSync() }
-        // Defer non-essential startup warm-up when launching in Battery Saver so cold start
-        // avoids unnecessary TTS engine binding and full-database JSON decoding.
-        val allowWarmUp = runCatching {
+        preload.afterContent { GlobalContext.get().get<RemoteScreenActions>().startAutoSync() }
+        // Skipped in Battery Saver, which should not bind TTS engines just in case.
+        preload.afterContent {
             val powerSaving = GlobalContext.get().get<PowerSavingState>().isPowerSaving.value
-            PowerSavingPolicy.allowStartupWarmUp(powerSaving)
-        }.getOrDefault(true)
-        if (allowWarmUp) {
-            // Warm up system TTS voice discovery off the main thread so Voice settings open instantly.
-            runCatching { GlobalContext.get().get<SystemVoiceProvider>().warmUp() }
-            // Overlap Screen/Page JSON decoding with Activity and Compose startup so large
-            // symbol-heavy boards are already cached in memory when the workspace renders.
-            warmUpScope.launch {
-                runCatching { GlobalContext.get().get<BoardSetRepository>().listBoardSets() }
-            }
-            warmUpScope.launch {
-                runCatching { GlobalContext.get().get<BoardRepository>().listBoards() }
+            if (PowerSavingPolicy.allowStartupWarmUp(powerSaving)) {
+                // Discover system voices now so Voice settings open instantly.
+                GlobalContext.get().get<SystemVoiceProvider>().warmUp()
             }
         }
 
@@ -120,5 +122,32 @@ class WingmateApplication : Application() {
         ).firstOrNull { !it.isNullOrBlank() }
 
         OpenSymbolsClient.setProxyBaseUrl(openSymbolsProxyUrl)
+    }
+
+    private fun startupPreload(): StartupPreload {
+        val koin = GlobalContext.get()
+        return StartupPreload(
+            scope = startupScope,
+            loadStartup = {
+                // The first screen also needs the saved Message; creating the session loads it.
+                startupScope.launch { runCatching { koin.get<CommunicationSession>() } }
+                loadStartupState(
+                    loadSettings = {
+                        koin.get<SettingsRepository>().get()
+                            .also(koin.get<SettingsStateManager>()::applyLoadedSettings)
+                    },
+                    loadSelectedVoice = { koin.get<VoiceUseCase>().selected() },
+                )
+            },
+            loadTyping = { settings ->
+                coroutineScope {
+                    val template = async { koin.get<TypingScreenUseCase>().getOrCreate(settings.gridColumns) }
+                    val phrases = async { koin.get<PhraseUseCase>().list() }
+                    val categories = async { koin.get<CategoryUseCase>().list() }
+                    TypingVocabulary(template.await(), phrases.await(), categories.await())
+                }
+            },
+            warmScreen = { koin.get<BoardSetUseCase>().loadBoardSetGraph(it) },
+        )
     }
 }

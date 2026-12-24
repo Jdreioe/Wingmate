@@ -15,7 +15,7 @@ import kotlinx.serialization.json.Json
 class AndroidSqlPronunciationDictionaryRepository(
     private val context: Context
 ) : PronunciationDictionaryRepository {
-    private val helper by lazy { AndroidSqlOpenHelper(context) }
+    private val helper by lazy { AndroidSqlOpenHelper.shared(context) }
     private val mutex = Mutex()
     private val json = Json {
         ignoreUnknownKeys = true

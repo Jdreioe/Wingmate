@@ -80,6 +80,7 @@ All shared DI bindings live in one place: [shared/src/commonMain/kotlin/io/githu
 
 - **Entry point**: [shared/src/commonMain/kotlin/io/github/jdreioe/wingmate/di.kt](../shared/src/commonMain/kotlin/io/github/jdreioe/wingmate/di.kt) exposes `initKoin(vararg platformModules: Module)`.
 - **Android composition root**: [shared/src/androidMain/kotlin/io/github/jdreioe/wingmate/AndroidDi.kt](../shared/src/androidMain/kotlin/io/github/jdreioe/wingmate/AndroidDi.kt) builds `androidModule(context, aptabaseAppKey)`. [WingmateApplication.kt](../androidApp/src/main/java/io/github/jdreioe/wingmate/WingmateApplication.kt) passes it directly to `initKoin(...)` once at startup.
+- **Android cold start**: [StartupPreload.kt](../androidApp/src/main/java/io/github/jdreioe/wingmate/StartupPreload.kt) loads the first screen's data while Android opens the window. `MainActivity` holds the splash until that screen reports ready through `LaunchCompleteWhen`. Work the first screen does not need, such as sync and voice warm-up, goes in `StartupPreload.afterContent`.
 - **iOS composition root**: [shared/src/iosMain/kotlin/io/github/jdreioe/wingmate/IosDi.kt](../shared/src/iosMain/kotlin/io/github/jdreioe/wingmate/IosDi.kt) builds `iosModule(deviceSpeech, aptabaseEndpoint)` and exposes `IosDiBridge`, the only place Swift resolves Koin bindings.
 - **Wiring verification**: [shared/src/commonTest/kotlin/KoinWiringTest.kt](../shared/src/commonTest/kotlin/KoinWiringTest.kt) verifies that every public facade and core shared binding resolves cleanly from `sharedModules()`. Whenever you add a facade or change a constructor wired by Koin, update `SharedModules.kt` and `KoinWiringTest.kt` together.
 
@@ -111,5 +112,6 @@ Use the fastest relevant loop while iterating, then run the full platform gate b
 - **iOS compile-only check** (macOS, no simulator boot): `WINGMATE_IOS_BUILD_ONLY=1 bash ci_scripts/verify_ios.sh`
 - **Full iOS gate** (macOS, localization check + simulator tests): `bash ci_scripts/verify_ios.sh`
 - **iOS localization check only**: `python3 ci_scripts/check_ios_localizations.py`
+- **Android startup profile** (needs a phone; refresh after large changes to the first screen or a Compose upgrade): `python3 ci_scripts/record_startup_profile.py`, see its `--help`
 - **Client secret boundary check**: `bash ci_scripts/check_client_secret_boundary.sh`
 - **OpenSymbols worker**: `npm test && npm run check` in `infra/opensymbols-proxy`

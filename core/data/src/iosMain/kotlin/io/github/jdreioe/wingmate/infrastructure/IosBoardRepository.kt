@@ -28,6 +28,8 @@ class IosBoardRepository internal constructor(
 
     override suspend fun getBoard(id: String): ObfBoard? = delegate.getBoard(id)
 
+    override suspend fun getBoards(ids: Collection<String>): List<ObfBoard> = delegate.getBoards(ids)
+
     override suspend fun getBoardNames(ids: Collection<String>): Map<String, String> = delegate.getBoardNames(ids)
 
     override suspend fun saveBoard(board: ObfBoard) = delegate.saveBoard(board)

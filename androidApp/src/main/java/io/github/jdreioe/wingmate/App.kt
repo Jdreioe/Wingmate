@@ -28,6 +28,7 @@ import io.github.jdreioe.wingmate.domain.StartupMode
 import io.github.jdreioe.wingmate.application.VoiceUseCase
 import io.github.jdreioe.wingmate.application.CompleteBackupManager
 import io.github.jdreioe.wingmate.application.SettingsStateManager
+import org.koin.compose.getKoin
 import org.koin.compose.koinInject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
@@ -90,6 +91,8 @@ fun App() {
     val communicationState by communicationSession.state.collectAsStateWithLifecycle()
     val restoreRevision by backupManager.restoreRevision.collectAsState()
     val reactiveSettings by rememberReactiveSettings()
+    val koin = getKoin()
+    val preload = remember(koin) { koin.getOrNull<StartupPreload>() }
 
     AppTheme {
         Surface(
@@ -164,7 +167,8 @@ fun App() {
 
             LaunchedEffect(startupRetryKey) {
                 startupLoadState = StartupLoadState.Loading
-                val loaded = withContext(Dispatchers.Default) {
+                // The first launch in this process began reading before the Activity existed.
+                val loaded = preload?.takeStartup()?.await() ?: withContext(Dispatchers.Default) {
                     loadStartupState(settingsRepository::get, voiceUseCase::selected)
                 }
                 startupLoadState = loaded
@@ -181,6 +185,8 @@ fun App() {
                             routeFor(settings.startupMode)
                         }
                     }
+                    // Only for this launch: the Typing Screen opened later must read current data.
+                    if (currentScreen != Screen.Phrases) preload?.takeTyping()
                     featureUsageReporter.reportEvent(
                         FeatureUsageEvents.APP_STARTED,
                         "welcome_completed" to settings.welcomeFlowCompleted.toString(),
@@ -238,6 +244,7 @@ fun App() {
                         key(restoreRevision) {
                             when {
                                 startupLoadState is StartupLoadState.Failed -> {
+                                    LaunchCompleteWhen(true)
                                     Column(
                                         modifier = Modifier.fillMaxSize().padding(24.dp),
                                         horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
