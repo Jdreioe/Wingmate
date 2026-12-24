@@ -490,10 +490,14 @@ extension View {
     /// `prominent` tints it like the system's Done button.
     @ViewBuilder
     func verticalBarButtonChrome(prominent: Bool = false) -> some View {
+        #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
             glassEffect(prominent ? .regular.tint(.accentColor).interactive() : .regular.interactive(), in: .circle)
         } else {
             background(prominent ? Color.accentColor : Color(.secondarySystemFill), in: Circle())
         }
+        #else
+        background(prominent ? Color.accentColor : Color(.secondarySystemFill), in: Circle())
+        #endif
     }
 }
