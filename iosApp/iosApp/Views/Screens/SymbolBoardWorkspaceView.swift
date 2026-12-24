@@ -37,6 +37,8 @@ struct SymbolBoardWorkspaceView: View {
     }
     @Namespace var sentenceAnimationNamespace
 
+    /// The side column iPhone Duo reserves for bar buttons, when it uses one.
+    @State var verticalBar: VerticalBarPlacement?
     @State var backgroundPhoto: PhotosPickerItem?
     @State var showBackgroundEditor = false
     @State var importingBackground = false

@@ -243,7 +243,6 @@ struct ContentView: View {
                     }
                 }
             }
-            .preferHorizontalToolbarOnDuo()
             .partnerDisplayAccessory(
                 model: model,
                 isEnabled: shouldShowPartnerDisplay,
