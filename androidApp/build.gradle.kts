@@ -138,6 +138,11 @@ android {
         disable += "Instantiatable"
     }
 
+    androidResources {
+        // Libraries bundle languages Google Play refuses to translate, such as Kannada and Catalan.
+        localeFilters += listOf("en", "da", "da-rDK")
+    }
+
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
