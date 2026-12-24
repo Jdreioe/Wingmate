@@ -353,3 +353,18 @@ struct AdaptiveFoldSplitView<Primary: View, Secondary: View>: View {
         }
     }
 }
+
+/// Moves a top row aside for the window buttons iPadOS draws in the leading corner of a window.
+/// Does nothing in full screen, on iPhone and before iOS 26.
+///
+/// A modifier rather than an inline `if #available`: wrapping the large editing header in
+/// conditional content crashes SwiftUI when the header first appears.
+struct WindowControlsClearance: ViewModifier {
+    func body(content: Content) -> some View {
+        if #available(iOS 26.0, *) {
+            content.containerCornerOffset(.leading, sizeToFit: true)
+        } else {
+            content
+        }
+    }
+}
