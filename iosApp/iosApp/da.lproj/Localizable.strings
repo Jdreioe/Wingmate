@@ -303,6 +303,19 @@
 "welcome_analytics.desc" = "Del valgfrit anonyme hændelser om brugen via Aptabase. Vi sender aldrig dine sætninger, taletekst, Azure-nøgler eller skærmindhold. Du kan ændre det senere i Indstillinger.";
 "welcome_analytics.opt_in" = "Del anonym analysedata";
 
+/* Board import */
+"board_sets.import" = "Importer skærm";
+"boardset.importing" = "Importerer skærm…";
+"board_import.error.unreadable" = "Filen kunne ikke åbnes. Vælg den igen, eller tjek at det er en .obf- eller .obz-fil.";
+"board_import.error.not_a_board" = "Filen er ikke en tavle, Wingmate kan læse. Vælg en .obf- eller .obz-fil.";
+"board_import.error.damaged" = "Denne .obz-fil er beskadiget eller er ikke et tavlearkiv.";
+"board_import.error.incomplete" = "Tavlefilen er ufuldstændig: Dens manifest eller links mellem siderne mangler eller er forkerte.";
+"board_import.error.unsafe" = "Filen indeholder usikre eller dobbelte elementer, så den blev ikke importeret.";
+"board_import.error.encrypted" = "Filen er beskyttet med adgangskode. Eksportér den igen uden adgangskode.";
+"board_import.error.too_large" = "Filen er for stor til at blive importeret.";
+"board_import.error.media" = "Nogle billeder eller lyde i filen kunne ikke findes, så den blev ikke importeret.";
+"board_import.error.not_saved" = "Skærmen kunne ikke gemmes på denne enhed. Prøv igen.";
+
 /* BoardSets Library & Workspace */
 "board_sets.library.empty_title" = "Ingen skærme endnu";
 "board_sets.library.empty_body" = "Opret en skærm for at komme i gang.";

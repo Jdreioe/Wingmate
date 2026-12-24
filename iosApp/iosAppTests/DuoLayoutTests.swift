@@ -117,6 +117,16 @@ final class DuoLayoutTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(bottomHalfMin, creaseMaxY)
     }
 
+    // MARK: - VerticalBarPlacement
+
+    func testContentBesideVerticalBarIgnoresTheStatusBlockInItsColumn() {
+        // iPhone Duo unfolded in landscape: the status block sits over the trailing bar column.
+        let bar = VerticalBarPlacement(edge: .right, frame: CGRect(x: 879, y: 124, width: 48, height: 511))
+        XCTAssertEqual(bar.contentTopClearance(occlusions: [CGRect(x: 880, y: 0, width: 71, height: 82)]), 0)
+        // An active inner camera over the content still pushes it down.
+        XCTAssertEqual(bar.contentTopClearance(occlusions: [CGRect(x: 300, y: 0, width: 60, height: 40)]), 40)
+    }
+
     // MARK: - PartnerDisplayPolicy
 
     func testPartnerDisplayPolicyPrivacyAndConditions() {
