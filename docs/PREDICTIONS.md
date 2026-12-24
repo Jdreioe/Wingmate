@@ -1,7 +1,8 @@
 # Local predictions
 
-Android's Typing and Screens workspaces and the iOS prediction bridge use one
-`LocalTextPredictionService` per application process. Typing's existing debug-build restriction remains.
+Prediction Buttons in Screens use one `LocalTextPredictionService` per application
+process on Android and iOS. Typing on those platforms has no prediction bar, because
+the on-screen keyboard brings its own suggestions (#410).
 
 Callers observe `TextPredictionService.predictions(text, maxWords, maxLetters)`.
 The first observation starts loading. All observers share that work, and closing

@@ -203,17 +203,6 @@ struct TypingWorkspaceView: View {
                 likelyNextRow
             }
             rowsAboveBar
-            #if DEBUG
-            // Only for a hardware keyboard; the on-screen one brings its own suggestions.
-            if messageFocused && !onScreenKeyboard {
-                PredictionBar(
-                    result: model.communication.predictions,
-                    onWordSelected: { model.communication.applyWordPrediction($0) },
-                    onLetterSelected: { model.communication.applyLetterPrediction($0) },
-                    fontSizeScale: 1.0
-                )
-            }
-            #endif
             TypingMessageBar(
                 model: model,
                 messageFocused: $messageFocused,
@@ -263,16 +252,6 @@ struct TypingWorkspaceView: View {
                     if let held = model.communication.heldMessageText {
                         HeldMessageRow(model: model, heldText: held)
                     }
-                    #if DEBUG
-                    if messageFocused && !onScreenKeyboard {
-                        PredictionBar(
-                            result: model.communication.predictions,
-                            onWordSelected: { model.communication.applyWordPrediction($0) },
-                            onLetterSelected: { model.communication.applyLetterPrediction($0) },
-                            fontSizeScale: 1.0
-                        )
-                    }
-                    #endif
                     Spacer(minLength: 0)
                 }
             } secondary: {
@@ -308,16 +287,6 @@ struct TypingWorkspaceView: View {
             if onScreenKeyboard && model.communication.likelyNextAvailable {
                 likelyNextRow
             }
-            #if DEBUG
-            if messageFocused && !onScreenKeyboard {
-                PredictionBar(
-                    result: model.communication.predictions,
-                    onWordSelected: { model.communication.applyWordPrediction($0) },
-                    onLetterSelected: { model.communication.applyLetterPrediction($0) },
-                    fontSizeScale: 1.0
-                )
-            }
-            #endif
             wideTypingScreenSurface(showActionStrip: false)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

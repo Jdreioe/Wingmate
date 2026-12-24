@@ -14,11 +14,6 @@ data class TextSpan(
     val length: Int get() = (endExclusive - start).coerceAtLeast(0)
 }
 
-data class TextEditResult(
-    val text: String,
-    val cursor: Int,
-)
-
 /** Shared text-editing rules used by the native Android and iOS presentation layers. */
 object TextEditingPolicy {
     fun normalize(span: TextSpan, textLength: Int): TextSpan {
@@ -109,26 +104,5 @@ object TextEditingPolicy {
             }
         }
         return merge(updated, (textLength + delta).coerceAtLeast(0))
-    }
-
-    fun completeWord(text: String, cursor: Int, suggestion: String): TextEditResult {
-        val position = cursor.coerceIn(0, text.length)
-        val wordStart = text.lastIndexOf(' ', position - 1) + 1
-        val partialWord = text.substring(wordStart, position)
-        val completesPartial = partialWord.isNotEmpty() &&
-            suggestion.startsWith(partialWord, ignoreCase = true)
-
-        val insertionStart = if (completesPartial) wordStart else position
-        var replacementEnd = position
-        while (replacementEnd < text.length && text[replacementEnd] == ' ') replacementEnd++
-        val prefix = if (!completesPartial && position > 0 && text[position - 1] != ' ') " " else ""
-        val inserted = prefix + suggestion + " "
-        val result = text.replaceRange(insertionStart, replacementEnd, inserted)
-        return TextEditResult(result, insertionStart + inserted.length)
-    }
-
-    fun insert(text: String, cursor: Int, value: String): TextEditResult {
-        val position = cursor.coerceIn(0, text.length)
-        return TextEditResult(text.replaceRange(position, position, value), position + value.length)
     }
 }

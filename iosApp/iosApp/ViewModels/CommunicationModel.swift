@@ -11,7 +11,7 @@ protocol CancellableSubscription: AnyObject {
 extension Shared.NativeSubscription: CancellableSubscription {}
 
 /// Protocol seam covering communication session, phrase store, typing tray, history,
-/// predictions, symbol search, and button-look lookup so `CommunicationModel` can be
+/// symbol search, and button-look lookup so `CommunicationModel` can be
 /// unit-tested cleanly without Koin or disk state.
 protocol CommunicationService {
     func observeSession(_ onChange: @escaping (Shared.NativeCommunicationState) -> Void) -> any CancellableSubscription
@@ -63,12 +63,6 @@ protocol CommunicationService {
     func loadLikelyNext() async throws -> Shared.HistoryResult
     func listBoardCells(boardId: String) async throws -> [Shared.IosBoardCell]
     func searchSymbols(query: String, locale: String, symbolPackage: String) async throws -> Shared.SymbolSearchResult
-    func observePredictions(
-        context: String,
-        maxWords: Int32,
-        maxLetters: Int32,
-        onUpdate: @escaping (Shared.PredictionUpdate) -> Void
-    ) -> any CancellableSubscription
     func activateAudioPlayback()
 }
 
@@ -76,7 +70,6 @@ struct SharedCommunicationService: CommunicationService {
     private let resolveSession: () -> Shared.CommunicationSessionFacade
     private let resolveCommunication: () -> Shared.CommunicationFacade
     private let resolveTypingScreens: () -> Shared.TypingScreenFacade
-    private let resolvePredictions: () -> Shared.PredictionFacade
     private let resolveSymbolSearch: () -> Shared.SymbolSearchFacade
     private let resolveBoards: () -> Shared.BoardsFacade
 
@@ -84,14 +77,12 @@ struct SharedCommunicationService: CommunicationService {
         resolveSession: @escaping () -> Shared.CommunicationSessionFacade = { IosDiBridge().communicationSessionFacade() },
         resolveCommunication: @escaping () -> Shared.CommunicationFacade = { IosDiBridge().communicationFacade() },
         resolveTypingScreens: @escaping () -> Shared.TypingScreenFacade = { IosDiBridge().typingScreenFacade() },
-        resolvePredictions: @escaping () -> Shared.PredictionFacade = { IosDiBridge().predictionFacade() },
         resolveSymbolSearch: @escaping () -> Shared.SymbolSearchFacade = { IosDiBridge().symbolSearchFacade() },
         resolveBoards: @escaping () -> Shared.BoardsFacade = { IosDiBridge().boardsFacade() }
     ) {
         self.resolveSession = resolveSession
         self.resolveCommunication = resolveCommunication
         self.resolveTypingScreens = resolveTypingScreens
-        self.resolvePredictions = resolvePredictions
         self.resolveSymbolSearch = resolveSymbolSearch
         self.resolveBoards = resolveBoards
     }
@@ -207,22 +198,13 @@ struct SharedCommunicationService: CommunicationService {
         )
     }
 
-    func observePredictions(
-        context: String,
-        maxWords: Int32,
-        maxLetters: Int32,
-        onUpdate: @escaping (Shared.PredictionUpdate) -> Void
-    ) -> any CancellableSubscription {
-        resolvePredictions().observe(context: context, maxWords: maxWords, maxLetters: maxLetters, onChange: onUpdate)
-    }
-
     func activateAudioPlayback() {
         AudioSessionHelper.activatePlayback()
     }
 }
 
 /// Feature-scoped observable model for Message composition, playback, Phrases/Categories,
-/// Typing tray, History, Likely Next, Predictions, and Symbol search (#187).
+/// Typing tray, History, Likely Next, and Symbol search (#187).
 @MainActor
 final class CommunicationModel: ObservableObject {
     @Published private(set) var state: Shared.PhraseListStoreState = Shared.PhraseListStoreState(
@@ -260,12 +242,6 @@ final class CommunicationModel: ObservableObject {
     @Published private(set) var historyPhrases: [Shared.Phrase] = []
     @Published private(set) var likelyNextPhrases: [Shared.Phrase] = []
     @Published private(set) var historyLoadFailed: Bool = false
-
-    #if DEBUG
-    @Published private(set) var predictions: Shared.PredictionResult = Shared.PredictionResult(words: [], letters: [])
-    private var predictionJob: Task<Void, Never>?
-    private var predictionSubscription: (any CancellableSubscription)?
-    #endif
 
     private let service: any CommunicationService
     private let settings: AppSettingsModel
@@ -322,10 +298,6 @@ final class CommunicationModel: ObservableObject {
         typingTrayTask?.cancel()
         pendingPhraseUndoTask?.cancel()
         buttonLooksTasks.values.forEach { $0.cancel() }
-        #if DEBUG
-        predictionJob?.cancel()
-        predictionSubscription?.cancel()
-        #endif
     }
 
     func cancelPendingTasks() {
@@ -337,12 +309,6 @@ final class CommunicationModel: ObservableObject {
         pendingPhraseUndoTask = nil
         buttonLooksTasks.values.forEach { $0.cancel() }
         buttonLooksTasks.removeAll()
-        #if DEBUG
-        predictionJob?.cancel()
-        predictionJob = nil
-        predictionSubscription?.cancel()
-        predictionSubscription = nil
-        #endif
     }
 
     func startObserving() {
@@ -375,8 +341,7 @@ final class CommunicationModel: ObservableObject {
 
     func applySessionState(_ state: Shared.NativeCommunicationState) {
         let text = state.activeMessage.displayText
-        let textChanged = input != text
-        if textChanged { input = text }
+        if input != text { input = text }
         inputSelectionRange = clampedSelectionRange(inputSelectionRange, maxLength: (text as NSString).length)
         let secondary = speech.secondaryLanguage
         let ranges = state.activeMessage.languageSpans
@@ -398,7 +363,6 @@ final class CommunicationModel: ObservableObject {
         if sessionNotice != state.notice { sessionNotice = state.notice }
         if sessionIsSaving != state.isSaving { sessionIsSaving = state.isSaving }
         if messageLoaded != state.isLoaded { messageLoaded = state.isLoaded }
-        if textChanged { refreshPredictions(for: text) }
     }
 
     func editMessage(_ edit: () -> Void) {
@@ -911,63 +875,6 @@ final class CommunicationModel: ObservableObject {
             )
         )
     }
-
-    // MARK: - Predictions
-
-    func refreshPredictions(for text: String) {
-        #if DEBUG
-        predictionJob?.cancel()
-        predictionSubscription?.cancel()
-        predictionSubscription = nil
-        if isInScreensMode() || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            if !(predictions.words.isEmpty && predictions.letters.isEmpty) {
-                predictions = Shared.PredictionResult(words: [], letters: [])
-            }
-            return
-        }
-        predictionJob = Task { [weak self] in
-            let debounceNs = UInt64(
-                PowerSavingPolicy.shared.predictionDebounceMillis(powerSaving: IosDiBridge().isPowerSavingActive())
-            ) * 1_000_000
-            do {
-                try await Task.sleep(nanoseconds: debounceNs)
-            } catch {
-                return
-            }
-            guard !Task.isCancelled, let self else { return }
-            self.predictionSubscription = self.service.observePredictions(
-                context: text,
-                maxWords: 5,
-                maxLetters: 5
-            ) { [weak self] update in
-                guard let self, self.input == text else { return }
-                self.predictions = update.predictions
-            }
-        }
-        #endif
-    }
-
-    #if DEBUG
-    func applyWordPrediction(_ word: String) {
-        let result = TextEditingPolicy.shared.completeWord(
-            text: input,
-            cursor: Int32(inputSelectionRange.location),
-            suggestion: word
-        )
-        onInputChanged(result.text)
-        inputSelectionRange = NSRange(location: Int(result.cursor), length: 0)
-    }
-
-    func applyLetterPrediction(_ char: String) {
-        let result = TextEditingPolicy.shared.insert(
-            text: input,
-            cursor: Int32(inputSelectionRange.location),
-            value: char
-        )
-        onInputChanged(result.text)
-        inputSelectionRange = NSRange(location: Int(result.cursor), length: 0)
-    }
-    #endif
 
     // MARK: - Symbol search
 

@@ -28,10 +28,7 @@ data class PredictionUpdate(
     val isRetryable: Boolean get() = status == PredictionStatus.Unavailable
 }
 
-/**
- * Native boundary to shared text prediction. Applying a chosen prediction to
- * the text is [io.github.jdreioe.wingmate.domain.TextEditingPolicy]'s job.
- */
+/** Native boundary to shared text prediction. */
 class PredictionFacade(
     private val predictionService: TextPredictionService,
 ) {

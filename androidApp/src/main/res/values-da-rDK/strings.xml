@@ -393,7 +393,6 @@
     <string name="playback_resume">Fortsæt</string>
     <string name="playback_pause">Pause</string>
     <string name="playback_stop">Stop</string>
-    <string name="prediction_insert_letter">Indsæt bogstavet %1$s</string>
     <string name="phrase_clear_button">Ryd</string>
     <string name="phrase_recording_in_progress">Optagelse i gang...</string>
     <string name="phrase_mic_permission_denied">Mikrofonen er påkrævet for at optage brugerdefinerede fraser.</string>

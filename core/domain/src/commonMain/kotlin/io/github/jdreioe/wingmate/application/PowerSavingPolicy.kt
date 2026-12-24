@@ -19,8 +19,6 @@ object PowerSavingPolicy {
     const val POWER_SAVING_CALL_POLL_MILLIS: Long = 5_000L
     const val NORMAL_SYMBOL_BRIGHTNESS: Float = 1.0f
     const val POWER_SAVING_SYMBOL_BRIGHTNESS: Float = 0.78f
-    const val NORMAL_PREDICTION_DEBOUNCE_MILLIS: Long = 250L
-    const val POWER_SAVING_PREDICTION_DEBOUNCE_MILLIS: Long = 600L
     const val NORMAL_AUDIO_SESSION_IDLE_DEACTIVATION_MILLIS: Long = 12_000L
     const val POWER_SAVING_AUDIO_SESSION_IDLE_DEACTIVATION_MILLIS: Long = 4_000L
 
@@ -100,10 +98,6 @@ object PowerSavingPolicy {
             0f, 0f, 0f, 1f, 0f,
         )
     }
-
-    /** Increases typing prediction debounce during power saving to cut per-keystroke CPU work. */
-    fun predictionDebounceMillis(powerSaving: Boolean): Long =
-        if (powerSaving) POWER_SAVING_PREDICTION_DEBOUNCE_MILLIS else NORMAL_PREDICTION_DEBOUNCE_MILLIS
 
     /** Defers non-essential cold-start warm-up (voice discovery, eager board decoding) in power saving. */
     fun allowStartupWarmUp(powerSaving: Boolean): Boolean = !powerSaving

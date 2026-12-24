@@ -283,9 +283,6 @@ private final class FakeCommunicationService: CommunicationService {
     func searchSymbols(query: String, locale: String, symbolPackage: String) async throws -> Shared.SymbolSearchResult {
         Shared.SymbolSearchResult(status: .success, symbols: [])
     }
-    func observePredictions(context: String, maxWords: Int32, maxLetters: Int32, onUpdate: @escaping (Shared.PredictionUpdate) -> Void) -> any CancellableSubscription {
-        TrackingSubscription()
-    }
     func activateAudioPlayback() {}
 }
 
