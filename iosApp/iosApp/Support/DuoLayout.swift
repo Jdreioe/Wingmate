@@ -361,10 +361,15 @@ struct AdaptiveFoldSplitView<Primary: View, Secondary: View>: View {
 /// conditional content crashes SwiftUI when the header first appears.
 struct WindowControlsClearance: ViewModifier {
     func body(content: Content) -> some View {
+        // The iOS 26 SDK comes with Swift 6.2; CI still builds with an older one.
+        #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
             content.containerCornerOffset(.leading, sizeToFit: true)
         } else {
             content
         }
+        #else
+        content
+        #endif
     }
 }
