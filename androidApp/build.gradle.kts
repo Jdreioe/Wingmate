@@ -139,7 +139,7 @@ android {
     }
 
     androidResources {
-        // Google Play rejected the Kannada resources bundled by a dependency.
+        // Libraries bundle languages Google Play refuses to translate, such as Kannada and Catalan.
         localeFilters += listOf("en", "da", "da-rDK")
     }
 
