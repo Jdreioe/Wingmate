@@ -55,23 +55,23 @@ set_xcconfig_value() {
   }
 }
 
-# === Tag-driven release version ===
-# Xcode Cloud supplies CI_TAG when a Git Tag Change start condition triggered
-# the build. The workflow should use prod/* or staging/* as its tag pattern.
-if [ "${CI_XCODE_CLOUD:-}" = "TRUE" ] && [ "${REQUIRE_RELEASE_TAG:-}" = "TRUE" ]; then
-  if [ -z "${CI_TAG:-}" ]; then
-    echo "error: Release builds must be started by a prod/vDD-MM-YYYY or staging/vDD-MM-YYYY tag"
-    exit 1
-  fi
-
-  RELEASE_CHANNEL="${CI_TAG%%/*}"
-  RELEASE_NAME="${CI_TAG#*/}"
-
-  case "$RELEASE_CHANNEL" in
-    prod|staging) ;;
+# === Release version ===
+# Every Xcode Cloud build gets a date version, so an upload can never carry the
+# version committed in Config.xcconfig. A prod/* or staging/* tag (CI_TAG) names
+# the release; a build without one is named after the date of its commit.
+if [ "${CI_XCODE_CLOUD:-}" = "TRUE" ]; then
+  case "${CI_TAG:-}" in
+    prod/*|staging/*)
+      RELEASE_CHANNEL="${CI_TAG%%/*}"
+      RELEASE_NAME="${CI_TAG#*/}"
+      ;;
     *)
-      echo "error: Unknown release channel: $RELEASE_CHANNEL"
-      exit 1
+      if [ "${REQUIRE_RELEASE_TAG:-}" = "TRUE" ]; then
+        echo "error: Release builds must be started by a prod/vDD-MM-YYYY or staging/vDD-MM-YYYY tag, got: '${CI_TAG:-}'"
+        exit 1
+      fi
+      RELEASE_CHANNEL="untagged"
+      RELEASE_NAME="$(git log -1 --format=%cd --date=format:v%d-%m-%Y)"
       ;;
   esac
 
@@ -85,7 +85,7 @@ if [ "${CI_XCODE_CLOUD:-}" = "TRUE" ] && [ "${REQUIRE_RELEASE_TAG:-}" = "TRUE" ]
 
   set_xcconfig_value "MARKETING_VERSION" "$RELEASE_VERSION"
   set_xcconfig_value "CURRENT_PROJECT_VERSION" "$CI_BUILD_NUMBER"
-  echo "Configured $RELEASE_CHANNEL release $RELEASE_NAME as $RELEASE_VERSION (build $CI_BUILD_NUMBER)"
+  echo "Configured $RELEASE_CHANNEL build $RELEASE_NAME as $RELEASE_VERSION (build $CI_BUILD_NUMBER)"
 fi
 
 # === Aptabase app key ===

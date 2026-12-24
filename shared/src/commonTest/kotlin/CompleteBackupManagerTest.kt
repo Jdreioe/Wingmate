@@ -179,6 +179,22 @@ class CompleteBackupManagerTest {
     }
 
     @Test
+    fun restoringABackupNeverTurnsOnStats() = runBlocking {
+        val source = Repositories()
+        source.settings.update(Settings(messageStatsEnabled = true, messageStatsIncludeText = true))
+        val exported = source.manager(filePicker = null, media = TestMediaAccess()).exportBackup()
+
+        val target = Repositories()
+        target.settings.update(Settings(messageStatsIncludeText = false))
+        val result = target.manager(MapArchivePicker(readStoredZip(exported)), TestMediaAccess())
+            .restoreBackup("stats.wingmate-backup")
+
+        assertIs<BackupRestoreResult.Success>(result)
+        assertFalse(target.settings.get().messageStatsEnabled)
+        assertFalse(target.settings.get().messageStatsIncludeText)
+    }
+
+    @Test
     fun backupRoundTripPreservesTouchExitDwellRearmAndKeyguardSpacing() = runBlocking {
         val source = Repositories()
         source.settings.update(

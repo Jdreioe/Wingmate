@@ -130,7 +130,30 @@ for bad_tag in staging/1.13.0 staging/v31-02-2027; do
   fi
 done
 
-echo "Test 6: Info.plist is valid XML and registers both OAuth callback URL schemes"
+echo "Test 6: Untagged and unmarked Xcode Cloud builds still get a date version"
+FAKE_REPO_4="$TMP_BASE/untagged/repository"
+setup_fake_repo "$FAKE_REPO_4"
+git -C "$FAKE_REPO_4" init -q
+GIT_COMMITTER_DATE="2027-03-05T23:30:00+0100" git -C "$FAKE_REPO_4" \
+  -c user.name=test -c user.email=test@example.invalid -c commit.gpgsign=false commit -q --allow-empty -m test
+CFG_4="$FAKE_REPO_4/iosApp/Configuration/Config.xcconfig"
+configure_untagged() {
+  (
+    cd "$FAKE_REPO_4/iosApp/ci_scripts"
+    env CI_XCODE_CLOUD=TRUE CI_BUILD_NUMBER=206 WINGMATE_CI_CONFIGURE_ONLY=1 "$@" ./ci_post_clone.sh
+  )
+}
+configure_untagged CI_TAG=
+assert_file_contains "$CFG_4" "MARKETING_VERSION=2027.3.5"
+assert_file_contains "$CFG_4" "CURRENT_PROJECT_VERSION=206"
+configure_untagged CI_TAG=staging/v23-12-2026
+assert_file_contains "$CFG_4" "MARKETING_VERSION=2026.12.23"
+if configure_untagged CI_TAG= REQUIRE_RELEASE_TAG=TRUE >/dev/null 2>&1; then
+  echo "FAIL: expected an untagged release build to be rejected" >&2
+  exit 1
+fi
+
+echo "Test 7: Info.plist is valid XML and registers both OAuth callback URL schemes"
 python3 - "$REPO_ROOT/iosApp/iosApp/Info.plist" <<'PY'
 import plistlib
 import sys
