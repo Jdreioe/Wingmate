@@ -6,7 +6,7 @@ extension SymbolBoardWorkspaceView {
     @ViewBuilder
     func workspaceView(boardSetId: String, mode: BoardWorkspaceMode) -> some View {
         GeometryReader { workspaceProxy in
-            let compactEditHeader = workspaceProxy.size.width < 580
+            let compactEditHeader = workspaceProxy.size.width < 700
             let occlusionTop = mode == .edit ? max(0, workspaceProxy.topOcclusionClearance - workspaceProxy.safeAreaInsets.top) : 0
             let menuRowInsets = mode == .run ? workspaceProxy.topRowInsets : .none
             VStack(alignment: .leading, spacing: 12) {
@@ -108,6 +108,7 @@ extension SymbolBoardWorkspaceView {
                             }
                             .fixedSize()
                         }
+                        .modifier(WindowControlsClearance())
                         .padding(.horizontal)
                         .padding(.top, 8)
 
@@ -161,6 +162,8 @@ extension SymbolBoardWorkspaceView {
                                 pageNavigation
                             }
                         }
+                        // Clear of the close and resize buttons when Wingmate is in an iPad window.
+                        .modifier(WindowControlsClearance())
                         // Clear of the rounded corner when it sits beside the Dynamic Island.
                         .padding(.leading, horizontalSizeClass == .regular ? 16 : 28)
                         .padding(.trailing, max(menuRowInsets.trailing, horizontalSizeClass == .regular ? 16 : 28))
@@ -264,8 +267,9 @@ extension SymbolBoardWorkspaceView {
         .statusBarHidden(true)
         // With the status bar hidden, use mode's Menu row moves up beside the
         // Dynamic Island, where the clock was. Only the top edge: in landscape the
-        // cutout is on the side and keeps its inset.
-        .ignoresSafeArea(.container, edges: mode == .run ? .top : [])
+        // cutout is on the side and keeps its inset. iPad can keep its status bar
+        // on screen anyway, so there the row follows the safe area instead.
+        .ignoresSafeArea(.container, edges: mode == .run && UIDevice.current.userInterfaceIdiom == .phone ? .top : [])
     }
 
     func pageChip(id: String, isStartPage: Bool, isSelected: Bool) -> some View {
