@@ -151,7 +151,8 @@ class LocalTextPredictionServiceTest {
             val service = LocalTextPredictionService(
                 languages = MutableStateFlow("da-DK"),
                 historyRepository = History(),
-                loadDictionary = { error("offline") },
+                // A stalled download must not hold the sentences back.
+                loadDictionary = { CompletableDeferred<List<Pair<String, Int>>>().await() },
                 scope = scope,
                 loadSeedCorpus = OfflineLanguageSeedCorpus::sentencesFor,
             )
@@ -170,8 +171,8 @@ class LocalTextPredictionServiceTest {
                 scope = scope,
                 loadSeedCorpus = OfflineLanguageSeedCorpus::sentencesFor,
             )
-            val result = service.predictions("I am ").first { it.words.isNotEmpty() }
-            assertEquals("dancing", result.words.first())
+            // The sentences alone come first; the timeout fails the test if History never takes over.
+            service.predictions("I am ").first { it.words.firstOrNull() == "dancing" }
         }
     }
 

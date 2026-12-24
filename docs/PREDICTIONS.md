@@ -7,7 +7,8 @@ Callers observe `TextPredictionService.predictions(text, maxWords, maxLetters)`.
 The first observation starts loading. All observers share that work, and closing
 one screen does not cancel loading for another. Changing the input cancels the
 old observation; changing the primary language cancels the old model load.
-Observers receive empty suggestions while a replacement loads and new results
+Observers receive only the bundled sentences' suggestions (empty for other languages)
+while a replacement loads, and new results
 when it is ready, without requiring another keystroke.
 
 The service combines the language dictionary, a small set of everyday sentences
