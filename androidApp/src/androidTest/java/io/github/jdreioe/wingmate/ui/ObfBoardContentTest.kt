@@ -13,6 +13,7 @@ import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -30,6 +31,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.rightClick
 import androidx.compose.ui.test.performTextReplacement
@@ -72,6 +74,32 @@ class ObfBoardContentTest {
             order = listOf(listOf("yes", "ghost", "no"), listOf("secret", null, "food")),
         ),
     )
+
+    @Test
+    fun aVeryLongReadOnlyPageOpensAndScrollsToItsEnd() {
+        val buttons = List(20_000) { ObfButton(id = "b$it", label = "Entry $it") }
+        val long = board.copy(buttons = buttons, grid = ObfGrid(rows = 10_000, columns = 2, order = buttons.map { it.id }.chunked(2)))
+        var selected: String? = null
+        composeRule.setContent {
+            AppTheme {
+                ObfBoardContent(
+                    state = ObfBoardUiState(
+                        board = long,
+                        showMessageBar = false,
+                        scrollingMinimumCellHeight = 72.dp,
+                        composesVisibleRowsOnly = true,
+                    ),
+                    onButtonClick = { selected = it.id },
+                )
+            }
+        }
+
+        composeRule.onNodeWithText("Entry 0").assertIsDisplayed()
+        composeRule.onNodeWithText("Entry 19999").assertDoesNotExist()
+        composeRule.onNodeWithTag("board-grid").performScrollToIndex(9_999)
+        composeRule.onNodeWithText("Entry 19999").assertIsDisplayed().performClick()
+        composeRule.runOnIdle { assertEquals("b19999", selected) }
+    }
 
     @Test
     fun rendersSuppliedStateAndFollowsReplacementState() {

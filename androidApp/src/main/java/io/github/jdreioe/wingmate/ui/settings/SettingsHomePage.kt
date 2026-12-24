@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Accessibility
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.FamilyRestroom
 import androidx.compose.material.icons.filled.RecordVoiceOver
@@ -150,6 +151,19 @@ internal fun SettingsHomePage(
             keywords = listOf("sync", "google drive", "onedrive", "folder", "cloud", "wingmate", "screens")
         ),
         SettingsCategoryItem(
+            tab = SettingsTab.Stats,
+            title = stringResource(R.string.stats_title),
+            subtitle = stringResource(R.string.stats_desc),
+            icon = Icons.Filled.BarChart,
+            iconContainerColor = Color(0xFFFFE082),
+            iconColor = Color(0xFF5D4200),
+            keywords = listOf(
+                stringResource(R.string.stats_enable_title), stringResource(R.string.stats_export),
+                stringResource(R.string.stats_speed_title), stringResource(R.string.ui_settings_usage_logging_title),
+                stringResource(R.string.ui_settings_usage_logging_desc), "logging", "stats", "statistics", "telemetry", "graph", "export", "usage"
+            )
+        ),
+        SettingsCategoryItem(
             tab = SettingsTab.Privacy,
             title = privacyTitle,
             subtitle = stringResource(R.string.ui_settings_privacy_desc),
@@ -161,9 +175,7 @@ internal fun SettingsHomePage(
                 stringResource(R.string.ui_settings_history_visible_desc),
                 stringResource(R.string.ui_settings_feature_reporting_title),
                 stringResource(R.string.ui_settings_feature_reporting_desc),
-                stringResource(R.string.ui_settings_usage_logging_title),
-                stringResource(R.string.ui_settings_usage_logging_desc),
-                "history", "cache", "privacy", "analytics", "logging", "data"
+                "history", "cache", "privacy", "analytics", "data"
             )
         ),
         SettingsCategoryItem(
@@ -405,16 +417,17 @@ internal fun SettingsHomePage(
             iconColor = Color(0xFF700044),
             keywords = listOf("whisper", "audio", "feedback")
         ),
-        // Privacy
+        // Stats
         SettingsCategoryItem(
-            tab = SettingsTab.Privacy,
+            tab = SettingsTab.Stats,
             title = stringResource(R.string.ui_settings_usage_logging_title),
             subtitle = stringResource(R.string.ui_settings_usage_logging_desc),
-            icon = Icons.Filled.Security,
-            iconContainerColor = Color(0xFFB8C4FF),
-            iconColor = Color(0xFF263B80),
+            icon = Icons.Filled.BarChart,
+            iconContainerColor = Color(0xFFFFE082),
+            iconColor = Color(0xFF5D4200),
             keywords = listOf("obl", "logging", "clinical")
         ),
+        // Privacy
         SettingsCategoryItem(
             tab = SettingsTab.Privacy,
             title = stringResource(R.string.ui_settings_history_visible_title),

@@ -164,10 +164,6 @@ struct PrivacySettingsView: View {
                     get: { settings.featureUsageReportingEnabled },
                     set: { settings.setFeatureUsageReportingEnabled($0) }
                 ))
-                Toggle("settings.accessibility.usage_logging", isOn: Binding(
-                    get: { settings.usageLoggingEnabled },
-                    set: { settings.setUsageLoggingEnabled($0) }
-                ))
             } header: {
                 Text("settings.privacy.data_collection")
             } footer: {
