@@ -450,7 +450,8 @@ Use **Search settings** at the top to jump straight to any option. **Pronunciati
 | **Display & Layout** | **Partner display**, labels and symbols, grid, **High contrast**, **Automatic Fitzgerald word-type colors**, **Smart grammar**, sizing, and message bar |
 | **Accessibility** | Touch timing, **Touch Exit**, feedback (**Speech on select**, **Route Previews to Headphones**), pointer highlight, and **Scanning** |
 | **Sync** | Google Drive, OneDrive, or a local folder (iCloud sharing starts from a screen’s menu) |
-| **Privacy** | **Show speech history**, **Likely next messages (experimental)**, screen sentence cache, **Feature Usage Reporting**, local OBL logging, backups, and privacy policy |
+| **Stats** | **Record stats**, **Save the text**, graphs of messages, time and speed, **Export stats**, **Delete all stats**, **Standardized logging (OBL)** |
+| **Privacy** | **Show speech history**, **Likely next messages (experimental)**, screen sentence cache, **Feature Usage Reporting**, backups, and privacy policy |
 | **Parental controls** | **Editing access**, **Search for symbols online**, and **Show drawings of nudity and sex** |
 | **General** | **Open at Startup**, **Power** (**Power Saving Optimizations**), and restart setup wizard |
 | **About and support** | Version, privacy policy, help, email, credits, and source code |
@@ -462,7 +463,8 @@ Helpful options worth knowing:
 - **Speech on select** (under **Accessibility**): choose **Immediate** or **Sentence only** (stays quiet until you play the full message).
 - **Show speech history** (under **Privacy**): only speech played while this is turned on appears in History.
 - **Feature Usage Reporting** (under **Privacy**): opt-in, off by default, and never sends text, keys, or screen content (see [PRIVACY_POLICY.md](../PRIVACY_POLICY.md)).
-- **Standardized logging (OBL)** (under **Privacy**): local usage log for therapists that stays on your device.
+- **Stats**: shows how long messages take and how often you delete one instead of saying it. Off until you turn on **Record stats**. Stats stay on your device until you choose **Export stats**, with or without the text. It also shows older spoken messages from History, without times.
+- **Standardized logging (OBL)** (under **Stats**): local usage log for therapists that stays on your device.
 
 <img src="images/ios/iphone-indstillinger-oversigt.png" alt="Settings overview on iPhone" width="300">
 

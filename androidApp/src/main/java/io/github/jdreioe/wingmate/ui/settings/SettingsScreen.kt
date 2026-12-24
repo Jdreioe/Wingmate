@@ -648,6 +648,13 @@ private fun CategoryContent(
             SettingsTab.Sync -> SyncSettingsSection(
                 onRequestUnlock = { onAction(SettingsAction.EditingAccessUnlockClicked) },
             )
+            SettingsTab.Stats -> {
+                StatsSection()
+                UsageLoggingSection(
+                    enabled = settings.usageLoggingEnabled,
+                    onEnabledChange = { checked -> onAction(SettingsAction.UsageLoggingChanged(checked)) },
+                )
+            }
             SettingsTab.Privacy -> PrivacySection(
                 historyVisible = settings.historyVisible,
                 onHistoryVisibleChange = { checked ->
@@ -661,8 +668,6 @@ private fun CategoryContent(
                 onBoardSetSentenceCachingChange = { boardSet, enabled ->
                     onAction(SettingsAction.BoardSetSentenceCachingChanged(boardSet.id, enabled))
                 },
-                usageLoggingEnabled = settings.usageLoggingEnabled,
-                onUsageLoggingChange = { checked -> onAction(SettingsAction.UsageLoggingChanged(checked)) },
                 featureUsageReportingEnabled = settings.featureUsageReportingEnabled,
                 onFeatureReportingChange = { checked ->
                     onAction(SettingsAction.FeatureReportingChanged(checked))
@@ -719,6 +724,7 @@ internal fun settingsCategoryTitle(tab: SettingsTab): String = when (tab) {
     SettingsTab.Display -> stringResource(R.string.ui_settings_display_title)
     SettingsTab.Accessibility -> stringResource(R.string.ui_settings_accessibility_title)
     SettingsTab.Sync -> stringResource(R.string.ui_settings_sync_title)
+    SettingsTab.Stats -> stringResource(R.string.stats_title)
     SettingsTab.Privacy -> stringResource(R.string.ui_settings_privacy_title)
     SettingsTab.ParentalControls -> stringResource(R.string.ui_settings_parental_title)
     SettingsTab.General -> stringResource(R.string.ui_settings_general_title)

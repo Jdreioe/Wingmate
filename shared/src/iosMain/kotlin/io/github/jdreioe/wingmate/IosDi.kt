@@ -10,6 +10,7 @@ import io.github.jdreioe.wingmate.domain.ConfigRepository
 import io.github.jdreioe.wingmate.domain.FileStorage
 import io.github.jdreioe.wingmate.domain.PhraseRepository
 import io.github.jdreioe.wingmate.domain.PronunciationDictionaryRepository
+import io.github.jdreioe.wingmate.domain.MessageStatsRepository
 import io.github.jdreioe.wingmate.domain.SaidTextRepository
 import io.github.jdreioe.wingmate.domain.SettingsRepository
 import io.github.jdreioe.wingmate.domain.SpeechAudioRouter
@@ -32,6 +33,7 @@ import io.github.jdreioe.wingmate.infrastructure.IosFileStorage
 import io.github.jdreioe.wingmate.infrastructure.IosPhraseRepository
 import io.github.jdreioe.wingmate.infrastructure.IosPronunciationDictionaryRepository
 import io.github.jdreioe.wingmate.infrastructure.IosSaidTextRepository
+import io.github.jdreioe.wingmate.infrastructure.iosMessageStatsRepository
 import io.github.jdreioe.wingmate.infrastructure.IosSettingsRepository
 import io.github.jdreioe.wingmate.infrastructure.IosShareService
 import io.github.jdreioe.wingmate.infrastructure.IosSpeechService
@@ -46,6 +48,7 @@ import io.github.jdreioe.wingmate.application.BoardsFacade
 import io.github.jdreioe.wingmate.application.CommunicationFacade
 import io.github.jdreioe.wingmate.application.CommunicationSessionFacade
 import io.github.jdreioe.wingmate.application.TypingScreenFacade
+import io.github.jdreioe.wingmate.application.MessageStatsFacade
 import io.github.jdreioe.wingmate.application.PredictionFacade
 import io.github.jdreioe.wingmate.application.PronunciationFacade
 import io.github.jdreioe.wingmate.application.SymbolSearchFacade
@@ -101,6 +104,7 @@ private fun iosModule(
         singleOf(::IosConfigRepository) { bind<ConfigRepository>() }
         singleOf(::IosVoiceRepository) { bind<VoiceRepository>() }
         singleOf(::IosSaidTextRepository) { bind<SaidTextRepository>() }
+        single<MessageStatsRepository> { iosMessageStatsRepository() }
         single<BoardRepository> { IosBoardRepository() }
         singleOf(::IosBoardSetRepository) { bind<BoardSetRepository>() }
         singleOf(::IosPhraseRepository) { bind<PhraseRepository>() }
@@ -200,6 +204,7 @@ class IosDiBridge {
         IosCloudDriveSignIn.register(bridge, googleClientId, microsoftClientId)
     fun communicationFacade(): CommunicationFacade = KoinPlatform.getKoin().get()
     fun communicationSessionFacade(): CommunicationSessionFacade = KoinPlatform.getKoin().get()
+    fun messageStatsFacade(): MessageStatsFacade = KoinPlatform.getKoin().get()
     fun typingScreenFacade(): TypingScreenFacade = KoinPlatform.getKoin().get()
     fun predictionFacade(): PredictionFacade = KoinPlatform.getKoin().get()
     fun pronunciationFacade(): PronunciationFacade = KoinPlatform.getKoin().get()
