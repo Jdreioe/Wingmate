@@ -6,6 +6,8 @@ import Shared
 @MainActor
 final class ScreensModel: ObservableObject {
     @Published private(set) var isCreatingBoardSet: Bool = false
+    /// A Screen file is being read and saved.
+    @Published private(set) var isImportingBoardSet: Bool = false
     /// A starter vocabulary is downloading, which takes longer than creating a Screen.
     @Published private(set) var isDownloadingStarter: Bool = false
     @Published var boardSets: [BoardSetInfo] = []
@@ -507,6 +509,49 @@ final class ScreensModel: ObservableObject {
             if error.isNativeCancellation || Task.isCancelled { return nil }
             boardStatusMessage = NSLocalizedString("speech_import.error", comment: "")
             return nil
+        }
+    }
+
+    /// Imports an .obf or .obz file picked with `.fileImporter` and selects the new Screen.
+    /// Returns its id, or nil after saying in the library why the file was refused.
+    func importBoardSet(from url: URL) async -> String? {
+        guard !isCreatingBoardSet else { return nil }
+        isCreatingBoardSet = true
+        isImportingBoardSet = true
+        defer {
+            isCreatingBoardSet = false
+            isImportingBoardSet = false
+        }
+        let accessed = url.startAccessingSecurityScopedResource()
+        defer { if accessed { url.stopAccessingSecurityScopedResource() } }
+        do {
+            let result = try await service.importBoardSet(path: url.path)
+            guard let set = result.boardSet else {
+                boardStatusMessage = NSLocalizedString(boardImportErrorKey(result.status), comment: "")
+                return nil
+            }
+            await loadBoardSets()
+            await selectBoardSet(id: set.id)
+            boardStatusMessage = nil
+            return set.id
+        } catch {
+            if error.isNativeCancellation || Task.isCancelled { return nil }
+            boardStatusMessage = NSLocalizedString("board_import.error.not_saved", comment: "")
+            return nil
+        }
+    }
+
+    private func boardImportErrorKey(_ status: BoardSetImportStatus) -> String {
+        switch status {
+        case .notaboard: "board_import.error.not_a_board"
+        case .damaged: "board_import.error.damaged"
+        case .incomplete: "board_import.error.incomplete"
+        case .unsafeentry: "board_import.error.unsafe"
+        case .encrypted: "board_import.error.encrypted"
+        case .toolarge: "board_import.error.too_large"
+        case .mediamissing: "board_import.error.media"
+        case .notsaved: "board_import.error.not_saved"
+        default: "board_import.error.unreadable"
         }
     }
 

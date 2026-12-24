@@ -210,7 +210,7 @@ Giv talen et navn under **Talens navn**, tjek teksten med **Rediger tekst** (en 
 
 Når du trykker på en knap i en taleskærm, læser Wingmate hele afsnittet op med det samme uden at lægge teksten i beskedlinjen, og hele teksten vises på knappen, så du let kan læse med. Vil du senere rette teksten som almindelig tekst, trykker du på **Flere handlinger** (de tre prikker på kortet i oversigten **Skærme**) og vælger **Rediger tale**. Uændrede afsnit bevarer deres knaptilpasninger, og Wingmate spørger først, hvis ændringer vil fjerne tilpassede knapper.
 
-På iPhone, iPad og Mac kan man endnu ikke importere `.obf`- eller `.obz`-filer direkte i oversigten (men man kan synkronisere og åbne fjernskærme, se [Del skærme](#del-skærme)).
+Har du en skærm som `.obf`- eller `.obz`-fil, så tryk på **Importer skærm** (pil ned) i oversigten, og vælg filen. Den bliver til en ny skærm på enheden med billeder og lydoptagelser, og den oprindelige fil ændres ikke. Vil du i stedet holde en skærm synkroniseret med en fil, så se [Del skærme](#del-skærme).
 
 Tryk på en skærm i oversigten for at åbne den, **Rediger** for at rette den, eller **Flere handlinger** (de tre prikker) for **Rediger tale** (på taleskærme), **Duplikér**, **Lås skærm** / **Lås skærm op**, **Eksportér**, **Eksportér skærm som PDF**, **Fjernlagring** og **Slet**.
 
@@ -516,7 +516,7 @@ Wingmate fungerer med finger, mus, pegefelt, tastatur, kontakt og systemets indb
 
 **Google Drev eller OneDrive vises ikke under Synkronisering.** Sørg for, at du har nyeste version fra TestFlight, og tjek **Indstillinger → Synkronisering → Tilføj forbindelse**.
 
-**Jeg kan ikke importere en `.obf`- eller `.obz`-fil.** Direkte filimport fra oversigten er endnu ikke tilgængelig på iPhone, iPad og Mac. Brug **Ny skærm** til startordforråd eller taleskærme, eller del skærmen via synkronisering (se [Del skærme](#del-skærme)).
+**Jeg kan ikke importere en `.obf`- eller `.obz`-fil.** Wingmate skriver hvorfor øverst i oversigten **Skærme**. En fil med adgangskode skal eksporteres igen uden adgangskode. Er filen beskadiget eller ufuldstændig, skal den eksporteres igen fra den app, den kommer fra.
 
 **Skærmen kan ikke redigeres.** Tjek i oversigten **Skærme**, om skærmen har en hængelås (vælg **Flere handlinger → Lås skærm op**), og om redigeringskoden er slået til under **Forældrekontrol**.
 

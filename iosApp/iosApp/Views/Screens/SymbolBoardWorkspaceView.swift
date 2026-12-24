@@ -48,6 +48,7 @@ struct SymbolBoardWorkspaceView: View {
     @State var route: BoardSetRoute
     @State var hasAppliedStartupDestination: Bool
     @State var showCreateBoardsetSheet = false
+    @State var isPickingScreenFile = false
     @State var createBoardsetInDetail = false
     @State var speechShowLinkInput = false
     @State var speechShowTextEditor = true

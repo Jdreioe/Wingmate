@@ -301,6 +301,19 @@
 "welcome_analytics.desc" = "Teile optional anonyme Nutzungsdaten über Aptabase. Wir senden niemals deine Phrasen, Sprachausgabetext, Azure-Schlüssel oder Bildschirminhalte. Du kannst dies später in den Einstellungen ändern.";
 "welcome_analytics.opt_in" = "Anonyme Analysedaten teilen";
 
+/* Board import */
+"board_sets.import" = "Bildschirm importieren";
+"boardset.importing" = "Bildschirm wird importiert…";
+"board_import.error.unreadable" = "Die Datei konnte nicht geöffnet werden. Wähle sie erneut aus oder prüfe, ob es eine .obf- oder .obz-Datei ist.";
+"board_import.error.not_a_board" = "Diese Datei ist kein Board, das Wingmate lesen kann. Wähle eine .obf- oder .obz-Datei.";
+"board_import.error.damaged" = "Diese .obz-Datei ist beschädigt oder kein Board-Archiv.";
+"board_import.error.incomplete" = "Diese Board-Datei ist unvollständig: Das Manifest oder die Links zwischen den Seiten fehlen oder sind fehlerhaft.";
+"board_import.error.unsafe" = "Diese Datei enthält unsichere oder doppelte Einträge und wurde nicht importiert.";
+"board_import.error.encrypted" = "Diese Datei ist passwortgeschützt. Exportiere sie erneut ohne Passwort.";
+"board_import.error.too_large" = "Diese Datei ist zu groß für den Import.";
+"board_import.error.media" = "Einige Bilder oder Töne in dieser Datei konnten nicht gefunden werden, daher wurde sie nicht importiert.";
+"board_import.error.not_saved" = "Der Bildschirm konnte auf diesem Gerät nicht gespeichert werden. Versuche es erneut.";
+
 /* BoardSets Library & Workspace */
 "board_sets.library.empty_title" = "Noch keine Bildschirme";
 "board_sets.library.empty_body" = "Erstelle einen Bildschirm, um zu kommunizieren.";
