@@ -238,19 +238,4 @@ extension View {
             )
         )
     }
-
-    /// Keeps iPhone Duo's system bar horizontal instead of reserving a vertical side column,
-    /// preserving full horizontal width for AAC button grids and the typing composer.
-    @ViewBuilder
-    func preferHorizontalToolbarOnDuo() -> some View {
-        #if compiler(>=6.4.1)
-        if #available(iOS 27.1, *) {
-            self.toolbarVerticalBehavior(.disabled)
-        } else {
-            self
-        }
-        #else
-        self
-        #endif
-    }
 }
