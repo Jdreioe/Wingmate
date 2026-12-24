@@ -7,7 +7,16 @@ extension SymbolBoardWorkspaceView {
     func workspaceView(boardSetId: String, mode: BoardWorkspaceMode) -> some View {
         GeometryReader { workspaceProxy in
             let compactEditHeader = workspaceProxy.size.width < 700
-            let occlusionTop = mode == .edit ? max(0, workspaceProxy.topOcclusionClearance - workspaceProxy.safeAreaInsets.top) : 0
+            // Where iPhone Duo reserves a side column for bar buttons (closed, and unfolded in
+            // landscape), the workspace's navigation joins the status there.
+            let sideBar = verticalBar
+            let occlusionTop: CGFloat = if let sideBar, mode == .run {
+                max(12, sideBar.contentTopClearance(occlusions: workspaceProxy.activeOcclusionFrames))
+            } else if mode == .edit {
+                max(0, workspaceProxy.topOcclusionClearance - workspaceProxy.safeAreaInsets.top)
+            } else {
+                0
+            }
             let menuRowInsets = mode == .run ? workspaceProxy.topRowInsets : .none
             VStack(alignment: .leading, spacing: 12) {
                 // Neither mode shows the app's navigation bar. Wide screens put edit controls
@@ -15,21 +24,23 @@ extension SymbolBoardWorkspaceView {
                 if mode == .edit {
                     VStack(alignment: .leading, spacing: 6) {
                         HStack {
-                            Button(action: {
-                                route = .library
-                            }) {
-                                // Phones keep only the chevron so the header stays on one line.
-                                HStack(spacing: 4) {
-                                    Image(systemName: "chevron.left")
-                                    if horizontalSizeClass == .regular {
-                                        Text(NSLocalizedString("board_workspace.exit_library", comment: ""))
+                            if sideBar == nil {
+                                Button(action: {
+                                    route = .library
+                                }) {
+                                    // Phones keep only the chevron so the header stays on one line.
+                                    HStack(spacing: 4) {
+                                        Image(systemName: "chevron.left")
+                                        if horizontalSizeClass == .regular {
+                                            Text(NSLocalizedString("board_workspace.exit_library", comment: ""))
+                                        }
                                     }
+                                    .font(.headline)
+                                    .foregroundColor(.blue)
+                                    .frame(minWidth: 44, minHeight: 44)
                                 }
-                                .font(.headline)
-                                .foregroundColor(.blue)
-                                .frame(minWidth: 44, minHeight: 44)
+                                .accessibilityLabel(Text("board_workspace.exit_library"))
                             }
-                            .accessibilityLabel(Text("board_workspace.exit_library"))
 
                             // The Screen's own actions sit on its title.
                             Menu {
@@ -98,15 +109,17 @@ extension SymbolBoardWorkspaceView {
                             .fixedSize()
                             .accessibilityAddTraits(isMaskMode ? .isSelected : [])
 
-                            Button(action: {
-                                route = .workspace(boardSetId: boardSetId, mode: .run)
-                            }) {
-                                Text(NSLocalizedString("board_workspace.finish", comment: ""))
-                                    .font(.headline)
-                                    .foregroundColor(.blue)
-                                    .frame(minHeight: 44)
+                            if sideBar == nil {
+                                Button(action: {
+                                    route = .workspace(boardSetId: boardSetId, mode: .run)
+                                }) {
+                                    Text(NSLocalizedString("board_workspace.finish", comment: ""))
+                                        .font(.headline)
+                                        .foregroundColor(.blue)
+                                        .frame(minHeight: 44)
+                                }
+                                .fixedSize()
                             }
-                            .fixedSize()
                         }
                         .modifier(WindowControlsClearance())
                         .padding(.horizontal)
@@ -155,19 +168,21 @@ extension SymbolBoardWorkspaceView {
                     // then the message bar with the Screen's own buttons. Edit mode shows
                     // the same bar so those buttons can be chosen in place.
                     if mode == .run {
-                        HStack {
-                            workspaceMenu(boardSetId: boardSetId)
-                            Spacer(minLength: 0)
-                            if (model.screens.selectedBoardSet?.boardIds.count ?? 0) > 1 {
-                                pageNavigation
+                        if sideBar == nil {
+                            HStack {
+                                workspaceMenu(boardSetId: boardSetId)
+                                Spacer(minLength: 0)
+                                if (model.screens.selectedBoardSet?.boardIds.count ?? 0) > 1 {
+                                    pageNavigation()
+                                }
                             }
+                            // Clear of the close and resize buttons when Wingmate is in an iPad window.
+                            .modifier(WindowControlsClearance())
+                            // Clear of the rounded corner when it sits beside the Dynamic Island.
+                            .padding(.leading, horizontalSizeClass == .regular ? 16 : 28)
+                            .padding(.trailing, max(menuRowInsets.trailing, horizontalSizeClass == .regular ? 16 : 28))
+                            .padding(.top, menuRowInsets.top)
                         }
-                        // Clear of the close and resize buttons when Wingmate is in an iPad window.
-                        .modifier(WindowControlsClearance())
-                        // Clear of the rounded corner when it sits beside the Dynamic Island.
-                        .padding(.leading, horizontalSizeClass == .regular ? 16 : 28)
-                        .padding(.trailing, max(menuRowInsets.trailing, horizontalSizeClass == .regular ? 16 : 28))
-                        .padding(.top, menuRowInsets.top)
                         if model.screens.boardMessageBarVisible {
                             HStack(alignment: .center, spacing: 8) {
                                 ScreensMessageBar(
@@ -250,6 +265,14 @@ extension SymbolBoardWorkspaceView {
             }
             .padding(.top, occlusionTop)
             .frame(width: workspaceProxy.size.width, height: workspaceProxy.size.height, alignment: .top)
+            .background { VerticalBarProbe(extent: 48, placement: $verticalBar) }
+            .overlay(alignment: .topLeading) {
+                if let sideBar {
+                    sideBarControls(boardSetId: boardSetId, mode: mode)
+                        .frame(width: sideBar.frame.width)
+                        .offset(x: sideBar.frame.minX, y: sideBar.frame.minY)
+                }
+            }
         }
         .animation(.easeInOut(duration: 0.2), value: model.screens.selectedBoardId)
         .task(id: boardPredictionTaskId) {
@@ -270,6 +293,35 @@ extension SymbolBoardWorkspaceView {
         // cutout is on the side and keeps its inset. iPad can keep its status bar
         // on screen anyway, so there the row follows the safe area instead.
         .ignoresSafeArea(.container, edges: mode == .run && UIDevice.current.userInterfaceIdiom == .phone ? .top : [])
+    }
+
+    /// The workspace's navigation in iPhone Duo's side column: the menu and Page buttons in use
+    /// mode, or Back and then Finish in edit mode.
+    func sideBarControls(boardSetId: String, mode: BoardWorkspaceMode) -> some View {
+        VStack(spacing: 8) {
+            if mode == .run {
+                workspaceMenu(boardSetId: boardSetId, iconOnly: true)
+                if (model.screens.selectedBoardSet?.boardIds.count ?? 0) > 1 {
+                    pageNavigation(vertical: true)
+                }
+            } else {
+                Button { route = .library } label: {
+                    Image(systemName: "chevron.left")
+                        .font(.headline)
+                        .frame(width: 44, height: 44)
+                        .verticalBarButtonChrome()
+                }
+                .accessibilityLabel(Text("board_workspace.exit_library"))
+                Button { route = .workspace(boardSetId: boardSetId, mode: .run) } label: {
+                    Image(systemName: "checkmark")
+                        .font(.headline)
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .verticalBarButtonChrome(prominent: true)
+                }
+                .accessibilityLabel(Text("board_workspace.finish"))
+            }
+        }
     }
 
     func pageChip(id: String, isStartPage: Bool, isSelected: Bool) -> some View {
@@ -587,19 +639,21 @@ extension SymbolBoardWorkspaceView {
     /// Back and start Page, in the top row opposite the menu. They stay visible,
     /// disabled when there is nowhere to go, so the row does not jump. On a
     /// self-returning Page, a "Stay here" toggle sits beside them for this visit.
-    var pageNavigation: some View {
-        let showsLabels = horizontalSizeClass == .regular
-        return HStack(spacing: 4) {
+    /// `vertical` stacks them as icons for iPhone Duo's side column.
+    func pageNavigation(vertical: Bool = false) -> some View {
+        let showsLabels = horizontalSizeClass == .regular && !vertical
+        let layout = vertical ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 4))
+        return layout {
             if model.screens.canStayOnCurrentPage {
-                stayOnPageButton
+                stayOnPageButton(iconOnly: !showsLabels)
             }
             Button { Task { await model.screens.navigateBoardBack() } } label: {
-                topRowLabel("board_page.back", systemImage: "chevron.backward", showsTitle: showsLabels)
+                topRowLabel("board_page.back", systemImage: "chevron.backward", showsTitle: showsLabels, inVerticalBar: vertical)
             }
             .disabled(!model.screens.canNavigateBoardBack)
             .accessibilityLabel(Text("board_page.back"))
             Button { Task { await model.screens.navigateBoardHome() } } label: {
-                topRowLabel("board_page.start", systemImage: "house", showsTitle: showsLabels)
+                topRowLabel("board_page.start", systemImage: "house", showsTitle: showsLabels, inVerticalBar: vertical)
             }
             .disabled(model.screens.isOnStartPage)
             .accessibilityLabel(Text("board_page.start"))
@@ -608,14 +662,14 @@ extension SymbolBoardWorkspaceView {
         .accessibilityHidden(model.settings.scanningEnabled && !model.settings.scanPlaybackAreaEnabled)
     }
 
-    var stayOnPageButton: some View {
+    func stayOnPageButton(iconOnly: Bool) -> some View {
         let targetId = "screens:stay-here"
         let isStaying = model.screens.stayOnCurrentPage
         let action: () -> Void = { model.screens.toggleStayOnCurrentPage() }
         return Button(action: action) {
             // Icon only on phones, where the label would sit under the Dynamic Island.
             Group {
-                if horizontalSizeClass == .regular {
+                if !iconOnly {
                     Label("board_page.stay_here", systemImage: isStaying ? "pin.fill" : "pin")
                 } else {
                     Image(systemName: isStaying ? "pin.fill" : "pin")
@@ -624,7 +678,7 @@ extension SymbolBoardWorkspaceView {
                 .font(.subheadline.weight(isStaying ? .bold : .semibold))
                 .lineLimit(1)
                 .foregroundStyle(isStaying ? Color.white : Color.accentColor)
-                .padding(.horizontal, 12)
+                .padding(.horizontal, iconOnly ? 0 : 12)
                 .frame(minWidth: 44, minHeight: 44)
                 .background(
                     Capsule().fill(isStaying ? Color.accentColor : Color(.secondarySystemBackground))
@@ -641,10 +695,14 @@ extension SymbolBoardWorkspaceView {
         .accessTargetFocus(model: model, targetId: targetId)
     }
 
-    func topRowLabel(_ key: LocalizedStringKey, systemImage: String, showsTitle: Bool) -> some View {
+    func topRowLabel(_ key: LocalizedStringKey, systemImage: String, showsTitle: Bool, inVerticalBar: Bool = false) -> some View {
         Group {
             if showsTitle {
                 Label(key, systemImage: systemImage)
+            } else if inVerticalBar {
+                Image(systemName: systemImage)
+                    .frame(width: 44, height: 44)
+                    .verticalBarButtonChrome()
             } else {
                 Image(systemName: systemImage)
             }
@@ -658,7 +716,7 @@ extension SymbolBoardWorkspaceView {
 
     /// The one corner menu in use mode. It holds everything except the board and
     /// the message bar, so the board can fill the screen.
-    func workspaceMenu(boardSetId: String) -> some View {
+    func workspaceMenu(boardSetId: String, iconOnly: Bool = false) -> some View {
         Menu {
             Button { showWordFinderSheet = true } label: {
                 Label("word_finder.title", systemImage: "magnifyingglass")
@@ -694,10 +752,18 @@ extension SymbolBoardWorkspaceView {
                 Label("toolbar.settings_panel", systemImage: "slider.horizontal.3")
             }
         } label: {
-            Label("board_workspace.menu", systemImage: "line.3.horizontal")
+            Group {
+                if iconOnly {
+                    Image(systemName: "line.3.horizontal")
+                        .frame(width: 44, height: 44)
+                        .verticalBarButtonChrome()
+                } else {
+                    Label("board_workspace.menu", systemImage: "line.3.horizontal")
+                }
+            }
                 .font(.subheadline.weight(.semibold))
                 .padding(.horizontal, 8)
-                .frame(minHeight: 44)
+                .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
         .accessibilityLabel(Text("board_workspace.menu"))

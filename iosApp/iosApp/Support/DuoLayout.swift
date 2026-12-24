@@ -282,6 +282,16 @@ extension GeometryProxy {
         return nil
     }
 
+    /// Frames of the active hardware occlusions, such as the status block and the cameras.
+    var activeOcclusionFrames: [CGRect] {
+        #if compiler(>=6.4.1)
+        if #available(iOS 27.1, *) {
+            return reservedRegions(kind: .occlusion).filter(\.isActive).map(\.frame)
+        }
+        #endif
+        return []
+    }
+
     /// Extra top inset needed to stay clear of any active hardware occlusion (such as an inner
     /// display camera cutout) when the system status bar is hidden.
     var topOcclusionClearance: CGFloat {
@@ -370,6 +380,124 @@ struct WindowControlsClearance: ViewModifier {
         }
         #else
         content
+        #endif
+    }
+}
+
+/// Where iPhone Duo's system places its vertical bar: the column on one edge that holds the
+/// status, toolbar and navigation controls on the outer display and the inner display in
+/// landscape. `nil` where the system never uses a vertical bar (other iPhones, iPads, and the
+/// inner display in portrait).
+struct VerticalBarPlacement: Equatable {
+    enum Edge: Equatable { case left, right }
+    let edge: Edge
+    /// Region for a custom vertical bar of the requested extent, in the probe's coordinate space.
+    let frame: CGRect
+
+    /// How far content beside the bar must start from the top: occlusions that sit over the
+    /// bar's column (the status block, the outer camera) belong to the bar, not the content.
+    func contentTopClearance(occlusions: [CGRect]) -> CGFloat {
+        occlusions
+            .filter { edge == .right ? $0.midX < frame.minX : $0.midX > frame.maxX }
+            .map(\.maxY)
+            .max() ?? 0
+    }
+}
+
+/// Reads the vertical bar edge and region from UIKit, which SwiftUI does not expose yet.
+/// Place it as a background that fills the view whose coordinate space `frame` should use.
+struct VerticalBarProbe: UIViewRepresentable {
+    var extent: CGFloat
+    @Binding var placement: VerticalBarPlacement?
+
+    func makeUIView(context: Context) -> VerticalBarProbeView {
+        let view = VerticalBarProbeView()
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_ view: VerticalBarProbeView, context: Context) {
+        let binding = $placement
+        view.onChange = { binding.wrappedValue = $0 }
+        view.extent = extent
+    }
+}
+
+final class VerticalBarProbeView: UIView {
+    var onChange: ((VerticalBarPlacement?) -> Void)?
+    var extent: CGFloat = 56 {
+        didSet { if oldValue != extent { publish() } }
+    }
+    private var lastPlacement: VerticalBarPlacement??
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        #if compiler(>=6.4.1)
+        if #available(iOS 27.1, *) {
+            registerForTraitChanges(UITraitCollection.systemTraitsAffectingVerticalBarEdge) { (view: VerticalBarProbeView, _: UITraitCollection) in
+                view.publish()
+            }
+        }
+        #endif
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        publish()
+    }
+
+    override func safeAreaInsetsDidChange() {
+        super.safeAreaInsetsDidChange()
+        publish()
+    }
+
+    private func publish() {
+        let placement = currentPlacement()
+        guard lastPlacement != .some(placement) else { return }
+        lastPlacement = .some(placement)
+        // Defer the SwiftUI state change out of UIKit's layout pass.
+        DispatchQueue.main.async { [weak self] in self?.onChange?(placement) }
+    }
+
+    private func currentPlacement() -> VerticalBarPlacement? {
+        guard window != nil, bounds.width > 0, bounds.height > 0 else { return nil }
+        #if compiler(>=6.4.1)
+        if #available(iOS 27.1, *) {
+            // The bar stays on the same physical side in right-to-left languages.
+            let rtl = effectiveUserInterfaceLayoutDirection == .rightToLeft
+            let edge: VerticalBarPlacement.Edge
+            switch traitCollection.verticalBarEdge {
+            case .leading: edge = rtl ? .right : .left
+            case .trailing: edge = rtl ? .left : .right
+            default: return nil
+            }
+            guard let window else { return nil }
+            // The bar's region spans the window edge, outside this view's own safe-area bounds.
+            let rectEdge: UIRectEdge = edge == .right ? .right : .left
+            let insets = window.edgeInsets(for: .bar(onEdge: rectEdge, extent: extent))
+            let barInWindow = window.bounds.inset(by: insets)
+            return VerticalBarPlacement(edge: edge, frame: convert(barInWindow, from: window))
+        }
+        #endif
+        return nil
+    }
+}
+
+extension View {
+    /// Matches the glass circles of the system's own buttons in iPhone Duo's vertical bar;
+    /// `prominent` tints it like the system's Done button.
+    @ViewBuilder
+    func verticalBarButtonChrome(prominent: Bool = false) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            glassEffect(prominent ? .regular.tint(.accentColor).interactive() : .regular.interactive(), in: .circle)
+        } else {
+            background(prominent ? Color.accentColor : Color(.secondarySystemFill), in: Circle())
+        }
+        #else
+        background(prominent ? Color.accentColor : Color(.secondarySystemFill), in: Circle())
         #endif
     }
 }
