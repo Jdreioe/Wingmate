@@ -4,7 +4,8 @@ PRODUCT_NAME=Wingmate
 PRODUCT_BUNDLE_IDENTIFIER=com.hojmoseit.wingmate
 
 CURRENT_PROJECT_VERSION=115
-MARKETING_VERSION=1.12.0
+// Local builds only: Xcode Cloud replaces this with the release date (docs/TAG_RELEASES.md).
+MARKETING_VERSION=2026.12.23
 
 // Public Aptabase client identifier. Empty keeps feature usage reporting off;
 // Xcode Cloud fills it from WINGMATE_APTABASE_APP_KEY in ci_post_clone.sh.
