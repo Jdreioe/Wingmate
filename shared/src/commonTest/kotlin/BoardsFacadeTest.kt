@@ -1,4 +1,10 @@
 import io.github.jdreioe.wingmate.application.BoardSetExportStatus
+import io.github.jdreioe.wingmate.platform.ArchiveReader
+import io.github.jdreioe.wingmate.platform.FilePicker
+import io.github.jdreioe.wingmate.infrastructure.ObfParser
+import io.github.jdreioe.wingmate.infrastructure.InMemoryFileStorage
+import io.github.jdreioe.wingmate.infrastructure.BoardImportService
+import io.github.jdreioe.wingmate.application.BoardSetImportStatus
 import io.github.jdreioe.wingmate.application.BoardSetSpeechCacheUseCase
 import io.github.jdreioe.wingmate.application.BoardSetUseCase
 import io.github.jdreioe.wingmate.application.BoardsFacade
@@ -678,13 +684,58 @@ class BoardsFacadeTest {
         assertTrue(facade.findWords("missing-screen", query = "apple", currentBoardId = null).isEmpty())
     }
 
+    @Test
+    fun importsAnObfFileAsANewScreenAndSaysWhyOthersFail() = runBlocking {
+        val boards = InMemoryBoardRepository()
+        val boardSets = InMemoryBoardSetRepository()
+        val files = mapOf(
+            "/tmp/home.obf" to """
+                {"format":"open-board-0.1","id":"home","name":"Hjem",
+                 "buttons":[{"id":"b1","label":"Hej","image_id":"i1"}],
+                 "images":[{"id":"i1","content_type":"image/png","data":"iVBORw0KGgo="}],
+                 "grid":{"rows":1,"columns":1,"order":[["b1"]]}}
+            """.trimIndent(),
+            "/tmp/bad.obf" to "{not json",
+        )
+        val picker = object : FilePicker {
+            override suspend fun pickFile(title: String, extensions: List<String>): String? = null
+            override suspend fun readFileAsText(path: String): String? = files[path]
+            override suspend fun openArchive(path: String): ArchiveReader? = null
+        }
+        val storage = object : FileStorage by InMemoryFileStorage() {
+            override fun urlFor(fileName: String) = "file:///documents/$fileName"
+        }
+        val facade = facade(
+            boards = boards,
+            boardSets = boardSets,
+            files = storage,
+            importer = BoardImportService(ObfParser(), boards, boardSets, picker, storage),
+        )
+
+        assertEquals(BoardSetImportStatus.FileUnreadable, facade.importBoardSet("/tmp/missing.obf").status)
+        assertEquals(BoardSetImportStatus.NotABoard, facade.importBoardSet("/tmp/bad.obf").status)
+        assertTrue(facade.listBoardSets().isEmpty())
+
+        val imported = facade.importBoardSet("/tmp/home.obf")
+        assertEquals(BoardSetImportStatus.Success, imported.status)
+        val set = assertNotNull(imported.boardSet)
+        assertEquals("Hjem", set.name)
+        val cell = facade.listBoardCells(set.rootBoardId).single()
+        assertEquals("Hej", cell.label)
+        val symbol = "file:///documents/boardsets/${set.id}/images/i1.png"
+        assertEquals(symbol, cell.imageUrl)
+        // Printing needs the offline picture too, not only the web address it no longer has.
+        assertEquals(symbol, facade.printedPages(set.id, null).single().cells.single().image?.url)
+    }
+
     private fun facade(
         settings: InMemorySettingsRepository = InMemorySettingsRepository(),
         share: ShareService = RecordingShareService(),
         boards: BoardRepository = InMemoryBoardRepository(),
         files: FileStorage? = null,
+        boardSets: InMemoryBoardSetRepository = InMemoryBoardSetRepository(),
+        importer: BoardImportService? = null,
     ): BoardsFacade {
-        val boardSets = InMemoryBoardSetRepository()
         val boardSetUseCase = BoardSetUseCase(boardSets, boards, NoopFeatureUsageReporter())
         val speechCache = BoardSetSpeechCacheUseCase(
             boardSetRepository = boardSets,
@@ -701,6 +752,7 @@ class BoardsFacadeTest {
             shareService = share,
             speechDocuments = NoSpeechDocuments,
             fileStorage = files,
+            boardImporter = importer,
         )
     }
 

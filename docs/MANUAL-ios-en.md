@@ -205,7 +205,7 @@ Give it a **Speech name**, review or adjust breaks with **Edit text** (blank lin
 
 Tapping a button on a Speech screen speaks the entire paragraph immediately without adding it to the message bar, and displays the full paragraph on the button so it is easy to follow along. To revise the text later without editing button by button, tap the three-dot menu on the screen card in the **Screens** library and choose **Edit speech**. Unchanged paragraphs keep any custom styling or recordings, and Wingmate asks before replacing customized buttons.
 
-Direct `.obf` / `.obz` file import from the library is not yet available on iPhone, iPad, and Mac, though you can sync and open remote screens (see [Share screens](#share-screens)).
+To add a screen from an `.obf` or `.obz` file, tap the **Import Screen** button (arrow pointing down) in the library and pick the file. It becomes a new screen on this device, with its pictures and recordings, and the original file is not changed. To keep a screen in sync with a file instead, see [Share screens](#share-screens).
 
 In the **Screens** library, tap a card to open it, **Edit** to customize it, or the three-dot menu for **Edit speech** (on speech screens), **Duplicate**, **Lock screen** / **Unlock screen**, **Export**, **Export screen as PDF**, **Remote storage**, and **Delete**.
 
@@ -508,7 +508,7 @@ Wingmate works with touch, mouse, trackpad, keyboard, switches, and built-in iOS
 
 **Google Drive or OneDrive isn’t showing under Sync.** Make sure you are on the latest TestFlight build and check **Settings → Sync → Add connection**.
 
-**Can’t import an `.obf` or `.obz` file.** Direct file import from the library isn’t available on iPhone, iPad, and Mac yet. Use **New screen** for starter vocabularies or speech screens, or share screens via sync (see [Share screens](#share-screens)).
+**Can’t import an `.obf` or `.obz` file.** Wingmate says why at the top of the **Screens** library. Password-protected files must be exported again without a password, and a damaged or incomplete file must be exported again from the app it came from.
 
 **Can’t edit a screen.** Check whether the screen has a padlock icon in the **Screens** library (use the three-dot menu → **Unlock screen**) and whether an editing code is set under **Parental controls**.
 

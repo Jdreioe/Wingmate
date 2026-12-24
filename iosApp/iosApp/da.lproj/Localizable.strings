@@ -975,3 +975,16 @@
 "settings.parental.sensitive_symbols" = "Vis tegninger af nøgenhed og sex";
 "settings.parental.sensitive_symbols.footer" = "De er skjult i symbolsøgningen, medmindre du slår det til. De kan hjælpe, når nogen har brug for at tale om krop, helbred eller forhold. Tegninger om overgreb kan altid findes, så alle kan fortælle, hvad der er sket dem.";
 "phrase.symbol.error.turned_off" = "Symbolsøgning er slået fra i Indstillinger under Forældrekontrol.";
+
+/* Board import */
+"board_sets.import" = "Importer skærm";
+"boardset.importing" = "Importerer skærm…";
+"board_import.error.unreadable" = "Filen kunne ikke åbnes. Vælg den igen, eller tjek at det er en .obf- eller .obz-fil.";
+"board_import.error.not_a_board" = "Filen er ikke en tavle, Wingmate kan læse. Vælg en .obf- eller .obz-fil.";
+"board_import.error.damaged" = "Denne .obz-fil er beskadiget eller er ikke et tavlearkiv.";
+"board_import.error.incomplete" = "Tavlefilen er ufuldstændig: Dens manifest eller links mellem siderne mangler eller er forkerte.";
+"board_import.error.unsafe" = "Filen indeholder usikre eller dobbelte elementer, så den blev ikke importeret.";
+"board_import.error.encrypted" = "Filen er beskyttet med adgangskode. Eksportér den igen uden adgangskode.";
+"board_import.error.too_large" = "Filen er for stor til at blive importeret.";
+"board_import.error.media" = "Nogle billeder eller lyde i filen kunne ikke findes, så den blev ikke importeret.";
+"board_import.error.not_saved" = "Skærmen kunne ikke gemmes på denne enhed. Prøv igen.";

@@ -36,6 +36,24 @@ final class ScreensModelTests: XCTestCase {
         XCTAssertFalse(model.isDownloadingStarter)
     }
 
+    func testScreenFileImportSelectsTheScreenOrSaysWhyItWasRefused() async {
+        let service = FakeScreensService()
+        let model = makeModel(service: service)
+        let file = URL(fileURLWithPath: "/tmp/home.obz")
+
+        service.importStatus = .encrypted
+        let refused = await model.importBoardSet(from: file)
+        XCTAssertNil(refused)
+        XCTAssertEqual(model.boardStatusMessage, NSLocalizedString("board_import.error.encrypted", comment: ""))
+
+        service.importStatus = .success
+        let imported = await model.importBoardSet(from: file)
+        XCTAssertEqual(imported, "imported-1")
+        XCTAssertEqual(model.selectedBoardSetId, "imported-1")
+        XCTAssertNil(model.boardStatusMessage)
+        XCTAssertFalse(model.isCreatingBoardSet)
+    }
+
     func testSpeechDocumentLinkReturnsTheTextOrWhySharingMustChange() async {
         let service = FakeScreensService()
         let model = makeModel(service: service)
@@ -779,6 +797,13 @@ private final class FakeScreensService: ScreensService {
     func previewSpeech(name: String, text: String, paragraphsPerPage: Int32) throws -> [Shared.SpeechImportPage] { [] }
     func importSpeech(name: String, text: String, paragraphsPerPage: Int32, previousLabel: String, nextLabel: String) async throws -> Shared.ObfBoardSet {
         Self.makeBoardSet(id: "speech-1", name: name, rootBoardId: "home", boardIds: ["home"], updatedAt: 1)
+    }
+    var importStatus: Shared.BoardSetImportStatus = .success
+    func importBoardSet(path: String) async throws -> Shared.BoardSetImportResult {
+        guard importStatus == .success else { return Shared.BoardSetImportResult(status: importStatus, boardSet: nil) }
+        let set = Self.makeBoardSet(id: "imported-1", name: "Hjem", rootBoardId: "home", boardIds: ["home"], updatedAt: 9_000)
+        boardSets.append(set)
+        return Shared.BoardSetImportResult(status: .success, boardSet: set)
     }
     var speechSource: Shared.SpeechScreenSource?
     var customizedButtons: Int32 = 0

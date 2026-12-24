@@ -363,6 +363,7 @@ internal val screensModule: Module = module {
             mediaUrlLoader = get(),
             starterScreenInstaller = get(),
             fileStorage = getOrNull(),
+            boardImporter = get(),
         )
     }
     single { StarterScreenInstaller(loader = get(), importService = get(), filePicker = get(), parser = get()) }
