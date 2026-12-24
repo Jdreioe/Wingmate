@@ -81,9 +81,6 @@ class PowerSavingPolicyTest {
         val (rr, rg, rb) = applyRgb(255f, 0f, 0f)
         assertTrue(rr > rg * 2f && rr > rb * 2f, "Red should stay red")
 
-        assertEquals(250L, PowerSavingPolicy.predictionDebounceMillis(powerSaving = false))
-        assertEquals(600L, PowerSavingPolicy.predictionDebounceMillis(powerSaving = true))
-
         assertTrue(PowerSavingPolicy.allowStartupWarmUp(powerSaving = false))
         assertFalse(PowerSavingPolicy.allowStartupWarmUp(powerSaving = true))
 

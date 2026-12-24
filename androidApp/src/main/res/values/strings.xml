@@ -402,7 +402,6 @@
     <string name="playback_resume">Resume</string>
     <string name="playback_pause">Pause</string>
     <string name="playback_stop">Stop</string>
-    <string name="prediction_insert_letter">Insert letter %1$s</string>
     <string name="phrase_clear_button">Clear</string>
     <string name="phrase_recording_in_progress">Recording in progress...</string>
     <string name="phrase_mic_permission_denied">Microphone access is required to record custom phrases.</string>

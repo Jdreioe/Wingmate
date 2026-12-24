@@ -26,7 +26,6 @@ final class IosViewModel: ObservableObject {
     private(set) lazy var communication: CommunicationModel = CommunicationModel(
         settings: settings,
         speech: speech,
-        isInScreensMode: { [weak self] in self?.boardModeEnabled ?? false },
         activeScreenContext: { [weak self] in
             guard let self else { return ("", nil, false, [], { _ in true }) }
             return (

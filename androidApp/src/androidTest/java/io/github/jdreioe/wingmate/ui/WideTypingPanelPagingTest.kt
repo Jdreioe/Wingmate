@@ -39,7 +39,6 @@ class WideTypingPanelPagingTest {
                     WideTypingLayout(
                         panelWidth = 304.dp,
                         message = {},
-                        predictions = null,
                         typingScreen = {},
                         appActions = {},
                         speech = WideSpeechState.Idle,

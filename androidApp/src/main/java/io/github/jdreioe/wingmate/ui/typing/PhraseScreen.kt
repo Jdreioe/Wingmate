@@ -77,7 +77,6 @@ import io.github.jdreioe.wingmate.application.EditingAccessController
 import io.github.jdreioe.wingmate.domain.CommunicationPlaybackStatus
 import io.github.jdreioe.wingmate.domain.Message
 import io.github.jdreioe.wingmate.domain.Phrase
-import io.github.jdreioe.wingmate.domain.TextPredictionService
 import io.github.jdreioe.wingmate.domain.TtsEngine
 import io.github.jdreioe.wingmate.domain.obf.ObfButtonActionEffect
 import kotlinx.coroutines.launch
@@ -85,7 +84,6 @@ import kotlinx.coroutines.delay
 import androidx.compose.ui.res.stringResource
 import org.koin.compose.getKoin
 
-import com.hojmoseit.wingmate.BuildConfig
 import com.hojmoseit.wingmate.R
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.createSavedStateHandle
@@ -112,9 +110,7 @@ fun PhraseScreen(
             session = koin.get(), settingsManager = koin.get(),
             typing = koin.get(), category = koin.get(), deletePhraseUseCase = koin.get(), phraseUseCase = koin.get(),
             saidRepository = koin.get(), voices = koin.get(), editingAccess = koin.getOrNull(),
-            prediction = if (BuildConfig.DEBUG) koin.getOrNull<TextPredictionService>() else null,
             reporter = koin.get(),
-            powerSavingState = koin.getOrNull(),
         )
     }
     val factory = remember(operations) {
@@ -225,8 +221,6 @@ internal fun PhraseScreenContent(
     val mathMode = ui.mathMode
     val secondaryLanguageRanges = ui.secondaryRanges
     val isSpeechPaused = communicationState.playbackStatus == CommunicationPlaybackStatus.Paused
-    val predictions = ui.predictions
-    val predictionsEnabled = BuildConfig.DEBUG
     val typingTemplateGraph = ui.template
     val typingTemplateLoadFailed = ui.templateStatus == TypingLoadStatus.Failed
     val categoriesLoadFailed = ui.categoryStatus == TypingLoadStatus.Failed
@@ -606,19 +600,6 @@ internal fun PhraseScreenContent(
                                     },
                                 )
                             },
-                            // Wingmate's predictions are for a hardware keyboard; their slot keeps its
-                            // height while empty, so the Typing Screen does not move. An on-screen
-                            // keyboard shows its own suggestions, so the slot gives its room to Phrases.
-                            predictions = if (predictionsEnabled && !isImeVisible) ({
-                                if (predictions.words.isNotEmpty() || predictions.letters.isNotEmpty()) {
-                                    PredictionBar(
-                                        predictions = predictions,
-                                        onWordSelected = { word -> onAction(PhraseScreenAction.CompleteWord(word)) },
-                                        onLetterSelected = { letter -> onAction(PhraseScreenAction.InsertPrediction(letter.toString())) },
-                                        fontSizeScale = settings.fontSizeScale,
-                                    )
-                                }
-                            }) else null,
                             typingScreen = {
                                 if (typingTemplate == null) {
                                     RepositoryFailurePanel(onRetry = { onAction(PhraseScreenAction.RetryLoad) })
@@ -799,25 +780,6 @@ internal fun PhraseScreenContent(
                         }
                     }
 
-                    if (inputSurface == TypingInputSurface.Keyboard) {
-                        // Gboard shows its own suggestions, so Wingmate's only appear
-                        // for a hardware keyboard.
-                        if (!isImeVisible && !trayLingering && predictionsEnabled &&
-                            (predictions.words.isNotEmpty() || predictions.letters.isNotEmpty())
-                        ) {
-                            PredictionBar(
-                                predictions = predictions,
-                                onWordSelected = { word ->
-                                    onAction(PhraseScreenAction.CompleteWord(word))
-                                },
-                                onLetterSelected = { letter ->
-                                    onAction(PhraseScreenAction.InsertPrediction(letter.toString()))
-                                },
-                                fontSizeScale = settings.fontSizeScale,
-                                modifier = Modifier.padding(top = 4.dp),
-                            )
-                        }
-                    }
                     // Slides in and out with the keyboard instead of popping, so the rows
                     // above the Message bar move smoothly.
                     AnimatedVisibility(
