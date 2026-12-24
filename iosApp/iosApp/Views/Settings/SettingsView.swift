@@ -7,6 +7,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
     case display
     case accessibility
     case sync
+    case stats
     case privacy
     case parental
     case general
@@ -21,6 +22,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         case .display: "settings.category.display"
         case .accessibility: "settings.category.accessibility"
         case .sync: "settings.category.sync"
+        case .stats: "stats.title"
         case .privacy: "settings.category.privacy"
         case .parental: "settings.category.parental"
         case .general: "settings.category.general"
@@ -39,6 +41,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         case .display: "settings.category.display.subtitle"
         case .accessibility: "settings.category.accessibility.subtitle"
         case .sync: "settings.category.sync.subtitle"
+        case .stats: "stats.subtitle"
         case .privacy: "settings.category.privacy.subtitle"
         case .parental: "settings.category.parental.subtitle"
         case .general: "settings.category.general.subtitle"
@@ -53,6 +56,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         case .display: "textformat.size"
         case .accessibility: "accessibility"
         case .sync: "arrow.triangle.2.circlepath.icloud"
+        case .stats: "chart.bar.fill"
         case .privacy: "hand.raised.fill"
         case .parental: "figure.and.child.holdinghands"
         case .general: "gearshape"
@@ -67,6 +71,7 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         case .display: .orange
         case .accessibility: .pink
         case .sync: .blue
+        case .stats: .yellow
         case .privacy: .indigo
         case .parental: .teal
         case .general: .green
@@ -82,9 +87,10 @@ enum SettingsDestination: String, CaseIterable, Identifiable {
         switch self {
         case .speech: keywords = "speech voice language tts azure system pronunciation audio playback call phone facetime"
         case .display: keywords = "display layout symbols labels grid columns size scaling contrast"
-        case .accessibility: keywords = "accessibility scanning dwell hold feedback sound logging"
+        case .accessibility: keywords = "accessibility scanning dwell hold feedback sound"
         case .sync: keywords = "sync icloud google drive onedrive folder remote screens backup cloud"
-        case .privacy: keywords = "privacy history cache analytics reporting logging data"
+        case .stats: keywords = "stats statistics graph chart speed words per minute telemetry export usage logging obl clinical"
+        case .privacy: keywords = "privacy history cache analytics reporting data"
         case .parental: keywords = "parental controls parents child kids family school teacher editing code pin lock restrict symbol search nudity sex"
         case .general: keywords = "general power battery low power saving oled startup screens keyboard setup"
         case .pronunciation: keywords = "pronunciation dictionary phoneme ipa words"
@@ -212,6 +218,8 @@ struct SettingsView: View {
             AccessibilitySettingsView(settings: model.settings)
         case .sync:
             SyncSettingsView(model: model)
+        case .stats:
+            StatsSettingsView(settings: model.settings)
         case .privacy:
             PrivacySettingsView(model: model, settings: model.settings, backup: model.backup)
         case .parental:

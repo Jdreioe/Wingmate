@@ -338,7 +338,14 @@ class CompleteBackupManager(
         val allPhrases = payload.phrases +
             legacyCategoryFolders(payload.categories, payload.phrases, Clock.System.now().toEpochMilliseconds())
         allPhrases.forEach { phraseRepository.add(it) }
-        settingsRepository.update(payload.settings)
+        // Recording Stats is a choice made on this device, never one brought in by a Backup.
+        val current = settingsRepository.get()
+        settingsRepository.update(
+            payload.settings.copy(
+                messageStatsEnabled = current.messageStatsEnabled,
+                messageStatsIncludeText = current.messageStatsIncludeText,
+            )
+        )
         voiceRepository.saveVoices(payload.voices)
         payload.selectedVoice?.let { voiceRepository.saveSelected(it) }
         saidTextRepository.addAll(payload.history)

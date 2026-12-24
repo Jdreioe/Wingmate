@@ -1,6 +1,6 @@
 # Privacy Policy for Wingmate
 
-**Last Updated: December 23, 2026**
+**Last Updated: December 24, 2026**
 
 Wingmate ("the App") is developed by Jonas Dreiøe in Denmark, who is responsible for the App ("we"). Contact: [wingmate@dreioe.dk](mailto:wingmate@dreioe.dk).
 
@@ -13,11 +13,12 @@ The majority of the data you create or store in Wingmate stays on your device. T
 - **Phrases and Categories**: Any text you save for quick access.
 - **Screens and Pages**: Visual vocabulary, symbols, personal images, recordings, sounds, and layout choices.
 - **Speech History**: A record of the text you have asked the App to speak.
+- **Stats**: Off by default. If you turn on stats in Settings, the App records how long your messages take, whether you say or delete them and, unless you turn it off, their text, including messages you deleted. Stats are never sent to us or to Aptabase and are not part of any backup. They leave your device only if you export them, and are deleted after a year or when you delete them. To show older messages, the Stats page also reads your speech history on the device, and an export includes them. An exported file is not encrypted.
 - **Prediction Model**: A mathematical model (n-grams) built from your speech history to provide word and letter suggestions. This model is generated and stored locally on your device.
 - **Pronunciation Dictionary**: Custom pronunciations you have defined.
 - **App Settings**: Your preferences for voice, language, and UI scaling.
 - **Backups**: Backup archives are created only when you request one and are saved or shared through a location you choose. They are not encrypted and may contain private communication data.
-- **Device Backups**: If your device is set up to back itself up, for example to iCloud or your Google account, Wingmate's data may be part of that backup. Apple's or Google's terms apply to it. Saved service keys cannot be used from such a backup on another device.
+- **Device Backups**: If your device is set up to back itself up, for example to iCloud or your Google account, Wingmate's data, except stats, may be part of that backup. Apple's or Google's terms apply to it. Saved service keys cannot be used from such a backup on another device.
 
 ### 1.2 External Services (Text-to-Speech)
 Wingmate can use third-party services to convert text into speech. Each online service is optional, needs your own account or key, and is used only after you choose it. On iPhone and iPad, Wingmate asks for your permission once for each online service: when you save its key or, if you already had one, the next time you choose that service. You can switch back to a device voice at any time in Settings.
