@@ -91,6 +91,7 @@ import io.github.jdreioe.wingmate.infrastructure.LocalTextPredictionService
 import io.github.jdreioe.wingmate.infrastructure.NoGoogleApiRequestHeaders
 import io.github.jdreioe.wingmate.infrastructure.NoopSpeechService
 import io.github.jdreioe.wingmate.infrastructure.ObfParser
+import io.github.jdreioe.wingmate.infrastructure.OfflineLanguageSeedCorpus
 import io.github.jdreioe.wingmate.infrastructure.RealAacLogger
 import io.github.jdreioe.wingmate.infrastructure.SymbolSearchClient
 import io.github.jdreioe.wingmate.platform.FilePicker
@@ -193,6 +194,7 @@ internal val typingModule: Module = module {
             historyRepository = get(),
             loadDictionary = get<DictionaryLoader>()::loadDictionary,
             scope = get(named("predictionScope")),
+            loadSeedCorpus = OfflineLanguageSeedCorpus::sentencesFor,
         )
     }
     singleOf(::PhraseUseCase)

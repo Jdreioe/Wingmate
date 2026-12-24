@@ -23,6 +23,7 @@ class SimpleNGramPredictionService {
         private const val PREFIX_CANDIDATE_LIMIT = 128
         private const val FALLBACK_CANDIDATE_LIMIT = 128
         private const val TOP_WORD_CACHE_LIMIT = 512
+        private const val SEED_CORPUS_WEIGHT = 2
         private const val USER_WEIGHT = 8
 
         private const val TRIGRAM_WEIGHT = 0.70
@@ -55,6 +56,19 @@ class SimpleNGramPredictionService {
             history.forEach { entry ->
                 entry.saidText?.let { trainOnText(it, USER_WEIGHT) }
             }
+            finishTraining()
+        }
+    }
+
+    /**
+     * Trains on a compact built-in language seed corpus at a lower weight than personal
+     * history so out-of-the-box next-word predictions work offline while personal speech
+     * still adapts quickly.
+     */
+    suspend fun trainSeedCorpus(sentences: List<String>) = withContext(Dispatchers.Default) {
+        if (sentences.isEmpty()) return@withContext
+        mutex.withLock {
+            sentences.forEach { trainOnText(it, SEED_CORPUS_WEIGHT) }
             finishTraining()
         }
     }
