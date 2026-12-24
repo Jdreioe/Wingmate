@@ -204,6 +204,10 @@ data class Settings(
     // #120: show a time-bounded visual highlight on the last selected target (ms). 0 disables.
     val selectionHighlightMillis: Long = 0,
     val usageLoggingEnabled: Boolean = false,
+    // Stats: records how each Message ended, on this device only. Text can be left out.
+    // Belongs to the device, so restoring a Backup never turns it on.
+    val messageStatsEnabled: Boolean = false,
+    val messageStatsIncludeText: Boolean = true,
     // Controls whether cached speech history is exposed in the UI. Recording and
     // local cache reuse continue when this is false.
     val historyVisible: Boolean = true,

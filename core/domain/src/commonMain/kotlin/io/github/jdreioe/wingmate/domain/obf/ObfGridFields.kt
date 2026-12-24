@@ -46,6 +46,13 @@ fun ObfGrid.fieldItems(): List<ObfGridField> {
     val columns = columns.coerceAtLeast(1)
     val order = normalizedOrder()
     val visited = mutableSetOf<Pair<Int, Int>>()
+    // Collected once: searching the grid again for each Button takes minutes on a long History.
+    val cellsById = mutableMapOf<String, MutableList<Pair<Int, Int>>>()
+    for (row in 0 until rows) {
+        for (column in 0 until columns) {
+            order[row][column]?.let { id -> cellsById.getOrPut(id) { mutableListOf() } += row to column }
+        }
+    }
     return buildList {
         for (row in 0 until rows) {
             for (column in 0 until columns) {
@@ -56,15 +63,7 @@ fun ObfGrid.fieldItems(): List<ObfGridField> {
                     add(ObfGridField(row, column, 1, 1, null))
                     continue
                 }
-                val occurrences = buildList {
-                    for (candidateRow in 0 until rows) {
-                        for (candidateColumn in 0 until columns) {
-                            if (order[candidateRow][candidateColumn] == buttonId) {
-                                add(candidateRow to candidateColumn)
-                            }
-                        }
-                    }
-                }
+                val occurrences = cellsById.getValue(buttonId)
                 val minRow = occurrences.minOf { it.first }
                 val maxRow = occurrences.maxOf { it.first }
                 val minColumn = occurrences.minOf { it.second }

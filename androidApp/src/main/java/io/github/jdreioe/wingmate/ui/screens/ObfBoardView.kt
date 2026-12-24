@@ -236,6 +236,11 @@ internal data class ObfBoardUiState(
      */
     val scrollingMaximumCellHeight: Dp? = null,
     /**
+     * With [scrollingMinimumCellHeight], builds rows as they scroll into view. For read-only Pages
+     * of single-cell Buttons with no limit on their length, such as History.
+     */
+    val composesVisibleRowsOnly: Boolean = false,
+    /**
      * Whether Touch Exit (slide-to-correct) may take over touch input on this board.
      * Typing Phrase trays keep scrolling and finger-only long-press Edit/Delete menus.
      */
@@ -479,6 +484,7 @@ internal fun ObfBoardContent(
     val homeBoardId = state.homeBoardId
     val scrollingMinimumCellHeight = state.scrollingMinimumCellHeight
     val scrollingMaximumCellHeight = state.scrollingMaximumCellHeight
+    val composesVisibleRowsOnly = state.composesVisibleRowsOnly
     val settings = state.settings
     val focusedCell = state.focusedCell
     val powerSaveMode = LocalPowerSaveMode.current
@@ -735,7 +741,7 @@ internal fun ObfBoardContent(
                         )
                     val effectiveTouchExitActive = touchExitEligible && rowsFitForTouchExit
                     val disableGridScroll = settings.selectOnTouchDown || effectiveTouchExitActive
-                    val constrainHeight = scrollingMinimumCellHeight == null || disableGridScroll
+                    val constrainHeight = scrollingMinimumCellHeight == null || (disableGridScroll && !composesVisibleRowsOnly)
                     DisposableEffect(homeBoardId, board.id, effectiveTouchExitActive) {
                         onDispose {
                             previewJobHolder.job?.cancel()
@@ -840,20 +846,93 @@ internal fun ObfBoardContent(
                     val outerMarginDp = effectiveSpacing.outerMarginDp.dp
                     val availableGridHeight = (maxHeight - outerMarginDp * 2).coerceAtLeast(0.dp)
                     val fittedHeight = availableGridHeight * effectiveSpacing.effectiveHeightFraction.toFloat()
+                    val scrollingRowHeight = scrollingMinimumCellHeight?.let { minimumHeight ->
+                        val visibleRows = ((availableGridHeight + verticalGapDp) / (minimumHeight + verticalGapDp))
+                            .toInt().coerceIn(1, rows)
+                        val fitted = maxOf(
+                            minimumHeight,
+                            (availableGridHeight - verticalGapDp * (visibleRows - 1)) / visibleRows,
+                        )
+                        scrollingMaximumCellHeight?.let { minOf(fitted, maxOf(it, minimumHeight)) } ?: fitted
+                    }
                     // Touch-down and Touch Exit turn scrolling off, so every row must fit.
-                    val contentHeight = scrollingMinimumCellHeight
+                    val contentHeight = scrollingRowHeight
                         ?.takeUnless { disableGridScroll }
-                        ?.let { minimumHeight ->
-                            val gap = verticalGapDp
-                            val visibleRows = ((availableGridHeight + gap) / (minimumHeight + gap))
-                                .toInt().coerceIn(1, rows)
-                            val rowHeight = maxOf(
-                                minimumHeight,
-                                (availableGridHeight - gap * (visibleRows - 1)) / visibleRows,
-                            ).let { fitted -> scrollingMaximumCellHeight?.let { minOf(fitted, maxOf(it, minimumHeight)) } ?: fitted }
-                            rowHeight * rows + gap * (rows - 1)
-                        }
+                        ?.let { rowHeight -> rowHeight * rows + verticalGapDp * (rows - 1) }
                         ?: fittedHeight
+                    val cell: @Composable (BoardGridItem) -> Unit = { item ->
+                    val button = item.button
+                    val isVisible = button != null && isBoardButtonVisible(button, isEditMode, showHiddenButtons)
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        if (button != null && isVisible) {
+                            val image = button.imageId?.let { imagesById[it] }
+                            ObfButtonContent(
+                                settings = settings,
+                                feedback = feedback,
+                                debouncer = boardDebouncer,
+                                button = button,
+                                image = image,
+                                extractedImageBytes = button.imageId?.let {
+                                    image?.path?.let { path -> extractedImages[path] }
+                                },
+                                onClick = {
+                                    onCellClick?.invoke(item.row, item.column, button)
+                                        ?: onButtonClick(button)
+                                },
+                                onAlternateAction = onButtonAlternateAction?.let { cb ->
+                                    { trigger -> cb(button, trigger) }
+                                },
+                                onLongClick = onButtonLongClick?.let { callback -> { callback(button) } },
+                                isTouchExitActive = effectiveTouchExitActive,
+                                isTouchExplorationEnabled = state.isTouchExplorationEnabled,
+                                availableBoards = state.availableBoards,
+                                isEditMode = isEditMode,
+                                isMaskMode = isMaskMode,
+                                isTemporarilyRevealed = button.hidden && !isEditMode && showHiddenButtons,
+                                isHomeLink = button.isHomeNavigation(homeBoardId),
+                                isKeyboardBoard = board.isKeyboard,
+                                boardStrings = board.strings,
+                                locale = settings.primaryLanguage,
+                                boardSettings = effectiveBoardSettings,
+                                labelOverride = predictionLabels[button.id],
+                                isSelectionHighlighted = button.id == highlightedButtonId,
+                                isGuidedHighlighted = button.id == guidedButtonId,
+                                guidedDescription = guidedButtonDescription,
+                                fieldFontScale = fieldFontScale(item.rowSpan, item.columnSpan),
+                                rowSpan = item.rowSpan
+                            )
+                        } else if (isEditMode && button == null && !isMaskMode) {
+                            OutlinedCard(
+                                modifier = Modifier.fillMaxSize(),
+                                onClick = { onCellClick?.invoke(item.row, item.column, null) }
+                            ) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Text(
+                                        text = "+",
+                                        style = MaterialTheme.typography.headlineMedium,
+                                        color = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        } else {
+                            Spacer(modifier = Modifier.fillMaxSize())
+                        }
+                    }
+                    }
+                    if (composesVisibleRowsOnly && scrollingRowHeight != null) {
+                        LazyBoardGrid(
+                            items = gridItems,
+                            rowHeight = scrollingRowHeight,
+                            horizontalGap = horizontalGapDp,
+                            verticalGap = verticalGapDp,
+                            pinToTop = scrollingMaximumCellHeight != null,
+                            scrollEnabled = !disableGridScroll,
+                            focusedCell = focusedCell,
+                            modifier = Modifier.padding(outerMarginDp).then(gridNavModifier),
+                            content = cell,
+                        )
+                        return@BoxWithConstraints
+                    }
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
@@ -882,66 +961,9 @@ internal fun ObfBoardContent(
                                 selectedFieldSpans = selectedFieldSpans,
                                 onResizeField = onResizeField,
                                 onRemoveField = onRemoveField,
-                                focusedCell = focusedCell
-                            ) { item ->
-                            val button = item.button
-                            val isVisible = button != null && isBoardButtonVisible(button, isEditMode, showHiddenButtons)
-                            Box(modifier = Modifier.fillMaxSize()) {
-                                if (button != null && isVisible) {
-                                    val image = button.imageId?.let { imagesById[it] }
-                                    ObfButtonContent(
-                                        settings = settings,
-                                        feedback = feedback,
-                                        debouncer = boardDebouncer,
-                                        button = button,
-                                        image = image,
-                                        extractedImageBytes = button.imageId?.let {
-                                            image?.path?.let { path -> extractedImages[path] }
-                                        },
-                                        onClick = {
-                                            onCellClick?.invoke(item.row, item.column, button)
-                                                ?: onButtonClick(button)
-                                        },
-                                        onAlternateAction = onButtonAlternateAction?.let { cb ->
-                                            { trigger -> cb(button, trigger) }
-                                        },
-                                        onLongClick = onButtonLongClick?.let { callback -> { callback(button) } },
-                                        isTouchExitActive = effectiveTouchExitActive,
-                                        isTouchExplorationEnabled = state.isTouchExplorationEnabled,
-                                        availableBoards = state.availableBoards,
-                                        isEditMode = isEditMode,
-                                        isMaskMode = isMaskMode,
-                                        isTemporarilyRevealed = button.hidden && !isEditMode && showHiddenButtons,
-                                        isHomeLink = button.isHomeNavigation(homeBoardId),
-                                        isKeyboardBoard = board.isKeyboard,
-                                        boardStrings = board.strings,
-                                        locale = settings.primaryLanguage,
-                                        boardSettings = effectiveBoardSettings,
-                                        labelOverride = predictionLabels[button.id],
-                                        isSelectionHighlighted = button.id == highlightedButtonId,
-                                        isGuidedHighlighted = button.id == guidedButtonId,
-                                        guidedDescription = guidedButtonDescription,
-                                        fieldFontScale = fieldFontScale(item.rowSpan, item.columnSpan),
-                                        rowSpan = item.rowSpan
-                                    )
-                                } else if (isEditMode && button == null && !isMaskMode) {
-                                    OutlinedCard(
-                                        modifier = Modifier.fillMaxSize(),
-                                        onClick = { onCellClick?.invoke(item.row, item.column, null) }
-                                    ) {
-                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                            Text(
-                                                text = "+",
-                                                style = MaterialTheme.typography.headlineMedium,
-                                                color = MaterialTheme.colorScheme.primary
-                                            )
-                                        }
-                                    }
-                                } else {
-                                    Spacer(modifier = Modifier.fillMaxSize())
-                                }
-                            }
-                            }
+                                focusedCell = focusedCell,
+                                content = cell,
+                            )
                             if (isEditMode && onGridHeightFractionChange != null) {
                                 GridHeightResizeHandle(
                                     currentFraction = previewHeightFraction,

@@ -455,7 +455,8 @@ Du åbner **Indstillinger** fra:
 | **Visning og layout** | **Partnerskærm**, etiketter og symboler, gitter, **Høj kontrast**, **Automatiske Fitzgerald-ordtypefarver**, **Smart grammatik**, størrelse og beskedlinje |
 | **Tilgængelighed** | **Berøring og timing**, **Berøringsslip**, **Feedback og logning** (**Tale ved valg**, **Send forhåndsvisninger til hovedtelefoner**), **Markørfremhævning** og **Scanning** |
 | **Synkronisering** | Google Drev, OneDrive eller lokal mappe (iCloud-deling startes fra skærmens menu) |
-| **Privatliv** | **Vis talehistorik**, **Næste beskeder (eksperimentelt)**, **Sætningscache for skærme**, **Dataindsamling** (**Rapportering af funktionsbrug**, **Standardiseret logning (OBL)**), sikkerhedskopi og privatlivspolitik |
+| **Statistik** | **Registrér statistik**, **Gem teksten**, grafer over beskeder, tid og tempo, **Eksportér statistik**, **Slet al statistik**, **Standardiseret logning (OBL)** |
+| **Privatliv** | **Vis talehistorik**, **Næste beskeder (eksperimentelt)**, **Sætningscache for skærme**, **Dataindsamling** (**Rapportering af funktionsbrug**), sikkerhedskopi og privatlivspolitik |
 | **Forældrekontrol** | **Redigeringsadgang**, **Søg efter symboler på nettet** og **Vis tegninger af nøgenhed og sex** |
 | **Generelt** | **Åbn ved opstart**, **Strøm** (**Strømspareoptimeringer**) og **Genstart opsætningsguide** |
 | **Om og support** | Version, privatlivspolitik, hjælp, e-mail, medvirkende og kildekode |
@@ -467,7 +468,8 @@ Nogle nyttige indstillinger at kende:
 - **Tale ved valg** (under **Tilgængelighed**): vælg **Straks** eller **Kun sætning** (stille, indtil hele beskeden læses op).
 - **Vis talehistorik** (under **Privatliv**): kun tale afspillet, mens indstillingen er slået til, gemmes i historikken.
 - **Rapportering af funktionsbrug** (under **Privatliv**): frivillig, slået fra som standard og sender aldrig tekst, nøgler eller skærmindhold (se [PRIVACY_POLICY.md](../PRIVACY_POLICY.md)).
-- **Standardiseret logning (OBL)** (under **Privatliv**): lokal brugslog til terapeutisk gennemgang, som bliver på enheden.
+- **Statistik**: viser, hvor lang tid beskeder tager, og hvor tit du sletter en besked i stedet for at sige den. Slået fra, indtil du slår **Registrér statistik** til. Statistikken bliver på enheden, til du vælger **Eksportér statistik**, med eller uden teksten. Ældre beskeder, du har sagt, vises også fra Historik, men uden tider.
+- **Standardiseret logning (OBL)** (under **Statistik**): lokal brugslog til terapeutisk gennemgang, som bliver på enheden.
 - **Genstart opsætningsguide** (under **Generelt**): åbner den første opsætning igen.
 
 <img src="images/ios/iphone-indstillinger-oversigt.png" alt="Oversigten Indstillinger (iPhone)" width="300">

@@ -492,7 +492,8 @@ Use the search bar at the top to jump straight to any option. **Pronunciation di
 | **Display and layout** | Labels and symbols, grid columns, high contrast, **Word-type colors**, **Smart grammar**, sizing, and message bar |
 | **Accessibility** | Touch timing, **Touch Exit**, pointer and key input, feedback, **Route previews to headphones**, and cursor highlight |
 | **Sync** | Google Drive, OneDrive, or a local sync folder |
-| **Privacy** | **Show speech history**, **Likely next messages (experimental)**, **Board set sentence caching**, local OBL logging, and opt-in reporting |
+| **Stats** | **Record stats**, **Save the text**, graphs of messages, time and speed, **Export stats**, **Delete all stats**, **Standardized logging (OBL)** |
+| **Privacy** | **Show speech history**, **Likely next messages (experimental)**, **Board set sentence caching**, and opt-in reporting |
 | **Parental controls** | **Editing access**, **Search for symbols online**, and **Show drawings of nudity and sex** |
 | **System and data** | **Open at startup**, **Power** (**Power saving optimizations**), backups, **Offline symbols** (ARASAAC), and **Welcome screen** |
 
@@ -502,7 +503,8 @@ Helpful options worth knowing:
 - **Speech on select** (under **Accessibility**): choose **Immediate** or **Sentence only** (stays quiet until you play the full message).
 - **Show speech history** (under **Privacy**): only speech played while this is turned on appears in History.
 - **Feature usage reporting** (under **Privacy**): opt-in, off by default, and never sends text, keys, or file paths (see [PRIVACY_POLICY.md](../PRIVACY_POLICY.md)).
-- **Standardized logging (OBL)** (under **Privacy**): local usage log for therapists that stays on your device.
+- **Stats**: shows how long messages take and how often you delete one instead of saying it. Off until you turn on **Record stats**. Stats stay on your device until you choose **Export stats**, with or without the text. It also shows older spoken messages from History, without times.
+- **Standardized logging (OBL)** (under **Stats**): local usage log for therapists that stays on your device.
 - **Welcome screen** (under **System and data**): re-runs the initial setup wizard.
 
 <img src="images/indstillinger-oversigt.png" alt="Settings overview" width="300">

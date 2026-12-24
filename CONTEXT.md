@@ -52,6 +52,10 @@ _Avoid_: Usage log, Analytics
 The optional, read-only Page in the Typing Screen that presents History without treating its Messages as Phrases or a Category.
 _Avoid_: History Category
 
+**Stats**:
+An optional, local record of how Messages are composed: how long they take, and whether they are spoken or deleted. It leaves the device only through an export the Communicator starts, and is distinct from History and anonymous feature reporting. Messages spoken before recording began are read from History.
+_Avoid_: Telemetry, Analytics
+
 **Likely next Page**:
 An experimental, read-only Typing Screen Page of Messages often spoken after the last one, ranked in memory from visible History and shown only while History is visible. It stores nothing of its own, so clearing History clears it.
 _Avoid_: Suggestions Category, Predictions Page

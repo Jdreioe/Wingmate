@@ -9,6 +9,7 @@ import io.github.jdreioe.wingmate.domain.FileStorage
 import io.github.jdreioe.wingmate.domain.PhraseRepository
 import io.github.jdreioe.wingmate.domain.PhraseRecordingService
 import io.github.jdreioe.wingmate.domain.PronunciationDictionaryRepository
+import io.github.jdreioe.wingmate.domain.MessageStatsRepository
 import io.github.jdreioe.wingmate.domain.SaidTextRepository
 import io.github.jdreioe.wingmate.domain.SettingsRepository
 import io.github.jdreioe.wingmate.domain.SoundPlayer
@@ -34,6 +35,7 @@ import io.github.jdreioe.wingmate.infrastructure.AndroidSqlPronunciationDictiona
 import io.github.jdreioe.wingmate.infrastructure.AndroidSqlVoiceRepository
 import io.github.jdreioe.wingmate.infrastructure.AndroidSqlSettingsRepository
 import io.github.jdreioe.wingmate.infrastructure.AndroidSqlSaidTextRepository
+import io.github.jdreioe.wingmate.infrastructure.JsonLinesMessageStatsRepository
 import io.github.jdreioe.wingmate.infrastructure.AndroidSystemVoiceProvider
 import io.github.jdreioe.wingmate.infrastructure.AndroidSecureEditingCredentialStorage
 import io.github.jdreioe.wingmate.application.SecureEditingCredentialStorage
@@ -61,6 +63,7 @@ import io.github.jdreioe.wingmate.infrastructure.OAuthPkceSignIn
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.okhttp.OkHttp
 import okio.FileSystem
+import okio.Path.Companion.toPath
 import org.koin.core.module.Module
 import org.koin.core.module.dsl.bind
 import org.koin.core.module.dsl.singleOf
@@ -97,6 +100,10 @@ fun androidModule(
     singleOf(::AndroidSqlSettingsRepository) { bind<SettingsRepository>() }
     singleOf(::AndroidSqlPronunciationDictionaryRepository) { bind<PronunciationDictionaryRepository>() }
     singleOf(::AndroidSqlSaidTextRepository) { bind<SaidTextRepository>() }
+    // noBackupFilesDir keeps Stats out of Google device backups.
+    single<MessageStatsRepository> {
+        JsonLinesMessageStatsRepository(get(), context.noBackupFilesDir.absolutePath.toPath() / "message-stats")
+    }
     singleOf(::AndroidBoardRepository) { bind<BoardRepository>() }
     singleOf(::AndroidBoardSetRepository) { bind<BoardSetRepository>() }
     singleOf(::AndroidFileStorage) { bind<FileStorage>() }

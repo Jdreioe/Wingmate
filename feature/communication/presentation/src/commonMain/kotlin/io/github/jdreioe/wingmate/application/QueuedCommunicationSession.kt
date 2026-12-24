@@ -14,6 +14,7 @@ import io.github.jdreioe.wingmate.domain.CommunicationSessionState
 import io.github.jdreioe.wingmate.domain.CommunicationStorageResult
 import io.github.jdreioe.wingmate.domain.Message
 import io.github.jdreioe.wingmate.domain.MessagePart
+import io.github.jdreioe.wingmate.domain.MessageStatsRepository
 import io.github.jdreioe.wingmate.domain.NoopSpeechAudioRouter
 import io.github.jdreioe.wingmate.domain.SaidText
 import io.github.jdreioe.wingmate.domain.SaidTextRepository
@@ -65,6 +66,7 @@ class QueuedCommunicationSession(
     private val predictionService: TextPredictionService? = null,
     private val audioRouter: SpeechAudioRouter = NoopSpeechAudioRouter,
     private val powerSavingState: PowerSavingState? = null,
+    messageStats: MessageStatsRepository? = null,
 ) : CommunicationSession {
     private val mutableState = MutableStateFlow(CommunicationSessionState())
     override val state: StateFlow<CommunicationSessionState> = mutableState.asStateFlow()
@@ -79,6 +81,7 @@ class QueuedCommunicationSession(
     private var initialLoadFailed = false
     private var speechRequestSequence = 0L
     private var failureSequence = 0L
+    private val stats = messageStats?.let { MessageStatsRecorder(it, currentSettings, scope) }
 
     init {
         scope.launch {
@@ -207,7 +210,7 @@ class QueuedCommunicationSession(
             CommunicationAction.Clear -> mutateSnapshot { snapshot ->
                 snapshot.copy(activeMessage = Message())
             }
-            CommunicationAction.SwapHeldMessage -> mutateSnapshot { snapshot ->
+            CommunicationAction.SwapHeldMessage -> mutateSnapshot(heldSwap = true) { snapshot ->
                 val heldMessage = snapshot.heldMessage
                 if (heldMessage == null) {
                     CommunicationSessionSnapshot(
@@ -224,10 +227,12 @@ class QueuedCommunicationSession(
             is CommunicationAction.SpeakActive -> {
                 cancelPreviews()
                 val message = state.value.activeMessage
+                stats?.messageSpoken(message)
                 enqueueSpeech(message, action.voice, action.cacheAudio, recordHistory = true)
             }
             is CommunicationAction.SpeakPart -> {
                 cancelPreviews()
+                if (!action.isPreview) stats?.partSpoken()
                 enqueueSpeech(
                     message = Message(parts = listOf(action.part)),
                     voice = action.voice,
@@ -253,6 +258,7 @@ class QueuedCommunicationSession(
     }
 
     override suspend fun reloadAfterRestore() {
+        stats?.reset()
         when (val loaded = dataSource.load()) {
             is CommunicationStorageResult.Success -> mutableState.update { current ->
                 current.copy(
@@ -298,12 +304,18 @@ class QueuedCommunicationSession(
     }
 
     private fun mutateSnapshot(
+        heldSwap: Boolean = false,
         transform: (CommunicationSessionSnapshot) -> CommunicationSessionSnapshot,
     ) {
         var changed = false
+        var before = CommunicationSessionSnapshot()
+        var after = before
         mutableState.update { current ->
             val updated = transform(current.snapshot)
+            before = current.snapshot
+            after = updated
             if (updated == current.snapshot) {
+                changed = false
                 current
             } else {
                 changed = true
@@ -314,7 +326,9 @@ class QueuedCommunicationSession(
                 )
             }
         }
-        if (changed) saveRequests.trySend(Unit)
+        if (!changed) return
+        saveRequests.trySend(Unit)
+        if (heldSwap) stats?.heldMessageSwapped() else stats?.messageChanged(before.activeMessage, after.activeMessage)
     }
 
     private suspend fun persistLatestSnapshot() {
