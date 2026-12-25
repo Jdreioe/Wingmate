@@ -40,6 +40,7 @@ struct AppSettingsSnapshot: Equatable {
     var selectionSoundEnabled: Bool = false
     var auditoryFishingEnabled: Bool = false
     var routeAuditoryPreviewToHeadphones: Bool = false
+    var speechOutput: String = ""
     var speechPolicy: String = "Immediate"
     var selectKeyBinding: String = ""
     var restModeKeyBinding: String = ""
@@ -97,6 +98,7 @@ protocol AppSettingsService {
     func updateSelectionSoundEnabled(_ enabled: Bool) async throws
     func updateAuditoryFishingEnabled(_ enabled: Bool) async throws
     func updateRouteAuditoryPreviewToHeadphones(_ enabled: Bool) async throws
+    func updateSpeechOutput(_ output: String) async throws
     func updateSpeechPolicy(_ policy: String) async throws
     func updateBoardShowMessageBar(_ enabled: Bool) async throws
     func updateBoardShowSpeakButton(_ enabled: Bool) async throws
@@ -152,6 +154,7 @@ struct SharedAppSettingsService: AppSettingsService {
             selectionSoundEnabled: settings.selectionSoundEnabled,
             auditoryFishingEnabled: settings.auditoryFishingEnabled,
             routeAuditoryPreviewToHeadphones: settings.routeAuditoryPreviewToHeadphones,
+            speechOutput: settings.speechOutput,
             speechPolicy: settings.speechPolicy.name,
             selectKeyBinding: settings.selectKeyBinding,
             restModeKeyBinding: settings.restModeKeyBinding,
@@ -204,6 +207,7 @@ struct SharedAppSettingsService: AppSettingsService {
     func updateSelectionSoundEnabled(_ enabled: Bool) async throws { try await resolveFacade().updateSelectionSoundEnabled(enabled: enabled) }
     func updateAuditoryFishingEnabled(_ enabled: Bool) async throws { try await resolveFacade().updateAuditoryFishingEnabled(enabled: enabled) }
     func updateRouteAuditoryPreviewToHeadphones(_ enabled: Bool) async throws { try await resolveFacade().updateRouteAuditoryPreviewToHeadphones(enabled: enabled) }
+    func updateSpeechOutput(_ output: String) async throws { try await resolveFacade().updateSpeechOutput(output: output) }
     func updateSpeechPolicy(_ policy: String) async throws { try await resolveFacade().updateSpeechPolicy(policy: policy) }
     func updateBoardShowMessageBar(_ enabled: Bool) async throws { try await resolveFacade().updateBoardShowMessageBar(enabled: enabled) }
     func updateBoardShowSpeakButton(_ enabled: Bool) async throws { try await resolveFacade().updateBoardShowSpeakButton(enabled: enabled) }
@@ -262,6 +266,8 @@ final class AppSettingsModel: ObservableObject {
     @Published private(set) var selectionSoundEnabled: Bool = false
     @Published private(set) var auditoryFishingEnabled: Bool = false
     @Published private(set) var routeAuditoryPreviewToHeadphones: Bool = false
+    /// A `SpeechOutputSelection` value: follow the system, or always the built-in speaker.
+    @Published private(set) var speechOutput: String = ""
     @Published private(set) var speechPolicy: String = "Immediate"
     @Published private(set) var selectKeyBinding: String = ""
     @Published private(set) var restModeKeyBinding: String = ""
@@ -399,6 +405,7 @@ final class AppSettingsModel: ObservableObject {
         selectionSoundEnabled = snapshot.selectionSoundEnabled
         auditoryFishingEnabled = snapshot.auditoryFishingEnabled
         routeAuditoryPreviewToHeadphones = snapshot.routeAuditoryPreviewToHeadphones
+        speechOutput = snapshot.speechOutput
         speechPolicy = snapshot.speechPolicy
         selectKeyBinding = snapshot.selectKeyBinding
         restModeKeyBinding = snapshot.restModeKeyBinding
@@ -770,6 +777,15 @@ final class AppSettingsModel: ObservableObject {
             rollback: { self.routeAuditoryPreviewToHeadphones = previous }
         ) {
             try await $0.updateRouteAuditoryPreviewToHeadphones(enabled)
+        }
+    }
+
+    @discardableResult
+    func setSpeechOutput(_ output: String) -> Task<Bool, Never> {
+        let previous = speechOutput
+        speechOutput = output
+        return persistSetting(key: "speechOutput", rollback: { self.speechOutput = previous }) {
+            try await $0.updateSpeechOutput(output)
         }
     }
 

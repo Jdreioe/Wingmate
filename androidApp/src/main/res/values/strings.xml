@@ -976,6 +976,15 @@
     <string name="word_finder_next_step_description">Next step for %1$s</string>
     <string name="word_finder_target_description">Target word</string>
     <!-- Speak into calls and apps (#438) -->
+    <string name="speech_output_title">Sound output</string>
+    <string name="speech_output_automatic">Automatic</string>
+    <string name="speech_output_speaker">Built-in speaker</string>
+    <string name="speech_output_wired_headphones">Wired headphones</string>
+    <string name="speech_output_line_out">Line out</string>
+    <string name="speech_output_hdmi">HDMI</string>
+    <string name="speech_output_other_device">Other device</string>
+    <string name="speech_output_not_connected">Not connected. Speech uses Automatic until it is.</string>
+    <string name="speech_output_settings_desc">Choose where Wingmate speaks. You can also hold the Play button.</string>
     <string name="phone_call_title">Speak into calls and apps</string>
     <string name="phone_call_unsupported_android">Needs Android 14 or newer.</string>
     <string name="phone_call_connecting">Connecting…</string>

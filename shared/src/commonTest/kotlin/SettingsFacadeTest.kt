@@ -177,6 +177,18 @@ class SettingsFacadeTest {
     }
 
     @Test
+    fun speechOutputPersistsAndReturnsToAutomatic() = runBlocking {
+        val facade = facade()
+        assertEquals("", facade.getSettings().speechOutput)
+
+        facade.updateSpeechOutput("speaker")
+        assertEquals("speaker", facade.getSettings().speechOutput)
+
+        facade.updateSpeechOutput("")
+        assertEquals("", facade.getSettings().speechOutput)
+    }
+
+    @Test
     fun userNameIsTrimmedAndPersisted() = runBlocking {
         val facade = facade()
 

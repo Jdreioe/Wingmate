@@ -144,7 +144,10 @@ final class IosAudioSessionRouter: NSObject, SpeechAudioRouter {
         let hasSpeaker = hasBuiltInSpeaker || outputs.contains(.builtInSpeaker)
         return AudioOutputCapabilities(
             hasHeadphonesOrEarpiece: hasPrivate,
-            hasSpeaker: hasSpeaker
+            hasSpeaker: hasSpeaker,
+            // The current route can still show the speaker right after an earlier override ends, so
+            // a chosen speaker is always applied rather than trusting this snapshot.
+            hasExternalOutput: true
         )
     }
 
@@ -267,10 +270,12 @@ final class IosAudioSessionRouter: NSObject, SpeechAudioRouter {
 
                 switch decision.route {
                 case .speaker:
+                    // Only this category can force the speaker. Without `.allowBluetooth`, a connected
+                    // headset is not switched to its call mode, which would delay every Message.
                     try self.backend.setCategory(
                         .playAndRecord,
                         mode: .default,
-                        options: [.defaultToSpeaker, .allowBluetooth, .allowBluetoothA2DP]
+                        options: [.defaultToSpeaker, .allowBluetoothA2DP]
                     )
                     try self.backend.overrideOutputAudioPort(.speaker)
                     self.applyMicrophoneInjection(injectionPreference)

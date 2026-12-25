@@ -109,6 +109,50 @@ class AndroidAudioPreviewRouterTest {
     }
 
     @Test
+    fun `selectable outputs list each connected device once with a key that survives reconnects`() {
+        fun outputs(a2dpId: Int, sdk: Int = Build.VERSION_CODES.S) = AndroidAudioPreviewRouter(
+            FakeAndroidAudioBackend(
+                sdkInt = sdk,
+                devices = listOf(
+                    AndroidAudioOutputDevice(id = 1, type = AudioDeviceInfo.TYPE_BUILTIN_EARPIECE, name = "Pixel"),
+                    AndroidAudioOutputDevice(id = 2, type = AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, name = "Pixel"),
+                    AndroidAudioOutputDevice(id = 3, type = AudioDeviceInfo.TYPE_BLUETOOTH_SCO, name = "Buds"),
+                    AndroidAudioOutputDevice(id = a2dpId, type = AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, name = "Buds"),
+                ),
+            ),
+        ).selectableOutputs().map { it.key }
+
+        assertEquals(listOf("${AudioDeviceInfo.TYPE_BLUETOOTH_A2DP}:Buds"), outputs(a2dpId = 4))
+        assertEquals(outputs(a2dpId = 4), outputs(a2dpId = 9))
+        assertTrue(outputs(a2dpId = 4, sdk = Build.VERSION_CODES.O).isEmpty())
+    }
+
+    @Test
+    fun `chosen speaker leaves an ongoing call alone and a chosen device never changes the audio mode`() {
+        val backend = FakeAndroidAudioBackend(
+            sdkInt = Build.VERSION_CODES.S,
+            devices = listOf(
+                AndroidAudioOutputDevice(id = 1, type = AudioDeviceInfo.TYPE_BUILTIN_SPEAKER),
+                AndroidAudioOutputDevice(id = 2, type = AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, name = "Buds"),
+            ),
+        )
+        val router = AndroidAudioPreviewRouter(backend)
+        fun decide(output: String) = AudioPreviewRoutingPolicy.resolve(
+            SpeechOutputRole.PrimaryMessage, false, router.currentCapabilities(), output,
+        )
+
+        assertEquals(AudioOutputRoute.Speaker, decide("speaker").route)
+
+        val device = decide(router.selectableOutputs().single().key)
+        router.prepareRoute(device)
+        assertEquals(0, backend.modeChanges)
+        assertEquals(AudioAttributes.USAGE_MEDIA, router.audioAttributesUsageFor(device))
+
+        backend.currentMode = AudioManager.MODE_IN_CALL
+        assertEquals(AudioOutputRoute.SystemDefault, decide("speaker").route)
+    }
+
+    @Test
     fun `phone without connected headphones ignores built-in handset receiver and ducks preview cleanly`() {
         val backend = FakeAndroidAudioBackend(
             sdkInt = Build.VERSION_CODES.S,

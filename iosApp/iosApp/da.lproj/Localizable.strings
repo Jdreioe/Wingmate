@@ -1034,3 +1034,9 @@
 "stats.delete" = "Slet al statistik";
 "stats.delete.title" = "Slet al statistik?";
 "stats.delete.message" = "Det kan ikke fortrydes. Din talehistorik beholdes, og dens beskeder vises stadig her.";
+
+"speech_output.title" = "Lydudgang";
+"speech_output.automatic" = "Automatisk";
+"speech_output.speaker" = "Indbygget højttaler";
+"speech_output.other_devices" = "Andre enheder…";
+"speech_output.footer" = "Vælg, hvor Wingmate taler. Du kan også holde afspilningsknappen nede.";

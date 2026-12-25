@@ -2,13 +2,17 @@ package io.github.jdreioe.wingmate.infrastructure
 
 import android.content.Context
 import android.media.MediaPlayer
+import android.os.Build
+import io.github.jdreioe.wingmate.domain.SettingsRepository
 import io.github.jdreioe.wingmate.domain.SoundPlayer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
 class AndroidSoundPlayer(
-    private val context: Context
+    private val context: Context,
+    private val audioRouter: AndroidAudioPreviewRouter,
+    private val settingsRepository: SettingsRepository,
 ) : SoundPlayer {
     private var mediaPlayer: MediaPlayer? = null
 
@@ -25,7 +29,13 @@ class AndroidSoundPlayer(
                 }
                 val file = File(context.cacheDir, "obf-sound-${System.currentTimeMillis()}.$extension")
                 file.writeBytes(bytes)
+                val output = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    audioRouter.deviceForSelection(settingsRepository.get().speechOutput)
+                } else {
+                    null
+                }
                 val player = MediaPlayer().apply {
+                    if (output != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) preferredDevice = output
                     setDataSource(file.absolutePath)
                     setOnCompletionListener {
                         it.release()

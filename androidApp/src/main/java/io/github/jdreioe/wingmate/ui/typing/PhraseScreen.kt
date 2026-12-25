@@ -930,7 +930,9 @@ internal fun PhraseScreenContent(
                         FilledIconButton(
                             onClick = speakAction,
                             colors = speakColors,
-                            modifier = Modifier.size(speakButtonSize).then(speakBorder).selectOnTouchDown(settings.selectOnTouchDown, speakAction),
+                            modifier = Modifier.size(speakButtonSize).then(speakBorder)
+                                .speechOutputLongPress(settings.selectOnTouchDown)
+                                .selectOnTouchDown(settings.selectOnTouchDown, speakAction),
                         ) {
                             Icon(
                                 imageVector = when {

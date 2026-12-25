@@ -212,6 +212,7 @@ private fun WideTypingPanel(
                     .height(speakHeight)
                     // Switch, dwell and selection keys reach it like any Typing Screen Button.
                     .typingAccessTarget("typing:speak", enabled = true, shape = ButtonDefaults.shape, action = speakAction)
+                    .speechOutputLongPress(settings.selectOnTouchDown)
                     .selectOnTouchDown(settings.selectOnTouchDown, speakAction),
             ) {
                 Icon(

@@ -18,6 +18,7 @@ import android.net.Network
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
+import io.github.jdreioe.wingmate.domain.AudioOutputRoute
 import io.github.jdreioe.wingmate.domain.AudioRouteDecision
 import io.github.jdreioe.wingmate.domain.SpeechService
 import io.github.jdreioe.wingmate.domain.SpeechPlaybackState
@@ -210,6 +211,11 @@ internal suspend fun AndroidSpeechService.playSegmentsWithPlatformTts(
         val text = segments.joinToString(" ") { it.text }.trim()
         return speakPlatformTtsViaFile(requestId, text, voice, pitch, rate, audioRoute)
     }
+    // TextToSpeech cannot play on a chosen device, but MediaPlayer can play a rendered file there.
+    if (audioRoute.route == AudioOutputRoute.SelectedDevice && audioRouter.preferredOutputDeviceFor(audioRoute) != null) {
+        val text = segments.joinToString(" ") { it.text }.trim()
+        if (text.isNotEmpty()) return speakPlatformTtsViaFile(requestId, text, voice, pitch, rate, audioRoute)
+    }
     withContext(Dispatchers.Main) {
         val parsedVoiceId = AndroidTtsVoiceId.parse(voice?.name)
         val t = ensureTts(parsedVoiceId.enginePackageName)
@@ -305,7 +311,7 @@ private suspend fun AndroidSpeechService.isSpeakingIntoCall(): Boolean {
 }
 
 /**
- * System voice during a phone call (#438): render the phrase to a temporary WAV and play it as a
+ * System voice during a phone call (#438) or on a chosen output device: render the phrase to a temporary WAV and play it as a
  * file, so [startPlayback] can also hand it to the Wingmate Call extension. Deleted after playback.
  */
 private suspend fun AndroidSpeechService.speakPlatformTtsViaFile(

@@ -526,10 +526,13 @@ extension SymbolBoardWorkspaceView {
         switch action {
         case "Speak":
             let speaking = ["Playing", "Preparing", "Paused"].contains(model.communication.playback.name)
-            controlButton(speaking ? "playback.stop" : "playback.play", systemImage: speaking ? "stop.fill" : "play.fill", prominent: true, size: size) {
+            // Only the button is disabled, so the output can be chosen before composing.
+            SpeakButton(settings: model.settings, isEnabled: speaking || hasMessage, action: {
                 if speaking { model.communication.stopSpeech() } else { model.communication.speakBoardMessage(boardSetId: boardSetId) }
+            }) {
+                controlLabel(systemImage: speaking ? "stop.fill" : "play.fill", prominent: true, size: size)
             }
-            .disabled(!speaking && !hasMessage)
+            .accessibilityLabel(Text(LocalizedStringKey(speaking ? "playback.stop" : "playback.play")))
             .accessibilityHidden(scanHidden)
         case "Hold":
             let isHolding = model.communication.heldMessageText?.isEmpty == false

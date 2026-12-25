@@ -95,6 +95,14 @@ struct SpeechSettingsView: View {
                 }
             }
 
+            Section {
+                SpeechOutputRows(settings: settings)
+            } header: {
+                Text("speech_output.title")
+            } footer: {
+                Text("speech_output.footer")
+            }
+
             CallAudioSettingsSection(
                 settings: settings,
                 callAudio: callAudio,

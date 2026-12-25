@@ -422,7 +422,7 @@ struct TypingWorkspaceView: View {
             else if playing { model.communication.pauseSpeech() }
             else { model.communication.speakMessage() }
         }
-        return Button(action: action) {
+        return SpeakButton(settings: model.settings, action: action) {
             HStack(spacing: 10) {
                 Image(systemName: playing ? "pause.fill" : "play.fill")
                     .font(.system(size: min(height * 0.4, 30), weight: .semibold))
@@ -437,7 +437,6 @@ struct TypingWorkspaceView: View {
             .overlay(shape.stroke(isPowerSavingMode ? Color.accentColor : Color.clear, lineWidth: 2.5))
             .contentShape(shape)
         }
-        .buttonStyle(CommunicationButtonStyle(touchDown: model.settings.selectOnTouchDown))
         .accessibilityLabel(Text(LocalizedStringKey(paused ? "playback.resume" : playing ? "playback.pause" : "playback.play")))
         .accessibilityHint(Text(LocalizedStringKey(paused || playing ? "" : "accessibility.playback.play_hint")))
         .accessibilityHidden(model.settings.scanningEnabled && !model.settings.scanPlaybackAreaEnabled)

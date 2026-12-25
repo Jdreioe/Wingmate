@@ -1031,3 +1031,9 @@
 "stats.delete" = "Gesamte Statistik löschen";
 "stats.delete.title" = "Gesamte Statistik löschen?";
 "stats.delete.message" = "Das kann nicht rückgängig gemacht werden. Dein Sprachverlauf bleibt erhalten, und seine Nachrichten werden hier weiter angezeigt.";
+
+"speech_output.title" = "Audioausgabe";
+"speech_output.automatic" = "Automatisch";
+"speech_output.speaker" = "Eingebauter Lautsprecher";
+"speech_output.other_devices" = "Andere Geräte…";
+"speech_output.footer" = "Wähle, wo Wingmate spricht. Du kannst auch die Wiedergabetaste gedrückt halten.";

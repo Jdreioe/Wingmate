@@ -11,13 +11,18 @@ import io.github.jdreioe.wingmate.domain.AudioOutputRoute
 import io.github.jdreioe.wingmate.domain.AudioRouteDecision
 import io.github.jdreioe.wingmate.domain.OperationalLogger
 import io.github.jdreioe.wingmate.domain.SpeechAudioRouter
+import io.github.jdreioe.wingmate.domain.SpeechOutputSelection
 import io.github.jdreioe.wingmate.domain.loggingClassName
 
 /** Lightweight value representation of an Android output device for pure unit testing. */
 data class AndroidAudioOutputDevice(
     val id: Int,
     val type: Int,
-)
+    val name: String = "",
+) {
+    /** Stays the same across reconnects, unlike [id], so it can be saved as the speech output. */
+    val key: String get() = "$type:$name"
+}
 
 /** Thin platform seam over [AudioManager] so routing behavior can be unit-tested without a device. */
 interface AndroidAudioBackend {
@@ -44,7 +49,7 @@ private class PlatformAndroidAudioBackend(
     override fun availableOutputDevices(): List<AndroidAudioOutputDevice> =
         runCatching {
             audioManager.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
-                .map { AndroidAudioOutputDevice(id = it.id, type = it.type) }
+                .map { AndroidAudioOutputDevice(id = it.id, type = it.type, name = it.productName?.toString().orEmpty()) }
         }.getOrDefault(emptyList())
 
     override fun getMode(): Int = runCatching { audioManager.mode }.getOrDefault(AudioManager.MODE_NORMAL)
@@ -105,13 +110,43 @@ class AndroidAudioPreviewRouter(
         return AudioOutputCapabilities(
             hasHeadphonesOrEarpiece = devices.any { isConnectedPrivateOutput(it.type) },
             hasSpeaker = devices.any { isBuiltInSpeaker(it.type) },
+            // Forcing the speaker takes over the communication device, which would move an ongoing
+            // call to the speaker too. Leave the call's own routing alone.
+            hasExternalOutput = !isOtherCallActive() &&
+                devices.any { isSelectableOutput(it.type) || isConnectedPrivateOutput(it.type) },
         )
+    }
+
+    private fun isOtherCallActive(): Boolean {
+        if (hasActiveOverride()) return false
+        return backend.getMode() == AudioManager.MODE_IN_CALL ||
+            backend.getMode() == AudioManager.MODE_IN_COMMUNICATION
+    }
+
+    /** Connected outputs a Communicator can choose. Playing on a chosen device needs Android 9. */
+    fun selectableOutputs(): List<AndroidAudioOutputDevice> {
+        if (backend.sdkInt < Build.VERSION_CODES.P) return emptyList()
+        return runCatching { backend.availableOutputDevices() }.getOrDefault(emptyList())
+            .filter { isSelectableOutput(it.type) }
+            .distinctBy { it.key }
+    }
+
+    /** The device for a saved speech output, or null to use the system's own output. */
+    fun deviceForSelection(selection: String): AudioDeviceInfo? {
+        val target = when (selection) {
+            SpeechOutputSelection.AUTOMATIC -> null
+            SpeechOutputSelection.SPEAKER ->
+                selectBuiltInSpeaker(runCatching { backend.availableOutputDevices() }.getOrDefault(emptyList()))
+            else -> selectableOutputs().firstOrNull { it.key == selection }
+        } ?: return null
+        return backend.findPlatformDevice(target.id)
     }
 
     override fun prepareRoute(decision: AudioRouteDecision) {
         synchronized(lock) {
             when (decision.route) {
-                AudioOutputRoute.SystemDefault -> {
+                // A chosen device is set on each player, so no system-wide override is needed.
+                AudioOutputRoute.SystemDefault, AudioOutputRoute.SelectedDevice -> {
                     if (overrideActive) restoreRouteLocked()
                 }
                 AudioOutputRoute.Speaker -> {
@@ -151,7 +186,7 @@ class AndroidAudioPreviewRouter(
             val devices = runCatching { backend.availableOutputDevices() }.getOrDefault(emptyList())
             selectPreferredPrivateDevice(devices)?.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
         }
-        AudioOutputRoute.SystemDefault -> false
+        AudioOutputRoute.SystemDefault, AudioOutputRoute.SelectedDevice -> false
     }
 
     fun audioAttributesUsageFor(decision: AudioRouteDecision): Int =
@@ -169,11 +204,12 @@ class AndroidAudioPreviewRouter(
 
     fun preferredOutputDeviceFor(decision: AudioRouteDecision): AudioDeviceInfo? {
         if (!decision.requiresRouteOverride) return null
+        if (decision.route == AudioOutputRoute.SelectedDevice) return deviceForSelection(decision.outputKey)
         val devices = runCatching { backend.availableOutputDevices() }.getOrDefault(emptyList())
         val target = when (decision.route) {
             AudioOutputRoute.Speaker -> selectBuiltInSpeaker(devices)
             AudioOutputRoute.HeadphonesOrEarpiece -> selectPreferredPrivateDevice(devices)
-            AudioOutputRoute.SystemDefault -> null
+            AudioOutputRoute.SystemDefault, AudioOutputRoute.SelectedDevice -> null
         } ?: return null
         return backend.findPlatformDevice(target.id)
     }
@@ -247,6 +283,23 @@ class AndroidAudioPreviewRouter(
             AudioDeviceInfo.TYPE_BLE_HEADSET,
             AudioDeviceInfo.TYPE_HEARING_AID,
             AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+            -> true
+            else -> false
+        }
+
+        /** Outputs that play ordinary media. SCO is left out: it is the same headset's call channel. */
+        @SuppressLint("InlinedApi")
+        internal fun isSelectableOutput(type: Int): Boolean = when (type) {
+            AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+            AudioDeviceInfo.TYPE_WIRED_HEADSET,
+            AudioDeviceInfo.TYPE_USB_HEADSET,
+            AudioDeviceInfo.TYPE_USB_DEVICE,
+            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+            AudioDeviceInfo.TYPE_BLE_HEADSET,
+            AudioDeviceInfo.TYPE_BLE_SPEAKER,
+            AudioDeviceInfo.TYPE_HEARING_AID,
+            AudioDeviceInfo.TYPE_HDMI,
+            AudioDeviceInfo.TYPE_LINE_ANALOG,
             -> true
             else -> false
         }

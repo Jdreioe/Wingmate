@@ -515,6 +515,24 @@ class QueuedCommunicationSessionTest {
     }
 
     @Test
+    fun `chosen speaker routes the message and is restored afterwards`() = runTest {
+        val speech = RecordingSpeechService()
+        val router = RecordingAudioRouter(
+            capabilities = AudioOutputCapabilities(hasHeadphonesOrEarpiece = true, hasSpeaker = true),
+        )
+        val session = session(speechService = speech, speechOutput = "speaker", audioRouter = router)
+        runCurrent()
+
+        session.accept(CommunicationAction.ReplaceMessage(Message(parts = listOf(MessagePart("hello")))))
+        session.accept(CommunicationAction.SpeakActive(null))
+        runCurrent()
+
+        assertEquals(listOf(AudioRouteDecision(AudioOutputRoute.Speaker)), speech.routes)
+        assertEquals(speech.routes, router.prepared)
+        assertEquals(1, router.restoreCount)
+    }
+
+    @Test
     fun `disabled headphone preview routing leaves audio router untouched for previews and messages`() = runTest {
         val speech = RecordingSpeechService()
         val router = RecordingAudioRouter(
@@ -681,6 +699,7 @@ class QueuedCommunicationSessionTest {
         predictionService: TextPredictionService? = null,
         ttsEngine: TtsEngine = TtsEngine.SYSTEM,
         routeAuditoryPreviewToHeadphones: Boolean = false,
+        speechOutput: String = "",
         audioRouter: SpeechAudioRouter = NoopSpeechAudioRouter,
         messageStats: MessageStatsRepository? = null,
         statsSettings: () -> Settings = { Settings() },
@@ -694,6 +713,7 @@ class QueuedCommunicationSessionTest {
                 historyVisible = true,
                 ttsEngine = ttsEngine,
                 routeAuditoryPreviewToHeadphones = routeAuditoryPreviewToHeadphones,
+                speechOutput = speechOutput,
                 messageStatsEnabled = statsSettings().messageStatsEnabled,
                 messageStatsIncludeText = statsSettings().messageStatsIncludeText,
             )
