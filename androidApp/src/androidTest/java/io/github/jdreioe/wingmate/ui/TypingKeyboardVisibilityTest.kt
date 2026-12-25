@@ -116,9 +116,34 @@ class TypingKeyboardVisibilityTest {
         val input = composeRule.onNode(hasSetTextAction())
         val top = input.fetchSemanticsNode().boundsInRoot.top
         // The keyboard has settled. A pending tray timeout must not move it again.
-        composeRule.mainClock.advanceTimeBy(800)
+        composeRule.mainClock.advanceTimeBy(2_000)
         composeRule.waitForIdle()
         assertEquals(top, input.fetchSemanticsNode().boundsInRoot.top, 1f)
+    }
+
+    @Test
+    fun messageStaysPutUntilTheOpeningKeyboardHasItsRealHeight() {
+        composeRule.activityRule.scenario.onActivity { activity ->
+            activity.window.addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM)
+        }
+        composeRule.setPhoneContent {
+            AppTheme {
+                Box(Modifier.fillMaxSize().safeDrawingPadding()) { PhraseScreen() }
+            }
+        }
+        val input = composeRule.onNode(hasSetTextAction())
+        val top = input.fetchSemanticsNode().boundsInRoot.top
+        composeRule.mainClock.autoAdvance = false
+        // A starting keyboard is reported visible with no height, or only a thin strip,
+        // before its real height. Both steps fit in the shorter wait used when the device
+        // also has a hardware keyboard, as emulators may.
+        val strip = (56 * composeRule.density.density).toInt()
+        for (bottom in listOf(0, strip)) {
+            applyKeyboardInsets(visible = true, bottom = bottom)
+            composeRule.mainClock.advanceTimeBy(250)
+            composeRule.waitForIdle()
+            assertEquals("keyboard height $bottom", top, input.fetchSemanticsNode().boundsInRoot.top, 2f)
+        }
     }
 
     @Test
