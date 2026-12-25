@@ -41,6 +41,10 @@ Controls.Pane {
 
     // Runs a control the way a click would; ignores controls this bar does not show.
     function triggerScannedAction(act) {
+        if (act === "language") {
+            if (secLangBtn.visible) toggleSecondaryLanguage()
+            return
+        }
         if (act.indexOf("pred:") !== 0 && !allowsAction(act)) return
         if (act === "speak") {
             if (isBusySpeaking) wingmate.stopSpeech()
@@ -63,6 +67,14 @@ Controls.Pane {
                 wingmate.applyPrediction(wordPredictions[idx])
             }
         }
+    }
+
+    // Tags the selection, or the whole Message when nothing is selected.
+    function toggleSecondaryLanguage() {
+        const s = messageInput.selectionStart
+        const e = messageInput.selectionEnd
+        if (e > s) wingmate.toggleSecondaryLanguage(s, e)
+        else if (messageInput.text.length > 0) wingmate.toggleSecondaryLanguage(0, messageInput.text.length)
     }
 
     function focusAndAppend(ch) {
@@ -293,15 +305,16 @@ Controls.Pane {
                     text: (wingmate.settings && wingmate.settings.secondaryLanguage) ? wingmate.settings.secondaryLanguage : ""
                     icon.name: "languages-symbolic"
                     enabled: msgBarRoot.activeText.length > 0
-                    onClicked: {
-                        const s = messageInput.selectionStart
-                        const e = messageInput.selectionEnd
-                        if (e > s) wingmate.toggleSecondaryLanguage(s, e)
-                        else if (messageInput.text.length > 0) wingmate.toggleSecondaryLanguage(0, messageInput.text.length)
-                    }
+                    onClicked: msgBarRoot.toggleSecondaryLanguage()
+                    Accessible.name: i18n("Mark selected text as %1", wingmate.languageName(text))
                     Controls.ToolTip.visible: hovered && !msgBarRoot.dwellActive
                     Controls.ToolTip.text: i18n("Mark selected text in secondary language")
                     DwellArea { target: secLangBtn }
+                    Rectangle {
+                        anchors.fill: parent; anchors.margins: -3; radius: Kirigami.Units.cornerRadius + 2
+                        color: "transparent"; border.color: Kirigami.Theme.highlightColor; border.width: 4
+                        visible: msgBarRoot.scannedAction === "language"
+                    }
                 }
 
                 // Message bar controls in the order of `actions`. Controls that are not

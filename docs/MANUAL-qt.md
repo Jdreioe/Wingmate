@@ -172,7 +172,7 @@ If more than one part is in the message, each part is a chip. Activating a chip 
 
 Word predictions appear as buttons under the composer when the core has suggestions. Activating one inserts that word.
 
-If a secondary language is set in Display, a button with that language code sits beside the composer. Its tooltip is **Mark selected text in secondary language** (Markér markeret tekst på sekundært sprog). With a selection, it tags that range. With no selection, it tags the whole message.
+If a secondary language is set in Display, a button with that language code sits beside the composer. Its tooltip is **Mark selected text in secondary language** (Markér markeret tekst på sekundært sprog). With a selection, it tags that range. With no selection, it tags the whole message. In Typing, switch scanning reaches it first in the Message Bar group.
 
 Notices on the bar:
 
@@ -727,7 +727,7 @@ The same list is summarized in **Desktop Integration → Keyboard Shortcuts** (T
 | Desktop | Hide to tray | Off. Plasma only |
 | Desktop | Allow KRunner & D-Bus external speech | On. Plasma only |
 
-**Privacy** (Privatliv) also has **Clear Spoken History…** (Ryd talehistorik…) and **Delete Usage Record…**. Clearing history asks **Clear Spoken History?** and then **Clear History** (Ryd historik). The usage-record confirmation explains that Wingmate will save the time and exact words of each Phrase and Screen Button you select and each Message you speak. Hover and touch previews, voice tests, passwords, and diagnostic logs are not recorded. KRunner and D-Bus speech, Message-part replays, and navigation or action-only Buttons are not recorded either. The file is separate from Spoken History, is never sent, and is left out of backups, OBZ exports, and synced folders. Turning the switch off stops new lines immediately. If a write fails, communication continues and Privacy says **The last event could not be saved.** **Show Usage Record Folder** opens the folder. **Delete Record** removes it after **Delete Usage Record?**.
+**Privacy** (Privatliv) also has **Clear Spoken History…** (Ryd talehistorik…) and **Delete Usage Record…**. Clearing history asks **Clear Spoken History?** and then **Clear History** (Ryd historik). The usage-record confirmation explains that Wingmate will save the time and exact words of each Phrase and Screen Button you select and each Message you speak. Hover and touch previews, voice tests, passwords, and diagnostic logs are not recorded. KRunner and D-Bus speech and Message-part replays are not recorded either. Every Button counts, including keyboard keys and Buttons that only navigate or run an action. The file is separate from Spoken History, is never sent, and is left out of backups, OBZ exports, and synced folders. Turning the switch off stops new lines immediately. If a write fails, communication continues and Privacy says **The last event could not be saved.** **Show Usage Record Folder** opens the folder. **Delete Record** removes it after **Delete Usage Record?**.
 
 **Stored privately on this computer** (Gemmes privat på denne computer) summarizes the local-first rule: Phrases, Screens, history, and settings are not synced to a Wingmate server.
 

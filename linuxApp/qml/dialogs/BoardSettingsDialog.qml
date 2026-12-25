@@ -315,7 +315,7 @@ FormDialog {
                 enabled: !dlg.saving && !dlg.screenLocked
                 text: rowItem.modelData.title
                 description: rowItem.modelData.key === "cacheSpeech"
-                             ? i18n("When online, Wingmate sends Button text over the network to your cloud voice provider before you speak. Your provider may charge you. Audio is stored on this device and stays here if you turn preloading off.")
+                             ? i18n("When online, Wingmate sends Button text over the network to your cloud voice provider before you speak. Your provider may charge you. Audio is stored on this device and stays here if you turn preloading off. Nothing is preloaded while the speech cache is off.")
                              : rowItem.chosen === "inherit"
                              ? i18n("Inherited")
                              : (dlg.forPage ? i18n("Set on this Page") : i18n("Set on this Screen"))

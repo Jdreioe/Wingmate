@@ -628,6 +628,10 @@ private slots:
         QVERIFY(!controller.statusIsError());
         QVERIFY(!QFileInfo::exists(generated.fileName()));
         QVERIFY(QFileInfo::exists(recording));
+
+        controller.clearHistory();
+        QTRY_VERIFY(controller.statusBanner().contains(QStringLiteral("Spoken history cleared")));
+        QVERIFY(!controller.typing().isEmpty());
     }
 
     void recordingDraftOnlyCommitsOnSaveAndCaptureStopsOnClose() {
@@ -1045,6 +1049,17 @@ private slots:
         controller.activateScreenButton(cell);
         QTRY_VERIFY(!usage().value(QStringLiteral("writeFailed")).toBool());
         QTRY_COMPARE(refreshedCount(), QVariant(3));
+
+        // Buttons that insert text or only navigate count like any other, once each.
+        QVariantMap inserting = cell;
+        inserting[QStringLiteral("effects")] = QVariantList{
+            QVariantMap{{QStringLiteral("kind"), QStringLiteral("home")}}, QVariantMap{{QStringLiteral("kind"), QStringLiteral("typing")}}};
+        controller.activateScreenButton(inserting);
+        QTRY_COMPARE(refreshedCount(), QVariant(4));
+        QVariantMap linking = cell;
+        linking[QStringLiteral("linkedBoardId")] = boardId;
+        controller.activateScreenButton(linking);
+        QTRY_COMPARE(refreshedCount(), QVariant(5));
 
         controller.clearUsageLog();
         QTRY_COMPARE(count(), QVariant(0));
@@ -1983,6 +1998,14 @@ Window {
         // Typing keeps its own controls, independent of any Screen.
         QCOMPARE(barScanActions(controller.buildTypingScanGroups({}, {}, 2)),
                  (QStringList{QStringLiteral("deleteLast"), QStringLiteral("clear"), QStringLiteral("hold"), QStringLiteral("speak")}));
+
+        // The secondary-language control sits before them and is announced by name, not by tag.
+        controller.updateSettings({{QStringLiteral("secondaryLanguage"), QStringLiteral("da-DK")}});
+        QTRY_COMPARE(barScanActions(controller.buildTypingScanGroups({}, {}, 2)),
+                     (QStringList{QStringLiteral("language"), QStringLiteral("deleteLast"), QStringLiteral("clear"), QStringLiteral("hold"), QStringLiteral("speak")}));
+        const QVariantMap bar = controller.buildTypingScanGroups({}, {}, 2).first().toMap();
+        QCOMPARE(bar.value(QStringLiteral("items")).toList().first().toMap().value(QStringLiteral("label")).toString(), QStringLiteral("dansk"));
+        QCOMPARE(scanBar(subset), (QStringList{QStringLiteral("deleteLast"), QStringLiteral("speak")}));
     }
 
     void gazeSectionWarnsAndTurnsOffWingmateDwell() {
@@ -2090,6 +2113,12 @@ Window {
         QTRY_COMPARE(renderedBarControls(bar), QStringList{});
         bar->setProperty("actions", WingmateController::typingMessageBarActions());
         QTRY_COMPARE(renderedBarControls(bar), WingmateController::typingMessageBarActions());
+
+        // Scanning the secondary-language control tags the Message as a click does.
+        controller.updateSettings({{QStringLiteral("secondaryLanguage"), QStringLiteral("da-DK")}});
+        QTRY_COMPARE(controller.settings().value(QStringLiteral("secondaryLanguage")).toString(), QStringLiteral("da-DK"));
+        QVERIFY(QMetaObject::invokeMethod(bar, "triggerScannedAction", Q_ARG(QVariant, QStringLiteral("language"))));
+        QTRY_VERIFY(QJsonDocument::fromVariant(controller.session().value(QStringLiteral("activeMessage"))).toJson().contains("da-DK"));
     }
 
     void messageBarEditorSavesOrderEmptyAndDefaultsForOneScreen() {
@@ -2144,6 +2173,13 @@ Window {
         const auto preview = [&] {
             return findNamed(window, QStringLiteral("messageBarActionsPreview"))->property("description").toString();
         };
+
+        // A reply can beat the opening animation, before `opened` turns true. Offscreen there is no animation to race.
+        dialog->setProperty("screenId", screenId);
+        dialog->setProperty("phase", QStringLiteral("loading"));
+        QVERIFY(!dialog->property("opened").toBool());
+        emit controller.messageBarActionsLoaded({{QStringLiteral("boardSetId"), screenId}, {QStringLiteral("defaultActions"), QStringList{QStringLiteral("Speak")}}});
+        QCOMPARE(dialog->property("phase").toString(), QStringLiteral("ready"));
 
         // Defaults: nothing saved on the Screen, Speak shown.
         openEditor();
@@ -2281,6 +2317,35 @@ Window {
         QVERIFY(!sendAccessKey(controller, window, QEvent::KeyPress, Qt::Key_F8));
         QVERIFY(!sendAccessKey(controller, window, QEvent::KeyRelease, Qt::Key_F8));
         QCOMPARE(activated.size(), 1);
+    }
+
+    void restPausesTheSelectKeyScanningFallsBackTo() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        QVERIFY(controller.accessSelectKey().isEmpty());
+        controller.updateSettings({{QStringLiteral("scanningEnabled"), true}});
+        QTRY_COMPARE(controller.accessSelectKey(), QStringLiteral("Space"));
+
+        QWindow window;
+        QSignalSpy activated(&controller, &WingmateController::accessActivated);
+        controller.accessTargetFocused(QStringLiteral("speak"));
+        controller.setAccessPaused(true);
+        QVERIFY(controller.accessPaused());
+
+        // A press while resting is swallowed, so it cannot click the focused control.
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyPress, Qt::Key_Space));
+        QVERIFY(controller.accessResumeHoldActive());
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyRelease, Qt::Key_Space));
+        QVERIFY(controller.accessPaused());
+
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyPress, Qt::Key_Space));
+        QTest::qWait(2100);
+        QVERIFY(sendAccessKey(controller, window, QEvent::KeyRelease, Qt::Key_Space));
+        QVERIFY(!controller.accessPaused());
+        QCOMPARE(activated.size(), 0);
     }
 
     void spaceSelectKeepsTypingInTextFields() {
@@ -3357,6 +3422,7 @@ fi
             {QStringLiteral("boardId"), boardId}, {QStringLiteral("row"), 0}, {QStringLiteral("col"), 0},
             {QStringLiteral("label"), QStringLiteral("Hi")},
             {QStringLiteral("backgroundColor"), QStringLiteral("rgb(10, 20, 30)")},
+            {QStringLiteral("borderColor"), QStringLiteral("rgb(40, 50, 60)")},
             {QStringLiteral("actions"), imported}
         });
 
@@ -3397,6 +3463,7 @@ fi
         QTRY_COMPARE(savedCell().value(QStringLiteral("label")).toString(), QStringLiteral("Hello"));
         QCOMPARE(savedCell().value(QStringLiteral("actions")).toStringList(), imported);
         QCOMPARE(savedCell().value(QStringLiteral("backgroundColor")).toString(), QStringLiteral("rgb(10, 20, 30)"));
+        QCOMPARE(savedCell().value(QStringLiteral("borderColor")).toString(), QStringLiteral("rgb(40, 50, 60)"));
 
         // Reorder two supported actions without dragging, then reopen the Button.
         const QStringList reordered{QStringLiteral(":vendor-unfamiliar"), QStringLiteral(":speak"), QStringLiteral("+ hi ")};

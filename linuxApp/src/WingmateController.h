@@ -238,6 +238,8 @@ public:
     // --- Message & Communication Session ---
     Q_INVOKABLE void editMessageText(const QString& text);
     Q_INVOKABLE void toggleSecondaryLanguage(int start, int end);
+    /** The language's own name for a tag such as "da-DK", or the tag when unknown. */
+    Q_INVOKABLE QString languageName(const QString& tag) const;
     Q_INVOKABLE void activatePhrase(const QString& phraseId, const QString& behaviorOverride = {});
     Q_INVOKABLE void appendScreenPart(const QString& text, const QString& screenId, const QString& pageId, const QString& buttonId, bool spellingMode = false, const QString& languageTag = {}, bool mathMode = false);
     Q_INVOKABLE void removeLastPart(bool spellingMode = false);
@@ -527,6 +529,9 @@ private:
     bool typingActionEnabled(const QVariantMap& action) const;
     void runTypingEffects(const QVariantList& effects, int index, int start, int end, std::shared_ptr<MessageSpeech> speech);
     QVariantList buildMessageBarScanItems(const QStringList& actions) const;
+    void recordButtonUsage(const QVariantMap& cell, const QString& word);
+    /** Reports a clear, including files kept or left behind. `result` is the core's speech cache outcome. */
+    void showSpeechCleared(const QString& message, const QJsonObject& result);
     QString localizeCoreError(const QString& kind, const QString& rawMessage) const;
     void showBanner(const QString& msg, bool isError = false);
     void applySpeechCache(const QJsonObject& usage);

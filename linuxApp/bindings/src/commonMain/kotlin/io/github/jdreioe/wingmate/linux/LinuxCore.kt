@@ -867,9 +867,12 @@ class LinuxCore @JvmOverloads constructor(
         }
         "history.clear" -> stateMutex.withLock {
             saidTextRepository.deleteAll()
-            linuxSpeech.cache.clear()
+            val speech = linuxSpeech.cache.clear()
             predictionService.refresh()
-            json.encodeToJsonElement(buildTypingState())
+            buildJsonObject {
+                put("typing", json.encodeToJsonElement(buildTypingState()))
+                put("speech", json.encodeToJsonElement(speech))
+            }
         }
         "predictions.get" -> {
             val context = p.str("context")
@@ -1766,12 +1769,12 @@ class LinuxCore @JvmOverloads constructor(
             accessController.setPaused(p.bool("paused", false), p.long("nowMillis"))
             json.encodeToJsonElement(accessDto())
         }
-        // Select and Rest keys use the saved bindings so every client applies one rule set.
+        // Bindings are the saved ones, except that switch scanning supplies its fallback Select key.
         "access.keyDown" -> {
             val settings = settingsStateManager.getCurrentSettings()
             val effect = accessController.keyDown(
                 key = p.str("key"),
-                selectBinding = settings.selectKeyBinding,
+                selectBinding = p.strOrNull("selectKey") ?: settings.selectKeyBinding,
                 restModeBinding = settings.restModeKeyBinding,
                 nowMillis = p.long("nowMillis"),
             )
@@ -2233,7 +2236,7 @@ class LinuxCore @JvmOverloads constructor(
             val buttonId = p.str("buttonId")
             val button = store.getBoard(pageId)?.buttons?.firstOrNull { it.id == buttonId }
                 ?: throw NativeFailure(NativeFailureKind.NotFound)
-            val label = button.label?.ifBlank { null } ?: button.vocalization.orEmpty()
+            val label = p.str("word").ifBlank { null } ?: button.label?.ifBlank { null } ?: button.vocalization.orEmpty()
             val result = recordUsage { recordButtonClick(label = label, boardId = pageId, buttonId = buttonId) }
             buildJsonObject { put("usageLog", result.name) }
         }

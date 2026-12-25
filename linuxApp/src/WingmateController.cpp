@@ -281,7 +281,17 @@ QVariantList WingmateController::buildTypingScanGroups(const QVariantList& pageN
     const int cols = qMax(1, gridCols);
 
     // Group 1: Message Bar (actions + live word predictions from m_predictions.words)
-    const QVariantList barItems = buildMessageBarScanItems(typingMessageBarActions());
+    QVariantList barItems = buildMessageBarScanItems(typingMessageBarActions());
+    const QString secondaryLanguage = m_settings.value(QStringLiteral("secondaryLanguage")).toString().trimmed();
+    if (!secondaryLanguage.isEmpty() && !m_session.value(QStringLiteral("activeText")).toString().isEmpty()) {
+        // Rendered before the other controls, so it is scanned first too.
+        barItems.prepend(QVariantMap{
+            {QStringLiteral("key"), QStringLiteral("bar:language")},
+            {QStringLiteral("kind"), QStringLiteral("bar")},
+            {QStringLiteral("action"), QStringLiteral("language")},
+            {QStringLiteral("label"), languageName(secondaryLanguage)}
+        });
+    }
     if (!barItems.isEmpty()) {
         groups.append(QVariantMap{
             {QStringLiteral("key"), QStringLiteral("bar")},
@@ -717,7 +727,10 @@ bool focusAcceptsText() {
 }
 
 QString WingmateController::accessSelectKey() const {
-    return normalizedAccessBinding(m_settings.value(QStringLiteral("selectKeyBinding")).toString());
+    // Switch scanning always has a Select key, so Rest must pause and resume that same key.
+    const bool scanning = m_settings.value(QStringLiteral("scanningEnabled")).toBool();
+    return normalizedAccessBinding(scanning ? normalizedScanSelectKey()
+                                            : m_settings.value(QStringLiteral("selectKeyBinding")).toString());
 }
 
 QString WingmateController::accessRestKey() const {
@@ -808,7 +821,8 @@ bool WingmateController::handleAccessKey(const QKeyEvent* event) {
     }
 
     const bool wasPaused = m_accessPaused;
-    const QString activated = callAccess(QStringLiteral("access.keyDown"), {{QStringLiteral("key"), token}});
+    const QString activated = callAccess(QStringLiteral("access.keyDown"), {
+        {QStringLiteral("key"), token}, {QStringLiteral("selectKey"), select}});
     const bool consumed = isRest || wasPaused || !activated.isEmpty();
     if (consumed) m_consumedAccessKeys.insert(token);
     else m_consumedAccessKeys.remove(token);
@@ -1315,6 +1329,11 @@ void WingmateController::editMessageText(const QString& text) {
             applySession(rep.data);
         }
     });
+}
+
+QString WingmateController::languageName(const QString& tag) const {
+    const QLocale locale(tag);
+    return locale.language() == QLocale::C ? tag : locale.nativeLanguageName();
 }
 
 void WingmateController::toggleSecondaryLanguage(int start, int end) {
@@ -1938,9 +1957,9 @@ void WingmateController::deleteCategory(const QString& id) {
 void WingmateController::clearHistory() {
     runAsync(QStringLiteral("history.clear"), {}, [this](const CoreReply& r) {
         if (r.ok) {
-            applyTyping(r.data);
-            showBanner(i18n("Spoken history cleared."));
-            refreshSpeechCache();
+            const QJsonObject result = r.data.toObject();
+            applyTyping(result.value(QStringLiteral("typing")));
+            showSpeechCleared(i18n("Spoken history cleared."), result.value(QStringLiteral("speech")).toObject());
         }
     });
 }
@@ -1981,16 +2000,20 @@ void WingmateController::clearSpeechCache() {
             return;
         }
         const QJsonObject result = r.data.toObject();
-        applySpeechCache(result.value(QStringLiteral("remaining")).toObject());
         const QString freed = QLocale().formattedDataSize(result.value(QStringLiteral("freedBytes")).toInteger());
-        const int inUse = result.value(QStringLiteral("inUseFiles")).toInt();
-        const int failed = result.value(QStringLiteral("failedFiles")).toInt();
-        QStringList parts{i18n("Speech cache cleared. Freed %1.", freed)};
-        if (inUse > 0) parts << i18np("1 file is still playing and was kept. Clear again after playback.",
-                                      "%1 files are still playing and were kept. Clear again after playback.", inUse);
-        if (failed > 0) parts << i18np("1 file could not be removed. Try again.", "%1 files could not be removed. Try again.", failed);
-        showBanner(parts.join(QLatin1Char(' ')), failed > 0);
+        showSpeechCleared(i18n("Speech cache cleared. Freed %1.", freed), result);
     });
+}
+
+void WingmateController::showSpeechCleared(const QString& message, const QJsonObject& result) {
+    applySpeechCache(result.value(QStringLiteral("remaining")).toObject());
+    const int inUse = result.value(QStringLiteral("inUseFiles")).toInt();
+    const int failed = result.value(QStringLiteral("failedFiles")).toInt();
+    QStringList parts{message};
+    if (inUse > 0) parts << i18np("1 file is still playing and was kept. Clear again after playback.",
+                                  "%1 files are still playing and were kept. Clear again after playback.", inUse);
+    if (failed > 0) parts << i18np("1 file could not be removed. Try again.", "%1 files could not be removed. Try again.", failed);
+    showBanner(parts.join(QLatin1Char(' ')), failed > 0);
 }
 
 void WingmateController::invalidatePredictions() {
@@ -2383,6 +2406,17 @@ bool WingmateController::canShrinkPageWithoutDataLoss(int newRows, int newCols) 
     return true;
 }
 
+void WingmateController::recordButtonUsage(const QVariantMap& cell, const QString& word) {
+    // One event per selection, whatever the Button does. A prediction Button records the word it showed.
+    const QString buttonId = cell.value(QStringLiteral("buttonId")).toString();
+    if (buttonId.isEmpty()) return;
+    runAsync(QStringLiteral("usageLog.recordButton"), {
+        {QStringLiteral("pageId"), m_activeBoardId}, {QStringLiteral("buttonId"), buttonId}, {QStringLiteral("word"), word}
+    }, [this](const CoreReply& r) {
+        if (r.ok) noteUsageLogWrite(r.data.toObject().value(QStringLiteral("usageLog")));
+    });
+}
+
 void WingmateController::activateScreenButton(const QVariantMap& cell, int start, int end) {
     m_previews.cancel();
     if (cell.isEmpty() || cell.value(QStringLiteral("hidden")).toBool()) return;
@@ -2390,6 +2424,7 @@ void WingmateController::activateScreenButton(const QVariantMap& cell, int start
     const int index = cell.value(QStringLiteral("predictionIndex"), -1).toInt();
     const QString word = m_predictions.value(QStringLiteral("words")).toList().value(index).toString();
     if (index >= 0 && word.trimmed().isEmpty()) return;
+    recordButtonUsage(cell, word);
 
     std::shared_ptr<MessageSpeech> speech;
     for (const auto& value : effects) {
@@ -2442,15 +2477,6 @@ void WingmateController::activateScreenButton(const QVariantMap& cell, int start
     const bool immediateAllowed = (speechPolicy != QLatin1String("SentenceOnly"));
     const bool shouldSpeak = (behavior == QLatin1String("SpeakOnly")) || (behavior == QLatin1String("SpeakAndAdd") && immediateAllowed);
 
-    const QString buttonId = cell.value(QStringLiteral("buttonId")).toString();
-    if (((shouldAdd && !label.isEmpty()) || shouldSpeak) && !buttonId.isEmpty()) {
-        // One usage event per selection, whether the Button composes, speaks or both.
-        runAsync(QStringLiteral("usageLog.recordButton"), {
-            {QStringLiteral("pageId"), m_activeBoardId}, {QStringLiteral("buttonId"), buttonId}
-        }, [this](const CoreReply& r) {
-            if (r.ok) noteUsageLogWrite(r.data.toObject().value(QStringLiteral("usageLog")));
-        });
-    }
     if (shouldAdd && !label.isEmpty()) {
         appendScreenPart(
             label,

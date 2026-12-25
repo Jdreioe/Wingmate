@@ -37,6 +37,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import okio.FileSystem
+import okio.ForwardingFileSystem
+import okio.IOException
 import okio.Path
 import okio.Path.Companion.toPath
 import okio.openZip
@@ -1982,7 +1984,14 @@ class LinuxCoreTest {
     @Test
     fun clearHistoryPurgesGeneratedSpeechButKeepsPersonalRecordings() {
         val dir = tempDir()
-        val (core, _, _) = newCore(dir)
+        var undeletable: Path? = null
+        val fs = object : ForwardingFileSystem(FileSystem.SYSTEM) {
+            override fun delete(path: Path, mustExist: Boolean) {
+                if (path == undeletable) throw IOException("Synthetic failure")
+                super.delete(path, mustExist)
+            }
+        }
+        val core = LinuxCore(dir.toString(), FakeSpeechHost(), fs)
         fun call(method: String, params: String = "{}") =
             json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok").jsonObject
         try {
@@ -1994,7 +2003,15 @@ class LinuxCoreTest {
             val recording = call("phrases.add", """{"text":"Synthetic recorded","recording":"$firstTake"}""")
                 .getValue("phrase").jsonObject.getValue("recordingPath").jsonPrimitive.content
 
-            call("history.clear")
+            undeletable = cachedAudio
+            val partial = call("history.clear").getValue("speech").jsonObject
+            assertEquals(1, partial.getValue("failedFiles").jsonPrimitive.int)
+            assertTrue(FileSystem.SYSTEM.exists(cachedAudio))
+
+            undeletable = null
+            val cleared = call("history.clear")
+            assertEquals(0, cleared.getValue("speech").jsonObject.getValue("failedFiles").jsonPrimitive.int)
+            assertTrue(cleared.getValue("typing").jsonObject.getValue("history").jsonArray.isEmpty())
             assertFalse(FileSystem.SYSTEM.exists(cachedAudio))
             assertFalse(FileSystem.SYSTEM.exists(ephemeralAudio))
             assertTrue(FileSystem.SYSTEM.exists(recording.toPath()))
@@ -2296,6 +2313,18 @@ class LinuxCoreTest {
             completed()
             call("session.speakText", """{"text":"Delta","button":true,"language":"da-DK"}""")
             assertEquals(9, count.value)
+
+            // With the cache off nothing could be reused, so preloading must not reach the provider.
+            call("speechCache.setLimit", """{"limit":"off"}""")
+            completed()
+            save(false, "on")
+            completed()
+            call("screens.upsertButton", """{"boardId":"page","row":0,"col":0,"label":"Echo"}""")
+            completed()
+            assertEquals(9, count.value)
+            call("speechCache.setLimit", """{"limit":"100mb"}""")
+            completed()
+            assertEquals(10, count.value)
         } finally {
             core.close()
             engine.close()
