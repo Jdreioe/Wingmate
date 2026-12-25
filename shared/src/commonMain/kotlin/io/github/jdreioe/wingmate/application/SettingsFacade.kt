@@ -131,6 +131,9 @@ class SettingsFacade(
     suspend fun updateRouteAuditoryPreviewToHeadphones(enabled: Boolean) = updateSettings {
         it.copy(routeAuditoryPreviewToHeadphones = enabled)
     }
+    /** [output] is a [io.github.jdreioe.wingmate.domain.SpeechOutputSelection] value. */
+    @Throws(NativeFailure::class, CancellationException::class)
+    suspend fun updateSpeechOutput(output: String) = updateSettings { it.copy(speechOutput = output) }
     @Throws(NativeFailure::class, CancellationException::class)
     suspend fun updateSpeechPolicy(policy: String) = updateSettings {
         it.copy(speechPolicy = enumNamed<SpeechPolicy>(policy))

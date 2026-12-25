@@ -1,5 +1,6 @@
 package io.github.jdreioe.wingmate.ui
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -10,7 +11,9 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hojmoseit.wingmate.R
 import io.github.jdreioe.wingmate.domain.Message
@@ -121,6 +124,46 @@ class ScreensMessageBarAndChromeTest {
                 actions,
             )
         }
+    }
+
+    @Test
+    fun holdingSpeakChoosesTheOutputWithoutSpeakingEvenBeforeComposing() {
+        val events = mutableListOf<String>()
+        var hasMessage by mutableStateOf(true)
+        composeRule.setContent {
+            AppTheme {
+                CompositionLocalProvider(
+                    LocalSpeechOutputPicker provides SpeechOutputPicker("Automatic") { events += "output" },
+                ) {
+                    ScreensMessageBarActionSquare(
+                        actions = listOf(MessageBarAction.Speak),
+                        editing = false,
+                        hasMessage = hasMessage,
+                        isSpeaking = false,
+                        isHolding = false,
+                        selectOnTouchDown = false,
+                        onSpeak = { events += "speak" },
+                        onStopSpeech = {},
+                        onHold = {},
+                        onDeleteLast = {},
+                        onClear = {},
+                    )
+                }
+            }
+        }
+        val speak = composeRule.onNodeWithTag("message-bar-action-speak")
+
+        speak.performTouchInput { longClick(durationMillis = 600) }
+        composeRule.runOnIdle { assertEquals("a slow press still speaks", listOf("speak"), events) }
+
+        speak.performTouchInput { longClick(durationMillis = 1_200) }
+        composeRule.runOnIdle {
+            assertEquals(listOf("speak", "output"), events)
+            hasMessage = false
+        }
+
+        speak.performTouchInput { longClick(durationMillis = 1_200) }
+        composeRule.runOnIdle { assertEquals(listOf("speak", "output", "output"), events) }
     }
 
     @Test

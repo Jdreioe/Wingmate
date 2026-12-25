@@ -1030,3 +1030,9 @@
 "stats.delete" = "Delete all stats";
 "stats.delete.title" = "Delete all stats?";
 "stats.delete.message" = "This cannot be undone. Your speech history is kept, and its messages still show here.";
+
+"speech_output.title" = "Sound Output";
+"speech_output.automatic" = "Automatic";
+"speech_output.speaker" = "Built-in Speaker";
+"speech_output.other_devices" = "Other Devices…";
+"speech_output.footer" = "Choose where Wingmate speaks. You can also hold the Play button.";

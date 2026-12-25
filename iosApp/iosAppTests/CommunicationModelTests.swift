@@ -321,6 +321,7 @@ private final class StubAppSettingsService: AppSettingsService {
     func updateSelectionSoundEnabled(_ enabled: Bool) async throws {}
     func updateAuditoryFishingEnabled(_ enabled: Bool) async throws {}
     func updateRouteAuditoryPreviewToHeadphones(_ enabled: Bool) async throws {}
+    func updateSpeechOutput(_ output: String) async throws {}
     func updateSpeechPolicy(_ policy: String) async throws {}
     func updateBoardShowMessageBar(_ enabled: Bool) async throws {}
     func updateBoardShowSpeakButton(_ enabled: Bool) async throws {}

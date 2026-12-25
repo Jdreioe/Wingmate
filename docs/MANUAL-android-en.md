@@ -115,6 +115,7 @@ In Typing you can write free text or tap saved phrases, which are words and sent
 
 - Enter text in the message box at the top.
 - Tap the round play button (▶), or **Play** in the right panel on a tablet, to speak your message. While speaking, you can use **Pause**, **Resume**, and **Stop**.
+- Hold the play button for about a second to open **Sound output** and choose where Wingmate speaks: **Automatic**, **Built-in speaker**, or a connected device such as your headphones. The same list is under **Settings → Speech and language**. Choosing a connected device needs Android 9 or later.
 - On a phone, switch between the keyboard and your saved phrases using the button to the left of the text box (keyboard icon to open the keyboard, **+** to return to your phrases).
 - On a tablet, use **Show keyboard** and **Hide keyboard** in the right panel.
 
@@ -488,7 +489,7 @@ Use the search bar at the top to jump straight to any option. **Pronunciation di
 
 | Section | Includes |
 | --- | --- |
-| **Speech and language** | Speech engine, voice, languages, online speech rate, and **Speak into calls and apps** |
+| **Speech and language** | Speech engine, voice, languages, online speech rate, **Sound output**, and **Speak into calls and apps** |
 | **Display and layout** | Labels and symbols, grid columns, high contrast, **Word-type colors**, **Smart grammar**, sizing, and message bar |
 | **Accessibility** | Touch timing, **Touch Exit**, pointer and key input, feedback, **Route previews to headphones**, and cursor highlight |
 | **Sync** | Google Drive, OneDrive, or a local sync folder |

@@ -24,6 +24,7 @@ final class AppSettingsModelTests: XCTestCase {
             selectionHighlightMillis: 500,
             auditoryFishingEnabled: true,
             routeAuditoryPreviewToHeadphones: true,
+            speechOutput: "speaker",
             speechPolicy: "SentenceOnly",
             selectKeyBinding: "Space",
             restModeKeyBinding: "F8",
@@ -51,6 +52,7 @@ final class AppSettingsModelTests: XCTestCase {
         XCTAssertEqual(model.wordTypeColorScheme, "Fitzgerald")
         XCTAssertTrue(model.auditoryFishingEnabled)
         XCTAssertTrue(model.routeAuditoryPreviewToHeadphones)
+        XCTAssertEqual(model.speechOutput, "speaker")
         XCTAssertEqual(model.speechPolicy, "SentenceOnly")
         XCTAssertFalse(model.historyVisible)
         XCTAssertNil(model.lastFailureKind)
@@ -319,6 +321,7 @@ private final class FakeAppSettingsService: AppSettingsService {
     func updateSelectionSoundEnabled(_ enabled: Bool) async throws { try await record("sound:\(enabled)") }
     func updateAuditoryFishingEnabled(_ enabled: Bool) async throws { try await record("fishing:\(enabled)") }
     func updateRouteAuditoryPreviewToHeadphones(_ enabled: Bool) async throws { try await record("previewHeadphones:\(enabled)") }
+    func updateSpeechOutput(_ output: String) async throws { try await record("speechOutput:\(output)") }
     func updateSpeechPolicy(_ policy: String) async throws { try await record("speechPolicy:\(policy)") }
     func updateBoardShowMessageBar(_ enabled: Bool) async throws { try await record("boardMessageBar:\(enabled)") }
     func updateBoardShowSpeakButton(_ enabled: Bool) async throws { try await record("boardSpeakButton:\(enabled)") }

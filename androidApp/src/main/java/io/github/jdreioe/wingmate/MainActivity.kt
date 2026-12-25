@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.window.core.ExperimentalWindowApi
 import org.koin.core.context.GlobalContext
 import io.github.jdreioe.wingmate.ui.AppTheme
+import io.github.jdreioe.wingmate.ui.SpeechOutputHost
 import io.github.jdreioe.wingmate.ui.AndroidAccessInputBus
 @OptIn(ExperimentalWindowApi::class)
 class MainActivity : ComponentActivity() {
@@ -205,7 +206,7 @@ class MainActivity : ComponentActivity() {
             AppTheme {
                 Box(Modifier.fillMaxSize()) {
                     // Main app content - this will be mirrored to rear display when session is active
-                    App()
+                    SpeechOutputHost { App() }
                 }
             }
         }

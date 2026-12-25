@@ -392,6 +392,7 @@ class QueuedCommunicationSession(
             primaryLanguage = settings.primaryLanguage,
             engine = settings.ttsEngine,
             routeAuditoryPreviewToHeadphones = settings.routeAuditoryPreviewToHeadphones,
+            speechOutput = settings.speechOutput,
         )
         mutableState.update { current ->
             current.copy(queuedSpeechCount = current.queuedSpeechCount + 1)
@@ -421,6 +422,7 @@ class QueuedCommunicationSession(
                     hasSpeaker = true,
                 )
             },
+            speechOutput = request.speechOutput,
         )
         val routePrepared = routeDecision.requiresRouteOverride || routeDecision.duckAudio
         if (routePrepared) {
@@ -738,6 +740,7 @@ private data class SpeechRequest(
     val primaryLanguage: String,
     val engine: TtsEngine,
     val routeAuditoryPreviewToHeadphones: Boolean = false,
+    val speechOutput: String = "",
 )
 
 private data class SpeechChunk(

@@ -29,7 +29,7 @@ struct SpeechControls: View {
                 .accessibilityLabel(Text("playback.stop"))
                 .transition(animate ? .scale.combined(with: .opacity) : .identity)
             }
-            Button(action: {
+            SpeakButton(settings: model.settings, action: {
                 if paused { model.communication.resumeSpeech() } else if playing { model.communication.pauseSpeech() } else { onSpeak() }
             }) {
                 Image(systemName: playing ? "pause.fill" : "play.fill")
@@ -39,7 +39,6 @@ struct SpeechControls: View {
                     .background(Circle().fill(isPowerSavingMode ? Color.black : Color.accentColor))
                     .overlay(Circle().stroke(isPowerSavingMode ? Color.accentColor : Color.clear, lineWidth: 2.5))
             }
-            .buttonStyle(CommunicationButtonStyle(touchDown: model.settings.selectOnTouchDown))
             .accessibilityLabel(Text(LocalizedStringKey(paused ? "playback.resume" : playing ? "playback.pause" : "playback.play")))
             .accessibilityHint(Text(LocalizedStringKey(paused || playing ? "" : "accessibility.playback.play_hint")))
         }

@@ -129,6 +129,7 @@ In Typing you can write free text or tap saved phrases, which are words and sent
 
 - Enter text in the message box (iPad’s keyboard also provides standard word suggestions while typing).
 - Tap the round play button (▶) on iPhone, or **Play** in the right column on iPad, to speak your message. While speaking, use **Pause**, **Resume**, and **Stop**.
+- Hold the play button for about a second to open **Sound Output** and choose where Wingmate speaks: **Automatic** or **Built-in Speaker**. **Other Devices…** opens the system’s own list of headphones and speakers. The same choices are in the speech settings.
 - On iPhone, switch between the keyboard and phrases using the button to the left of the text box.
 - On iPad, use **Show keyboard** and **Hide keyboard** in the right column.
 

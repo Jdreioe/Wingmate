@@ -19,7 +19,8 @@ final class IosAudioSessionRouterTests: XCTestCase {
         let previewDecision = AudioPreviewRoutingPolicy.shared.resolve(
             role: .auditorypreview,
             routePreviewToHeadphones: true,
-            capabilities: capabilities
+            capabilities: capabilities,
+            speechOutput: ""
         )
         router.prepareRoute(decision: previewDecision)
         XCTAssertEqual(backend.lastCategory, .playback)
@@ -29,7 +30,8 @@ final class IosAudioSessionRouterTests: XCTestCase {
         let speakerDecision = AudioPreviewRoutingPolicy.shared.resolve(
             role: .primarymessage,
             routePreviewToHeadphones: true,
-            capabilities: capabilities
+            capabilities: capabilities,
+            speechOutput: ""
         )
         router.prepareRoute(decision: speakerDecision)
         XCTAssertEqual(backend.lastCategory, .playAndRecord)
@@ -37,6 +39,29 @@ final class IosAudioSessionRouterTests: XCTestCase {
 
         router.restoreRoute()
         XCTAssertFalse(router.hasActiveOverride)
+        XCTAssertEqual(backend.lastCategory, .playback)
+        XCTAssertEqual(backend.lastOverride, .none)
+    }
+
+    func testChosenSpeakerIsAppliedEvenWhenTheRouteAlreadyShowsTheSpeaker() {
+        // Right after an override ends, iOS can still report the speaker while headphones are connected.
+        let backend = FakeAudioSessionBackend(outputs: [.builtInSpeaker])
+        let router = IosAudioSessionRouter(
+            backend: backend,
+            hasBuiltInSpeaker: true,
+            dispatchOffMainThread: false
+        )
+
+        let decision = AudioPreviewRoutingPolicy.shared.resolve(
+            role: .primarymessage,
+            routePreviewToHeadphones: false,
+            capabilities: router.currentCapabilities(),
+            speechOutput: SpeechOutputSelection.shared.SPEAKER
+        )
+        router.prepareRoute(decision: decision)
+        XCTAssertEqual(backend.lastOverride, .speaker)
+
+        router.restoreRoute()
         XCTAssertEqual(backend.lastCategory, .playback)
         XCTAssertEqual(backend.lastOverride, .none)
     }
@@ -56,7 +81,8 @@ final class IosAudioSessionRouterTests: XCTestCase {
         let previewDecision = AudioPreviewRoutingPolicy.shared.resolve(
             role: .auditorypreview,
             routePreviewToHeadphones: true,
-            capabilities: capabilities
+            capabilities: capabilities,
+            speechOutput: ""
         )
         XCTAssertEqual(previewDecision.route, .systemdefault)
         XCTAssertTrue(previewDecision.duckAudio)
@@ -83,7 +109,7 @@ final class IosAudioSessionRouterTests: XCTestCase {
         router.prepareRoute(decision: AudioRouteDecision(
             route: .headphonesorearpiece,
             duckAudio: false,
-            requiresRouteOverride: true
+            requiresRouteOverride: true, outputKey: ""
         ))
 
         XCTAssertEqual(backend.lastCategory, .playAndRecord)
@@ -103,7 +129,7 @@ final class IosAudioSessionRouterTests: XCTestCase {
         router.prepareRoute(decision: AudioRouteDecision(
             route: .speaker,
             duckAudio: false,
-            requiresRouteOverride: true
+            requiresRouteOverride: true, outputKey: ""
         ))
 
         XCTAssertEqual(backend.lastCategory, .playback)
@@ -126,7 +152,7 @@ final class IosAudioSessionRouterTests: XCTestCase {
         router.prepareRoute(decision: AudioRouteDecision(
             route: .speaker,
             duckAudio: false,
-            requiresRouteOverride: true
+            requiresRouteOverride: true, outputKey: ""
         ))
         XCTAssertEqual(backend.lastCategory, .playback)
         XCTAssertTrue(backend.lastOptions.contains(.mixWithOthers))
@@ -137,7 +163,7 @@ final class IosAudioSessionRouterTests: XCTestCase {
         router.prepareRoute(decision: AudioRouteDecision(
             route: .headphonesorearpiece,
             duckAudio: false,
-            requiresRouteOverride: true
+            requiresRouteOverride: true, outputKey: ""
         ))
         XCTAssertEqual(backend.lastCategory, .playback)
         XCTAssertTrue(backend.lastOptions.contains(.mixWithOthers))
@@ -172,7 +198,7 @@ final class IosAudioSessionRouterTests: XCTestCase {
         router.prepareRoute(decision: AudioRouteDecision(
             route: .systemdefault,
             duckAudio: true,
-            requiresRouteOverride: false
+            requiresRouteOverride: false, outputKey: ""
         ))
 
         XCTAssertEqual(backend.lastInjectionPreference, .none)

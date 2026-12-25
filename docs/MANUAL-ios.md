@@ -129,6 +129,7 @@ I Skrivning kan du både skrive fri tekst og trykke på gemte fraser – ord ell
 
 - Skriv i feltet **Tekst der skal oplæses** (iPad-tastaturet understøtter også almindelige ordforslag under skrivning).
 - Tryk på den runde afspil-knap (▶) på iPhone eller **Afspil** til højre på iPad for at læse beskeden op. Under oplæsningen kan du bruge **Pause**, **Fortsæt** og **Stop**.
+- Hold afspil-knappen nede i cirka et sekund for at åbne **Lydudgang** og vælge, hvor Wingmate taler: **Automatisk** eller **Indbygget højttaler**. **Andre enheder…** åbner systemets egen liste over hovedtelefoner og højttalere. Valgene findes også under **Indstillinger → Tale og sprog**.
 - På iPhone skifter du mellem tastaturet og fraserne med knappen til venstre for tekstfeltet (**Vis tastatur** / **Vis skriveskærm** i VoiceOver).
 - På iPad bruger du **Vis tastatur** og **Skjul tastatur** i kolonnen til højre.
 
@@ -451,7 +452,7 @@ Du åbner **Indstillinger** fra:
 
 | Afsnit | Indeholder blandt andet |
 | --- | --- |
-| **Tale og sprog** | **Betjening** (**Tast til valg**, **Tast til hviletilstand**), **Talemotor**, stemme, sprog og **Tal i opkald og apps** |
+| **Tale og sprog** | **Betjening** (**Tast til valg**, **Tast til hviletilstand**), **Talemotor**, stemme, sprog, **Lydudgang** og **Tal i opkald og apps** |
 | **Visning og layout** | **Partnerskærm**, etiketter og symboler, gitter, **Høj kontrast**, **Automatiske Fitzgerald-ordtypefarver**, **Smart grammatik**, størrelse og beskedlinje |
 | **Tilgængelighed** | **Berøring og timing**, **Berøringsslip**, **Feedback og logning** (**Tale ved valg**, **Send forhåndsvisninger til hovedtelefoner**), **Markørfremhævning** og **Scanning** |
 | **Synkronisering** | Google Drev, OneDrive eller lokal mappe (iCloud-deling startes fra skærmens menu) |

@@ -9,10 +9,27 @@ enum class SpeechOutputRole {
     AuditoryPreview,
 }
 
+/** Values of [Settings.speechOutput]. Anything else is a platform key for one connected device. */
+object SpeechOutputSelection {
+    /** Follow the system's own audio output. */
+    const val AUTOMATIC: String = ""
+
+    /** Always the device's built-in speaker, even with headphones connected. */
+    const val SPEAKER: String = "speaker"
+
+    /** How long a Play button is held to choose the output. Longer than usual, so slow presses speak. */
+    const val HOLD_MILLIS: Long = 800
+}
+
 /** Snapshot of currently available audio outputs on the device. */
 data class AudioOutputCapabilities(
     val hasHeadphonesOrEarpiece: Boolean,
     val hasSpeaker: Boolean,
+    /**
+     * Whether sound could currently go somewhere other than the built-in speaker, so choosing the
+     * speaker needs an override. Platforms that cannot tell report true.
+     */
+    val hasExternalOutput: Boolean = hasHeadphonesOrEarpiece,
 )
 
 /** Resolved output target for a speech request. */
@@ -25,6 +42,9 @@ enum class AudioOutputRoute {
 
     /** Route auditory fishing previews privately to connected headphones or an earpiece. */
     HeadphonesOrEarpiece,
+
+    /** Play on the device the Communicator chose, named by [AudioRouteDecision.outputKey]. */
+    SelectedDevice,
 }
 
 /** Decision returned by [AudioPreviewRoutingPolicy.resolve]. */
@@ -41,6 +61,8 @@ data class AudioRouteDecision(
      * once the utterance finishes, cancels, or fails.
      */
     val requiresRouteOverride: Boolean = route != AudioOutputRoute.SystemDefault,
+    /** The chosen device when [route] is [AudioOutputRoute.SelectedDevice], otherwise empty. */
+    val outputKey: String = "",
 ) {
     companion object {
         val SystemDefault: AudioRouteDecision = AudioRouteDecision(
@@ -63,13 +85,26 @@ data class AudioRouteDecision(
  *   - Both roles fall back cleanly to [AudioOutputRoute.SystemDefault] so speech never fails or drops.
  *   - [SpeechOutputRole.AuditoryPreview] requests [AudioRouteDecision.duckAudio] = true for clean
  *     single-output ducking.
+ * - A chosen [SpeechOutputSelection] decides where everything else is spoken. Private previews keep
+ *   their own routing, so choosing an output never sends them to the room.
  */
 object AudioPreviewRoutingPolicy {
     fun resolve(
         role: SpeechOutputRole,
         routePreviewToHeadphones: Boolean,
         capabilities: AudioOutputCapabilities,
+        speechOutput: String = SpeechOutputSelection.AUTOMATIC,
     ): AudioRouteDecision {
+        val isPrivatePreview = routePreviewToHeadphones && role == SpeechOutputRole.AuditoryPreview
+        if (!isPrivatePreview && speechOutput != SpeechOutputSelection.AUTOMATIC) {
+            return when {
+                speechOutput != SpeechOutputSelection.SPEAKER ->
+                    AudioRouteDecision(route = AudioOutputRoute.SelectedDevice, outputKey = speechOutput)
+                capabilities.hasSpeaker && capabilities.hasExternalOutput ->
+                    AudioRouteDecision(route = AudioOutputRoute.Speaker)
+                else -> AudioRouteDecision.SystemDefault
+            }
+        }
         if (!routePreviewToHeadphones) {
             return AudioRouteDecision.SystemDefault
         }

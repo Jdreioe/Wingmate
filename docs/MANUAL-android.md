@@ -115,6 +115,7 @@ I Skrivning kan du både skrive fri tekst og trykke på gemte fraser – ord ell
 
 - Skriv i feltet **Indtast tekst der skal tales**.
 - Tryk på den runde afspil-knap (▶) – eller **Afspil** i højre panel på en bred skærm – for at læse beskeden op. Under oplæsningen kan du bruge **Pause**, **Fortsæt** og **Stop**.
+- Hold afspil-knappen nede i cirka et sekund for at åbne **Lydudgang** og vælge, hvor Wingmate taler: **Automatisk**, **Indbygget højttaler** eller en tilsluttet enhed, for eksempel dine hovedtelefoner. Listen findes også under **Indstillinger → Tale og sprog**. Valg af en tilsluttet enhed kræver Android 9 eller nyere.
 - På en telefon skifter du mellem tastaturet og dine gemte fraser med knappen til venstre for tekstfeltet (tastatur-ikonet for at vise tastaturet, og plusset for at vende tilbage til fraserne; TalkBack læser den som **Vis tastatur** eller **Vis skriveskærm**).
 - På en tablet bruger du **Vis tastatur** og **Skjul tastatur** i panelet til højre.
 
@@ -490,7 +491,7 @@ Du åbner **Indstillinger** fra:
 
 | Afsnit | Indeholder blandt andet |
 | --- | --- |
-| **Tale og sprog** | Talemotor, stemme, sprog, hastighed for online-stemmer og **Tal i opkald og apps** |
+| **Tale og sprog** | Talemotor, stemme, sprog, hastighed for online-stemmer, **Lydudgang** og **Tal i opkald og apps** |
 | **Skærm og layout** | Etiketter og symboler, gitteropstilling, kontrast, **Ordtypefarver**, **Smart grammatik**, skrift- og knapstørrelse samt beskedlinje |
 | **Tilgængelighed** | Berøring og timing, **Berøringsslip**, betjening, lyd, **Send forhåndsvisninger til hovedtelefoner** og markør |
 | **Synkronisering** | Google Drev, OneDrive eller lokal synkroniseringsmappe |

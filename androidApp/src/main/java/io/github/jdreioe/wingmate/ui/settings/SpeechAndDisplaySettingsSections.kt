@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material3.Button
@@ -117,6 +118,17 @@ internal fun SpeechSection(
 
     if (ttsEngine == TtsEngine.ELEVENLABS && elevenLabsCredentialConfigured) {
         ElevenLabsSettingsGroup(elevenLabsUsage, onRefreshElevenLabsUsage)
+    }
+
+    LocalSpeechOutputPicker.current?.let { picker ->
+        SettingsGroup(title = stringResource(R.string.speech_output_title)) {
+            SettingsNavRow(
+                title = picker.currentLabel,
+                subtitle = stringResource(R.string.speech_output_settings_desc),
+                icon = Icons.AutoMirrored.Filled.VolumeUp,
+                onClick = picker.open,
+            )
+        }
     }
 
     PhoneCallSettingsGroup()

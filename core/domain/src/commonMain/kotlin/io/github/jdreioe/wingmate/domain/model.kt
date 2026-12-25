@@ -196,6 +196,9 @@ data class Settings(
     // auditory fishing previews privately to headphones/earpiece while keeping
     // primary spoken Messages on the speaker.
     val routeAuditoryPreviewToHeadphones: Boolean = false,
+    // Where Messages are spoken: a [SpeechOutputSelection] constant or a platform device key.
+    // A device that is not connected falls back to the system's own output.
+    val speechOutput: String = SpeechOutputSelection.AUTOMATIC,
     // #119: immediate speech on each selection versus keeping composition silent
     // until the constructed sentence is activated.
     val speechPolicy: SpeechPolicy = SpeechPolicy.Immediate,

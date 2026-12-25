@@ -674,6 +674,10 @@ private fun RunMessageBarActionSlot(
             .height(height)
             .alpha(if (enabled) 1f else 0.38f)
             .clip(RoundedCornerShape(12.dp))
+            // Also while Speak is disabled, so the output can be chosen before composing.
+            .then(
+                if (action == MessageBarAction.Speak) Modifier.speechOutputLongPress(selectOnTouchDown) else Modifier
+            )
             .let { base ->
                 if (!enabled) {
                     base.semantics {
