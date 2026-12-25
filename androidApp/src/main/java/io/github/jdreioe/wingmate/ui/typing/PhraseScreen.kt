@@ -273,13 +273,16 @@ internal fun PhraseScreenContent(
             val wideTyping = usesWideTyping(windowSize)
             var wasImeVisible by remember { mutableStateOf(false) }
             // When switching to the keyboard, the tray stays underneath while the
-            // keyboard starts (a few hundred ms after it is requested) and slides up
-            // over it, so the Message bar never drops in between. A hardware
-            // keyboard never shows one, so this simply ends after a moment.
+            // keyboard starts and slides up over it, so the Message bar never drops in
+            // between. That usually takes a few hundred ms, but over a second when the
+            // keyboard app has to start first. A hardware keyboard usually never shows
+            // one, so then this ends after a moment.
+            val hasHardwareKeyboard = LocalConfiguration.current.keyboard !=
+                android.content.res.Configuration.KEYBOARD_NOKEYS
             var trayLingering by remember { mutableStateOf(false) }
             LaunchedEffect(trayLingering) {
                 if (trayLingering) {
-                    delay(700)
+                    delay(if (hasHardwareKeyboard) 700 else 2_000)
                     trayLingering = false
                 }
             }
@@ -980,7 +983,11 @@ internal fun PhraseScreenContent(
                                     imeSourceInsets.getBottom(this) > 0
                                 val surfaceHeight = when {
                                     retracting -> trayHeight.roundToPx()
-                                    isImeVisible -> imeTarget
+                                    // A starting keyboard can first report no height, or only a
+                                    // thin strip (Gboard: 56dp), before its real one. Keep the
+                                    // tray's space until then, or the Message drops behind the
+                                    // keyboard sliding in.
+                                    isImeVisible && (imeTarget >= 120.dp.roundToPx() || !trayDrawn) -> imeTarget
                                     trayDrawn -> trayHeight.roundToPx()
                                     else -> 0
                                 }
