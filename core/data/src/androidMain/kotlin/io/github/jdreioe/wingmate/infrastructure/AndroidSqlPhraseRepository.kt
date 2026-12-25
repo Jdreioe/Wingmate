@@ -10,7 +10,7 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 
 class AndroidSqlPhraseRepository(private val context: Context) : PhraseRepository {
-    private val helper by lazy { AndroidSqlOpenHelper(context) }
+    private val helper by lazy { AndroidSqlOpenHelper.shared(context) }
     private val repositoryDispatcher = Dispatchers.IO.limitedParallelism(1)
 
     override suspend fun getAll(): List<Phrase> = withContext(repositoryDispatcher) {

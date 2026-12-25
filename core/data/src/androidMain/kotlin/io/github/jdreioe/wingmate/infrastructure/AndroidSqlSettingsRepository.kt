@@ -8,7 +8,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 class AndroidSqlSettingsRepository(private val context: Context) : SettingsRepository {
-    private val helper by lazy { AndroidSqlOpenHelper(context) }
+    private val helper by lazy { AndroidSqlOpenHelper.shared(context) }
     private val repositoryDispatcher = Dispatchers.IO.limitedParallelism(1)
     private val json = Json {
         prettyPrint = true

@@ -6,6 +6,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.jdreioe.wingmate.TypingVocabulary
 import io.github.jdreioe.wingmate.application.*
 import io.github.jdreioe.wingmate.application.usecase.DeletePhraseUseCase
 import io.github.jdreioe.wingmate.domain.*
@@ -71,8 +72,11 @@ internal data class PhraseScreenState(
     val likelyNextRowPhrases: List<Phrase> get() =
         if (!likelyNextEnabled || historyFailed) emptyList()
         else likelyNext.take(4).mapIndexed { index, item -> item.toTypingHistoryPhrase(index) }
-    val vocabularyReady: Boolean get() = templateStatus == TypingLoadStatus.Ready &&
-        categoryStatus == TypingLoadStatus.Ready && phraseStatus == TypingLoadStatus.Ready && !mutationInProgress
+    val vocabularyLoaded: Boolean get() = templateStatus == TypingLoadStatus.Ready &&
+        categoryStatus == TypingLoadStatus.Ready && phraseStatus == TypingLoadStatus.Ready
+    val vocabularyReady: Boolean get() = vocabularyLoaded && !mutationInProgress
+    val loadFailed: Boolean get() = templateStatus == TypingLoadStatus.Failed ||
+        categoryStatus == TypingLoadStatus.Failed || phraseStatus == TypingLoadStatus.Failed
     val visiblePhrases: List<Phrase> get() = if (isHistory || isLikelyNext) emptyList() else phrases.filter {
         it.isGridPhrase() && (selectedCategory == null || it.parentId == selectedCategory?.id)
     }
@@ -84,6 +88,16 @@ internal data class PhraseScreenState(
         .map { TextRange(it.range.start, it.range.endExclusive) }
     val hasSecondaryLanguage: Boolean get() = settings.secondaryLanguageFor(voice) != null
 }
+
+private fun PhraseScreenState.withVocabulary(vocabulary: TypingVocabulary?): PhraseScreenState =
+    if (vocabulary == null) this else copy(
+        template = vocabulary.template,
+        templateStatus = TypingLoadStatus.Ready,
+        phrases = vocabulary.phrases,
+        phraseStatus = TypingLoadStatus.Ready,
+        categories = vocabulary.categories,
+        categoryStatus = TypingLoadStatus.Ready,
+    )
 
 internal sealed interface PhraseScreenAction {
     data object RetryLoad : PhraseScreenAction
@@ -123,6 +137,8 @@ internal sealed interface PhraseScreenEvent {
 internal interface PhraseScreenOperations {
     val communication: StateFlow<CommunicationSessionState>
     val settings: StateFlow<Settings>
+    /** Read during app startup, so the first frame is already the whole Typing Screen. */
+    val preloaded: TypingVocabulary? get() = null
     fun communicate(action: CommunicationAction)
     suspend fun phrases(): List<Phrase>
     suspend fun savePhrase(phrase: Phrase, editing: Boolean)
@@ -150,6 +166,7 @@ internal class DefaultPhraseScreenOperations(
     private val voices: VoiceUseCase,
     private val editingAccess: EditingAccessController?,
     private val reporter: FeatureUsageReporter,
+    override val preloaded: TypingVocabulary? = null,
 ) : PhraseScreenOperations {
     override val communication = session.state
     override val settings = settingsManager.settings
@@ -207,7 +224,7 @@ internal class PhraseScreenViewModel(
             try { Json.decodeFromString<Phrase>(encoded) } catch (_: IllegalArgumentException) { null }
         },
         dialogCategoryId = savedState["dialogCategory"],
-    ))
+    ).withVocabulary(operations.preloaded))
     val state = _state.asStateFlow()
     private val eventChannel = Channel<PhraseScreenEvent>(Channel.UNLIMITED)
     val events = eventChannel.receiveAsFlow()
@@ -263,8 +280,13 @@ internal class PhraseScreenViewModel(
                 previousRequest = communication.currentSpeechRequestId
             }
         }
-        loadPhrases()
-        loadCategories()
+        val preloaded = operations.preloaded
+        if (preloaded == null) {
+            loadPhrases()
+            loadCategories()
+        } else {
+            showCategories(preloaded.categories)
+        }
         loadHistory()
     }
 
@@ -593,8 +615,9 @@ internal class PhraseScreenViewModel(
         }
     }
 
-    private suspend fun refreshCategories() {
-        val categories = operations.categories()
+    private suspend fun refreshCategories() = showCategories(operations.categories())
+
+    private fun showCategories(categories: List<CategoryItem>) {
         val page = when (savedState.get<String>("pageKind")) {
             "history" -> if (state.value.settings.historyVisible) TypingPageSelection.History else TypingPageSelection.AllPhrases
             "likely_next" -> if (state.value.likelyNextEnabled) TypingPageSelection.LikelyNext else TypingPageSelection.AllPhrases

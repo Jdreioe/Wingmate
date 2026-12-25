@@ -22,6 +22,16 @@ interface BoardRepository {
     suspend fun deleteBoard(id: String)
 
     /**
+     * Returns the stored boards among [ids], in the order requested. Repositories that store pages
+     * individually should override this so opening one Screen never reads every other Screen.
+     */
+    suspend fun getBoards(ids: Collection<String>): List<ObfBoard> {
+        if (ids.isEmpty()) return emptyList()
+        val boardsById = listBoards().associateBy { it.id }
+        return ids.mapNotNull { boardsById[it] }
+    }
+
+    /**
      * Returns trimmed non-empty display names for the requested [ids]. Repositories that store
      * pages individually should override this to read an index instead of deserializing every board.
      */

@@ -211,5 +211,16 @@ internal class AndroidSqlOpenHelper(
 
     companion object {
         private const val DB_VERSION = 9
+
+        @Volatile
+        private var shared: AndroidSqlOpenHelper? = null
+
+        /**
+         * The process's one connection to the app database. Each helper opens the file and checks
+         * every table on first use, which would otherwise be repeated per repository at startup.
+         */
+        fun shared(context: Context): AndroidSqlOpenHelper = shared ?: synchronized(this) {
+            shared ?: AndroidSqlOpenHelper(context.applicationContext).also { shared = it }
+        }
     }
 }

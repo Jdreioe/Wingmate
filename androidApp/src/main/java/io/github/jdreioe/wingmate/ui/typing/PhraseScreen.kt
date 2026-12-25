@@ -4,6 +4,8 @@ import io.github.jdreioe.wingmate.phonecall.CallBridgeState
 import io.github.jdreioe.wingmate.phonecall.WingmateCallBridge
 import io.github.jdreioe.wingmate.phonecall.speaksIntoCall
 import kotlinx.coroutines.flow.MutableStateFlow
+import io.github.jdreioe.wingmate.LaunchCompleteWhen
+import io.github.jdreioe.wingmate.StartupPreload
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -111,6 +113,7 @@ fun PhraseScreen(
             typing = koin.get(), category = koin.get(), deletePhraseUseCase = koin.get(), phraseUseCase = koin.get(),
             saidRepository = koin.get(), voices = koin.get(), editingAccess = koin.getOrNull(),
             reporter = koin.get(),
+            preloaded = koin.getOrNull<StartupPreload>()?.takeTyping(),
         )
     }
     val factory = remember(operations) {
@@ -120,6 +123,7 @@ fun PhraseScreen(
     // The view model outlives this screen (Activity-scoped), so reload on each visit.
     LaunchedEffect(viewModel) { viewModel.onAction(PhraseScreenAction.Shown) }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchCompleteWhen(state.vocabularyLoaded || state.loadFailed)
     // Speak into phone calls (#438): offers "Introduce me" while a call is active.
     val callBridgeState = remember(koin) {
         koin.getOrNull<WingmateCallBridge>()?.state ?: MutableStateFlow(CallBridgeState.NotInstalled)
@@ -222,9 +226,6 @@ internal fun PhraseScreenContent(
     val secondaryLanguageRanges = ui.secondaryRanges
     val isSpeechPaused = communicationState.playbackStatus == CommunicationPlaybackStatus.Paused
     val typingTemplateGraph = ui.template
-    val typingTemplateLoadFailed = ui.templateStatus == TypingLoadStatus.Failed
-    val categoriesLoadFailed = ui.categoryStatus == TypingLoadStatus.Failed
-    val phrasesLoadFailed = ui.phraseStatus == TypingLoadStatus.Failed
     val historyItems = ui.history
     val categories = ui.categories
     val selectedPage = ui.selectedPage
@@ -429,7 +430,7 @@ internal fun PhraseScreenContent(
                         fontSize = MaterialTheme.typography.bodyLarge.fontSize * settings.fontSizeScale
                     ))
 
-                    if (typingTemplateLoadFailed || categoriesLoadFailed || phrasesLoadFailed) {
+                    if (ui.loadFailed) {
                         RepositoryFailurePanel(onRetry = { onAction(PhraseScreenAction.RetryLoad) })
                     }
                     if (ui.historyFailed && (ui.isHistory || ui.isLikelyNext)) {
@@ -499,6 +500,7 @@ internal fun PhraseScreenContent(
                         }
                     }
                     val typingTemplate = typingTemplateGraph?.rootBoard
+                    val typingTemplateLoadFailed = ui.templateStatus == TypingLoadStatus.Failed
                     // The Typing Screen, shared by the phone tray and the wide layout.
                     val typingScreen: @Composable (template: ObfBoard, phraseRowHeight: Dp?, showActionStrip: Boolean, modifier: Modifier) -> Unit =
                         { template, phraseRowHeight, showActionStrip, trayModifier ->
@@ -602,7 +604,10 @@ internal fun PhraseScreenContent(
                             },
                             typingScreen = {
                                 if (typingTemplate == null) {
-                                    RepositoryFailurePanel(onRetry = { onAction(PhraseScreenAction.RetryLoad) })
+                                    // Still loading is not a failure: leave the space empty until it is known.
+                                    if (typingTemplateLoadFailed) {
+                                        RepositoryFailurePanel(onRetry = { onAction(PhraseScreenAction.RetryLoad) })
+                                    }
                                 } else {
                                     typingScreen(
                                         typingTemplate,
@@ -995,7 +1000,9 @@ internal fun PhraseScreenContent(
                                 .height(trayHeight),
                         ) {
                             if (typingTemplate == null) {
-                                RepositoryFailurePanel(onRetry = { onAction(PhraseScreenAction.RetryLoad) })
+                                if (typingTemplateLoadFailed) {
+                                    RepositoryFailurePanel(onRetry = { onAction(PhraseScreenAction.RetryLoad) })
+                                }
                             } else typingScreen(typingTemplate, null, true, Modifier.weight(1f).fillMaxWidth())
                         }
                     }

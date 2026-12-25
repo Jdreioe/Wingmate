@@ -79,9 +79,7 @@ class BoardSetUseCase(
 
     suspend fun loadBoardSetGraph(boardSetId: String): BoardSetGraph? {
         val boardSet = boardSetRepository.getBoardSet(boardSetId) ?: return null
-        val boardsById = boardRepository.listBoards().associateBy { it.id }
-        val boards = boardSet.boardIds.mapNotNull { boardsById[it] }
-        return BoardSetGraph(boardSet = boardSet, boards = boards)
+        return BoardSetGraph(boardSet = boardSet, boards = boardRepository.getBoards(boardSet.boardIds))
     }
 
     /**
@@ -105,8 +103,7 @@ class BoardSetUseCase(
         val previousBoards = if (previousSet == null || previousSet.boardIds.isEmpty()) {
             emptyList()
         } else {
-            val allById = boardRepository.listBoards().associateBy { it.id }
-            previousSet.boardIds.mapNotNull { allById[it] }
+            boardRepository.getBoards(previousSet.boardIds)
         }
         val newBoardIds = canonicalGraph.boards.map { it.id }.toSet()
         val removedBoardIds = previousSet?.boardIds.orEmpty().filterNot { it in newBoardIds }
@@ -489,8 +486,7 @@ class BoardSetUseCase(
                 "System Screens cannot be exported as vocabulary packages",
             )
         }
-        val allBoards = boardRepository.listBoards()
-        return exportScreenGraph(BoardSetGraph(boardSet, allBoards.filter { it.id in boardSet.boardIds }))
+        return exportScreenGraph(BoardSetGraph(boardSet, boardRepository.getBoards(boardSet.boardIds)))
     }
 
     internal suspend fun exportScreenGraph(graph: BoardSetGraph): ObzExportResult {
@@ -548,8 +544,7 @@ class BoardSetUseCase(
                 "System Screens cannot be exported as Grid Sets",
             )
         }
-        val boardsById = boardRepository.listBoards().associateBy { it.id }
-        val boards = boardSet.boardIds.mapNotNull(boardsById::get)
+        val boards = boardRepository.getBoards(boardSet.boardIds)
         if (boards.isEmpty()) {
             return GridsetExportResult.Failure(
                 GridsetExportErrorCode.ROOT_NOT_FOUND,

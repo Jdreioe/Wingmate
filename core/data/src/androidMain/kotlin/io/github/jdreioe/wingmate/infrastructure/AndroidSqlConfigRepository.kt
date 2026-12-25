@@ -20,7 +20,7 @@ import javax.crypto.spec.GCMParameterSpec
 
 /** Stores cloud speech credentials as Android Keystore-backed AES-GCM blobs. */
 class AndroidSqlConfigRepository(private val context: Context) : ConfigRepository {
-    private val helper by lazy { AndroidSqlOpenHelper(context) }
+    private val helper by lazy { AndroidSqlOpenHelper.shared(context) }
     private val prefs by lazy { context.getSharedPreferences(SECURE_PREFS, Context.MODE_PRIVATE) }
     private val googlePrefs by lazy { context.getSharedPreferences(GOOGLE_SECURE_PREFS, Context.MODE_PRIVATE) }
     private val elevenLabsPrefs by lazy { context.getSharedPreferences(ELEVENLABS_SECURE_PREFS, Context.MODE_PRIVATE) }

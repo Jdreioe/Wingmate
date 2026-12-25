@@ -128,6 +128,8 @@ internal data class BoardSetManagerState(
     val route: BoardSetManagerRoute = BoardSetManagerRoute.Library,
     val boardSets: List<ObfBoardSet> = emptyList(),
     val isLoading: Boolean = true,
+    /** The Screen chosen to open at startup is being looked up; the library may only pass by. */
+    val isOpeningStartupScreen: Boolean = false,
     val isCreating: Boolean = false,
     /** A starter vocabulary is downloading, which takes longer than creating a Screen. */
     val isDownloadingStarter: Boolean = false,
@@ -481,17 +483,22 @@ internal class BoardSetManagerViewModel(
     private fun initialize(action: BoardSetManagerAction.Initialize) {
         if (initialized) return
         initialized = true
-        refreshBoardSets()
-        viewModelScope.launch { runCatching { operations.cacheAll() } }
         if (restoredRoute == BoardSetManagerRoute.Library && action.initialBoardSetId != null) {
+            _state.update { it.copy(isOpeningStartupScreen = true) }
             viewModelScope.launch {
-                operations.getBoardSet(action.initialBoardSetId)?.let {
-                    if (it.kind == ScreenKind.User) {
-                        openWorkspace(it.id, action.initialMode)
+                try {
+                    operations.getBoardSet(action.initialBoardSetId)?.let {
+                        if (it.kind == ScreenKind.User) {
+                            openWorkspace(it.id, action.initialMode)
+                        }
                     }
+                } finally {
+                    _state.update { it.copy(isOpeningStartupScreen = false) }
                 }
             }
         }
+        refreshBoardSets()
+        viewModelScope.launch { runCatching { operations.cacheAll() } }
     }
 
     private fun refreshBoardSets() {

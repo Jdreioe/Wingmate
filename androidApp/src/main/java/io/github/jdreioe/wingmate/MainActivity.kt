@@ -19,7 +19,10 @@ import androidx.window.area.WindowAreaInfo
 import androidx.window.area.WindowAreaCapability
 import androidx.window.area.WindowAreaSessionCallback
 import kotlinx.coroutines.launch
+import android.os.SystemClock
 import android.view.KeyEvent
+import android.view.View
+import android.view.ViewTreeObserver
 import java.util.concurrent.Executor
 import io.github.jdreioe.wingmate.display.ExternalDisplayPresentation
 import io.github.jdreioe.wingmate.domain.OperationalLogger
@@ -209,6 +212,25 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        if (savedInstanceState == null) keepSplashUntilContent()
+    }
+
+    /**
+     * Keeps the system splash instead of flashing a spinner while the first screen, which is
+     * already loading, gets ready. If that takes long, the app's own progress shows instead.
+     */
+    private fun keepSplashUntilContent() {
+        val preload = GlobalContext.getOrNull()?.getOrNull<StartupPreload>() ?: return
+        if (preload.isContentReady) return
+        val deadline = SystemClock.uptimeMillis() + MAX_SPLASH_MILLIS
+        val content = findViewById<View>(android.R.id.content)
+        content.viewTreeObserver.addOnPreDrawListener(object : ViewTreeObserver.OnPreDrawListener {
+            override fun onPreDraw(): Boolean {
+                if (!preload.isContentReady && SystemClock.uptimeMillis() < deadline) return false
+                content.viewTreeObserver.removeOnPreDrawListener(this)
+                return true
+            }
+        })
     }
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
@@ -243,11 +265,14 @@ class MainActivity : ComponentActivity() {
             }
         }
         // Remote Screens: sync when the app comes back (throttled and power-save gated in shared code).
-        val remoteActions = runCatching {
-            GlobalContext.get().get<io.github.jdreioe.wingmate.application.RemoteScreenActions>()
-        }.getOrNull()
-        if (remoteActions != null) {
-            lifecycleScope.launch(Dispatchers.IO) { runCatching { remoteActions.syncAllAutomatic() } }
+        // During a launch, WingmateApplication starts the sync once the first screen shows.
+        if (GlobalContext.getOrNull()?.getOrNull<StartupPreload>()?.isContentReady != false) {
+            lifecycleScope.launch(Dispatchers.IO) {
+                runCatching {
+                    GlobalContext.get().get<io.github.jdreioe.wingmate.application.RemoteScreenActions>()
+                        .syncAllAutomatic()
+                }
+            }
         }
     }
 
@@ -342,5 +367,9 @@ class MainActivity : ComponentActivity() {
     private fun stopRearDisplayIfActive() {
         windowAreaSession?.close()
         windowAreaSession = null
+    }
+
+    private companion object {
+        const val MAX_SPLASH_MILLIS = 1_000L
     }
 }

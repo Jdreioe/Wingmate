@@ -9,30 +9,9 @@ import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 
 class AndroidSqlSaidTextRepository(private val context: Context) : SaidTextRepository {
-    private val helper by lazy { AndroidSqlOpenHelper(context) }
+    private val helper by lazy { AndroidSqlOpenHelper.shared(context) }
     private val repositoryDispatcher = Dispatchers.IO.limitedParallelism(1)
     private val json = Json { prettyPrint = true }
-
-    init {
-        // ensure table exists
-        val db = helper.writableDatabase
-        db.execSQL("""
-            CREATE TABLE IF NOT EXISTS said_texts (
-                id INTEGER PRIMARY KEY AUTOINCREMENT,
-                date INTEGER,
-                said_text TEXT,
-                voice_name TEXT,
-                pitch REAL,
-                speed REAL,
-                audio_file_path TEXT,
-                created_at INTEGER,
-                position INTEGER,
-                primary_language TEXT,
-                visible_in_history INTEGER NOT NULL DEFAULT 1
-            )
-        """.trimIndent())
-        runCatching { db.execSQL("ALTER TABLE said_texts ADD COLUMN visible_in_history INTEGER NOT NULL DEFAULT 1") }
-    }
 
     override suspend fun add(item: SaidText): SaidText = withContext(repositoryDispatcher) {
         val db = helper.writableDatabase

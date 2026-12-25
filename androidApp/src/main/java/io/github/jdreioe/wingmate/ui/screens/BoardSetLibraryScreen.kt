@@ -1,5 +1,6 @@
 package io.github.jdreioe.wingmate.ui
 
+import io.github.jdreioe.wingmate.LaunchCompleteWhen
 import io.github.jdreioe.wingmate.domain.obf.withBackgroundImage
 import androidx.compose.ui.graphics.asImageBitmap
 import io.github.jdreioe.wingmate.domain.obf.backgroundImage
@@ -284,6 +285,10 @@ fun BoardSetManagerRoot(
     val viewModel: BoardSetManagerViewModel = viewModel(factory = factory)
     val state by viewModel.state.collectAsStateWithLifecycle()
     val defaultBoardName = stringResource(R.string.board_dialog_default_board_name)
+    // Opening straight into a Screen ends the launch in BoardSetWorkspaceRoot instead.
+    if (state.route == BoardSetManagerRoute.Library) {
+        LaunchCompleteWhen(!state.isLoading && !state.isOpeningStartupScreen)
+    }
 
     LaunchedEffect(viewModel, initialBoardSetId, initialMode) {
         viewModel.onAction(

@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.hojmoseit.wingmate.R
+import io.github.jdreioe.wingmate.LaunchCompleteWhen
 import io.github.jdreioe.wingmate.application.BackupRestoreResult
 import io.github.jdreioe.wingmate.application.CompleteBackupManager
 import io.github.jdreioe.wingmate.application.FeatureUsageEvents
@@ -135,6 +136,7 @@ fun WelcomeScreen(
     /** True when a restored backup still needs setup, so Start can confirm the restore. */
     restoredFromBackup: Boolean = false,
 ) {
+    LaunchCompleteWhen(true)
     val koin = getKoin()
     val featureUsageReporter = remember(koin) { koin.getOrNull<FeatureUsageReporter>() }
     val settingsUseCase = remember(koin) { koin.getOrNull<SettingsUseCase>() }

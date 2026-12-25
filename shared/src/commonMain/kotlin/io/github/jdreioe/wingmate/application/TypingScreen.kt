@@ -100,7 +100,7 @@ class TypingScreenUseCase(
 ) {
     suspend fun getOrCreate(columns: Int): BoardSetGraph {
         boardSetRepository.listBoardSets().firstOrNull { it.kind == ScreenKind.Typing }?.let { existing ->
-            val boards = existing.boardIds.mapNotNull { boardRepository.getBoard(it) }
+            val boards = boardRepository.getBoards(existing.boardIds)
             if (boards.isNotEmpty()) return BoardSetGraph(existing, boards)
         }
 

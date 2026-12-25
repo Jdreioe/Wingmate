@@ -399,7 +399,7 @@ class BoardSetUseCaseTest {
     @Test
     fun loadBoardSetGraphFetchesBoardsInOneBatchInsteadOfPerPageLookup() = runBlocking {
         var getBoardCalls = 0
-        var listBoardsCalls = 0
+        val batches = mutableListOf<List<String>>()
         val backing = InMemoryBoardRepository()
         val countingBoards = object : BoardRepository by backing {
             override suspend fun getBoard(id: String): ObfBoard? {
@@ -407,10 +407,13 @@ class BoardSetUseCaseTest {
                 return backing.getBoard(id)
             }
 
-            override suspend fun listBoards(): List<ObfBoard> {
-                listBoardsCalls++
-                return backing.listBoards()
+            override suspend fun getBoards(ids: Collection<String>): List<ObfBoard> {
+                batches += ids.toList()
+                return backing.getBoards(ids)
             }
+
+            // Reading every stored Page would make each Screen open slower with every other Screen.
+            override suspend fun listBoards(): List<ObfBoard> = error("Only this Screen's Pages may be read")
         }
         val sets = InMemoryBoardSetRepository()
         val countingUseCase = BoardSetUseCase(sets, countingBoards, NoopFeatureUsageReporter())
@@ -431,7 +434,7 @@ class BoardSetUseCaseTest {
         val graph = assertNotNull(countingUseCase.loadBoardSetGraph("big"))
 
         assertEquals(25, graph.boards.size)
-        assertEquals(1, listBoardsCalls)
+        assertEquals(listOf(set.boardIds), batches)
         assertEquals(0, getBoardCalls)
     }
 
