@@ -1002,11 +1002,13 @@
 "stats.messages" = "Messages per day";
 "stats.spoken" = "Spoken";
 "stats.deleted" = "Deleted";
-"stats.deleted_share" = "Deleted instead of spoken";
+"stats.restarted" = "Started over";
+"stats.deleted_share" = "Words deleted instead of spoken";
 "stats.time" = "Time to say a message";
 "stats.time.label" = "Median, from first input to speech";
+"stats.finished.label" = "Median, from finished writing to speech";
 "stats.speed" = "Speed";
-"stats.speed.label" = "Words per minute";
+"stats.speed.label" = "Words per minute, from first to last change";
 "stats.words.label" = "Words per message";
 "stats.words.one" = "%d word";
 "stats.words.other" = "%d words";
@@ -1017,7 +1019,7 @@
 "stats.event.deleted_after" = "Deleted after %@";
 "stats.event.repeated" = "Spoken again";
 "stats.event.from_history" = "From History";
-"stats.history.note" = "Messages from before you recorded stats come from History, which doesn't know how long they took or what you deleted.";
+"stats.history.note" = "Spoken includes %@ from History, from before you recorded stats. History doesn't know how long they took or what you deleted, so they are left out of the other numbers.";
 "stats.event.spoken_in_parts" = "Spoken button by button";
 "stats.logging" = "Logging";
 "stats.logging.footer" = "Records usage data in Open Logging Format for clinical review. It stays on this device.";

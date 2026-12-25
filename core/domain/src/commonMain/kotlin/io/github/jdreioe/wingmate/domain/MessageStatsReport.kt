@@ -9,18 +9,29 @@ data class MessageStatsSummary(
     val spoken: Int = 0,
     /** The part of [spoken] known only from History, which has no composing times or deletions. */
     val spokenFromHistory: Int = 0,
-    /** Emptied without being spoken. */
+    /** Emptied without being spoken, except for [restarted]. */
     val deleted: Int = 0,
+    /** Emptied without being spoken, with a new Message begun right after. */
+    val restarted: Int = 0,
     /** Times an unchanged Message was spoken again. */
     val repeated: Int = 0,
-    /** Deleted as a share of all recorded Messages, 0-100. Null when none were recorded. */
-    val deletedPercent: Int? = null,
+    /** Share of the composed words that were emptied unspoken, 0-100. Null when none were recorded. */
+    val deletedWordsPercent: Int? = null,
     val medianComposeMillis: Long? = null,
+    /** From the last change until the whole Message was spoken. */
+    val medianFinishedMillis: Long? = null,
+    /** From the first to the last change of each spoken Message, so waiting to speak does not count. */
     val wordsPerMinute: Double? = null,
+    /** Of recorded spoken Messages. */
     val averageWords: Double? = null,
 ) {
     /** Null when every Message is from History, where a deletion would not show. */
-    val recordedDeletions: Int? get() = deleted.takeUnless { deletedPercent == null && spokenFromHistory > 0 }
+    val recordedDeletions: Int? get() = deleted.takeUnless { onlyFromHistory }
+
+    /** Null in the same case as [recordedDeletions]. */
+    val recordedRestarts: Int? get() = restarted.takeUnless { onlyFromHistory }
+
+    private val onlyFromHistory get() = spokenFromHistory > 0 && spokenFromHistory == spoken + deleted + restarted
 }
 
 data class MessageStatsDay(
@@ -45,6 +56,8 @@ data class MessageStatsReport(
 ) {
     companion object {
         const val SESSION_GAP_MILLIS = 30 * 60_000L
+        /** A new Message begun this soon after emptying one is a fresh start, not giving up. */
+        const val RESTART_MILLIS = 5_000L
         private const val DAY_MILLIS = 24 * 60 * 60_000L
 
         /** The last [dayCount] local days up to and including [now]. */
@@ -61,20 +74,33 @@ data class MessageStatsReport(
             )
         }
 
+        /** [events] oldest first. */
         fun summarize(events: List<MessageStatsEvent>): MessageStatsSummary {
             val (repeats, messages) = events.partition { it.repeated }
-            val (deleted, spoken) = messages.partition { it.outcome == MessageStatsOutcome.Deleted }
-            val recorded = messages.count { !it.fromHistory }
-            val activeMinutes = spoken.sumOf { it.activeMillis ?: 0 } / 60_000.0
+            val (emptied, spoken) = messages.partition { it.outcome == MessageStatsOutcome.Deleted }
+            val restarted = messages.zipWithNext().count { (message, next) ->
+                message.outcome == MessageStatsOutcome.Deleted &&
+                    next.startedAt != null && next.startedAt - message.endedAt in 0..RESTART_MILLIS
+            }
+            val recordedSpoken = spoken.filter { !it.fromHistory }
+            val spokenWords = spoken.sumOf { it.addedWords }
+            val emptiedWords = emptied.sumOf { it.addedWords }
+            val composedWords = spokenWords + emptiedWords
+            // A Message made by a single change, such as one Phrase, has no typing time to measure.
+            val typed = spoken.filter { (it.typingMillis ?: 0) > 0 }
+            val typingMinutes = typed.sumOf { it.typingMillis ?: 0 } / 60_000.0
             return MessageStatsSummary(
                 spoken = spoken.size,
-                spokenFromHistory = messages.size - recorded,
-                deleted = deleted.size,
+                spokenFromHistory = spoken.size - recordedSpoken.size,
+                deleted = emptied.size - restarted,
+                restarted = restarted,
                 repeated = repeats.size,
-                deletedPercent = if (recorded == 0) null else (deleted.size * 100.0 / recorded).roundToNearest(),
+                deletedWordsPercent = if (composedWords == 0) null else (emptiedWords * 100.0 / composedWords).roundToNearest(),
                 medianComposeMillis = spoken.mapNotNull { it.composeMillis }.median(),
-                wordsPerMinute = if (activeMinutes > 0) spoken.sumOf { it.addedWords } / activeMinutes else null,
-                averageWords = if (spoken.isEmpty()) null else spoken.sumOf { it.words }.toDouble() / spoken.size,
+                medianFinishedMillis = spoken.filter { it.outcome == MessageStatsOutcome.Spoken }
+                    .mapNotNull { it.finishedMillis }.median(),
+                wordsPerMinute = if (typed.isEmpty()) null else typed.sumOf { it.addedWords } / typingMinutes,
+                averageWords = if (recordedSpoken.isEmpty()) null else recordedSpoken.sumOf { it.words }.toDouble() / recordedSpoken.size,
             )
         }
 

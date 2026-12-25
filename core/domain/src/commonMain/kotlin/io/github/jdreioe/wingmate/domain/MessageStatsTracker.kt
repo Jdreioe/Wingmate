@@ -19,10 +19,9 @@ class MessageStatsTracker {
         val newText = after.displayText
         if (oldText == newText) return null
 
-        val prefix = oldText.commonPrefixWith(newText).length
-        val suffix = oldText.drop(prefix).commonSuffixWith(newText.drop(prefix)).length
-        val removed = oldText.length - prefix - suffix
-        val inserted = newText.length - prefix - suffix
+        val kept = keptCharacters(oldText, newText)
+        val removed = oldText.length - kept
+        val inserted = newText.length - kept
 
         val composition = active
         if (composition.startedAt == null) {
@@ -43,7 +42,10 @@ class MessageStatsTracker {
 
         active = Composition()
         // One stray character is a slip, not something the Communicator decided against saying.
-        if (composition.longest.displayText.trim().length < 2) return null
+        val longest = composition.longest.displayText
+        if (longest.trim().length < 2) return null
+        // Most of it was already said, so this is clearing up after a small addition.
+        if (keptCharacters(composition.lastSpokenText.orEmpty(), longest) * 2 > longest.length) return null
         return composition.event(
             outcome = if (composition.spokenParts > 0) MessageStatsOutcome.SpokenInParts else MessageStatsOutcome.Deleted,
             message = composition.longest,
@@ -83,6 +85,12 @@ class MessageStatsTracker {
         lastLoosePartSpokenAt = null
     }
 
+    /** How much of [before] is still at the start and end of [after]. */
+    private fun keptCharacters(before: String, after: String): Int {
+        val prefix = before.commonPrefixWith(after).length
+        return prefix + before.drop(prefix).commonSuffixWith(after.drop(prefix)).length
+    }
+
     private fun Long?.isRecentAt(now: Long) = this != null && now - this <= SAME_SELECTION_MILLIS
 
     private class Composition(val lastSpokenText: String? = null) {
@@ -102,6 +110,8 @@ class MessageStatsTracker {
         fun start(existingText: String, now: Long) {
             startedAt = now
             lastEditAt = now
+            // It may have been held while empty, before there was anything to time.
+            heldMillis = 0
             wordsAtStart = existingText.wordCount()
         }
 
@@ -133,6 +143,8 @@ class MessageStatsTracker {
                 startedAt = started,
                 composeMillis = started?.let { (now - it - heldMillis).coerceAtLeast(0) },
                 activeMillis = started?.let { activeMillis + pauseUntil(now) },
+                typingMillis = started?.let { activeMillis },
+                finishedMillis = started?.let { (now - lastEditAt).coerceAtLeast(0) },
                 text = text,
                 characters = text.length,
                 words = words,

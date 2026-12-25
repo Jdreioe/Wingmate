@@ -32,6 +32,10 @@ data class MessageStatsEvent(
     val composeMillis: Long? = null,
     /** [composeMillis] with each pause capped at [MessageStatsTracker.MAX_PAUSE_MILLIS]. */
     val activeMillis: Long? = null,
+    /** [activeMillis] until the last change instead of the end. Null when recorded before this was measured. */
+    val typingMillis: Long? = null,
+    /** From the last change until the Message ended, without the time it was held. Null like [typingMillis]. */
+    val finishedMillis: Long? = null,
     /** The spoken text, or the longest text a deleted Message reached. Null when text is not saved. */
     val text: String? = null,
     val characters: Int = 0,

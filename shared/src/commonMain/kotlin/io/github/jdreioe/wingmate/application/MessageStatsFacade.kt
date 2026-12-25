@@ -102,7 +102,7 @@ class MessageStatsFacade(
 @Serializable
 private data class MessageStatsExport(
     val format: String = "wingmate-stats",
-    val version: Int = 1,
+    val version: Int = 2,
     val exportedAt: String,
     val summary: MessageStatsSummary,
     val sessions: List<MessageStatsExportSession>,

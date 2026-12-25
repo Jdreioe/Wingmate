@@ -1014,12 +1014,14 @@
     <string name="stats_messages_title">Messages per day</string>
     <string name="stats_spoken">Spoken</string>
     <string name="stats_deleted">Deleted</string>
-    <string name="stats_deleted_share">Deleted instead of spoken</string>
+    <string name="stats_restarted">Started over</string>
+    <string name="stats_deleted_share">Words deleted instead of spoken</string>
     <string name="stats_percent">%1$d%%</string>
     <string name="stats_time_title">Time to say a message</string>
     <string name="stats_time_label">Median, from first input to speech</string>
+    <string name="stats_finished_label">Median, from finished writing to speech</string>
     <string name="stats_speed_title">Speed</string>
-    <string name="stats_speed_label">Words per minute</string>
+    <string name="stats_speed_label">Words per minute, from first to last change</string>
     <string name="stats_words_label">Words per message</string>
     <string name="stats_sessions_title">Latest sessions</string>
     <string name="stats_session_show">Show messages</string>
@@ -1028,7 +1030,7 @@
     <string name="stats_event_deleted_after">Deleted after %1$s</string>
     <string name="stats_event_repeated">Spoken again</string>
     <string name="stats_event_from_history">From History</string>
-    <string name="stats_history_note">Messages from before you recorded stats come from History, which doesn\'t know how long they took or what you deleted.</string>
+    <string name="stats_history_note">Spoken includes %1$s from History, from before you recorded stats. History doesn\'t know how long they took or what you deleted, so they are left out of the other numbers.</string>
     <string name="stats_event_spoken_in_parts">Spoken button by button</string>
     <string name="stats_no_value">–</string>
     <string name="stats_duration_seconds">%1$d s</string>

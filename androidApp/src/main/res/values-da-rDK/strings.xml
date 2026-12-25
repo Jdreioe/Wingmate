@@ -1014,12 +1014,14 @@
     <string name="stats_messages_title">Beskeder pr. dag</string>
     <string name="stats_spoken">Sagt</string>
     <string name="stats_deleted">Slettet</string>
-    <string name="stats_deleted_share">Slettet i stedet for sagt</string>
+    <string name="stats_restarted">Startet forfra</string>
+    <string name="stats_deleted_share">Ord slettet i stedet for sagt</string>
     <string name="stats_percent">%1$d %%</string>
     <string name="stats_time_title">Tid til at sige en besked</string>
     <string name="stats_time_label">Median, fra første input til tale</string>
+    <string name="stats_finished_label">Median, fra færdigskrevet til tale</string>
     <string name="stats_speed_title">Tempo</string>
-    <string name="stats_speed_label">Ord pr. minut</string>
+    <string name="stats_speed_label">Ord pr. minut, fra første til sidste ændring</string>
     <string name="stats_words_label">Ord pr. besked</string>
     <string name="stats_sessions_title">Seneste sessioner</string>
     <string name="stats_session_show">Vis beskeder</string>
@@ -1028,7 +1030,7 @@
     <string name="stats_event_deleted_after">Slettet efter %1$s</string>
     <string name="stats_event_repeated">Sagt igen</string>
     <string name="stats_event_from_history">Fra Historik</string>
-    <string name="stats_history_note">Beskeder fra før du registrerede statistik kommer fra Historik, som ikke ved, hvor lang tid de tog, eller hvad du slettede.</string>
+    <string name="stats_history_note">Sagt omfatter %1$s fra Historik, fra før du registrerede statistik. Historik ved ikke, hvor lang tid de tog, eller hvad du slettede, så de er ikke med i de andre tal.</string>
     <string name="stats_event_spoken_in_parts">Sagt knap for knap</string>
     <string name="stats_no_value">–</string>
     <string name="stats_duration_seconds">%1$d sek.</string>

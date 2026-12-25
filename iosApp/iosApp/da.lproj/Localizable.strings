@@ -1004,11 +1004,13 @@
 "stats.messages" = "Beskeder pr. dag";
 "stats.spoken" = "Sagt";
 "stats.deleted" = "Slettet";
-"stats.deleted_share" = "Slettet i stedet for sagt";
+"stats.restarted" = "Startet forfra";
+"stats.deleted_share" = "Ord slettet i stedet for sagt";
 "stats.time" = "Tid til at sige en besked";
 "stats.time.label" = "Median, fra første input til tale";
+"stats.finished.label" = "Median, fra færdigskrevet til tale";
 "stats.speed" = "Tempo";
-"stats.speed.label" = "Ord pr. minut";
+"stats.speed.label" = "Ord pr. minut, fra første til sidste ændring";
 "stats.words.label" = "Ord pr. besked";
 "stats.words.one" = "%d ord";
 "stats.words.other" = "%d ord";
@@ -1019,7 +1021,7 @@
 "stats.event.deleted_after" = "Slettet efter %@";
 "stats.event.repeated" = "Sagt igen";
 "stats.event.from_history" = "Fra Historik";
-"stats.history.note" = "Beskeder fra før du registrerede statistik kommer fra Historik, som ikke ved, hvor lang tid de tog, eller hvad du slettede.";
+"stats.history.note" = "Sagt omfatter %@ fra Historik, fra før du registrerede statistik. Historik ved ikke, hvor lang tid de tog, eller hvad du slettede, så de er ikke med i de andre tal.";
 "stats.event.spoken_in_parts" = "Sagt knap for knap";
 "stats.logging" = "Logning";
 "stats.logging.footer" = "Optager brugsdata i Open Logging Format til klinisk gennemgang. De bliver på enheden.";
