@@ -20,7 +20,7 @@ The page and the export also show Messages spoken before Stats were first record
 from History each time and never copied, so they follow History: entries hidden from History are
 left out, and turning History off removes them here. They have `fromHistory: true`, no times, and
 `outcome: "spoken"`, because History only holds what was spoken and when. The same text again within
-30 minutes counts as `repeated`. Deletion share, time and speed are calculated from recorded Messages only.
+30 minutes counts as `repeated`. Every number except `spoken` and `repeated` is calculated from recorded Messages only.
 A period when recording was turned off again is not filled in, so no Message is counted twice.
 
 ## When a Message starts and ends
@@ -34,20 +34,37 @@ Timing starts at the first insertion and restarts when the Message is spoken or 
 | `spoken_in_parts` | The Message was emptied after its Buttons were spoken as they were selected. |
 
 Removing text after speaking is not a deletion, and neither is removing a single stray character.
+Emptying a Message when more than half of its text had already been spoken is not a deletion either.
 A Message restored at launch has no known start, so it is recorded without timing.
 Speaking an unchanged Message again has `repeated: true` and is left out of rates and times.
 
 ## File format
 
-The export is JSON with `format: "wingmate-stats"`, `version: 1`, `exportedAt`, a `summary` of
+The export is JSON with `format: "wingmate-stats"`, `version: 2`, `exportedAt`, a `summary` of
 everything recorded, and `sessions`. A session ends after 30 minutes without a Message. Session
 times are ISO 8601 in UTC; times inside a Message are epoch milliseconds. Values that are not known
 are left out.
 
+| Summary field | Meaning |
+| --- | --- |
+| `spoken`, `spokenFromHistory` | Spoken Messages, and how many of them come from History. |
+| `deleted` | Emptied without being spoken, except for `restarted`. |
+| `restarted` | Emptied without being spoken, with a new Message begun within 5 seconds. |
+| `deletedWordsPercent` | Words in deleted and restarted Messages as a share of all composed words. |
+| `repeated` | Times an unchanged Message was spoken again. Left out of everything else. |
+| `medianComposeMillis`, `averageWords` | Of recorded spoken Messages. |
+| `medianFinishedMillis` | Of `finishedMillis` for Messages spoken as a whole. |
+| `wordsPerMinute` | `addedWords` per minute of `typingMillis`, for spoken Messages with more than one change. |
+
+Version 1 had `deletedPercent`, a share of Messages, instead of `deletedWordsPercent`. Its `deleted`
+included restarts, its `averageWords` included History, and its `wordsPerMinute` used `activeMillis`.
+
 | Message field | Meaning |
 | --- | --- |
 | `composeMillis` | First insertion to the end, without time spent as the Held message. |
-| `activeMillis` | The same, with each pause counted as at most 60 seconds. Used for words per minute. |
+| `activeMillis` | The same, with each pause counted as at most 60 seconds. |
+| `typingMillis` | `activeMillis` until the last change instead of the end. Used for words per minute. Missing from Messages recorded before it was added. |
+| `finishedMillis` | From the last change to the end, without time spent as the Held message. Missing like `typingMillis`. |
 | `text` | Present only when text was saved and included in the export. |
 | `words`, `characters` | Size of the Message. |
 | `addedWords` | Words gained while composing. Lower than `words` when a spoken Message was extended. |

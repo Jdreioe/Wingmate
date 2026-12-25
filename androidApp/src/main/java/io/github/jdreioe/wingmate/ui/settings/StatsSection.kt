@@ -240,9 +240,16 @@ private fun StatsReportContent(report: MessageStatsReport) {
                 summary.recordedDeletions?.let(number::format) ?: none,
                 Modifier.weight(1f),
             )
+        }
+        Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            StatsTile(
+                stringResource(R.string.stats_restarted),
+                summary.recordedRestarts?.let(number::format) ?: none,
+                Modifier.weight(1f),
+            )
             StatsTile(
                 stringResource(R.string.stats_deleted_share),
-                summary.deletedPercent?.let { stringResource(R.string.stats_percent, it) } ?: none,
+                summary.deletedWordsPercent?.let { stringResource(R.string.stats_percent, it) } ?: none,
                 Modifier.weight(1f),
             )
         }
@@ -258,7 +265,7 @@ private fun StatsReportContent(report: MessageStatsReport) {
         )
         if (summary.spokenFromHistory > 0) {
             Text(
-                stringResource(R.string.stats_history_note),
+                stringResource(R.string.stats_history_note, number.format(summary.spokenFromHistory)),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(bottom = 16.dp),
@@ -267,11 +274,18 @@ private fun StatsReportContent(report: MessageStatsReport) {
     }
 
     SettingsGroup(title = stringResource(R.string.stats_time_title)) {
-        StatsTile(
-            stringResource(R.string.stats_time_label),
-            summary.medianComposeMillis?.let { durationText(it) } ?: none,
-            Modifier.padding(vertical = 8.dp),
-        )
+        Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            StatsTile(
+                stringResource(R.string.stats_time_label),
+                summary.medianComposeMillis?.let { durationText(it) } ?: none,
+                Modifier.weight(1f),
+            )
+            StatsTile(
+                stringResource(R.string.stats_finished_label),
+                summary.medianFinishedMillis?.let { durationText(it) } ?: none,
+                Modifier.weight(1f),
+            )
+        }
         StatsChart(
             days = report.days,
             series = listOf(

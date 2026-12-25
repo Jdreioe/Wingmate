@@ -1001,11 +1001,13 @@
 "stats.messages" = "Nachrichten pro Tag";
 "stats.spoken" = "Gesprochen";
 "stats.deleted" = "Gelöscht";
-"stats.deleted_share" = "Gelöscht statt gesprochen";
+"stats.restarted" = "Neu begonnen";
+"stats.deleted_share" = "Wörter gelöscht statt gesprochen";
 "stats.time" = "Zeit bis zum Sprechen";
 "stats.time.label" = "Median, von der ersten Eingabe bis zum Sprechen";
+"stats.finished.label" = "Median, vom fertigen Text bis zum Sprechen";
 "stats.speed" = "Tempo";
-"stats.speed.label" = "Wörter pro Minute";
+"stats.speed.label" = "Wörter pro Minute, von der ersten bis zur letzten Änderung";
 "stats.words.label" = "Wörter pro Nachricht";
 "stats.words.one" = "%d Wort";
 "stats.words.other" = "%d Wörter";
@@ -1016,7 +1018,7 @@
 "stats.event.deleted_after" = "Gelöscht nach %@";
 "stats.event.repeated" = "Erneut gesprochen";
 "stats.event.from_history" = "Aus dem Verlauf";
-"stats.history.note" = "Nachrichten aus der Zeit vor der Aufzeichnung stammen aus dem Verlauf. Er enthält weder ihre Dauer noch gelöschte Nachrichten.";
+"stats.history.note" = "Gesprochen umfasst %@ aus dem Verlauf, aus der Zeit vor der Aufzeichnung. Der Verlauf kennt weder ihre Dauer noch gelöschte Nachrichten, daher fehlen sie in den anderen Zahlen.";
 "stats.event.spoken_in_parts" = "Taste für Taste gesprochen";
 "stats.logging" = "Protokollierung";
 "stats.logging.footer" = "Zeichnet Nutzungsdaten im Open Logging Format für die klinische Auswertung auf. Sie bleiben auf diesem Gerät.";

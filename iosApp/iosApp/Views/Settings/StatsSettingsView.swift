@@ -160,19 +160,30 @@ private struct StatsReportSections: View {
             HStack(alignment: .top, spacing: 16) {
                 StatsTile(label: "stats.spoken", value: Int(summary.spoken).formatted())
                 StatsTile(label: "stats.deleted", value: summary.recordedDeletions.map { $0.intValue.formatted() })
+            }
+            HStack(alignment: .top, spacing: 16) {
+                StatsTile(label: "stats.restarted", value: summary.recordedRestarts.map { $0.intValue.formatted() })
                 StatsTile(
                     label: "stats.deleted_share",
-                    value: summary.deletedPercent.map { ($0.doubleValue / 100).formatted(.percent) }
+                    value: summary.deletedWordsPercent.map { ($0.doubleValue / 100).formatted(.percent) }
                 )
             }
             StatsMessagesChart(days: report.days)
         } header: {
             Text("stats.messages")
         } footer: {
-            if summary.spokenFromHistory > 0 { Text("stats.history.note") }
+            if summary.spokenFromHistory > 0 {
+                Text(String(
+                    format: NSLocalizedString("stats.history.note", comment: ""),
+                    Int(summary.spokenFromHistory).formatted()
+                ))
+            }
         }
         Section("stats.time") {
-            StatsTile(label: "stats.time.label", value: summary.medianComposeMillis.map { durationText($0.int64Value) })
+            HStack(alignment: .top, spacing: 16) {
+                StatsTile(label: "stats.time.label", value: summary.medianComposeMillis.map { durationText($0.int64Value) })
+                StatsTile(label: "stats.finished.label", value: summary.medianFinishedMillis.map { durationText($0.int64Value) })
+            }
             StatsLineChart(
                 days: report.days,
                 label: "stats.time.label",
