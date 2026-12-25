@@ -33,6 +33,8 @@ import io.github.jdreioe.wingmate.domain.obf.ObfLoadBoard
 import io.github.jdreioe.wingmate.domain.obf.ObfMediaSource
 import io.github.jdreioe.wingmate.domain.obf.ObfMediaUrlLoader
 import io.github.jdreioe.wingmate.infrastructure.BoardImportErrorCode
+import io.github.jdreioe.wingmate.infrastructure.BoardImportResult
+import io.github.jdreioe.wingmate.infrastructure.BoardImportService
 import io.github.jdreioe.wingmate.domain.obf.ObfSound
 import io.github.jdreioe.wingmate.domain.obf.SpeechDocumentResult
 import io.github.jdreioe.wingmate.domain.obf.SpeechDocumentSource
@@ -78,6 +80,25 @@ data class BoardSetExportResult(
     val isSuccess: Boolean get() = status == BoardSetExportStatus.Success
     val isRetryable: Boolean get() = status == BoardSetExportStatus.ShareFailure
 }
+
+/** Why a file was or was not imported, grouped by what the Communicator can do about it. */
+enum class BoardSetImportStatus {
+    Success,
+    FileUnreadable,
+    NotABoard,
+    Damaged,
+    Incomplete,
+    UnsafeEntry,
+    Encrypted,
+    TooLarge,
+    MediaMissing,
+    NotSaved,
+}
+
+data class BoardSetImportResult(
+    val status: BoardSetImportStatus,
+    val boardSet: ObfBoardSet? = null,
+)
 
 data class IosResolvedBoardSettings(
     val showLabels: Boolean,
@@ -255,6 +276,7 @@ class BoardsFacade(
     private val mediaUrlLoader: ObfMediaUrlLoader? = null,
     private val starterScreenInstaller: StarterScreenInstaller? = null,
     private val fileStorage: FileStorage? = null,
+    private val boardImporter: BoardImportService? = null,
 ) {
     // --- BoardSet helpers ---
     @Throws(NativeFailure::class, CancellationException::class)
@@ -324,6 +346,21 @@ class BoardsFacade(
             throw NativeFailure(NativeFailureKind.Validation)
         }
         boardSetUseCase.updateSpeech(id, edited, previousLabel, nextLabel, allowLostButtons)
+    }
+
+    /**
+     * Imports the `.obf` Page or `.obz` Screen at [path] as a new Screen. A file that cannot be
+     * imported comes back as a [BoardSetImportStatus] and leaves nothing behind.
+     */
+    @Throws(NativeFailure::class, CancellationException::class)
+    suspend fun importBoardSet(path: String): BoardSetImportResult = nativeCall {
+        val importer = boardImporter ?: return@nativeCall BoardSetImportResult(BoardSetImportStatus.FileUnreadable)
+        when (val result = importer.importBoardSetFromPathResult(path)) {
+            is BoardImportResult.Success -> BoardSetImportResult(BoardSetImportStatus.Success, result.boardSet)
+            is BoardImportResult.Failure -> BoardSetImportResult(result.code.toImportStatus())
+            // Only the file picker can cancel, and iOS picks the file itself.
+            BoardImportResult.Cancelled -> BoardSetImportResult(BoardSetImportStatus.FileUnreadable)
+        }
     }
 
     /** Creates an editable three-Page calculator Screen from [CalculatorBoardTemplate]. */
@@ -1069,6 +1106,9 @@ class BoardsFacade(
     @Throws(NativeFailure::class, CancellationException::class)
     suspend fun printedPages(boardSetId: String, locale: String?): List<PrintedPage> = nativeCall {
         printableScreen(boardSetUseCase.loadBoardSetGraph(boardSetId) ?: throw NativeFailure(NativeFailureKind.NotFound), locale)
+            .map { page ->
+                page.copy(cells = page.cells.map { cell -> cell.copy(image = cell.image?.let { it.copy(url = it.displayUrl()) }) })
+            }
     }
 
     /**
@@ -1142,6 +1182,22 @@ private fun ObfSound.playableUrl(): String? =
     dataUrl ?: data?.let { "data:audio;base64,$it" } ?: url ?: path?.let { stored ->
         if (stored.contains("://")) stored else "file://$stored"
     }
+
+private fun BoardImportErrorCode.toImportStatus(): BoardSetImportStatus = when (this) {
+    BoardImportErrorCode.FILE_UNREADABLE -> BoardSetImportStatus.FileUnreadable
+    BoardImportErrorCode.MALFORMED_JSON -> BoardSetImportStatus.NotABoard
+    BoardImportErrorCode.MALFORMED_ARCHIVE -> BoardSetImportStatus.Damaged
+    BoardImportErrorCode.INVALID_MANIFEST, BoardImportErrorCode.INVALID_GRAPH -> BoardSetImportStatus.Incomplete
+    BoardImportErrorCode.UNSAFE_ENTRY_NAME, BoardImportErrorCode.DUPLICATE_ENTRY -> BoardSetImportStatus.UnsafeEntry
+    BoardImportErrorCode.ENCRYPTED_ENTRY -> BoardSetImportStatus.Encrypted
+    BoardImportErrorCode.TOO_MANY_ENTRIES,
+    BoardImportErrorCode.JSON_ENTRY_TOO_LARGE,
+    BoardImportErrorCode.MEDIA_ENTRY_TOO_LARGE,
+    BoardImportErrorCode.ARCHIVE_TOO_LARGE,
+    BoardImportErrorCode.COMPRESSION_RATIO_EXCEEDED -> BoardSetImportStatus.TooLarge
+    BoardImportErrorCode.MEDIA_UNRESOLVED -> BoardSetImportStatus.MediaMissing
+    BoardImportErrorCode.PERSISTENCE_FAILED, BoardImportErrorCode.SCREEN_CHANGED -> BoardSetImportStatus.NotSaved
+}
 
 private fun BoardSettingsOverrides.toDraft(): IosBoardSettingsDraft = IosBoardSettingsDraft(
     showLabels = showLabels.choice(),

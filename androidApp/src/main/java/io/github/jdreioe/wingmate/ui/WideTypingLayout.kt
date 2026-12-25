@@ -88,10 +88,10 @@ internal enum class WideSpeechState { Idle, Playing, Paused }
  * ```
  * ┌───────────────────────────────┬──────────────┐
  * │ Message                       │ app actions  │
- * │ predictions (fixed, optional) │ Speak        │
- * │ Typing Screen: Pages, Phrases │ Stop | Kbd   │
- * │   rows of fixed height,       │ Held message │
- * │   pinned to the top           │ Action grid ↕│
+ * │ Typing Screen: Pages, Phrases │ Speak        │
+ * │   rows of fixed height,       │ Stop | Kbd   │
+ * │   pinned to the top           │ Held message │
+ * │                               │ Action grid ↕│
  * └───────────────────────────────┴──────────────┘
  * ```
  *
@@ -103,7 +103,6 @@ internal enum class WideSpeechState { Idle, Playing, Paused }
 internal fun WideTypingLayout(
     panelWidth: Dp,
     message: @Composable () -> Unit,
-    predictions: (@Composable () -> Unit)?,
     typingScreen: @Composable () -> Unit,
     appActions: @Composable RowScope.() -> Unit,
     speech: WideSpeechState,
@@ -127,9 +126,6 @@ internal fun WideTypingLayout(
     Row(modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
         Column(Modifier.weight(1f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             message()
-            if (predictions != null) {
-                Box(Modifier.fillMaxWidth().height(56.dp), contentAlignment = Alignment.CenterStart) { predictions() }
-            }
             Box(Modifier.weight(1f).fillMaxWidth()) { typingScreen() }
         }
         Surface(

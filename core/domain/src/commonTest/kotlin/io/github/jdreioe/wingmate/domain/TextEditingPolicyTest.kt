@@ -54,20 +54,4 @@ class TextEditingPolicyTest {
             ),
         )
     }
-
-    @Test
-    fun completeWordReplacesAPartialWordAtTheCursor() {
-        assertEquals(
-            TextEditResult("say hello now", 10),
-            TextEditingPolicy.completeWord("say he now", 6, "hello"),
-        )
-    }
-
-    @Test
-    fun completeWordInsertsSuggestionWhenThereIsNoMatchingPartial() {
-        assertEquals(
-            TextEditResult("hello world ", 12),
-            TextEditingPolicy.completeWord("hello", 5, "world"),
-        )
-    }
 }

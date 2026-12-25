@@ -9,6 +9,9 @@
   - `ipad-*`: iPad 13" (2064 × 2752).
   - `duo-open-*` and `duo-closed-*`: iPhone Duo (2853 × 2007 and 1398 × 2034), uploaded together as one
     set. They add a "made for iPhone Duo" badge to the product page and are required from April 2027.
+- `creative/<locale>/`: the optional creative assets. `header.png` (3840×1646) is the product page
+  header, `search-results.png` (3840×2560) the search results image. The logo and text stay inside
+  Apple's safe areas. The phone shows a real app screen.
 
 The support, privacy and age suitability URLs, and the starter vocabularies the app downloads, point at the
 `main` branch. Merge to `main` before submitting.
@@ -19,6 +22,8 @@ or the app itself (App Review Guideline 2.3.10).
 ## In App Store Connect
 
 - [ ] Paste the texts and upload the screenshots. Primary category Utilities, secondary Education.
+- [ ] Optional: upload `creative/<locale>/` under Asset Library → + → Upload Creative Assets, then
+  choose them for the header and the search results in each language.
 - [ ] App Review: paste `review/notes.txt` and add a contact name, phone number and email.
 - [ ] App Privacy: see below.
 - [ ] Age rating: see below.

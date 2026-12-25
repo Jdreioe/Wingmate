@@ -14,7 +14,6 @@ import io.github.jdreioe.wingmate.domain.MessagePart
 import io.github.jdreioe.wingmate.domain.CommunicationSessionState
 import io.github.jdreioe.wingmate.domain.MessagePartSource
 import io.github.jdreioe.wingmate.domain.Phrase
-import io.github.jdreioe.wingmate.domain.PredictionResult
 import io.github.jdreioe.wingmate.domain.SaidText
 import io.github.jdreioe.wingmate.domain.Settings
 import io.github.jdreioe.wingmate.domain.SpeechPolicy
@@ -31,19 +30,14 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
-import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
@@ -148,7 +142,7 @@ class PhraseScreenViewModelTest {
         assertTrue(operations.communicated.none { it is CommunicationAction.SpeakPart })
     }
 
-    // --- Explicit controls and predictions ---
+    // --- Explicit controls ---
 
     @Test
     fun `explicit controls edit and speak the shared Message`() = runTest {
@@ -171,41 +165,6 @@ class PhraseScreenViewModelTest {
 
         assertEquals(1, operations.communicated.filterIsInstance<CommunicationAction.SpeakActive>().size)
         assertEquals(listOf<PhraseScreenEvent>(PhraseScreenEvent.ContentUnavailable), events)
-    }
-
-    @Test
-    fun `stale predictions are cancelled when the Message changes`() = runTest {
-        val operations = operations().apply {
-            predictionSource = { text ->
-                when (text) {
-                    "he" -> flow { delay(1_000); emit(PredictionResult(words = listOf("hello"))) }
-                    "wa" -> flowOf(PredictionResult(words = listOf("water")))
-                    else -> flowOf(PredictionResult())
-                }
-            }
-        }
-        val viewModel = PhraseScreenViewModel(SavedStateHandle(), operations)
-
-        viewModel.type("he")
-        advanceTimeBy(300)
-        viewModel.type("wa")
-        advanceTimeBy(2_000)
-        assertEquals(listOf("water"), viewModel.state.value.predictions.words)
-
-        viewModel.type("")
-        assertEquals(PredictionResult(), viewModel.state.value.predictions)
-    }
-
-    @Test
-    fun `choosing a prediction completes the partial word in the Message`() = runTest {
-        val operations = operations()
-        val viewModel = PhraseScreenViewModel(SavedStateHandle(), operations)
-        viewModel.type("I want wa")
-
-        viewModel.onAction(PhraseScreenAction.CompleteWord("water"))
-
-        assertTrue(operations.message.startsWith("I want water"))
-        assertEquals(operations.message, viewModel.state.value.input.text)
     }
 
     // --- Category navigation, loading, and recreation ---
@@ -636,7 +595,6 @@ class PhraseScreenViewModelTest {
         var locked = false
         var unlockCheck: CompletableDeferred<Unit>? = null
         var templateGate: CompletableDeferred<Unit>? = null
-        var predictionSource: (String) -> Flow<PredictionResult> = { flowOf(PredictionResult()) }
         private val categoryItems = mutableListOf(food, people)
 
         private fun write() {
@@ -703,7 +661,6 @@ class PhraseScreenViewModelTest {
             return locked
         }
 
-        override fun predictions(text: String) = predictionSource(text)
         val reported = mutableListOf<Pair<String, Map<String, String>>>()
         override fun report(name: String, vararg properties: Pair<String, String>) {
             reported += name to properties.toMap()

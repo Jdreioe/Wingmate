@@ -67,7 +67,6 @@ import io.github.jdreioe.wingmate.application.EditingAccessController
 import io.github.jdreioe.wingmate.domain.CommunicationPlaybackStatus
 import io.github.jdreioe.wingmate.domain.Message
 import io.github.jdreioe.wingmate.domain.Phrase
-import io.github.jdreioe.wingmate.domain.TextPredictionService
 import io.github.jdreioe.wingmate.domain.TtsEngine
 import io.github.jdreioe.wingmate.domain.obf.ObfButtonActionEffect
 import kotlinx.coroutines.launch
@@ -75,7 +74,6 @@ import kotlinx.coroutines.delay
 import androidx.compose.ui.res.stringResource
 import org.koin.compose.getKoin
 
-import com.hojmoseit.wingmate.BuildConfig
 import com.hojmoseit.wingmate.R
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.lifecycle.createSavedStateHandle

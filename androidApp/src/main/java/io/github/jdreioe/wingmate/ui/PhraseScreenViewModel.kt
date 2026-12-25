@@ -17,7 +17,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -61,7 +60,6 @@ internal data class PhraseScreenState(
     val input: TextFieldValue = TextFieldValue(),
     val mathMode: Boolean = false,
     val voice: Voice? = null,
-    val predictions: PredictionResult = PredictionResult(),
 ) {
     val mutationFailed: Boolean get() = failedMutation != null
     val selectedCategory: CategoryItem? get() = (selectedPage as? TypingPageSelection.Category)?.category
@@ -126,8 +124,6 @@ internal sealed interface PhraseScreenAction {
     data class MovePhrase(val movedId: String, val targetId: String) : PhraseScreenAction
     data class UndoDelete(val deletionId: Long) : PhraseScreenAction
     data class ForgetDelete(val deletionId: Long) : PhraseScreenAction
-    data class CompleteWord(val word: String) : PhraseScreenAction
-    data class InsertPrediction(val text: String) : PhraseScreenAction
     /** Tell the other person in a phone call that they're talking to a speech device user (#438). */
     data object IntroduceInCall : PhraseScreenAction
 }
@@ -156,9 +152,7 @@ internal interface PhraseScreenOperations {
     suspend fun history(): List<SaidText>
     suspend fun voice(): Voice?
     suspend fun requiresUnlock(): Boolean
-    fun predictions(text: String): Flow<PredictionResult>
     fun report(name: String, vararg properties: Pair<String, String>)
-    fun isPowerSaving(): Boolean = false
 }
 
 internal class DefaultPhraseScreenOperations(
@@ -171,9 +165,7 @@ internal class DefaultPhraseScreenOperations(
     private val saidRepository: SaidTextRepository,
     private val voices: VoiceUseCase,
     private val editingAccess: EditingAccessController?,
-    private val prediction: TextPredictionService?,
     private val reporter: FeatureUsageReporter,
-    private val powerSavingState: PowerSavingState? = null,
     override val preloaded: TypingVocabulary? = null,
 ) : PhraseScreenOperations {
     override val communication = session.state
@@ -207,9 +199,7 @@ internal class DefaultPhraseScreenOperations(
     override suspend fun history() = withContext(Dispatchers.IO) { saidRepository.list() }
     override suspend fun voice() = withContext(Dispatchers.IO) { voices.selected() }
     override suspend fun requiresUnlock() = editingAccess?.requiresUnlock() == true
-    override fun predictions(text: String) = prediction?.predictions(text, 5, 4) ?: flowOf(PredictionResult())
     override fun report(name: String, vararg properties: Pair<String, String>) { reporter.reportEvent(name, *properties) }
-    override fun isPowerSaving(): Boolean = powerSavingState?.isPowerSaving?.value == true
 }
 
 internal class PhraseScreenViewModel(
@@ -247,7 +237,6 @@ internal class PhraseScreenViewModel(
     private val mutations = Mutex()
     private var templateJob: Job? = null
     private var historyJob: Job? = null
-    private var predictionJob: Job? = null
     private var voiceJob: Job? = null
     private var categoryJob: Job? = null
     private var phraseJob: Job? = null
@@ -268,7 +257,6 @@ internal class PhraseScreenViewModel(
         }
         viewModelScope.launch {
             var previousRequest: Long? = null
-            var previousText: String? = null
             operations.communication.collect { communication ->
                 val text = communication.activeMessage.displayText
                 _state.update { current ->
@@ -284,7 +272,6 @@ internal class PhraseScreenViewModel(
                     current.copy(communication = communication, input = input)
                 }
                 if (communication.isInitialized) selectionRestored = true
-                if (text != previousText) { previousText = text; predict(text) }
                 if (previousRequest != null && communication.currentSpeechRequestId == null &&
                     (state.value.settings.historyVisible || state.value.likelyNextEnabled)
                 ) {
@@ -415,14 +402,6 @@ internal class PhraseScreenViewModel(
                 }
             }
             is PhraseScreenAction.ForgetDelete -> { deletedPhrases.remove(action.deletionId) }
-            is PhraseScreenAction.CompleteWord -> {
-                val result = TextEditingPolicy.completeWord(state.value.input.text, state.value.input.selection.start, action.word)
-                editInput(TextFieldValue(result.text, TextRange(result.cursor)))
-            }
-            is PhraseScreenAction.InsertPrediction -> {
-                val result = TextEditingPolicy.insert(state.value.input.text, state.value.input.selection.start, action.text)
-                editInput(TextFieldValue(result.text, TextRange(result.cursor)))
-            }
             PhraseScreenAction.IntroduceInCall -> {
                 // Spoken on its own, like a single Button, so the Message and History stay untouched.
                 val current = state.value
@@ -668,18 +647,6 @@ internal class PhraseScreenViewModel(
             try { val voice = operations.voice(); _state.update { it.copy(voice = voice) } }
             catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { /* The session can still use its default voice. */ }
-        }
-    }
-
-    private fun predict(text: String) {
-        predictionJob?.cancel()
-        _state.update { it.copy(predictions = PredictionResult()) }
-        if (text.isBlank()) return
-        predictionJob = viewModelScope.launch {
-            delay(PowerSavingPolicy.predictionDebounceMillis(operations.isPowerSaving()))
-            try { operations.predictions(text).collect { predictions -> _state.update { it.copy(predictions = predictions) } } }
-            catch (cancelled: CancellationException) { throw cancelled }
-            catch (_: Exception) { /* Predictions are optional; typing remains available. */ }
         }
     }
 }

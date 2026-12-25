@@ -23,6 +23,8 @@ protocol ScreensService {
         previousLabel: String,
         nextLabel: String
     ) async throws -> Shared.ObfBoardSet
+    /// Imports the .obf or .obz file at `path` as a new Screen; the status says why a file was refused.
+    func importBoardSet(path: String) async throws -> Shared.BoardSetImportResult
     /// A speech Screen's text, or nil when it is locked or no longer a plain speech.
     func speechSource(id: String) async throws -> Shared.SpeechScreenSource?
     /// Saves edited speech text into the same Screen; nothing is saved when customized Buttons
@@ -262,6 +264,10 @@ struct SharedScreensService: ScreensService {
             previousLabel: previousLabel,
             nextLabel: nextLabel
         )
+    }
+
+    func importBoardSet(path: String) async throws -> Shared.BoardSetImportResult {
+        try await resolveBoards().importBoardSet(path: path)
     }
 
     func speechSource(id: String) async throws -> Shared.SpeechScreenSource? {

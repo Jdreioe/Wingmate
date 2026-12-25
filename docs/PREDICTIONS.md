@@ -1,16 +1,21 @@
 # Local predictions
 
-Android's Typing and Screens workspaces and the iOS prediction bridge use one
-`LocalTextPredictionService` per application process. Typing's existing debug-build restriction remains.
+Prediction Buttons in Screens use one `LocalTextPredictionService` per application
+process on Android and iOS. Typing on those platforms has no prediction bar, because
+the on-screen keyboard brings its own suggestions (#410).
 
 Callers observe `TextPredictionService.predictions(text, maxWords, maxLetters)`.
 The first observation starts loading. All observers share that work, and closing
 one screen does not cancel loading for another. Changing the input cancels the
 old observation; changing the primary language cancels the old model load.
-Observers receive empty suggestions while a replacement loads and new results
+Observers receive only the bundled sentences' suggestions (empty for other languages)
+while a replacement loads, and new results
 when it is ready, without requiring another keystroke.
 
-The service combines the language dictionary with visible, persisted History.
+The service combines the language dictionary, a small set of everyday sentences
+bundled for Danish, English and German (`OfflineLanguageSeedCorpus`), and visible,
+persisted History. The sentences suggest a next word on a new installation without
+internet; what the Communicator says weighs more.
 Dictionary downloads are cached by the existing loader and have a 15-second
 loading budget. A failed dictionary load falls back to local History; a failed
 History read still allows dictionary predictions. `refresh()` retries loading
@@ -26,8 +31,8 @@ letter, before limiting the visible word suggestions. After a space this gives
 initial letters for likely next words. When no known word completes the input,
 letter n-grams provide a fallback for unfamiliar words.
 
-This is still a dictionary-and-History model. It does not include a pretrained
-sentence corpus, neural inference, or a new prediction-learning setting. The
+This is still a small counting model. It does not include neural inference or a
+new prediction-learning setting. The
 existing distinction between History and opt-in prediction learning described
 in `CONTEXT.md` is not fully implemented by the current settings model.
 
