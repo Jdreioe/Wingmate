@@ -147,6 +147,7 @@ class CommunicationSessionFacade(
         languageTag: String? = null,
         mathMode: Boolean = false,
         vocabularyPage: ObfBoard? = null,
+        isPrediction: Boolean = false,
     ) {
         val literal = MessagePart(
             displayText = text,
@@ -159,7 +160,7 @@ class CommunicationSessionFacade(
         val part = if (button != null) {
             literal.withSmartGrammar(session.state.value.activeMessage, page, button, settings.getCurrentSettings())
         } else literal
-        session.accept(CommunicationAction.AppendPart(part, spellingMode))
+        session.accept(CommunicationAction.AppendPart(part, spellingMode, isPrediction))
     }
 
     fun selectWordForm(expected: MessagePart, form: String) {

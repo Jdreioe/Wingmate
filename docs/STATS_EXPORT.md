@@ -69,6 +69,25 @@ included restarts, its `averageWords` included History, and its `wordsPerMinute`
 | `words`, `characters` | Size of the Message. |
 | `addedWords` | Words gained while composing. Lower than `words` when a spoken Message was extended. |
 | `insertedCharacters`, `removedCharacters`, `edits` | How much the Message was changed along the way. |
+| `writing` | What helped or held up the writing. See below. |
 | `typedParts`, `phraseParts`, `buttonParts` | Where the content came from. |
 | `language` | The primary language at the time. |
 | `fromHistory` | Taken from History, from before recording began. |
+
+### `writing`
+
+Counts only, never text. Missing from Messages recorded before it was added. The page does not show it.
+
+The system keyboard does not say whether a word was typed or picked, so its changes are read from
+their size and place. A change that adds fewer than 3 characters counts as key presses, because two
+quick ones can arrive together. Phrases and ordinary Buttons are not counted here.
+
+| Field | Meaning |
+| --- | --- |
+| `completedWords` | The rest of a begun word arrived at once: a picked suggestion. |
+| `wholeWords` | A whole word arrived at once: a next-word suggestion or swipe typing. These look the same. |
+| `replacements` | Text was swapped at once: autocorrect, or a suggestion with another spelling. |
+| `bulkWords` | Words that arrived several at a time: dictation or paste. |
+| `predictionButtons` | Prediction Buttons selected on a Screen. This one is exact. |
+| `savedCharacters` | Characters added by `completedWords` and `predictionButtons` beyond one selection each. |
+| `longPauses`, `longPauseMillis` | Pauses of at least 3 seconds between changes, and their full length together. |

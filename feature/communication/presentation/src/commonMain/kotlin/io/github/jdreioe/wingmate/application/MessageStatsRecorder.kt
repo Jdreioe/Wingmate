@@ -1,6 +1,7 @@
 package io.github.jdreioe.wingmate.application
 
 import io.github.jdreioe.wingmate.domain.Message
+import io.github.jdreioe.wingmate.domain.MessageChangeOrigin
 import io.github.jdreioe.wingmate.domain.MessageStatsEvent
 import io.github.jdreioe.wingmate.domain.MessageStatsRepository
 import io.github.jdreioe.wingmate.domain.MessageStatsTracker
@@ -32,7 +33,8 @@ internal class MessageStatsRecorder(
         }
     }
 
-    fun messageChanged(before: Message, after: Message) = track { now -> messageChanged(before, after, now) }
+    fun messageChanged(before: Message, after: Message, origin: MessageChangeOrigin) =
+        track { now -> messageChanged(before, after, now, origin) }
     fun messageSpoken(message: Message) = track { now -> messageSpoken(message, now) }
     fun partSpoken() = track { now -> partSpoken(now); null }
     fun heldMessageSwapped() = track { now -> heldMessageSwapped(now); null }

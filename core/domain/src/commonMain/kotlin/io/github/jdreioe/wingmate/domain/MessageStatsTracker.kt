@@ -14,7 +14,12 @@ class MessageStatsTracker {
     private var held = Composition()
     private var lastLoosePartSpokenAt: Long? = null
 
-    fun messageChanged(before: Message, after: Message, now: Long): MessageStatsEvent? {
+    fun messageChanged(
+        before: Message,
+        after: Message,
+        now: Long,
+        origin: MessageChangeOrigin = MessageChangeOrigin.Other,
+    ): MessageStatsEvent? {
         val oldText = before.displayText
         val newText = after.displayText
         if (oldText == newText) return null
@@ -33,6 +38,11 @@ class MessageStatsTracker {
             }
         }
         composition.edited(inserted, removed, now)
+        when (origin) {
+            MessageChangeOrigin.Keyboard -> composition.typed(oldText, newText, inserted, removed)
+            MessageChangeOrigin.PredictionButton -> composition.predicted(inserted)
+            MessageChangeOrigin.Other -> Unit
+        }
         if (inserted > 0 && lastLoosePartSpokenAt.isRecentAt(now)) {
             composition.spokenParts++
             lastLoosePartSpokenAt = null
@@ -106,6 +116,7 @@ class MessageStatsTracker {
         private var inserted = 0
         private var removed = 0
         private var edits = 0
+        private var writing = MessageStatsWriting()
 
         fun start(existingText: String, now: Long) {
             startedAt = now
@@ -117,11 +128,43 @@ class MessageStatsTracker {
 
         fun edited(insertedCharacters: Int, removedCharacters: Int, now: Long) {
             activeMillis += pauseUntil(now)
+            val pause = now - lastEditAt
+            if (pause >= LONG_PAUSE_MILLIS) {
+                writing = writing.copy(
+                    longPauses = writing.longPauses + 1,
+                    longPauseMillis = writing.longPauseMillis + pause,
+                )
+            }
             lastEditAt = now
             if (insertedCharacters > 0) lastInsertAt = now
             inserted += insertedCharacters
             removed += removedCharacters
             edits++
+        }
+
+        fun typed(oldText: String, newText: String, insertedCharacters: Int, removedCharacters: Int) {
+            if (insertedCharacters < MIN_HELPED_CHARACTERS) return
+            val start = oldText.commonPrefixWith(newText).length
+            val added = newText.substring(start, start + insertedCharacters)
+            val words = added.wordCount()
+            val continuesWord = start > 0 && newText[start - 1].isLetter() && added.first().isLetter()
+            writing = when {
+                words > 1 -> writing.copy(bulkWords = writing.bulkWords + words)
+                words == 0 -> writing
+                removedCharacters > 0 -> writing.copy(replacements = writing.replacements + 1)
+                continuesWord -> writing.copy(
+                    completedWords = writing.completedWords + 1,
+                    savedCharacters = writing.savedCharacters + insertedCharacters - 1,
+                )
+                else -> writing.copy(wholeWords = writing.wholeWords + 1)
+            }
+        }
+
+        fun predicted(insertedCharacters: Int) {
+            writing = writing.copy(
+                predictionButtons = writing.predictionButtons + 1,
+                savedCharacters = writing.savedCharacters + (insertedCharacters - 1).coerceAtLeast(0),
+            )
         }
 
         fun resume(now: Long) {
@@ -152,6 +195,7 @@ class MessageStatsTracker {
                 insertedCharacters = inserted,
                 removedCharacters = removed,
                 edits = edits,
+                writing = started?.let { writing },
                 typedParts = message.parts.count { it.source is MessagePartSource.Typed && it.displayText.isNotBlank() },
                 phraseParts = message.parts.count { it.source is MessagePartSource.Phrase },
                 buttonParts = message.parts.count { it.source is MessagePartSource.ScreenButton },
@@ -164,6 +208,15 @@ class MessageStatsTracker {
     companion object {
         /** Long enough for slow scanning or dwell selection, short enough to leave out a break. */
         const val MAX_PAUSE_MILLIS = 60_000L
+
+        /** Longer than looking for the next key usually takes, so it is thinking or an interruption. */
+        const val LONG_PAUSE_MILLIS = 3_000L
+
+        /**
+         * The least the keyboard adds at once before it counts as help. Two quick key presses can
+         * arrive as one change, so a suggestion that adds only two characters is not counted.
+         */
+        const val MIN_HELPED_CHARACTERS = 3
 
         /** A Button's speech and its addition to the Message arrive together, in either order. */
         private const val SAME_SELECTION_MILLIS = 1_500L

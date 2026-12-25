@@ -13,6 +13,7 @@ import io.github.jdreioe.wingmate.domain.CommunicationSessionSnapshot
 import io.github.jdreioe.wingmate.domain.CommunicationSessionState
 import io.github.jdreioe.wingmate.domain.CommunicationStorageResult
 import io.github.jdreioe.wingmate.domain.Message
+import io.github.jdreioe.wingmate.domain.MessageChangeOrigin
 import io.github.jdreioe.wingmate.domain.MessagePart
 import io.github.jdreioe.wingmate.domain.MessageStatsRepository
 import io.github.jdreioe.wingmate.domain.NoopSpeechAudioRouter
@@ -163,7 +164,7 @@ class QueuedCommunicationSession(
 
     override fun accept(action: CommunicationAction) {
         when (action) {
-            is CommunicationAction.ReplaceRange -> mutateSnapshot { snapshot ->
+            is CommunicationAction.ReplaceRange -> mutateSnapshot(origin = MessageChangeOrigin.Keyboard) { snapshot ->
                 snapshot.copy(
                     activeMessage = snapshot.activeMessage.replaceRange(
                         start = action.range.start,
@@ -178,7 +179,9 @@ class QueuedCommunicationSession(
                     )
                 )
             }
-            is CommunicationAction.AppendPart -> mutateSnapshot { snapshot ->
+            is CommunicationAction.AppendPart -> mutateSnapshot(
+                origin = if (action.isPrediction) MessageChangeOrigin.PredictionButton else MessageChangeOrigin.Other,
+            ) { snapshot ->
                 snapshot.copy(
                     activeMessage = snapshot.activeMessage.appendPart(action.part, action.spellingMode)
                 )
@@ -305,6 +308,7 @@ class QueuedCommunicationSession(
 
     private fun mutateSnapshot(
         heldSwap: Boolean = false,
+        origin: MessageChangeOrigin = MessageChangeOrigin.Other,
         transform: (CommunicationSessionSnapshot) -> CommunicationSessionSnapshot,
     ) {
         var changed = false
@@ -328,7 +332,8 @@ class QueuedCommunicationSession(
         }
         if (!changed) return
         saveRequests.trySend(Unit)
-        if (heldSwap) stats?.heldMessageSwapped() else stats?.messageChanged(before.activeMessage, after.activeMessage)
+        if (heldSwap) stats?.heldMessageSwapped()
+        else stats?.messageChanged(before.activeMessage, after.activeMessage, origin)
     }
 
     private suspend fun persistLatestSnapshot() {
