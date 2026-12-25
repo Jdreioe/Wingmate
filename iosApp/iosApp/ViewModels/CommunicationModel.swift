@@ -27,7 +27,8 @@ protocol CommunicationService {
         spellingMode: Bool,
         languageTag: String?,
         mathMode: Bool,
-        vocabularyPage: Shared.ObfBoard?
+        vocabularyPage: Shared.ObfBoard?,
+        isPrediction: Bool
     )
     func selectWordForm(expected: Shared.MessagePart, form: String)
     func removeLastPart(spellingMode: Bool)
@@ -112,7 +113,8 @@ struct SharedCommunicationService: CommunicationService {
         spellingMode: Bool,
         languageTag: String?,
         mathMode: Bool,
-        vocabularyPage: Shared.ObfBoard?
+        vocabularyPage: Shared.ObfBoard?,
+        isPrediction: Bool
     ) {
         resolveSession().appendScreenPart(
             text: text,
@@ -122,7 +124,8 @@ struct SharedCommunicationService: CommunicationService {
             spellingMode: spellingMode,
             languageTag: languageTag,
             mathMode: mathMode,
-            vocabularyPage: vocabularyPage
+            vocabularyPage: vocabularyPage,
+            isPrediction: isPrediction
         )
     }
 
@@ -472,7 +475,7 @@ final class CommunicationModel: ObservableObject {
         return !secondary.isEmpty && secondary != speech.primaryLanguage
     }
 
-    func appendScreenPart(text: String, buttonId: String, pageId: String? = nil, languageTag: String? = nil, mathMode: Bool = false, vocabularyPage: Shared.ObfBoard? = nil) {
+    func appendScreenPart(text: String, buttonId: String, pageId: String? = nil, languageTag: String? = nil, mathMode: Bool = false, vocabularyPage: Shared.ObfBoard? = nil, isPrediction: Bool = false) {
         let screenContext = activeScreenContext()
         if let activePageId = screenContext.pageId {
             rememberScreenButtonLooks(pageId: activePageId, cells: screenContext.currentCells)
@@ -486,7 +489,8 @@ final class CommunicationModel: ObservableObject {
                 spellingMode: screenContext.spellingMode,
                 languageTag: languageTag,
                 mathMode: mathMode,
-                vocabularyPage: vocabularyPage
+                vocabularyPage: vocabularyPage,
+                isPrediction: isPrediction
             )
         }
     }

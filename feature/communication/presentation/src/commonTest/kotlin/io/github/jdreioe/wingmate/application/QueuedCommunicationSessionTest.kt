@@ -16,6 +16,7 @@ import io.github.jdreioe.wingmate.domain.MessagePart
 import io.github.jdreioe.wingmate.domain.MessageStatsEvent
 import io.github.jdreioe.wingmate.domain.MessageStatsOutcome
 import io.github.jdreioe.wingmate.domain.MessageStatsRepository
+import io.github.jdreioe.wingmate.domain.MessageStatsWriting
 import io.github.jdreioe.wingmate.domain.NoopSpeechAudioRouter
 import io.github.jdreioe.wingmate.domain.SaidText
 import io.github.jdreioe.wingmate.domain.SaidTextRepository
@@ -77,6 +78,22 @@ class QueuedCommunicationSessionTest {
         session.accept(CommunicationAction.SpeakActive(null))
         runCurrent()
         assertEquals(2, stats.events.size)
+    }
+
+    @Test
+    fun `stats tell keyboard text and predictions apart from other text`() = runTest {
+        val stats = FakeMessageStatsRepository()
+        val session = session(messageStats = stats, statsSettings = { Settings(messageStatsEnabled = true) })
+        runCurrent()
+        session.accept(CommunicationAction.AppendPart(MessagePart("Hello"), spellingMode = true))
+        session.accept(CommunicationAction.ReplaceRange(TextSpan(5, 5), " there"))
+        session.accept(CommunicationAction.AppendPart(MessagePart(" friend"), spellingMode = true, isPrediction = true))
+        session.accept(CommunicationAction.SpeakActive(null))
+        runCurrent()
+        assertEquals(
+            MessageStatsWriting(wholeWords = 1, predictionButtons = 1, savedCharacters = 6),
+            stats.events.single().writing,
+        )
     }
 
     @Test

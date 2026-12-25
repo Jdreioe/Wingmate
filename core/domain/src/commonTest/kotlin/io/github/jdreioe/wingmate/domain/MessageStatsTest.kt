@@ -174,6 +174,56 @@ class MessageStatsTest {
         assertEquals(MessageStatsTracker.MAX_PAUSE_MILLIS + 1_000, event.activeMillis)
     }
 
+    private fun writingAfter(vararg texts: String): MessageStatsWriting {
+        val tracker = MessageStatsTracker()
+        var message = Message()
+        for (text in texts) {
+            val next = Message(text.toParts())
+            tracker.messageChanged(message, next, 0, MessageChangeOrigin.Keyboard)
+            message = next
+        }
+        return assertNotNull(tracker.messageSpoken(message, 0)?.writing)
+    }
+
+    @Test
+    fun keyboardHelpIsReadFromTheSizeAndPlaceOfEachChange() {
+        assertEquals(MessageStatsWriting(), writingAfter("h", "ho", "hosp", "hos", "hos ", "hos i"))
+        assertEquals(
+            MessageStatsWriting(completedWords = 1, savedCharacters = 5),
+            writingAfter("h", "ho", "hos", "hospital "),
+        )
+        assertEquals(MessageStatsWriting(wholeWords = 2), writingAfter("jeg ", "jeg skal"))
+        assertEquals(MessageStatsWriting(replacements = 1), writingAfter("t", "te", "teh", "the "))
+        assertEquals(MessageStatsWriting(bulkWords = 3), writingAfter("can you help"))
+    }
+
+    @Test
+    fun predictionButtonsAreCountedAndOrdinaryButtonsAreNot() {
+        val typed = Message("hos".toParts())
+        val completed = Message("hospital".toParts())
+        val extended = Message("hospital today".toParts())
+        tracker.messageChanged(Message(), typed, 0)
+        tracker.messageChanged(typed, completed, 0, MessageChangeOrigin.PredictionButton)
+        tracker.messageChanged(completed, extended, 0)
+        assertEquals(
+            MessageStatsWriting(predictionButtons = 1, savedCharacters = 4),
+            tracker.messageSpoken(extended, 0)?.writing,
+        )
+    }
+
+    @Test
+    fun longPausesWhileWritingAreCountedWithoutHeldTime() {
+        edit("One", 0)
+        edit("One t", 2_000)
+        edit("One tw", 92_000)
+        tracker.heldMessageSwapped(93_000)
+        tracker.heldMessageSwapped(193_000)
+        edit("One two", 194_000)
+        val writing = assertNotNull(speak(300_000)?.writing)
+        assertEquals(1, writing.longPauses)
+        assertEquals(90_000, writing.longPauseMillis)
+    }
+
     private fun spoken(at: Long, compose: Long = 1_000, words: Int = 1) = MessageStatsEvent(
         MessageStatsOutcome.Spoken, at, at - compose, compose, compose, compose, words = words, addedWords = words,
     )

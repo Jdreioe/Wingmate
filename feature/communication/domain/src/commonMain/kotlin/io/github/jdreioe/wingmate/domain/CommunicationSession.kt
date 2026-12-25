@@ -60,6 +60,8 @@ sealed interface CommunicationAction {
     data class AppendPart(
         val part: MessagePart,
         val spellingMode: Boolean,
+        /** The text is a word prediction, not the Button's own. */
+        val isPrediction: Boolean = false,
     ) : CommunicationAction
 
     data class ReplaceMessage(val message: Message) : CommunicationAction

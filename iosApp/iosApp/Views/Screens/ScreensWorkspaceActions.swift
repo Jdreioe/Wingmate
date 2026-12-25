@@ -112,7 +112,7 @@ extension SymbolBoardWorkspaceView {
                 if let suggestion = model.screens.boardPrediction(for: cell.buttonId) {
                     isContentActivation = true
                     let insertion = predictionInsertion(sentence: boardSentenceText, suggestion: suggestion)
-                    appendCellToSentenceIfNeeded(cell, pageId: pageId, textOverride: insertion, sourceCellId: sourceCellId)
+                    appendCellToSentenceIfNeeded(cell, pageId: pageId, textOverride: insertion, sourceCellId: sourceCellId, isPrediction: true)
                 }
             case ":spell":
                 isContentActivation = true
@@ -227,7 +227,8 @@ extension SymbolBoardWorkspaceView {
                         pageId: pageId,
                         languageTag: cell.language,
                         mathMode: cell.mathMode,
-                        sourceCellId: sourceCellId
+                        sourceCellId: sourceCellId,
+                        isPrediction: true
                     )
                 }
             case ":spell":
@@ -270,7 +271,8 @@ extension SymbolBoardWorkspaceView {
         pageId: String,
         languageTag: String?,
         mathMode: Bool,
-        sourceCellId: String
+        sourceCellId: String,
+        isPrediction: Bool = false
     ) {
         guard !displayText.isEmpty else { return }
         if !PowerSavingPolicy.shared.allowAnimations(powerSaving: isPowerSavingMode) {
@@ -279,7 +281,8 @@ extension SymbolBoardWorkspaceView {
                 buttonId: "",
                 pageId: pageId,
                 languageTag: languageTag,
-                mathMode: mathMode
+                mathMode: mathMode,
+                isPrediction: isPrediction
             )
             return
         }
@@ -294,7 +297,8 @@ extension SymbolBoardWorkspaceView {
                 buttonId: "",
                 pageId: pageId,
                 languageTag: languageTag,
-                mathMode: mathMode
+                mathMode: mathMode,
+                isPrediction: isPrediction
             )
             tokenId = "part-\(model.communication.messageParts.count - 1)"
             activeSentenceAnimation = ActiveSentenceAnimation(sourceCellId: sourceCellId, tokenId: tokenId)
@@ -333,7 +337,7 @@ extension SymbolBoardWorkspaceView {
         )
     }
 
-    func appendCellToSentenceIfNeeded(_ cell: BoardCellInfo?, pageId: String, textOverride: String? = nil, sourceCellId: String? = nil) {
+    func appendCellToSentenceIfNeeded(_ cell: BoardCellInfo?, pageId: String, textOverride: String? = nil, sourceCellId: String? = nil, isPrediction: Bool = false) {
         guard let cell else { return }
         let text = textOverride ?? trimmed(cell.vocalization) ?? trimmed(cell.label)
         guard let text, !text.isEmpty else { return }
@@ -342,7 +346,8 @@ extension SymbolBoardWorkspaceView {
             let useGrammar = textOverride == nil && model.settings.smartGrammarEnabled && model.screens.boardMessageBarVisible
             model.communication.appendScreenPart(
                 text: text, buttonId: cell.buttonId, pageId: pageId, languageTag: cell.language,
-                mathMode: cell.mathMode, vocabularyPage: useGrammar ? model.screens.selectedBoard : nil
+                mathMode: cell.mathMode, vocabularyPage: useGrammar ? model.screens.selectedBoard : nil,
+                isPrediction: isPrediction
             )
             return
         }
@@ -356,7 +361,8 @@ extension SymbolBoardWorkspaceView {
             let useGrammar = textOverride == nil && model.settings.smartGrammarEnabled && model.screens.boardMessageBarVisible
             model.communication.appendScreenPart(
                 text: text, buttonId: cell.buttonId, pageId: pageId, languageTag: cell.language,
-                mathMode: cell.mathMode, vocabularyPage: useGrammar ? model.screens.selectedBoard : nil
+                mathMode: cell.mathMode, vocabularyPage: useGrammar ? model.screens.selectedBoard : nil,
+                isPrediction: isPrediction
             )
             // Read after appending: in spelling mode a letter may join the last part.
             tokenId = "part-\(model.communication.messageParts.count - 1)"

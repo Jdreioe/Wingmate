@@ -45,6 +45,8 @@ data class MessageStatsEvent(
     val insertedCharacters: Int = 0,
     val removedCharacters: Int = 0,
     val edits: Int = 0,
+    /** Null when recorded before this was measured, or when no change to the Message was seen. */
+    val writing: MessageStatsWriting? = null,
     val typedParts: Int = 0,
     val phraseParts: Int = 0,
     val buttonParts: Int = 0,
@@ -54,6 +56,35 @@ data class MessageStatsEvent(
     /** Taken from History, from before Stats were recorded. See [withEarlierHistory]. */
     val fromHistory: Boolean = false,
 )
+
+/**
+ * What helped or held up the writing, as counts without text.
+ *
+ * The system keyboard never says where its text came from, so its changes are read from their
+ * size and place. See [MessageStatsTracker.MIN_HELPED_CHARACTERS].
+ */
+@Serializable
+data class MessageStatsWriting(
+    /** Begun words the keyboard finished in one change: a picked suggestion. */
+    val completedWords: Int = 0,
+    /** Whole words the keyboard added in one change: a next-word suggestion or swipe typing. */
+    val wholeWords: Int = 0,
+    /** Text the keyboard swapped in one change: autocorrect, or a suggestion with another spelling. */
+    val replacements: Int = 0,
+    /** Words the keyboard added several at a time: dictation or paste. */
+    val bulkWords: Int = 0,
+    /** Prediction Buttons selected on a Screen. */
+    val predictionButtons: Int = 0,
+    /** Characters [completedWords] and [predictionButtons] added beyond the one selection each took. */
+    val savedCharacters: Int = 0,
+    /** Pauses between changes of at least [MessageStatsTracker.LONG_PAUSE_MILLIS]. */
+    val longPauses: Int = 0,
+    /** Their full length together, without time the Message was held. */
+    val longPauseMillis: Long = 0,
+)
+
+/** What a change to the Message came from. */
+enum class MessageChangeOrigin { Keyboard, PredictionButton, Other }
 
 /** Private, on-device storage for [MessageStatsEvent]. Not part of any backup. */
 interface MessageStatsRepository {

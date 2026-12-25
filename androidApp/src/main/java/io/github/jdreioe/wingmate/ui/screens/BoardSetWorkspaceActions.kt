@@ -285,6 +285,7 @@ internal fun handleWorkspaceButtonAction(
                                     languageTag = button.locale,
                                 ),
                                 spellingMode = activeBoard.spellingMode,
+                                isPrediction = true,
                             )
                         )
                     }
