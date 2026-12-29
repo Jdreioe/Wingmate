@@ -8,7 +8,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Runs Apple's real decoder and audio engine. The audio is silent. */
+/** Runs Apple's real decoder and audio engine, so it needs a booted simulator. The audio is silent. */
 class IosArrivingSpeechPlayerTest {
     private val events = mutableListOf<String>()
     private val player = IosArrivingSpeechPlayer(
