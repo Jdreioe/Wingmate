@@ -65,9 +65,13 @@ Your active message stays put across workspace switches, app restarts, and devic
 
 ### Your data
 
-Messages, phrases, and screens are stored locally on your device without requiring an account, and only leave the device if you create a backup or choose to sync a screen (see [Share screens](#share-screens)). Synced screens always keep a local copy so they continue to work offline.
+Wingmate saves your messages, phrases, and screens on your device. You can use it without a Wingmate account.
 
-Wingmate only connects to the internet when you use an online voice (sending the spoken text to that provider), search for online symbols, download a starter vocabulary or Google Doc, or opt into anonymous feature usage reporting. Usage reports never include your messages.
+- **Screen sync** is off by default. You can connect a drive or folder, or link a single screen. Anyone with access to a synced file can see the screen’s words and images and hear its recordings. Wingmate doesn’t sync your messages or speech history. You can still use the local copy offline. See [Share screens](#share-screens).
+- **Online voices** send text to your chosen speech provider. If you turn on **Preload speech**, Wingmate can send button text before you press a button.
+- **Backups** can include private messages and speech history. Choose where to save the unencrypted file and who can open it. Your device may also back up app data automatically. See [Backups](#backups).
+- **Online symbol searches** send your search terms to the symbol service. Downloading starter vocabularies and importing Google Docs also use the internet.
+- **Usage reports** are optional and never include your messages.
 
 ## Installation
 
@@ -428,6 +432,8 @@ Find **Backup Wingmate** under **Settings → Privacy**:
 - **Restore backup** lets you select a file and tap **Validate and replace**, checking the archive before replacing current device data.
 
 API keys, editing codes, and temporary audio caches are excluded for security (your Azure region is kept), so re-enter keys and any editing code after restoring.
+
+A backup includes local copies of your screens. After restoring a backup, link your screens again to resume syncing. See [Share screens](#share-screens).
 
 > [!WARNING]
 > Backup files are not encrypted and may contain personal messages, so store them safely.
