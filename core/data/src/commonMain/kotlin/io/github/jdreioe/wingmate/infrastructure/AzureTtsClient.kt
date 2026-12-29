@@ -41,59 +41,20 @@ object AzureTtsClient {
         config: SpeechServiceConfig,
         audioFormat: AudioFormat = AudioFormat.MP3_24KHZ_160KBPS
     ): ByteArray {
-        val endpoint = requireAzureSpeechEndpoint(config.endpoint)
-        requireCredentialSafeClient(client)
-        val url = endpoint.synthesisUrl
-
         OperationalLogger.info("azure_tts.synthesize", "started")
 
         try {
-            val response: HttpResponse = client.post(url) {
-                headers {
-                    // Important: do not log the subscription key. We must send it but not print it.
-                    append("Ocp-Apim-Subscription-Key", config.subscriptionKey)
-                    append(HttpHeaders.ContentType, "application/ssml+xml")
-                    append("X-Microsoft-OutputFormat", audioFormat.value)
-                    append(HttpHeaders.UserAgent, "WingmateKMP/2.0")
-                    append(HttpHeaders.Accept, "audio/*")
-                }
-                setBody(ssml)
-            }
+            val response: HttpResponse = client.post { speechRequest(client, ssml, config, audioFormat) }
 
             OperationalLogger.info("azure_tts.synthesize", "response_received", statusCode = response.status.value)
-            
-            when {
-                response.status.isSuccess() -> {
-                    val bytes = response.body<ByteArray>()
-                    OperationalLogger.info("azure_tts.synthesize", "succeeded", count = bytes.size)
-                    
-                    if (bytes.isEmpty()) {
-                        throw RuntimeException("Azure TTS returned empty audio data")
-                    }
-                    
-                    return bytes
-                }
-                response.status.value == 401 -> {
-                    OperationalLogger.warn("azure_tts.synthesize", "authentication_failed", statusCode = 401)
-                    throw RuntimeException("Azure TTS authentication failed. Please check your subscription key.")
-                }
-                response.status.value == 429 -> {
-                    OperationalLogger.warn("azure_tts.synthesize", "rate_limited", statusCode = 429)
-                    throw RuntimeException("Azure TTS rate limit exceeded. Please try again later.")
-                }
-                response.status.value in 400..499 -> {
-                    OperationalLogger.error("azure_tts.synthesize", "client_error", statusCode = response.status.value)
-                    throw RuntimeException("Azure TTS request error: ${response.status.description}")
-                }
-                response.status.value in 500..599 -> {
-                    OperationalLogger.error("azure_tts.synthesize", "server_error", statusCode = response.status.value)
-                    throw RuntimeException("Azure TTS server error: ${response.status.description}")
-                }
-                else -> {
-                    OperationalLogger.error("azure_tts.synthesize", "failed", statusCode = response.status.value)
-                    throw RuntimeException("Azure TTS failed: ${response.status.description}")
-                }
+
+            if (!response.status.isSuccess()) throw azureFailure(response.status.value)
+            val bytes = response.body<ByteArray>()
+            OperationalLogger.info("azure_tts.synthesize", "succeeded", count = bytes.size)
+            if (bytes.isEmpty()) {
+                throw RuntimeException("Azure TTS returned empty audio data")
             }
+            return bytes
         } catch (e: Exception) {
             when (e) {
                 is RuntimeException -> throw e
@@ -107,6 +68,53 @@ object AzureTtsClient {
                 }
             }
         }
+    }
+
+    /**
+     * Synthesizes like [synthesize], but hands MP3 to [onAudio] while Azure still generates it.
+     * Returns the finished clip.
+     */
+    suspend fun stream(
+        client: HttpClient,
+        ssml: String,
+        config: SpeechServiceConfig,
+        onAudio: suspend (ByteArray) -> Unit,
+    ): ByteArray = client.streamSpeech(
+        request = { speechRequest(client, ssml, config, AudioFormat.MP3_24KHZ_160KBPS) },
+        refused = ::azureFailure,
+        onAudio = onAudio,
+    )
+
+    private fun HttpRequestBuilder.speechRequest(
+        client: HttpClient,
+        ssml: String,
+        config: SpeechServiceConfig,
+        audioFormat: AudioFormat,
+    ) {
+        val endpoint = requireAzureSpeechEndpoint(config.endpoint)
+        requireCredentialSafeClient(client)
+        url(endpoint.synthesisUrl)
+        headers {
+            // Important: do not log the subscription key. We must send it but not print it.
+            append("Ocp-Apim-Subscription-Key", config.subscriptionKey)
+            append(HttpHeaders.ContentType, "application/ssml+xml")
+            append("X-Microsoft-OutputFormat", audioFormat.value)
+            append(HttpHeaders.UserAgent, "WingmateKMP/2.0")
+            append(HttpHeaders.Accept, "audio/*")
+        }
+        setBody(ssml)
+    }
+
+    private fun azureFailure(status: Int): RuntimeException {
+        OperationalLogger.warn("azure_tts.synthesize", "failed", statusCode = status)
+        return RuntimeException(
+            when (status) {
+                401 -> "Azure TTS authentication failed. Please check your subscription key."
+                429 -> "Azure TTS rate limit exceeded. Please try again later."
+                in 500..599 -> "Azure TTS server error (HTTP $status)"
+                else -> "Azure TTS request error (HTTP $status)"
+            },
+        )
     }
 
     /**

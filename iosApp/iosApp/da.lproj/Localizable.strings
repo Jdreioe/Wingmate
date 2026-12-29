@@ -599,18 +599,6 @@
 "boardset.export_obz_failed" = "Eksport mislykkedes";
 "boardset.export_obz_done" = "%@ eksporteret";
 "playback.fullscreen" = "Vis på fuld skærm";
-"voice.model.label" = "Model";
-"voice.model.all" = "Alle modeller";
-"voice.model.gemini_3_1_flash" = "Gemini 3.1 Flash";
-"voice.model.gemini_2_5_flash" = "Gemini 2.5 Flash";
-"voice.model.gemini_2_5_flash_lite" = "Gemini 2.5 Flash Lite";
-"voice.model.gemini_2_5_pro" = "Gemini 2.5 Pro";
-"voice.model.chirp_3_hd" = "Chirp 3 HD";
-"voice.model.studio" = "Studio";
-"voice.model.neural2" = "Neural2";
-"voice.model.wavenet" = "WaveNet";
-"voice.model.standard" = "Standard";
-"voice.model.other" = "Andre";
 
 /* Communication session */
 "communication.storage_failed" = "Din besked kunne ikke indlæses eller gemmes. Hold Wingmate åben, og prøv igen.";

@@ -639,18 +639,6 @@
 "settings.pointer_emphasis.outline" = "Outline";
 "settings.pointer_emphasis.size" = "Marker size";
 "settings.pointer_emphasis.ios_note" = "Wingmate keeps the iOS system pointer visible and emphasizes the current target.";
-"voice.model.label" = "Model";
-"voice.model.all" = "All models";
-"voice.model.gemini_3_1_flash" = "Gemini 3.1 Flash";
-"voice.model.gemini_2_5_flash" = "Gemini 2.5 Flash";
-"voice.model.gemini_2_5_flash_lite" = "Gemini 2.5 Flash Lite";
-"voice.model.gemini_2_5_pro" = "Gemini 2.5 Pro";
-"voice.model.chirp_3_hd" = "Chirp 3 HD";
-"voice.model.studio" = "Studio";
-"voice.model.neural2" = "Neural2";
-"voice.model.wavenet" = "WaveNet";
-"voice.model.standard" = "Standard";
-"voice.model.other" = "Other";
 
 /* Communication session */
 "communication.storage_failed" = "Your Message could not be loaded or saved. Keep Wingmate open and retry.";

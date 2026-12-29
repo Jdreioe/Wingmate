@@ -21,26 +21,39 @@ Wingmate verifies the candidate by loading the Google voice catalog before it
 switches speech engines. If verification fails, the candidate is removed and
 the previous credential and engine selection are restored.
 
-## Voices and models
+## Voices
 
-The voice picker only shows the catalog for the selected cloud provider. When
-Google Cloud is selected, it also provides model filters for Gemini 3.1 Flash,
-the Gemini 2.5 TTS models, Chirp 3 HD, Studio, Neural2, WaveNet, Standard, and
-any remaining Google tiers.
+The voice picker offers Google's Chirp 3 HD voices only. Google's other models
+(Gemini, Studio, Neural2, WaveNet and Standard) are left out because users could
+not tell them apart. Someone who already chose one of those voices keeps it until
+they pick another.
 
-Google's locale-prefixed catalog rows are combined by model and speaker. For
-example, the picker shows `WaveNet F` instead of `da-DK-Wavenet-F`, and one
-`Achird` entry contains every locale in which Google offers Achird for that
-model. The Gemini and Chirp 3 entries remain separate even when their speaker
-names match.
+Google's locale-prefixed catalog rows are combined by speaker, so one `Achird`
+entry contains every locale in which Google offers Achird.
 
-Gemini TTS additionally requires the authenticated principal to have
-`aiplatform.endpoints.predict` (for example through Vertex AI User). A regular
-API key does not represent an IAM principal; projects using Gemini TTS through
-key authentication therefore need a supported service-account-bound
-authorization key. This Google feature is Preview and may be unavailable to
-personal projects without an organization. Traditional Google TTS tiers do not
-require that additional Vertex AI permission.
+As of December 2026, Google has no Chirp 3 HD voices for `af-ZA`, `am-ET`, `ca-ES`,
+`cmn-TW`, `eu-ES`, `fil-PH`, `gl-ES`, `is-IS`, `ms-MY` and `pt-PT`. Use another
+speech engine for these.
+
+Chirp 3 HD does not support pitch, so Wingmate's pitch setting has no effect on it.
+
+## Playback while Google generates the speech
+
+Speech starts as soon as the first audio arrives instead of when the clip is
+finished. This uses `StreamingSynthesize`, which Google documents for gRPC only.
+Wingmate calls it over plain HTTPS, and asks for a finished clip from
+`text:synthesize` when Google refuses it. `GoogleTtsClient.stream` decides which
+of the two is used:
+
+- On Android and iOS, Messages with pauses or a second language need SSML, which
+  streaming does not accept, so they play once the clip is finished. Linux and
+  Windows request each part separately and stream them.
+- The same goes for speech sent into a phone call with Wingmate Call, for Button
+  audio prepared in advance, and for the older voices above.
+
+Streamed speech is uncompressed: 24 kHz, 16-bit, mono. It needs a connection of
+about 400 kbit/s to play without gaps, and kept clips are about 12 times larger
+than the MP3 of a finished clip.
 
 ## Credential and phrase handling
 
@@ -58,7 +71,6 @@ is offline, or Google synthesis fails. Google usage, quotas, billing, retention,
 and availability remain governed by the user's Google Cloud project and terms.
 
 References: [Text-to-Speech synthesis API](https://cloud.google.com/text-to-speech/docs/reference/rest/v1/text/synthesize),
-[voice list API](https://cloud.google.com/text-to-speech/docs/reference/rest/v1/voices/list), and
-[Gemini TTS](https://cloud.google.com/text-to-speech/docs/gemini-tts),
-[Google API key best practices](https://cloud.google.com/docs/authentication/api-keys-best-practices), and
-[authorization keys](https://cloud.google.com/docs/authentication/api-keys).
+[voice list API](https://cloud.google.com/text-to-speech/docs/reference/rest/v1/voices/list),
+[Chirp 3 HD](https://cloud.google.com/text-to-speech/docs/chirp3-hd),
+[Google API key best practices](https://cloud.google.com/docs/authentication/api-keys-best-practices).

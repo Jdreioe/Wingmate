@@ -104,8 +104,7 @@ internal suspend fun AndroidSpeechService.cacheSpeechImpl(text: String, voice: V
         val cacheKey = SpeechCacheIdentity.speech(normalizedText, engine, voiceForSsml, pitch, rate, dictionary)
         val root = context.getExternalFilesDir(Environment.DIRECTORY_MUSIC) ?: context.filesDir
         val directory = File(root, "wingmate/audio").apply { mkdirs() }
-        val file = File(directory, "tts_v2_$cacheKey.mp3")
-            if (!file.exists() || file.length() == 0L) {
+            if (cachedSpeech(directory, cacheKey) == null) {
                 val segments = SpeechTextProcessor.segmentsFor(engine, SpeechTextProcessor.processText(normalizedText))
                 val bytes = if (engine == TtsEngine.ELEVENLABS) {
                     ElevenLabsTtsClient.synthesizeSegments(client, segments, voiceForSsml, elevenLabsConfig!!, rate)
@@ -127,7 +126,7 @@ internal suspend fun AndroidSpeechService.cacheSpeechImpl(text: String, voice: V
                     }
                     AzureTtsClient.synthesize(client, ssml, azureConfig!!)
                 }
-                file.outputStream().use { it.write(bytes) }
+                newSpeechFile(directory, cacheKey, bytes).writeBytes(bytes)
             }
         true
     }.getOrDefault(false)
@@ -207,59 +206,71 @@ internal suspend fun AndroidSpeechService.playCloud(
             
             // Calculate hash early to check if file already exists
             val cacheKey = SpeechCacheIdentity.speech(combinedText, engine, vForSsml, pitch, rate, dict)
-            val fileName = if (cacheAudio) "tts_v2_$cacheKey.mp3" else "tts_session_${System.nanoTime()}.mp3"
-            val outFile = File(outDir, fileName)
-
-            if (cacheAudio && outFile.exists() && outFile.length() > 0) {
-                // Cache hit! reuse the file without calling Azure
-                startPlayback(requestId, outFile, vForSsml, audioRoute = audioRoute)
-                return@withContext CloudPlayback(vForSsml, outFile.absolutePath)
+            val cachedFile = if (cacheAudio) cachedSpeech(outDir, cacheKey) else null
+            if (cachedFile != null) {
+                // Cache hit! Reuse the file without calling the provider.
+                startPlayback(requestId, cachedFile, vForSsml, audioRoute = audioRoute)
+                return@withContext CloudPlayback(vForSsml, cachedFile.absolutePath)
             }
 
             // Cache Miss - Proceed to Synthesis
             
             // The cache key above keeps the Message's own text; only the request drops audio tags.
             val spokenSegments = SpeechTextProcessor.segmentsFor(engine, segments)
-            var playedWhileArriving = false
-            val bytes = if (engine == TtsEngine.ELEVENLABS) {
-                // Wingmate Call can only send finished files into a call.
-                if (audioRoute.shouldSendToCall() && callAudioSink?.isActive() == true) {
-                    ElevenLabsTtsClient.synthesizeSegments(client, spokenSegments, vForSsml, elevenLabsConfig!!, rate)
-                } else {
+            // Finished clips are MP3, and a clip played while it arrives may be WAV.
+            val inOnePiece: suspend () -> ByteArray
+            val arriving: suspend (onAudio: suspend (ByteArray) -> Unit) -> ByteArray
+            when (engine) {
+                TtsEngine.ELEVENLABS -> {
                     val text = ElevenLabsTtsClient.requestText(spokenSegments)
-                    val clip = playWhileArriving(requestId, outFile.nameWithoutExtension, vForSsml, audioRoute) { onAudio ->
-                        ElevenLabsTtsClient.stream(client, text, vForSsml, elevenLabsConfig!!, rate, onAudio = onAudio)
+                    inOnePiece = { ElevenLabsTtsClient.synthesize(client, text, vForSsml, elevenLabsConfig!!, rate) }
+                    arriving = { ElevenLabsTtsClient.stream(client, text, vForSsml, elevenLabsConfig!!, rate, onAudio = it) }
+                }
+                TtsEngine.GOOGLE_CLOUD -> {
+                    inOnePiece = {
+                        GoogleTtsClient.synthesizeSegments(
+                            client, spokenSegments, vForSsml, googleConfig!!, pitch, rate,
+                            applicationHeaders = googleApiRequestHeaders,
+                        )
                     }
-                    playedWhileArriving = clip.played
-                    clip.audio
+                    arriving = {
+                        GoogleTtsClient.stream(
+                            client, spokenSegments, vForSsml, googleConfig!!, pitch, rate,
+                            applicationHeaders = googleApiRequestHeaders,
+                            onAudio = it,
+                        )
+                    }
                 }
-            } else if (engine == TtsEngine.GOOGLE_CLOUD) {
-                GoogleTtsClient.synthesizeSegments(
-                    client,
-                    spokenSegments,
-                    vForSsml,
-                    googleConfig!!,
-                    pitch,
-                    rate,
-                    applicationHeaders = googleApiRequestHeaders,
-                )
+                else -> {
+                    // Use segments-based SSML generation if ANY segment has language override OR pause
+                    val ssml = if (spokenSegments.any { !it.languageTag.isNullOrBlank() || it.pauseDurationMs > 0 }) {
+                        AzureTtsClient.generateSsml(spokenSegments, vForSsml, dict)
+                    } else {
+                        AzureTtsClient.generateSsml(spokenSegments.joinToString("") { it.text }, vForSsml, dict)
+                    }
+                    inOnePiece = { AzureTtsClient.synthesize(client, ssml, azureConfig!!) }
+                    arriving = { AzureTtsClient.stream(client, ssml, azureConfig!!, onAudio = it) }
+                }
+            }
+            // Wingmate Call can only send finished files into a call.
+            val clip = if (audioRoute.shouldSendToCall() && callAudioSink?.isActive() == true) {
+                ArrivedClip(inOnePiece(), played = false)
             } else {
-                // Use segments-based SSML generation if ANY segment has language override OR pause
-                val ssml = if (spokenSegments.any { !it.languageTag.isNullOrBlank() || it.pauseDurationMs > 0 }) {
-                    AzureTtsClient.generateSsml(spokenSegments, vForSsml, dict)
-                } else {
-                    AzureTtsClient.generateSsml(spokenSegments.joinToString("") { it.text }, vForSsml, dict)
-                }
-                AzureTtsClient.synthesize(client, ssml, azureConfig!!)
+                playWhileArriving(requestId, "tts_v2_$cacheKey", vForSsml, audioRoute, arriving)
+            }
+            val outFile = if (cacheAudio) {
+                newSpeechFile(outDir, cacheKey, clip.audio)
+            } else {
+                File(outDir, "tts_session_${System.nanoTime()}.${speechFileExtension(clip.audio)}")
             }
 
             // Persist to an app-private Music directory so history can reference it later.
             // Use a stable hash for the filename to allow aggressive caching and reuse.
             // If file already exists and is valid, skip writing (unless 0 bytes)
-            val needsFile = cacheAudio || !playedWhileArriving
+            val needsFile = cacheAudio || !clip.played
             if (needsFile && (!outFile.exists() || outFile.length() == 0L)) {
                 FileOutputStream(outFile).use { fos ->
-                    fos.write(bytes)
+                    fos.write(clip.audio)
                     fos.flush()
                     // Force bytes to stable storage so MediaPlayer's decoder never
                     // reads a partially visible file on first playback (#232).
@@ -267,7 +278,7 @@ internal suspend fun AndroidSpeechService.playCloud(
                 }
             }
 
-            if (!playedWhileArriving) {
+            if (!clip.played) {
                 startPlayback(requestId, outFile, vForSsml, deleteAfterPlayback = !cacheAudio, audioRoute = audioRoute)
             }
             CloudPlayback(vForSsml, outFile.absolutePath.takeIf { cacheAudio })
@@ -286,6 +297,15 @@ internal suspend fun AndroidSpeechService.playCloud(
         }
     }
 }
+
+private val speechFileExtensions = listOf("mp3", "wav")
+
+/** The kept audio for [cacheKey], or null when it still has to be generated. */
+private fun cachedSpeech(directory: File, cacheKey: String): File? =
+    speechFileExtensions.map { File(directory, "tts_v2_$cacheKey.$it") }.firstOrNull { it.length() > 0 }
+
+private fun newSpeechFile(directory: File, cacheKey: String, clip: ByteArray): File =
+    File(directory, "tts_v2_$cacheKey.${speechFileExtension(clip)}")
 
 /** A finished clip, and whether it already plays since it arrived. */
 private class ArrivedClip(val audio: ByteArray, val played: Boolean)
@@ -575,7 +595,7 @@ internal suspend fun AndroidSpeechService.maybePlayFromHistoryCache(
 
         val file = File(path)
         if (!file.exists() || file.length() <= 0L) return null
-        if (!file.name.matches(Regex("tts_v2_[0-9a-f]{64}\\.mp3"))) return null
+        if (!file.name.matches(Regex("tts_v2_[0-9a-f]{64}\\.(${speechFileExtensions.joinToString("|")})"))) return null
 
         // Play the cached file with MediaPlayer (mirror Azure playback path)
         val player = MediaPlayer()

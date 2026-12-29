@@ -3,10 +3,11 @@
 #include <QByteArray>
 #include <QMutex>
 #include <QWaitCondition>
+#include <QtEndian>
 
 #include <functional>
 
-/** MP3 that is still being received: the network thread appends while the player reads. */
+/** MP3 or WAV that is still being received: the network thread appends while the player reads. */
 class ArrivingAudio {
 public:
     void append(const QByteArray& audio) {
@@ -36,6 +37,16 @@ public:
         QMutexLocker lock(&m_mutex);
         while (m_state == State::Arriving && !cancelled()) m_changed.wait(&m_mutex, 20);
         return m_state == State::Complete && !cancelled() ? m_audio : QByteArray();
+    }
+
+    /** The size of the header in front of the samples when this is WAV. */
+    static constexpr int wavHeaderBytes = 44;
+
+    /** The sample rate when this is WAV, or 0 for MP3. The first append must hold a whole WAV header. */
+    quint32 wavSampleRate() const {
+        QMutexLocker lock(&m_mutex);
+        if (m_audio.size() < wavHeaderBytes || !m_audio.startsWith("RIFF")) return 0;
+        return qFromLittleEndian<quint32>(m_audio.constData() + 24);
     }
 
     bool broken() const {

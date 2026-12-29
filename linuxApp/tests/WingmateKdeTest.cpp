@@ -564,6 +564,22 @@ private slots:
         QTRY_VERIFY(!audio.isPlaying());
         QVERIFY(tool("pw-play", "#!/bin/sh\nexec cat > \"${0%pw-play}played\"\n"));
 
+        // Real ffmpeg must pass on the samples of WAV with an unknown length before the clip is complete.
+        const QString ffmpeg = QStandardPaths::findExecutable("ffmpeg", QString::fromUtf8(path).split(':'));
+        if (!ffmpeg.isEmpty()) {
+            QVERIFY(QFile::remove(tools.filePath("ffmpeg")) && QFile::link(ffmpeg, tools.filePath("ffmpeg")));
+            const auto header = QByteArray::fromHex("52494646ffffffff57415645666d7420100000000100010" "0c05d000080bb0000" "0200100064617461ffffffff");
+            QCOMPARE(header.size(), 44);
+            speak();
+            QCOMPARE(audio.streamAudio(header + QByteArray(24000, '\1')), Reply::Playing);
+            QTRY_VERIFY(played().size() > 20000 && !played().contains("RIFF"));
+            audio.endAudioStream(true);
+            QTRY_VERIFY(!audio.isPlaying());
+            QVERIFY(qAbs(played().size() - 44100) < 500); // Half a second at the player's own rate.
+            QVERIFY(QFile::remove(tools.filePath("ffmpeg")));
+            QVERIFY(tool("ffmpeg", "#!/bin/sh\nexec cat\n"));
+        }
+
         // Stop works while audio still arrives, and what comes later stays silent.
         speak();
         QCOMPARE(audio.streamAudio("stopped"), Reply::Playing);

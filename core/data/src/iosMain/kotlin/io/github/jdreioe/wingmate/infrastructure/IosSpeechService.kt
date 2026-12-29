@@ -369,19 +369,20 @@ class IosSpeechService(
             }
             TtsEngine.GOOGLE_CLOUD -> {
                 val config = configRepository.getGoogleSpeechConfig() ?: return@withContext null
-                GoogleTtsClient.synthesize(
-                    httpClient,
-                    text,
-                    voice,
-                    config,
-                    applicationHeaders = googleApiRequestHeaders,
-                )
+                arriving?.play { onAudio ->
+                    GoogleTtsClient.stream(
+                        httpClient, listOf(SpeechSegment(text)), voice, config,
+                        applicationHeaders = googleApiRequestHeaders,
+                        onAudio = onAudio,
+                    )
+                } ?: GoogleTtsClient.synthesize(httpClient, text, voice, config, applicationHeaders = googleApiRequestHeaders)
             }
             TtsEngine.AZURE_USER_RESOURCE, TtsEngine.AZURE_MANAGED -> {
                 val config = configRepository.getSpeechConfig() ?: return@withContext null
                 val dict = pronunciationDictionaryRepository?.getAll().orEmpty()
                 val ssml = AzureTtsClient.generateSsml(text, voice.forAzureProvider(), dict)
-                AzureTtsClient.synthesize(httpClient, ssml, config)
+                arriving?.play { onAudio -> AzureTtsClient.stream(httpClient, ssml, config, onAudio) }
+                    ?: AzureTtsClient.synthesize(httpClient, ssml, config)
             }
             TtsEngine.SYSTEM -> null
         }
@@ -402,19 +403,19 @@ class IosSpeechService(
             }
             TtsEngine.GOOGLE_CLOUD -> {
                 val config = configRepository.getGoogleSpeechConfig() ?: return@withContext null
-                GoogleTtsClient.synthesizeSegments(
-                    httpClient,
-                    segments,
-                    voice,
-                    config,
-                    applicationHeaders = googleApiRequestHeaders,
-                )
+                arriving.play { onAudio ->
+                    GoogleTtsClient.stream(
+                        httpClient, segments, voice, config,
+                        applicationHeaders = googleApiRequestHeaders,
+                        onAudio = onAudio,
+                    )
+                }
             }
             TtsEngine.AZURE_USER_RESOURCE, TtsEngine.AZURE_MANAGED -> {
                 val config = configRepository.getSpeechConfig() ?: return@withContext null
                 val dict = pronunciationDictionaryRepository?.getAll().orEmpty()
                 val ssml = AzureTtsClient.generateSsml(segments, voice.forAzureProvider(), dict)
-                AzureTtsClient.synthesize(httpClient, ssml, config)
+                arriving.play { onAudio -> AzureTtsClient.stream(httpClient, ssml, config, onAudio) }
             }
             TtsEngine.SYSTEM -> null
         }

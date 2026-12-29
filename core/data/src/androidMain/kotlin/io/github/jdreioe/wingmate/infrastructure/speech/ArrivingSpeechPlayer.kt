@@ -13,7 +13,7 @@ import kotlin.concurrent.thread
 import kotlin.concurrent.withLock
 
 /**
- * Plays MP3 while it is still being received. MediaPlayer can do that too, but it reads tens of kilobytes
+ * Plays MP3 or WAV while it is still being received. MediaPlayer can do that too, but it reads tens of kilobytes
  * ahead before the first sound, which took about 0.4 seconds longer on an emulator.
  *
  * [onStarted] runs when the first sound is on its way, and [onEnded] once with whether everything
@@ -32,13 +32,13 @@ internal class ArrivingSpeechPlayer(
     private val changed = lock.newCondition()
 
     // Guarded by lock.
-    private val frames = ArrayDeque<Mp3Frame>()
+    private val pieces = ArrayDeque<SpeechPiece>()
     private var arrival = Arrival.Ongoing
     private var paused = false
     private var stopped = false
     private var track: AudioTrack? = null
 
-    private val reader = Mp3FrameReader() // Only used by append.
+    private val reader = ArrivingSpeechReader() // Only used by append.
 
     init {
         thread(name = "arriving-speech") { run() }
@@ -47,7 +47,7 @@ internal class ArrivingSpeechPlayer(
     fun append(audio: ByteArray) {
         val arrived = reader.read(audio)
         lock.withLock {
-            frames += arrived
+            pieces += arrived
             changed.signalAll()
         }
     }
@@ -87,9 +87,11 @@ internal class ArrivingSpeechPlayer(
     private fun run() {
         var decoder: MediaCodec? = null
         val played = runCatching {
-            val first = awaitFrame() ?: return@runCatching false
-            decoder = createDecoder(first)
-            play(decoder)
+            when (val first = awaitPiece()) {
+                null -> false
+                is PcmSound -> playPcm()
+                is Mp3Frame -> createDecoder(first).also { decoder = it }.let(::playMp3)
+            }
         }.getOrDefault(false)
         val wasStopped = lock.withLock {
             track?.let { runCatching { it.release() } }
@@ -100,10 +102,10 @@ internal class ArrivingSpeechPlayer(
         if (!wasStopped) onEnded(played)
     }
 
-    /** The next frame, left in the queue. Null when there are no more, or playback stopped. */
-    private fun awaitFrame(): Mp3Frame? = lock.withLock {
-        while (frames.isEmpty() && arrival == Arrival.Ongoing && !stopped) changed.await()
-        frames.firstOrNull().takeUnless { stopped }
+    /** The next piece, left in the queue. Null when there are no more, or playback stopped. */
+    private fun awaitPiece(): SpeechPiece? = lock.withLock {
+        while (pieces.isEmpty() && arrival == Arrival.Ongoing && !stopped) changed.await()
+        pieces.firstOrNull().takeUnless { stopped }
     }
 
     private fun createDecoder(frame: Mp3Frame): MediaCodec {
@@ -114,7 +116,18 @@ internal class ArrivingSpeechPlayer(
         }
     }
 
-    private fun play(decoder: MediaCodec): Boolean {
+    private fun playPcm(): Boolean {
+        var samplesWritten = 0L
+        while (true) {
+            val sound = awaitPiece() as? PcmSound ?: break
+            lock.withLock { pieces.removeFirst() }
+            if (!write(currentTrack() ?: openTrack(sound.sampleRate, sound.channels), sound.bytes)) return false
+            samplesWritten += sound.bytes.size / (2 * sound.channels)
+        }
+        return playOut(samplesWritten)
+    }
+
+    private fun playMp3(decoder: MediaCodec): Boolean {
         val info = MediaCodec.BufferInfo()
         var timeUs = 0L
         var allDecoderInputSent = false
@@ -122,18 +135,20 @@ internal class ArrivingSpeechPlayer(
         var samplesWritten = 0L
         while (true) {
             // Only wait for the network when the decoder has nothing left to do.
-            if (!allDecoderInputSent && decoding == 0) awaitFrame()
+            if (!allDecoderInputSent && decoding == 0) awaitPiece()
             if (lock.withLock { stopped }) return false
 
             if (!allDecoderInputSent) {
-                val (frame, isLast) = lock.withLock { frames.firstOrNull() to (frames.isEmpty() && arrival == Arrival.Complete) }
+                val (frame, isLast) = lock.withLock {
+                    pieces.firstOrNull() as? Mp3Frame to (pieces.isEmpty() && arrival == Arrival.Complete)
+                }
                 val input = if (frame != null || isLast) decoder.dequeueInputBuffer(0) else -1
                 if (input >= 0) {
                     if (frame != null) {
                         decoder.getInputBuffer(input)!!.put(frame.bytes)
                         decoder.queueInputBuffer(input, 0, frame.bytes.size, timeUs, 0)
-                        timeUs += Mp3Frame.SAMPLES * 1_000_000L / frame.sampleRate
-                        lock.withLock { frames.removeFirst() }
+                        timeUs += frame.samples * 1_000_000L / frame.sampleRate
+                        lock.withLock { pieces.removeFirst() }
                         decoding += 1
                     } else {
                         decoder.queueInputBuffer(input, 0, 0, timeUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
@@ -153,20 +168,25 @@ internal class ArrivingSpeechPlayer(
                 val format = decoder.outputFormat
                 val sampleRate = format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
                 val channels = format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-                val speaker = lock.withLock { track } ?: openTrack(sampleRate, channels)
+                val speaker = currentTrack() ?: openTrack(sampleRate, channels)
                 val sound = ByteArray(info.size)
                 decoder.getOutputBuffer(index)!!.apply { position(info.offset) }.get(sound)
                 if (!write(speaker, sound)) return false
                 samplesWritten += info.size / (2 * channels)
             }
             decoder.releaseOutputBuffer(index, false)
-            if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) {
-                val speaker = lock.withLock { track } ?: return false
-                // Silence pushes out what is still buffered. AudioTrack.stop() would too, but it resets the position.
-                val silence = ByteArray(speaker.bufferSizeInFrames * 2 * speaker.channelCount)
-                return write(speaker, silence) && awaitPlayedOut(samplesWritten)
-            }
+            if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) return playOut(samplesWritten)
         }
+    }
+
+    private fun currentTrack(): AudioTrack? = lock.withLock { track }
+
+    /** Waits until all [samples] were heard. */
+    private fun playOut(samples: Long): Boolean {
+        val speaker = currentTrack() ?: return false
+        // Silence pushes out what is still buffered. AudioTrack.stop() would too, but it resets the position.
+        val silence = ByteArray(speaker.bufferSizeInFrames * 2 * speaker.channelCount)
+        return write(speaker, silence) && awaitPlayedOut(samples)
     }
 
     private fun openTrack(sampleRate: Int, channels: Int): AudioTrack {

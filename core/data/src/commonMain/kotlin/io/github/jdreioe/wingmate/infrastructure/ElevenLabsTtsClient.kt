@@ -4,27 +4,18 @@ import io.github.jdreioe.wingmate.domain.*
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.plugins.HttpRedirect
-import io.ktor.client.plugins.HttpTimeoutConfig
 import io.ktor.client.plugins.pluginOrNull
 import io.ktor.client.plugins.timeout
 import io.ktor.client.request.*
 import io.ktor.client.request.forms.MultiPartFormDataContent
 import io.ktor.client.request.forms.formData
 import kotlin.io.encoding.Base64
-import io.ktor.client.statement.bodyAsChannel
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.*
-import io.ktor.utils.io.readAvailable
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.channels.produce
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import okio.Buffer
 
 /**
  * Account voices and multilingual speech, always sent to a fixed authority.
@@ -32,9 +23,6 @@ import okio.Buffer
  */
 object ElevenLabsTtsClient {
     private const val VOICE_CREATION_TIMEOUT_MS = 90_000L
-    private const val FIRST_AUDIO_TIMEOUT_MS = 10_000L
-    private const val STALLED_AUDIO_TIMEOUT_MS = 5_000L
-    private const val STREAM_BUFFER_BYTES = 8 * 1024
     private const val BASE_URL = "https://api.elevenlabs.io"
     const val MODEL_ID = "eleven_v4_turbo"
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false; encodeDefaults = true }
@@ -214,7 +202,6 @@ object ElevenLabsTtsClient {
      * Fails when nothing arrives for a while instead of limiting the whole clip, because a long
      * Message takes many seconds to generate even though it plays smoothly.
      */
-    @OptIn(ExperimentalCoroutinesApi::class)
     suspend fun stream(
         client: HttpClient,
         text: String,
@@ -223,42 +210,12 @@ object ElevenLabsTtsClient {
         rate: Double? = null,
         stalledAfterMs: Long = STALLED_AUDIO_TIMEOUT_MS,
         onAudio: suspend (ByteArray) -> Unit,
-    ): ByteArray = coroutineScope {
-        val arriving = produce(capacity = Channel.UNLIMITED) {
-            client.preparePost {
-                speechRequest(client, text, voice, config, rate, "/stream")
-                timeout {
-                    requestTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
-                    socketTimeoutMillis = HttpTimeoutConfig.INFINITE_TIMEOUT_MS
-                }
-            }.execute { response ->
-                if (!response.status.isSuccess()) throw ElevenLabsRequestException(response.status.value)
-                val body = response.bodyAsChannel()
-                val buffer = ByteArray(STREAM_BUFFER_BYTES)
-                while (true) {
-                    val count = body.readAvailable(buffer)
-                    if (count < 0) break
-                    if (count > 0) send(buffer.copyOf(count))
-                }
-            }
-        }
-        val clip = Buffer()
-        try {
-            while (true) {
-                val limit = if (clip.size == 0L) FIRST_AUDIO_TIMEOUT_MS else stalledAfterMs
-                val next = withTimeoutOrNull(limit) { arriving.receiveCatching() }
-                    ?: throw ElevenLabsStalledException()
-                next.exceptionOrNull()?.let { throw it }
-                val audio = next.getOrNull() ?: break
-                clip.write(audio)
-                onAudio(audio)
-            }
-        } finally {
-            arriving.cancel()
-        }
-        check(clip.size > 0L) { "ElevenLabs returned empty audio" }
-        clip.readByteArray()
-    }
+    ): ByteArray = client.streamSpeech(
+        request = { speechRequest(client, text, voice, config, rate, "/stream") },
+        refused = ::ElevenLabsRequestException,
+        stalledAfterMs = stalledAfterMs,
+        onAudio = onAudio,
+    )
 
     private fun HttpRequestBuilder.speechRequest(
         client: HttpClient,
@@ -307,9 +264,6 @@ class ElevenLabsRequestException(val statusCode: Int) : IllegalStateException(
 ) {
     val rejectedCredential: Boolean get() = statusCode == 401 || statusCode == 403
 }
-
-/** ElevenLabs accepted the request but stopped sending audio. */
-class ElevenLabsStalledException : IllegalStateException("ElevenLabs stopped sending audio.")
 
 @Serializable
 private data class ElevenLabsSubscriptionDto(

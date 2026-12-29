@@ -11,6 +11,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
+import io.ktor.utils.io.ByteChannel
+import io.ktor.utils.io.writeByteArray
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
@@ -32,6 +34,41 @@ class AzureTtsClientSecurityTest {
 
         assertTrue("<phoneme alphabet=\"ipa&quot;\" ph=\"he&quot;l&gt;o\">Hello</phoneme>" in ssml, ssml)
         assertTrue("<sub alias=\"An&lt;na\">Anna</sub>" in ssml, ssml)
+    }
+
+    @Test
+    fun streamingHandsOverAudioBeforeTheClipIsFinished() = runBlocking {
+        val body = ByteChannel(autoFlush = true)
+        val client = HttpClient(MockEngine { request ->
+            assertEquals("https://westeurope.tts.speech.microsoft.com/cognitiveservices/v1", request.url.toString())
+            assertEquals("azure-secret", request.headers["Ocp-Apim-Subscription-Key"])
+            assertEquals("audio-24khz-160kbitrate-mono-mp3", request.headers["X-Microsoft-OutputFormat"])
+            respond(body)
+        }) { followRedirects = false }
+        val played = mutableListOf<Byte>()
+        val clip = client.use {
+            body.writeByteArray(byteArrayOf(1, 2))
+            AzureTtsClient.stream(it, "<speak>test</speak>", SpeechServiceConfig("westeurope", "azure-secret")) { audio ->
+                played += audio.toList()
+                if (played.size == 2) {
+                    body.writeByteArray(byteArrayOf(3))
+                    body.flushAndClose()
+                }
+            }
+        }
+        assertEquals(listOf<Byte>(1, 2, 3), played)
+        assertEquals(played, clip.toList())
+    }
+
+    @Test
+    fun aRefusedStreamDoesNotRepeatWhatAzureAnswered() = runBlocking {
+        val client = HttpClient(MockEngine { respond("private phrase", HttpStatusCode.Unauthorized) }) { followRedirects = false }
+        val failure = client.use {
+            assertFailsWith<RuntimeException> {
+                AzureTtsClient.stream(it, "<speak>private phrase</speak>", SpeechServiceConfig("westeurope", "azure-secret")) {}
+            }
+        }
+        assertEquals("Azure TTS authentication failed. Please check your subscription key.", failure.message)
     }
 
     @Test

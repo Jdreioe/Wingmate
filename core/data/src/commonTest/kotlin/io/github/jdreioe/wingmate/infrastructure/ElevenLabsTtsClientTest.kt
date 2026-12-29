@@ -201,7 +201,7 @@ class ElevenLabsTtsClientTest {
         val bodies = ArrayDeque(listOf(stalled, broken))
         val client = HttpClient(MockEngine { respond(bodies.removeFirst()) }) { followRedirects = false }
         client.use {
-            assertFailsWith<ElevenLabsStalledException> {
+            assertFailsWith<SpeechStalledException> {
                 ElevenLabsTtsClient.stream(it, "Hello", voice, config, stalledAfterMs = 50) {}
             }
             val failure = runCatching {

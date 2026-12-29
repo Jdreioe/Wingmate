@@ -7,6 +7,7 @@ import io.github.jdreioe.wingmate.domain.OperationalLogger
 import io.github.jdreioe.wingmate.domain.SpeechSegment
 import io.github.jdreioe.wingmate.domain.Voice
 import io.github.jdreioe.wingmate.domain.VoiceProvider
+import io.github.jdreioe.wingmate.domain.loggingClassName
 import io.github.jdreioe.wingmate.domain.resolvedGoogleModel
 import io.ktor.client.HttpClient
 import io.ktor.client.plugins.HttpRedirect
@@ -15,11 +16,14 @@ import io.ktor.client.request.get
 import io.ktor.client.request.header
 import io.ktor.client.request.post
 import io.ktor.client.request.setBody
+import io.ktor.client.request.url
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
+import io.ktor.http.content.ByteArrayContent
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
@@ -28,6 +32,9 @@ import kotlinx.serialization.json.Json
 /** Fixed-authority Google Cloud Text-to-Speech v1 client used by every Wingmate client. */
 object GoogleTtsClient {
     const val SYNTHESIS_URL = "https://texttospeech.googleapis.com/v1/text:synthesize"
+    // Google documents this method for gRPC only, so [stream] falls back to SYNTHESIS_URL.
+    const val STREAMING_URL =
+        "https://texttospeech.googleapis.com/\$rpc/google.cloud.texttospeech.v1.TextToSpeech/StreamingSynthesize"
     const val VOICES_URL = "https://texttospeech.googleapis.com/v1/voices"
     const val API_KEY_HEADER = "x-goog-api-key"
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
@@ -78,6 +85,88 @@ object GoogleTtsClient {
         audioEncoding = audioEncoding,
     )
 
+    /**
+     * Synthesizes [segments] and hands audio to [onAudio] while Google still generates it. Returns the finished clip:
+     * WAV when it was streamed, otherwise MP3 that was handed over in one piece.
+     *
+     * Only Chirp 3 HD streams, and it takes plain text: pauses and other languages need SSML.
+     */
+    suspend fun stream(
+        client: HttpClient,
+        segments: List<SpeechSegment>,
+        voice: Voice,
+        config: GoogleSpeechConfig,
+        pitch: Double? = null,
+        rate: Double? = null,
+        applicationHeaders: GoogleApiRequestHeaders = NoGoogleApiRequestHeaders,
+        onAudio: suspend (ByteArray) -> Unit,
+    ): ByteArray {
+        val language = voice.googleLanguage()
+        val isPlain = segments.all { segment ->
+            segment.pauseDurationMs <= 0 &&
+                (segment.languageTag.isNullOrBlank() || segment.languageTag.equals(language, ignoreCase = true))
+        }
+        val text = segments.joinToString(separator = " ") { it.text }
+        val streamedVoice = voice.googleRequestName(language).takeIf {
+            isPlain && voice.resolvedGoogleModel() == GoogleVoiceModel.CHIRP_3_HD
+        }
+        if (streamedVoice != null) {
+            val spokenRate = (rate ?: voice.rate ?: 1.0).coerceIn(0.25, 2.0)
+            val request = GoogleSpeechStream.request(language, streamedVoice, spokenRate, text)
+            var started = false
+            try {
+                return streamPcm(client, request, config, applicationHeaders) {
+                    started = true
+                    onAudio(it)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (stalled: SpeechStalledException) {
+                throw stalled
+            } catch (failure: IllegalStateException) {
+                // Asking again would not help against these, and what was heard must not be repeated.
+                if (started || (failure as? GoogleCloudRequestException)?.statusCode in setOf(401, 403, 429)) throw failure
+                OperationalLogger.warn("google_tts.stream", "failed", exceptionClass = failure.loggingClassName())
+            }
+        }
+        val clip = if (isPlain) {
+            synthesize(client, text, voice, config, pitch, rate, applicationHeaders = applicationHeaders)
+        } else {
+            synthesizeSegments(client, segments, voice, config, pitch, rate, applicationHeaders = applicationHeaders)
+        }
+        onAudio(clip)
+        return clip
+    }
+
+    private suspend fun streamPcm(
+        client: HttpClient,
+        request: ByteArray,
+        config: GoogleSpeechConfig,
+        applicationHeaders: GoogleApiRequestHeaders,
+        onAudio: suspend (ByteArray) -> Unit,
+    ): ByteArray {
+        val key = requireApiKey(config)
+        requireCredentialSafeClient(client)
+        val reader = GoogleSpeechStream.Reader()
+        var header = WavHeader.of(GoogleSpeechStream.SAMPLE_RATE, channels = 1)
+        val clip = client.streamSpeech(
+            request = {
+                url(STREAMING_URL)
+                header(API_KEY_HEADER, key)
+                applicationHeaders.values().forEach { (name, value) -> header(name, value) }
+                setBody(ByteArrayContent(request, ContentType("application", "x-protobuf")))
+            },
+            refused = { googleFailure("synthesize speech", it) },
+            decode = { received ->
+                val pcm = reader.read(received)
+                if (pcm.isEmpty()) pcm else (header + pcm).also { header = ByteArray(0) }
+            },
+            onAudio = onAudio,
+        )
+        WavHeader.of(GoogleSpeechStream.SAMPLE_RATE, channels = 1, pcmBytes = clip.size - WavHeader.BYTES).copyInto(clip)
+        return clip
+    }
+
     suspend fun getVoices(
         client: HttpClient,
         config: GoogleSpeechConfig,
@@ -113,18 +202,12 @@ object GoogleTtsClient {
     ): ByteArray {
         val key = requireApiKey(config)
         requireCredentialSafeClient(client)
-        val language = voice.selectedLanguage.takeIf(String::isNotBlank)
-            ?: voice.primaryLanguage?.takeIf(String::isNotBlank)
-            ?: "en-US"
+        val language = voice.googleLanguage()
         val model = voice.resolvedGoogleModel()
         val isGemini = model?.apiModelName != null
-        val name = if (isGemini) {
-            voice.providerVoiceName?.takeIf(String::isNotBlank)
-        } else {
-            voice.googleProviderVoiceName(language, model) ?: voice.name?.takeIf {
-                it.isNotBlank() && it.startsWith("$language-") && it.count { character -> character == '-' } >= 3
-            }
-        }
+        val name = if (isGemini) voice.providerVoiceName?.takeIf(String::isNotBlank) else voice.googleRequestName(language)
+        // Chirp 3 HD refuses every pitch but the neutral one.
+        val hasPitch = !isGemini && model != GoogleVoiceModel.CHIRP_3_HD
         val request = GoogleSynthesisRequest(
             input = input,
             voice = GoogleVoiceSelection(
@@ -136,7 +219,7 @@ object GoogleTtsClient {
                 audioEncoding = audioEncoding.name,
                 speakingRate = if (isGemini) null else (rate ?: voice.rate ?: 1.0).coerceIn(0.25, 2.0),
                 // Wingmate stores pitch as a 0..2 multiplier centered at 1. Convert to semitones.
-                pitch = if (isGemini) null else (((pitch ?: voice.pitch ?: 1.0) - 1.0) * 12.0).coerceIn(-20.0, 20.0),
+                pitch = if (!hasPitch) null else (((pitch ?: voice.pitch ?: 1.0) - 1.0) * 12.0).coerceIn(-20.0, 20.0),
             ),
         )
         val response: HttpResponse = client.post(SYNTHESIS_URL) {
@@ -190,6 +273,16 @@ class GoogleCloudRequestException(
     val rejectedCredential: Boolean
         get() = statusCode == 400 || statusCode == 401 || statusCode == 403
 }
+
+private fun Voice.googleLanguage(): String = selectedLanguage.takeIf(String::isNotBlank)
+    ?: primaryLanguage?.takeIf(String::isNotBlank)
+    ?: "en-US"
+
+/** The voice's name in requests for [language], or null to let Google choose. Not for Gemini voices. */
+private fun Voice.googleRequestName(language: String): String? =
+    googleProviderVoiceName(language, resolvedGoogleModel()) ?: name?.takeIf {
+        it.isNotBlank() && it.startsWith("$language-") && it.count { character -> character == '-' } >= 3
+    }
 
 private fun Voice.googleProviderVoiceName(language: String, model: GoogleVoiceModel?): String? {
     val speaker = providerVoiceName?.takeIf(String::isNotBlank) ?: return null

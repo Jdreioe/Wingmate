@@ -477,18 +477,6 @@
 "boardset.export_obz_failed" = "Export fehlgeschlagen";
 "boardset.export_obz_done" = "%@ exportiert";
 "playback.fullscreen" = "Im Vollbild anzeigen";
-"voice.model.label" = "Modell";
-"voice.model.all" = "Alle Modelle";
-"voice.model.gemini_3_1_flash" = "Gemini 3.1 Flash";
-"voice.model.gemini_2_5_flash" = "Gemini 2.5 Flash";
-"voice.model.gemini_2_5_flash_lite" = "Gemini 2.5 Flash Lite";
-"voice.model.gemini_2_5_pro" = "Gemini 2.5 Pro";
-"voice.model.chirp_3_hd" = "Chirp 3 HD";
-"voice.model.studio" = "Studio";
-"voice.model.neural2" = "Neural2";
-"voice.model.wavenet" = "WaveNet";
-"voice.model.standard" = "Standard";
-"voice.model.other" = "Andere";
 
 /* Communication session */
 "communication.storage_failed" = "Deine Nachricht konnte nicht geladen oder gespeichert werden. Lass Wingmate geöffnet und versuche es erneut.";
