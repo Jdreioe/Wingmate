@@ -15,9 +15,9 @@ import org.junit.Test
 
 class AndroidAudioPreviewRouterTest {
     @Test
-    fun `wired headphones and built-in speaker expose dual outputs and route speaker messages cleanly on API 31+`() {
+    fun `wired previews and spoken messages both use media on Android 9`() {
         val backend = FakeAndroidAudioBackend(
-            sdkInt = Build.VERSION_CODES.S,
+            sdkInt = Build.VERSION_CODES.P,
             devices = listOf(
                 AndroidAudioOutputDevice(id = 1, type = AudioDeviceInfo.TYPE_BUILTIN_SPEAKER),
                 AndroidAudioOutputDevice(id = 2, type = AudioDeviceInfo.TYPE_WIRED_HEADPHONES),
@@ -37,6 +37,7 @@ class AndroidAudioPreviewRouterTest {
         assertEquals(AudioOutputRoute.HeadphonesOrEarpiece, previewDecision.route)
         router.prepareRoute(previewDecision)
         assertFalse(router.hasActiveOverride())
+        assertFalse(router.requiresRenderedSpeech(previewDecision))
         assertEquals(AudioAttributes.USAGE_MEDIA, router.audioAttributesUsageFor(previewDecision))
         assertEquals(1.0f, router.volumeFor(previewDecision), 0.001f)
 
@@ -47,26 +48,17 @@ class AndroidAudioPreviewRouterTest {
         )
         assertEquals(AudioOutputRoute.Speaker, speakerDecision.route)
         router.prepareRoute(speakerDecision)
-        assertTrue(router.hasActiveOverride())
-        assertEquals(AudioManager.MODE_IN_COMMUNICATION, backend.currentMode)
-        assertEquals(1, backend.communicationDeviceId)
-        assertEquals(AudioAttributes.USAGE_VOICE_COMMUNICATION, router.audioAttributesUsageFor(speakerDecision))
-
-        router.restoreRoute()
         assertFalse(router.hasActiveOverride())
-        assertEquals(AudioManager.MODE_NORMAL, backend.currentMode)
-        assertEquals(null, backend.communicationDeviceId)
-        assertEquals(1, backend.clearCommunicationDeviceCalls)
-
-        // Repeated restore is a safe no-op.
-        router.restoreRoute()
-        assertEquals(1, backend.clearCommunicationDeviceCalls)
+        assertEquals(0, backend.modeChanges)
+        assertTrue(router.requiresRenderedSpeech(speakerDecision))
+        assertFalse(backend.currentSpeakerphoneOn)
+        assertEquals(AudioAttributes.USAGE_MEDIA, router.audioAttributesUsageFor(speakerDecision))
     }
 
     @Test
-    fun `legacy Android API uses speakerphone toggle and restores original mode`() {
+    fun `before Android 9 the speakerphone fallback restores the original mode`() {
         val backend = FakeAndroidAudioBackend(
-            sdkInt = Build.VERSION_CODES.R,
+            sdkInt = Build.VERSION_CODES.O_MR1,
             devices = listOf(
                 AndroidAudioOutputDevice(id = 10, type = AudioDeviceInfo.TYPE_BUILTIN_SPEAKER),
                 AndroidAudioOutputDevice(id = 20, type = AudioDeviceInfo.TYPE_BLUETOOTH_A2DP),
@@ -74,7 +66,10 @@ class AndroidAudioPreviewRouterTest {
         )
         val router = AndroidAudioPreviewRouter(backend)
 
-        router.prepareRoute(AudioRouteDecision(AudioOutputRoute.Speaker))
+        val speaker = AudioRouteDecision(AudioOutputRoute.Speaker)
+        router.prepareRoute(speaker)
+        assertFalse(router.requiresRenderedSpeech(speaker))
+        assertEquals(AudioAttributes.USAGE_VOICE_COMMUNICATION, router.audioAttributesUsageFor(speaker))
         assertEquals(AudioManager.MODE_IN_COMMUNICATION, backend.currentMode)
         assertTrue(backend.currentSpeakerphoneOn)
 
@@ -102,10 +97,14 @@ class AndroidAudioPreviewRouterTest {
         assertEquals(7, backend.communicationDeviceId)
         assertEquals(AudioAttributes.USAGE_VOICE_COMMUNICATION, router.audioAttributesUsageFor(previewDecision))
 
-        router.restoreRoute()
+        val message = AudioRouteDecision(AudioOutputRoute.Speaker)
+        router.prepareRoute(message)
+        assertEquals(AudioAttributes.USAGE_MEDIA, router.audioAttributesUsageFor(message))
         assertFalse(router.hasActiveOverride())
         assertEquals(AudioManager.MODE_NORMAL, backend.currentMode)
         assertEquals(null, backend.communicationDeviceId)
+        router.restoreRoute()
+        assertEquals(1, backend.clearCommunicationDeviceCalls)
     }
 
     @Test
@@ -128,7 +127,7 @@ class AndroidAudioPreviewRouterTest {
     }
 
     @Test
-    fun `chosen speaker leaves an ongoing call alone and a chosen device never changes the audio mode`() {
+    fun `choosing speaker or Bluetooth keeps media quality and leaves calls alone`() {
         val backend = FakeAndroidAudioBackend(
             sdkInt = Build.VERSION_CODES.S,
             devices = listOf(
@@ -141,12 +140,23 @@ class AndroidAudioPreviewRouterTest {
             SpeechOutputRole.PrimaryMessage, false, router.currentCapabilities(), output,
         )
 
-        assertEquals(AudioOutputRoute.Speaker, decide("speaker").route)
+        val speaker = decide("speaker")
+        assertEquals(AudioOutputRoute.Speaker, speaker.route)
+        router.prepareRoute(speaker)
+        assertEquals(AudioAttributes.USAGE_MEDIA, router.audioAttributesUsageFor(speaker))
+        assertEquals(0, backend.modeChanges)
+        assertEquals(null, backend.communicationDeviceId)
+        router.preferredOutputDeviceFor(speaker)
+        assertEquals(1, backend.requestedOutputId)
 
         val device = decide(router.selectableOutputs().single().key)
         router.prepareRoute(device)
+        assertTrue(router.requiresRenderedSpeech(device))
         assertEquals(0, backend.modeChanges)
         assertEquals(AudioAttributes.USAGE_MEDIA, router.audioAttributesUsageFor(device))
+
+        router.preferredOutputDeviceFor(device)
+        assertEquals(2, backend.requestedOutputId)
 
         backend.currentMode = AudioManager.MODE_IN_CALL
         assertEquals(AudioOutputRoute.SystemDefault, decide("speaker").route)
@@ -191,6 +201,12 @@ private class FakeAndroidAudioBackend(
     var communicationDeviceId: Int? = null
     var clearCommunicationDeviceCalls: Int = 0
     var modeChanges: Int = 0
+    var requestedOutputId: Int? = null
+
+    override fun findPlatformDevice(deviceId: Int): AudioDeviceInfo? {
+        requestedOutputId = deviceId
+        return null
+    }
 
     override fun availableOutputDevices(): List<AndroidAudioOutputDevice> = devices
 

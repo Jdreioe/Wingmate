@@ -110,8 +110,7 @@ class AndroidAudioPreviewRouter(
         return AudioOutputCapabilities(
             hasHeadphonesOrEarpiece = devices.any { isConnectedPrivateOutput(it.type) },
             hasSpeaker = devices.any { isBuiltInSpeaker(it.type) },
-            // Forcing the speaker takes over the communication device, which would move an ongoing
-            // call to the speaker too. Leave the call's own routing alone.
+            // Leave an ongoing call's own routing alone, including on legacy Android.
             hasExternalOutput = !isOtherCallActive() &&
                 devices.any { isSelectableOutput(it.type) || isConnectedPrivateOutput(it.type) },
         )
@@ -144,25 +143,11 @@ class AndroidAudioPreviewRouter(
 
     override fun prepareRoute(decision: AudioRouteDecision) {
         synchronized(lock) {
-            when (decision.route) {
-                // A chosen device is set on each player, so no system-wide override is needed.
-                AudioOutputRoute.SystemDefault, AudioOutputRoute.SelectedDevice -> {
-                    if (overrideActive) restoreRouteLocked()
-                }
-                AudioOutputRoute.Speaker -> {
-                    applySpeakerOverrideLocked()
-                }
-                AudioOutputRoute.HeadphonesOrEarpiece -> {
-                    val privateDevice = selectPreferredPrivateDevice(
-                        runCatching { backend.availableOutputDevices() }.getOrDefault(emptyList())
-                    )
-                    if (privateDevice != null && privateDevice.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO) {
-                        applyScoPrivateOverrideLocked(privateDevice.id)
-                    } else if (overrideActive) {
-                        // Wired, USB, A2DP, BLE headset, and hearing-aid outputs use standard media routing.
-                        restoreRouteLocked()
-                    }
-                }
+            val sco = scoPreviewDevice(decision)
+            when {
+                needsLegacySpeakerphone(decision) -> applyLegacySpeakerOverrideLocked()
+                sco != null -> applyScoPrivateOverrideLocked(sco.id)
+                overrideActive -> restoreRouteLocked()
             }
         }
     }
@@ -176,18 +161,24 @@ class AndroidAudioPreviewRouter(
 
     fun hasActiveOverride(): Boolean = synchronized(lock) { overrideActive }
 
-    /**
-     * Whether [decision] requires [AudioAttributes.USAGE_VOICE_COMMUNICATION] so Android honors
-     * the active communication-device / speakerphone override on both TTS and MediaPlayer.
-     */
-    fun usesCommunicationStream(decision: AudioRouteDecision): Boolean = when (decision.route) {
-        AudioOutputRoute.Speaker -> true
-        AudioOutputRoute.HeadphonesOrEarpiece -> {
-            val devices = runCatching { backend.availableOutputDevices() }.getOrDefault(emptyList())
-            selectPreferredPrivateDevice(devices)?.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
-        }
-        AudioOutputRoute.SystemDefault, AudioOutputRoute.SelectedDevice -> false
+    // MediaPlayer can target the speaker directly from Android 9. Speakerphone mode applies
+    // call processing to speech and can also switch connected headphones to their call profile.
+    private fun needsLegacySpeakerphone(decision: AudioRouteDecision): Boolean =
+        decision.route == AudioOutputRoute.Speaker && backend.sdkInt < Build.VERSION_CODES.P
+
+    private fun scoPreviewDevice(decision: AudioRouteDecision): AndroidAudioOutputDevice? {
+        if (decision.route != AudioOutputRoute.HeadphonesOrEarpiece) return null
+        val devices = runCatching { backend.availableOutputDevices() }.getOrDefault(emptyList())
+        return selectPreferredPrivateDevice(devices)?.takeIf { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO }
     }
+
+    /** Android TextToSpeech needs a rendered file to target an individual media output. */
+    fun requiresRenderedSpeech(decision: AudioRouteDecision): Boolean =
+        backend.sdkInt >= Build.VERSION_CODES.P &&
+            (decision.route == AudioOutputRoute.Speaker || decision.route == AudioOutputRoute.SelectedDevice)
+
+    fun usesCommunicationStream(decision: AudioRouteDecision): Boolean =
+        needsLegacySpeakerphone(decision) || scoPreviewDevice(decision) != null
 
     fun audioAttributesUsageFor(decision: AudioRouteDecision): Int =
         if (usesCommunicationStream(decision)) {
@@ -224,20 +215,11 @@ class AndroidAudioPreviewRouter(
         overrideActive = true
     }
 
-    private fun applySpeakerOverrideLocked() {
-        val devices = runCatching { backend.availableOutputDevices() }.getOrDefault(emptyList())
-        val speaker = selectBuiltInSpeaker(devices)
+    private fun applyLegacySpeakerOverrideLocked() {
         captureBaselineIfNeededLocked()
         runCatching {
             backend.setMode(AudioManager.MODE_IN_COMMUNICATION)
-            if (backend.sdkInt >= Build.VERSION_CODES.S) {
-                val routed = speaker != null && backend.setCommunicationDevice(speaker.id)
-                if (!routed) {
-                    backend.setSpeakerphoneOn(true)
-                }
-            } else {
-                backend.setSpeakerphoneOn(true)
-            }
+            backend.setSpeakerphoneOn(true)
         }.onFailure { error ->
             OperationalLogger.warn("speech.audio_route", "speaker_override_failed", exceptionClass = error.loggingClassName())
         }
