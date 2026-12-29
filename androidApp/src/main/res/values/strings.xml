@@ -590,6 +590,7 @@
     <string name="category_all">All</string>
     <string name="category_history">History</string>
     <string name="category_likely_next">Likely next</string>
+    <string name="category_open_options">Open category options</string>
     <string name="category_move_left">Move left</string>
     <string name="category_move_right">Move right</string>
     <string name="category_delete_with_phrases">Delete (with phrases)</string>

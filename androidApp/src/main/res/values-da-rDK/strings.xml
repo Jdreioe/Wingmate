@@ -588,6 +588,7 @@
     <string name="category_all">Alle</string>
     <string name="category_history">Historik</string>
     <string name="category_likely_next">Sandsynligt næste</string>
+    <string name="category_open_options">Åbn kategoriens menu</string>
     <string name="category_move_left">Flyt til venstre</string>
     <string name="category_move_right">Flyt til højre</string>
     <string name="category_delete_with_phrases">Slet (med fraser)</string>
