@@ -40,7 +40,7 @@ data class Voice(
     val rateForSSML: String? = null,
     /** Cloud catalog owner. Nullable so catalogs saved by older Wingmate versions remain readable. */
     val provider: VoiceProvider? = null,
-    /** Google synthesis tier, when this is a Google Cloud voice. */
+    /** Google synthesis tier, when this is a Google Cloud voice. Only Chirp 3 HD can still be chosen. */
     val googleModel: GoogleVoiceModel? = null,
     /** Provider-facing voice name when [name] is a stable Wingmate catalog identifier. */
     val providerVoiceName: String? = null,
@@ -48,11 +48,7 @@ data class Voice(
     @Transient val mathMode: Boolean = false,
     /** False for a device voice that streams from the internet or still has to be downloaded. */
     val availableOffline: Boolean = true,
-) {
-    /** String bridge for Swift, which cannot reliably bind nullable Kotlin enum properties. */
-    val googleModelId: String?
-        get() = resolvedGoogleModel()?.name
-}
+)
 
 fun Voice.resolvedProvider(): VoiceProvider {
     provider?.let { return it }
@@ -87,10 +83,12 @@ fun Voice.resolvedGoogleModel(): GoogleVoiceModel? {
     }
 }
 
+/** The voices to choose from for [engine]. */
 fun List<Voice>.forTtsEngine(engine: TtsEngine): List<Voice> = when (engine) {
     TtsEngine.SYSTEM -> emptyList()
     TtsEngine.ELEVENLABS -> filter { it.resolvedProvider() == VoiceProvider.ELEVENLABS }
-    TtsEngine.GOOGLE_CLOUD -> filter { it.resolvedProvider() == VoiceProvider.GOOGLE }
+    // A catalog saved by an older Wingmate version still holds Google's other models.
+    TtsEngine.GOOGLE_CLOUD -> filter { it.resolvedGoogleModel() == GoogleVoiceModel.CHIRP_3_HD }
     TtsEngine.AZURE_USER_RESOURCE,
     TtsEngine.AZURE_MANAGED,
     -> filter { it.resolvedProvider() == VoiceProvider.AZURE }
@@ -124,77 +122,28 @@ fun Voice.withCatalogMetadata(catalog: List<Voice>): Voice {
 }
 
 /**
- * Collapse Google's locale-prefixed names into one entry per model and speaker.
- * The entry retains every locale in which that speaker is available.
+ * The Google voices Wingmate offers: one entry per Chirp 3 HD speaker, with every locale it speaks.
+ * Google's other models are left out because users could not tell them apart.
  */
-fun List<Voice>.toGoogleVoiceCatalog(): List<Voice> {
-    val recognized = filter { it.resolvedGoogleModel() != GoogleVoiceModel.OTHER }
-        .groupBy { voice -> voice.resolvedGoogleModel() to voice.googleSpeakerName() }
-        .mapNotNull { (key, variants) ->
-            val model = key.first ?: return@mapNotNull null
-            val speaker = key.second.takeIf(String::isNotBlank) ?: return@mapNotNull null
+fun List<Voice>.toGoogleVoiceCatalog(): List<Voice> =
+    filter { it.resolvedGoogleModel() == GoogleVoiceModel.CHIRP_3_HD }
+        .groupBy { it.name.orEmpty().substringAfter("-Chirp3-HD-") }
+        .map { (speaker, variants) ->
             val languages = variants
                 .flatMap { listOfNotNull(it.primaryLanguage) + it.supportedLanguages.orEmpty() }
                 .distinct()
                 .sorted()
             variants.first().copy(
-                name = "google|${model.name}|$speaker",
-                displayName = model.googleDisplayName(speaker),
+                name = "google|${GoogleVoiceModel.CHIRP_3_HD.name}|$speaker",
+                displayName = speaker,
                 supportedLanguages = languages,
                 primaryLanguage = languages.firstOrNull(),
                 selectedLanguage = "",
                 provider = VoiceProvider.GOOGLE,
-                googleModel = model,
+                googleModel = GoogleVoiceModel.CHIRP_3_HD,
                 providerVoiceName = speaker,
             )
         }
-
-    val gemini = recognized
-        .filter { it.googleModel == GoogleVoiceModel.CHIRP_3_HD }
-        .flatMap { chirpVoice ->
-            GoogleVoiceModel.entries.filter { it.apiModelName != null }.map { model ->
-                chirpVoice.copy(
-                    name = "google|${model.name}|${chirpVoice.providerVoiceName}",
-                    displayName = chirpVoice.providerVoiceName,
-                    googleModel = model,
-                )
-            }
-        }
-
-    val other = filter { it.resolvedGoogleModel() == GoogleVoiceModel.OTHER }
-        .map { voice ->
-            voice.copy(
-                displayName = voice.name?.substringAfter('-', voice.name.orEmpty())?.substringAfter('-'),
-                provider = VoiceProvider.GOOGLE,
-                googleModel = GoogleVoiceModel.OTHER,
-                providerVoiceName = voice.name,
-            )
-        }
-    return (gemini + recognized + other).distinctBy { it.name }
-}
-
-private fun Voice.googleSpeakerName(): String = when (resolvedGoogleModel()) {
-    GoogleVoiceModel.CHIRP_3_HD -> name.orEmpty().substringAfter("-Chirp3-HD-")
-    GoogleVoiceModel.STUDIO -> name.orEmpty().substringAfter("-Studio-")
-    GoogleVoiceModel.NEURAL2 -> name.orEmpty().substringAfter("-Neural2-")
-    GoogleVoiceModel.WAVENET -> name.orEmpty().substringAfter("-Wavenet-")
-    GoogleVoiceModel.STANDARD -> name.orEmpty().substringAfter("-Standard-")
-    else -> providerVoiceName ?: name.orEmpty()
-}
-
-private fun GoogleVoiceModel.googleDisplayName(speaker: String): String = when (this) {
-    GoogleVoiceModel.CHIRP_3_HD,
-    GoogleVoiceModel.GEMINI_3_1_FLASH,
-    GoogleVoiceModel.GEMINI_2_5_FLASH,
-    GoogleVoiceModel.GEMINI_2_5_FLASH_LITE,
-    GoogleVoiceModel.GEMINI_2_5_PRO,
-    -> speaker
-    GoogleVoiceModel.STUDIO -> "Studio $speaker"
-    GoogleVoiceModel.NEURAL2 -> "Neural2 $speaker"
-    GoogleVoiceModel.WAVENET -> "WaveNet $speaker"
-    GoogleVoiceModel.STANDARD -> "Standard $speaker"
-    GoogleVoiceModel.OTHER -> speaker
-}
 
 fun Voice?.withLanguageOverride(languageTag: String?): Voice? {
     val language = languageTag?.trim()?.takeIf(String::isNotEmpty) ?: return this

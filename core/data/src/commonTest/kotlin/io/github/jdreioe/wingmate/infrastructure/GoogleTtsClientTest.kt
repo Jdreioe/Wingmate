@@ -16,6 +16,8 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
 import io.ktor.serialization.kotlinx.json.json
+import io.ktor.utils.io.ByteChannel
+import io.ktor.utils.io.writeByteArray
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlin.test.Test
@@ -55,6 +57,121 @@ class GoogleTtsClientTest {
 
         assertContentEquals(byteArrayOf(1, 2, 3), audio)
         client.close()
+    }
+
+    private val chirp = Voice(
+        name = "google|CHIRP_3_HD|Kore",
+        selectedLanguage = "da-DK",
+        provider = VoiceProvider.GOOGLE,
+        googleModel = GoogleVoiceModel.CHIRP_3_HD,
+        providerVoiceName = "Kore",
+        pitch = 1.4,
+    )
+
+    /** A field of a protobuf message that holds text, bytes or another message. */
+    private fun field(number: Int, content: ByteArray) = byteArrayOf((number * 8 + 2).toByte(), content.size.toByte()) + content
+
+    /** Speaks [segments] and returns the clip and each piece as it was handed over. */
+    private suspend fun HttpClient.speak(segments: List<SpeechSegment>, voice: Voice = chirp): Pair<ByteArray, List<ByteArray>> {
+        val pieces = mutableListOf<ByteArray>()
+        val clip = use { GoogleTtsClient.stream(it, segments, voice, GoogleSpeechConfig("google-secret"), onAudio = pieces::add) }
+        return clip to pieces
+    }
+
+    @Test
+    fun chirpSpeechArrivesAsWavWhileGoogleStillGeneratesIt() = runBlocking {
+        val body = ByteChannel(autoFlush = true)
+        val client = testClient { request ->
+            assertEquals(GoogleTtsClient.STREAMING_URL, request.url.toString())
+            assertEquals("google-secret", request.headers[GoogleTtsClient.API_KEY_HEADER])
+            val sent = request.body.toByteArray().decodeToString()
+            assertContains(sent, "da-DK-Chirp3-HD-Kore")
+            assertContains(sent, "Hej med dig")
+            respond(body)
+        }
+        val response = field(1, field(1, byteArrayOf(1, 2))) + field(15, ByteArray(0)) + field(1, field(1, byteArrayOf(3, 4)))
+        body.writeByteArray(response.copyOf(8)) // The first audio, and part of the padding.
+        val pieces = mutableListOf<ByteArray>()
+        val clip = client.use {
+            GoogleTtsClient.stream(it, listOf(SpeechSegment("Hej"), SpeechSegment("med dig")), chirp, GoogleSpeechConfig("google-secret")) { audio ->
+                pieces += audio
+                // The rest is only sent once the first part was handed over.
+                if (pieces.size == 1) {
+                    body.writeByteArray(response.copyOfRange(8, response.size))
+                    body.flushAndClose()
+                }
+            }
+        }
+        assertContentEquals(WavHeader.of(24_000, channels = 1) + byteArrayOf(1, 2), pieces.first())
+        assertContentEquals(WavHeader.of(24_000, channels = 1, pcmBytes = 4) + byteArrayOf(1, 2, 3, 4), clip)
+    }
+
+    @Test
+    fun streamRequestHasTheEncodingGoogleAccepts() {
+        // Google answered exactly these bytes with speech on 2026-12-29.
+        assertEquals(
+            "0a320a300a1d0a05656e2d55531214656e2d55532d4368697270332d48442d4b6f7265220f080710" +
+                "c0bb0119000000000000f43f0a0d120b0a0948692074686572652e",
+            GoogleSpeechStream.request("en-US", "en-US-Chirp3-HD-Kore", 1.25, "Hi there.").toHex(),
+        )
+    }
+
+    private fun ByteArray.toHex() = joinToString("") { (it.toInt() and 0xFF).toString(16).padStart(2, '0') }
+
+    @Test
+    fun speechThatCannotBeStreamedArrivesAsOneFinishedClip() = runBlocking {
+        val pause = listOf(SpeechSegment("Hej", pauseDurationMs = 500), SpeechSegment("igen"))
+        val otherLanguage = listOf(SpeechSegment("Hello", languageTag = "en-US"))
+        val otherModel = chirp.copy(name = "google|WAVENET|F", googleModel = GoogleVoiceModel.WAVENET, providerVoiceName = "F")
+        for ((segments, voice) in listOf(pause to chirp, otherLanguage to chirp, listOf(SpeechSegment("Hej")) to otherModel)) {
+            val client = testClient { request ->
+                assertEquals(GoogleTtsClient.SYNTHESIS_URL, request.url.toString())
+                respondJson("""{"audioContent":"AQID"}""")
+            }
+            val (clip, pieces) = client.speak(segments, voice)
+            assertContentEquals(byteArrayOf(1, 2, 3), clip)
+            assertContentEquals(clip, pieces.single())
+        }
+    }
+
+    @Test
+    fun aRefusedStreamFallsBackToTheDocumentedRequestWithoutPitch() = runBlocking {
+        val client = testClient { request ->
+            if (request.url.toString() == GoogleTtsClient.STREAMING_URL) {
+                respond("quota for streaming", HttpStatusCode.TooManyRequests)
+            } else {
+                // Google refuses Chirp 3 HD requests that ask for another pitch.
+                assertFalse(request.body.toByteArray().decodeToString().contains("pitch"))
+                respondJson("""{"audioContent":"AQID"}""")
+            }
+        }
+        assertContentEquals(byteArrayOf(1, 2, 3), client.speak(listOf(SpeechSegment("Hej"))).first)
+    }
+
+    @Test
+    fun aStreamThatFailsAfterItsFirstAudioIsNotRepeated() = runBlocking {
+        var requests = 0
+        val body = ByteChannel(autoFlush = true).apply { writeByteArray(field(1, field(1, byteArrayOf(1, 2)))) }
+        val client = testClient {
+            requests++
+            respond(body)
+        }
+        client.use {
+            assertFailsWith<GoogleSpeechStream.Failure> {
+                GoogleTtsClient.stream(it, listOf(SpeechSegment("Hej")), chirp, GoogleSpeechConfig("google-secret")) {
+                    body.writeByteArray(field(2, byteArrayOf(8, 13))) // A google.rpc.Status with code 13.
+                }
+            }
+        }
+        assertEquals(1, requests)
+    }
+
+    @Test
+    fun aKeyThatBothRequestsRejectReportsOnlyTheStatus() = runBlocking {
+        val client = testClient { respond("private phrase", HttpStatusCode.Forbidden) }
+        val failure = assertFailsWith<GoogleCloudRequestException> { client.speak(listOf(SpeechSegment("private phrase"))) }
+        assertEquals(403, failure.statusCode)
+        assertFalse(failure.message.orEmpty().contains("private"))
     }
 
     @Test

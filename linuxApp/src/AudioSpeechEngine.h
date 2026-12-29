@@ -38,7 +38,7 @@ public:
     // voice stays identical between speaker mode and PipeWire Call Audio mode.
     bool speakSystem(const QString& text, const QString& voiceName, const QString& language, double rate, double pitch);
     bool playAudioFile(const QString& path);
-    // Plays MP3 while it is still arriving. The first call of a request starts the stream and later calls
+    // Plays MP3 or WAV while it is still arriving. The first call of a request starts the stream and later calls
     // continue it. Empty audio only asks whether the speech is still wanted. When streaming fails, the
     // engine plays the finished clip instead. The values are part of the core's C API.
     enum class StreamReply { NotWanted = -1, NeedsFile = 0, Playing = 1 };

@@ -678,7 +678,7 @@ void AudioSpeechEngine::untrackPlayers() {
 void AudioSpeechEngine::runAudioStreamBlocking(quint64 gen, ArrivingAudio& stream, bool callMode) {
     if (streamToPlayers(gen, stream, callMode)) return;
     const QByteArray clip = stream.waitForClip([&] { return m_shuttingDown.load() || m_generation.load() != gen; });
-    QTemporaryFile file(secureRuntimeDir() + QStringLiteral("/play-XXXXXX.mp3"));
+    QTemporaryFile file(secureRuntimeDir() + QStringLiteral("/play-XXXXXX.") + (stream.wavSampleRate() ? QStringLiteral("wav") : QStringLiteral("mp3")));
     if (clip.isEmpty() || !file.open() || file.write(clip) != clip.size() || !file.flush()) return;
     runAudioFileBlocking(gen, file.fileName(), callMode ? QString::fromLatin1(kVirtualSinkName) : QString{}, callMode);
 }
@@ -689,6 +689,13 @@ bool AudioSpeechEngine::streamToPlayers(quint64 gen, ArrivingAudio& stream, bool
     const QString ffmpeg = findExecutable({QStringLiteral("ffmpeg")});
     const QString player = findExecutable({QStringLiteral("pw-play"), QStringLiteral("paplay")});
     const bool pipeWire = player.endsWith(QStringLiteral("pw-play"));
+    // ffmpeg holds back the first 64 KB of a WAV file, so it gets the bare samples instead.
+    const quint32 sampleRate = stream.wavSampleRate();
+    const QStringList inputFormat = sampleRate
+        ? QStringList{QStringLiteral("-skip_initial_bytes"), QString::number(ArrivingAudio::wavHeaderBytes),
+                      QStringLiteral("-f"), QStringLiteral("s16le"), QStringLiteral("-ar"), QString::number(sampleRate),
+                      QStringLiteral("-ac"), QStringLiteral("1")}
+        : QStringList{QStringLiteral("-f"), QStringLiteral("mp3")};
 
     struct Output {
         QProcess decoder;
@@ -697,11 +704,12 @@ bool AudioSpeechEngine::streamToPlayers(quint64 gen, ArrivingAudio& stream, bool
     auto open = [&](const QString& sink) -> std::unique_ptr<Output> {
         auto output = std::make_unique<Output>();
         output->decoder.setStandardOutputProcess(&output->player);
-        output->decoder.start(ffmpeg, {
+        output->decoder.start(ffmpeg, QStringList{
             QStringLiteral("-loglevel"), QStringLiteral("quiet"),
             // Start with the first frame instead of collecting seconds of audio to inspect.
             QStringLiteral("-probesize"), QStringLiteral("32"), QStringLiteral("-analyzeduration"), QStringLiteral("0"),
-            QStringLiteral("-f"), QStringLiteral("mp3"), QStringLiteral("-i"), QStringLiteral("pipe:0"),
+        } + inputFormat + QStringList{
+            QStringLiteral("-i"), QStringLiteral("pipe:0"),
             QStringLiteral("-f"), QStringLiteral("s16le"), QStringLiteral("-ar"), QStringLiteral("44100"),
             QStringLiteral("-ac"), QStringLiteral("1"), QStringLiteral("-flush_packets"), QStringLiteral("1"),
             QStringLiteral("pipe:1")});

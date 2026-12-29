@@ -11,6 +11,7 @@ import io.github.jdreioe.wingmate.domain.VoiceProvider
 import io.github.jdreioe.wingmate.domain.VoiceRepository
 import io.github.jdreioe.wingmate.domain.ElevenLabsSpeechConfig
 import io.github.jdreioe.wingmate.domain.GoogleSpeechConfig
+import io.github.jdreioe.wingmate.domain.GoogleVoiceModel
 import io.github.jdreioe.wingmate.infrastructure.AzureVoiceCatalog
 import io.github.jdreioe.wingmate.infrastructure.AzureVoiceRequestException
 import io.github.jdreioe.wingmate.infrastructure.ElevenLabsVoiceCatalog
@@ -77,13 +78,13 @@ class SpeechFacadeTest {
             saveVoices(
                 listOf(
                     Voice(name = "azure", provider = VoiceProvider.AZURE),
-                    Voice(name = "google", provider = VoiceProvider.GOOGLE),
+                    Voice(name = "google|CHIRP_3_HD|Kore", provider = VoiceProvider.GOOGLE, googleModel = GoogleVoiceModel.CHIRP_3_HD),
                 ),
             )
         }
         val facade = facade(settings = settings, voices = voices)
 
-        assertEquals(listOf("google"), facade.listVoices().map { it.name })
+        assertEquals(listOf("google|CHIRP_3_HD|Kore"), facade.listVoices().map { it.name })
     }
 
     @Test

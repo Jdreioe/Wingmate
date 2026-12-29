@@ -45,6 +45,26 @@ class IosArrivingSpeechPlayerTest {
     }
 
     @Test
+    fun mpeg2AudioFromAzurePlaysToItsEnd() {
+        // 24 ms frames of silence: 160 kbit/s, 24 kHz, mono.
+        val frame = byteArrayOf(-1, 0xF3.toByte(), 0xE4.toByte(), 0xC4.toByte()) + ByteArray(476)
+        repeat(20) { player.append(frame) }
+        player.complete()
+        awaitEvents(2)
+        assertEquals(listOf("started", "ended"), events.toList())
+    }
+
+    @Test
+    fun wavFromGoogleStartsBeforeItIsCompleteAndPlaysToItsEnd() {
+        player.append(WavHeader.of(24_000, channels = 1) + ByteArray(24_001))
+        assertEquals(listOf("started"), events.toList())
+        player.append(ByteArray(9_999))
+        player.complete()
+        awaitEvents(2)
+        assertEquals(listOf("started", "ended"), events.toList())
+    }
+
+    @Test
     fun pausedSpeechDoesNotEndUntilItWasResumed() {
         appendMilliseconds(300)
         player.pause()

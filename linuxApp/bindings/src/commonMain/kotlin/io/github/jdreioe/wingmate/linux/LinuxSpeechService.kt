@@ -20,7 +20,7 @@ import io.github.jdreioe.wingmate.domain.resolvedProvider
 import io.github.jdreioe.wingmate.infrastructure.AzureTtsClient
 import io.github.jdreioe.wingmate.infrastructure.ElevenLabsTtsClient
 import io.github.jdreioe.wingmate.infrastructure.GoogleTtsClient
-import io.github.jdreioe.wingmate.infrastructure.NoGoogleApiRequestHeaders
+import io.github.jdreioe.wingmate.infrastructure.speechFileExtension
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
@@ -57,7 +57,7 @@ interface LinuxSpeechHost {
     fun playAudioFile(path: String): Boolean
 
     /**
-     * Plays MP3 that is still arriving: the first call starts a stream and later calls continue it.
+     * Plays MP3 or WAV that is still arriving: the first call starts a stream and later calls continue it.
      * Empty [audio] only asks whether the speech is still wanted.
      */
     fun streamAudio(audio: ByteArray): AudioStreamReply = AudioStreamReply.NeedsFile
@@ -556,7 +556,8 @@ internal class LinuxSpeechService(
                 dictionary = dictionary,
             )
             generatedAudio(cacheAudio, "azure", "${azureVoice.name.orEmpty()}|$language|$effectiveRate|$effectivePitch|$ssml") {
-                AzureTtsClient.synthesize(httpClient, ssml, config)
+                playWhileArriving?.playAll { onAudio -> AzureTtsClient.stream(httpClient, ssml, config, onAudio) }
+                    ?: AzureTtsClient.synthesize(httpClient, ssml, config)
             }
         }
 
@@ -571,15 +572,12 @@ internal class LinuxSpeechService(
             }
             val clean = applyPlainPronunciations(SpeechTextProcessor.stripAudioTags(normalized), dictionary)
             generatedAudio(cacheAudio, "google", "${googleVoice.name.orEmpty()}|$language|$effectiveRate|$effectivePitch|$clean") {
-                GoogleTtsClient.synthesize(
-                    client = httpClient,
-                    text = clean,
-                    voice = googleVoice,
-                    config = config,
-                    pitch = effectivePitch,
-                    rate = effectiveRate,
-                    applicationHeaders = NoGoogleApiRequestHeaders,
-                )
+                playWhileArriving?.playAll { onAudio ->
+                    GoogleTtsClient.stream(
+                        httpClient, listOf(SpeechSegment(clean)), googleVoice, config, effectivePitch, effectiveRate,
+                        onAudio = onAudio,
+                    )
+                } ?: GoogleTtsClient.synthesize(httpClient, clean, googleVoice, config, effectivePitch, effectiveRate)
             }
         }
 
@@ -652,15 +650,19 @@ internal class LinuxSpeechService(
     /** Reuses or stores kept audio for [identity], or writes a one-off file when speech is not kept. */
     private suspend fun generatedAudio(keep: Boolean, provider: String, identity: String, synthesize: suspend () -> ByteArray): Path {
         if (keep) {
-            val path = cache.pathFor(provider, identity, "mp3")
-            cache.claimExisting(path)?.let { return it }
+            // A clip that was played while it arrived may be WAV.
+            for (extension in listOf("mp3", "wav")) {
+                cache.claimExisting(cache.pathFor(provider, identity, extension))?.let { return it }
+            }
             val bytes = synthesize()
+            val path = cache.pathFor(provider, identity, speechFileExtension(bytes))
             currentCoroutineContext().ensureActive()
             cache.store(path, bytes)
             return path
         }
-        val path = cache.ephemeralPathFor(provider, "mp3", requestId)
+        val request = requestId
         val bytes = synthesize()
+        val path = cache.ephemeralPathFor(provider, speechFileExtension(bytes), request)
         currentCoroutineContext().ensureActive()
         cache.store(path, bytes)
         return path

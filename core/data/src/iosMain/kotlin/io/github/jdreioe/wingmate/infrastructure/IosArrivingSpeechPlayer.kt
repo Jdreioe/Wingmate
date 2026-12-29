@@ -9,6 +9,7 @@ import kotlinx.cinterop.interpretCPointer
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.pointed
 import kotlinx.cinterop.ptr
+import kotlinx.cinterop.set
 import kotlinx.cinterop.usePinned
 import kotlinx.cinterop.value
 import platform.AVFAudio.AVAudioCompressedBuffer
@@ -32,7 +33,7 @@ import platform.darwin.dispatch_get_main_queue
 import platform.posix.memcpy
 
 /**
- * Plays MP3 while it is still being received, which AVAudioPlayer cannot do. Use it on the main thread only.
+ * Plays MP3 or WAV while it is still being received, which AVAudioPlayer cannot do. Use it on the main thread only.
  *
  * It gives up when the audio cannot be decoded or the output changes, for example when headphones are
  * plugged in. [onBroken] then receives how many seconds were heard, so the caller can continue the
@@ -48,15 +49,16 @@ internal class IosArrivingSpeechPlayer(
 ) {
     private enum class State { Waiting, Playing, Done }
 
-    private class Decoder(val input: AVAudioFormat, val output: AVAudioFormat, val converter: AVAudioConverter)
+    private class Decoder(val input: AVAudioFormat, val converter: AVAudioConverter)
 
     private val engine = AVAudioEngine()
     private val node = AVAudioPlayerNode()
-    private val reader = Mp3FrameReader()
+    private val reader = ArrivingSpeechReader()
     private val observers = mutableListOf<NSObjectProtocol>()
 
     private var state = State.Waiting
-    private var decoder: Decoder? = null
+    private var output: AVAudioFormat? = null
+    private var decoder: Decoder? = null // Only for MP3.
     private var paused = false
     private var complete = false
     private var waitingBuffers = 0
@@ -64,9 +66,9 @@ internal class IosArrivingSpeechPlayer(
 
     fun append(audio: ByteArray) {
         if (state == State.Done) return
-        val frames = reader.read(audio)
-        if (frames.isEmpty()) return
-        if (!play(frames)) breakOff()
+        val pieces = reader.read(audio)
+        if (pieces.isEmpty()) return
+        if (!play(pieces)) breakOff()
     }
 
     /** No more audio will come. */
@@ -107,11 +109,21 @@ internal class IosArrivingSpeechPlayer(
         onEnded()
     }
 
-    private fun play(frames: List<Mp3Frame>): Boolean {
-        val decoder = decoder ?: start(frames.first())?.also { decoder = it } ?: return false
-        val sound = decode(decoder, frames) ?: return false
-        if (sound.frameLength == 0u) return true // The decoder needs a few frames before the first sound.
-        val seconds = sound.frameLength.toDouble() / decoder.output.sampleRate
+    private fun play(pieces: List<SpeechPiece>): Boolean {
+        val output = output ?: start(pieces.first())?.also { output = it } ?: return false
+        val frames = pieces.filterIsInstance<Mp3Frame>()
+        val sounds = if (frames.isEmpty()) {
+            pieces.filterIsInstance<PcmSound>().map { samples(it, output) }
+        } else {
+            listOf(decode(frames, output) ?: return false)
+        }
+        // The decoder needs a few frames before the first sound.
+        sounds.filter { it.frameLength > 0u }.forEach { schedule(it, output) }
+        return true
+    }
+
+    private fun schedule(sound: AVAudioPCMBuffer, output: AVAudioFormat) {
+        val seconds = sound.frameLength.toDouble() / output.sampleRate
         waitingBuffers += 1
         node.scheduleBuffer(sound, completionCallbackType = AVAudioPlayerNodeCompletionDataPlayedBack) { _ ->
             dispatch_async(dispatch_get_main_queue()) {
@@ -123,26 +135,11 @@ internal class IosArrivingSpeechPlayer(
                 }
             }
         }
-        return true
     }
 
-    private fun start(first: Mp3Frame): Decoder? {
-        val input = memScoped {
-            val description = alloc<AudioStreamBasicDescription> {
-                mSampleRate = first.sampleRate.toDouble()
-                mFormatID = kAudioFormatMPEGLayer3
-                mFormatFlags = 0u
-                mBytesPerPacket = 0u // Frames differ in size.
-                mFramesPerPacket = Mp3Frame.SAMPLES.toUInt()
-                mBytesPerFrame = 0u
-                mChannelsPerFrame = first.channels.toUInt()
-                mBitsPerChannel = 0u
-                mReserved = 0u
-            }
-            AVAudioFormat(streamDescription = description.ptr)
-        }
+    /** Starts the output for sound like [first], and returns its format. */
+    private fun start(first: SpeechPiece): AVAudioFormat? {
         val output = AVAudioFormat(standardFormatWithSampleRate = first.sampleRate.toDouble(), channels = first.channels.toUInt())
-        val converter = AVAudioConverter(fromFormat = input, toFormat = output)
         engine.attachNode(node)
         engine.connect(node, engine.mainMixerNode, output)
         node.volume = volume
@@ -158,7 +155,25 @@ internal class IosArrivingSpeechPlayer(
         state = State.Playing
         if (!paused) node.play()
         onStarted()
-        return Decoder(input, output, converter)
+        return output
+    }
+
+    private fun createDecoder(first: Mp3Frame, output: AVAudioFormat): Decoder {
+        val input = memScoped {
+            val description = alloc<AudioStreamBasicDescription> {
+                mSampleRate = first.sampleRate.toDouble()
+                mFormatID = kAudioFormatMPEGLayer3
+                mFormatFlags = 0u
+                mBytesPerPacket = 0u // Frames differ in size.
+                mFramesPerPacket = first.samples.toUInt()
+                mBytesPerFrame = 0u
+                mChannelsPerFrame = first.channels.toUInt()
+                mBitsPerChannel = 0u
+                mReserved = 0u
+            }
+            AVAudioFormat(streamDescription = description.ptr)
+        }
+        return Decoder(input, AVAudioConverter(fromFormat = input, toFormat = output))
     }
 
     private fun observe(name: String?, source: Any?, action: () -> Unit) {
@@ -167,7 +182,23 @@ internal class IosArrivingSpeechPlayer(
         }
     }
 
-    private fun decode(decoder: Decoder, frames: List<Mp3Frame>): AVAudioPCMBuffer? {
+    private fun samples(sound: PcmSound, output: AVAudioFormat): AVAudioPCMBuffer {
+        val count = sound.bytes.size / (2 * sound.channels)
+        val buffer = AVAudioPCMBuffer(output, frameCapacity = count.toUInt())
+        for (channel in 0 until sound.channels) {
+            val target = buffer.floatChannelData!![channel]!!
+            for (index in 0 until count) {
+                val at = 2 * (index * sound.channels + channel)
+                val sample = (sound.bytes[at].toInt() and 0xFF) or (sound.bytes[at + 1].toInt() shl 8)
+                target[index] = sample / 32_768f
+            }
+        }
+        buffer.frameLength = count.toUInt()
+        return buffer
+    }
+
+    private fun decode(frames: List<Mp3Frame>, output: AVAudioFormat): AVAudioPCMBuffer? {
+        val decoder = decoder ?: createDecoder(frames.first(), output).also { decoder = it }
         val compressed = AVAudioCompressedBuffer(
             format = decoder.input,
             packetCapacity = frames.size.toUInt(),
@@ -190,7 +221,7 @@ internal class IosArrivingSpeechPlayer(
         compressed.packetCount = frames.size.toUInt()
 
         // Room for a frame the decoder held back earlier.
-        val sound = AVAudioPCMBuffer(decoder.output, frameCapacity = ((frames.size + 2) * Mp3Frame.SAMPLES).toUInt())
+        val sound = AVAudioPCMBuffer(output, frameCapacity = ((frames.size + 2) * frames.first().samples).toUInt())
         var given = false
         val status = decoder.converter.convertToBuffer(sound, error = null) { _, inputStatus ->
             if (given) {

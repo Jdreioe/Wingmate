@@ -1,6 +1,7 @@
 package io.github.jdreioe.wingmate.infrastructure
 
 import android.content.Context
+import android.media.AudioAttributes
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.jdreioe.wingmate.domain.ConfigRepository
@@ -50,6 +51,7 @@ class AndroidSpeechStreamingTest {
 
     /** One 26 ms MP3 frame of silence: 128 kbit/s, 44.1 kHz, mono. */
     private val frame = byteArrayOf(-1, 0xFB.toByte(), 0x90.toByte(), 0xC4.toByte()) + ByteArray(413)
+    private val ttsAttributes = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
     private suspend fun sendMilliseconds(duration: Int) = repeat(duration / 26) { audio.writeByteArray(frame) }
 
     @Before
@@ -71,6 +73,31 @@ class AndroidSpeechStreamingTest {
             assertTrue("Timed out: $what", System.currentTimeMillis() < deadline)
             delay(10)
         }
+    }
+
+    /** Plays [clip] in small pieces and returns how many milliseconds were heard. */
+    private fun heardOf(clip: ByteArray): Long = runBlocking {
+        var ended: Boolean? = null
+        val player = ArrivingSpeechPlayer(ttsAttributes, output = null, volume = null, onStarted = {}, onEnded = { ended = it })
+        clip.toList().chunked(333).forEach { player.append(it.toByteArray()) }
+        player.complete()
+        var heard = 0L
+        until("the end") {
+            heard = maxOf(heard, player.positionMs())
+            ended != null
+        }
+        assertEquals(true, ended)
+        heard
+    }
+
+    @Test
+    fun theFormatsOfAzureAndGooglePlayToTheirEnd() {
+        // One 24 ms MPEG-2 frame of silence: 160 kbit/s, 24 kHz, mono.
+        val azureFrame = byteArrayOf(-1, 0xF3.toByte(), 0xE4.toByte(), 0xC4.toByte()) + ByteArray(476)
+        val azure = heardOf((1..50).map { azureFrame }.reduce(ByteArray::plus))
+        assertTrue("Azure: $azure of 1200 ms", azure >= 1_150)
+        val google = heardOf(WavHeader.of(24_000, channels = 1) + ByteArray(48_000 * 12 / 10))
+        assertTrue("Google: $google of 1200 ms", google >= 1_150)
     }
 
     private fun playerPosition(): Long = synchronized(speech.playerLock) { speech.arrivingPlayer?.positionMs() ?: 0 }

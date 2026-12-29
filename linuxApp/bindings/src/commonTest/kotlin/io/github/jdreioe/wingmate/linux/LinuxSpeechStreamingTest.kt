@@ -1,6 +1,8 @@
 package io.github.jdreioe.wingmate.linux
 
 import io.github.jdreioe.wingmate.domain.ElevenLabsSpeechConfig
+import io.github.jdreioe.wingmate.domain.GoogleSpeechConfig
+import io.github.jdreioe.wingmate.domain.SpeechServiceConfig
 import io.github.jdreioe.wingmate.domain.TtsEngine
 import io.github.jdreioe.wingmate.domain.Voice
 import io.github.jdreioe.wingmate.domain.VoiceProvider
@@ -53,10 +55,11 @@ class LinuxSpeechStreamingTest {
     private var requests = 0
     private var connectionBreaks = false
     private var providerIsSilent = false
+    private var firstAudio = byteArrayOf(1, 2)
     private var audio = ByteChannel()
     private val client = HttpClient(MockEngine {
         requests++
-        audio = ByteChannel(autoFlush = true).apply { if (!providerIsSilent) writeByteArray(byteArrayOf(1, 2)) }
+        audio = ByteChannel(autoFlush = true).apply { if (!providerIsSilent) writeByteArray(firstAudio) }
         respond(audio)
     }) { followRedirects = false }
 
@@ -74,7 +77,11 @@ class LinuxSpeechStreamingTest {
     private suspend fun service(player: Player) = LinuxSpeechService(
         host = player,
         httpClient = client,
-        configRepository = InMemoryConfigRepository().apply { saveElevenLabsSpeechConfig(ElevenLabsSpeechConfig("synthetic-key")) },
+        configRepository = InMemoryConfigRepository().apply {
+            saveElevenLabsSpeechConfig(ElevenLabsSpeechConfig("synthetic-key"))
+            saveGoogleSpeechConfig(GoogleSpeechConfig("synthetic-key"))
+            saveSpeechConfig(SpeechServiceConfig("westeurope", "synthetic-key"))
+        },
         settingsRepository = InMemorySettingsRepository(),
         voiceRepository = InMemoryVoiceRepository(),
         pronunciationRepository = InMemoryPronunciationDictionaryRepository(),
@@ -82,10 +89,11 @@ class LinuxSpeechStreamingTest {
         speechCacheDir = directory,
     )
 
-    private suspend fun LinuxSpeechService.say(text: String) = speakWithoutHistory(
-        text, Voice(name = "elevenlabs|sample", providerVoiceName = "sample", provider = VoiceProvider.ELEVENLABS),
-        engine = TtsEngine.ELEVENLABS, cacheAudio = true,
-    )
+    private suspend fun LinuxSpeechService.say(
+        text: String,
+        engine: TtsEngine = TtsEngine.ELEVENLABS,
+        voice: Voice = Voice(name = "elevenlabs|sample", providerVoiceName = "sample", provider = VoiceProvider.ELEVENLABS),
+    ) = speakWithoutHistory(text, voice, engine = engine, cacheAudio = true)
 
     @AfterTest
     fun cleanUp() {
@@ -102,6 +110,31 @@ class LinuxSpeechStreamingTest {
 
         player.events.clear()
         speech.say("Hello")
+        assertEquals(listOf("file"), player.events.toList())
+        assertEquals(1, requests)
+    }
+
+    @Test
+    fun azureSpeechPlaysWhileItArrives() = runBlocking {
+        val player = Player(AudioStreamReply.Playing)
+        service(player).say("Hello", TtsEngine.AZURE_USER_RESOURCE, Voice(name = "en-US-JennyNeural", primaryLanguage = "en-US"))
+        assertEquals(listOf("stream [1, 2]", "stream [3]", "end"), player.events.toList())
+    }
+
+    @Test
+    fun googleSpeechPlaysWhileItArrivesAndIsKeptAsWav() = runBlocking {
+        // A protobuf message with two bytes of sound, then the start of an empty one that finishClip() ends.
+        firstAudio = byteArrayOf(10, 4, 10, 2, 7, 8, 24)
+        val player = Player(AudioStreamReply.Playing)
+        val speech = service(player)
+        val voice = Voice(name = "da-DK-Chirp3-HD-Kore", primaryLanguage = "da-DK", provider = VoiceProvider.GOOGLE)
+        speech.say("Hej", TtsEngine.GOOGLE_CLOUD, voice)
+        assertEquals(2, player.events.size, "was ${player.events}")
+        assertTrue(player.events.first().endsWith(", 7, 8]"))
+        assertEquals("wav", FileSystem.SYSTEM.list(directory).single().name.substringAfterLast('.'))
+
+        player.events.clear()
+        speech.say("Hej", TtsEngine.GOOGLE_CLOUD, voice)
         assertEquals(listOf("file"), player.events.toList())
         assertEquals(1, requests)
     }

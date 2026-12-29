@@ -68,10 +68,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.hojmoseit.wingmate.R
-import io.github.jdreioe.wingmate.domain.GoogleVoiceModel
 import io.github.jdreioe.wingmate.domain.TtsEngine
 import io.github.jdreioe.wingmate.domain.Voice
-import io.github.jdreioe.wingmate.domain.resolvedGoogleModel
 import org.koin.compose.getKoin
 
 @Composable
@@ -153,7 +151,6 @@ private fun VoiceSelectionContent(
     var selectedLanguage by remember { mutableStateOf<String?>(null) }
     var voiceSearch by remember { mutableStateOf("") }
     var genderFilter by remember { mutableStateOf<String?>(null) }
-    var googleModelFilter by remember { mutableStateOf<GoogleVoiceModel?>(null) }
     var editingVoice by remember { mutableStateOf<Voice?>(null) }
 
     val queryTerms = remember(voiceSearch) {
@@ -174,18 +171,9 @@ private fun VoiceSelectionContent(
             genderFilter = null
         }
     }
-    val availableGoogleModels = remember(voices, ttsEngine) {
-        if (ttsEngine == TtsEngine.GOOGLE_CLOUD) {
-            GoogleVoiceModel.entries.filter { model -> voices.any { it.resolvedGoogleModel() == model } }
-        } else emptyList()
-    }
-    LaunchedEffect(availableGoogleModels, googleModelFilter) {
-        if (googleModelFilter != null && googleModelFilter !in availableGoogleModels) googleModelFilter = null
-    }
-    val filteredVoices = remember(languageFilteredVoices, queryTerms, genderFilter, googleModelFilter, ttsEngine) {
+    val filteredVoices = remember(languageFilteredVoices, queryTerms, genderFilter) {
         languageFilteredVoices.filter { voice ->
-            matchesVoiceFilters(voice = voice, queryTerms = queryTerms, genderFilter = genderFilter) &&
-                (ttsEngine != TtsEngine.GOOGLE_CLOUD || googleModelFilter == null || voice.resolvedGoogleModel() == googleModelFilter)
+            matchesVoiceFilters(voice = voice, queryTerms = queryTerms, genderFilter = genderFilter)
         }
     }
 
@@ -234,14 +222,6 @@ private fun VoiceSelectionContent(
                         onAction(VoiceSelectionAction.FilterApplied("gender", cleared = gender == null))
                     }
                 )
-
-                if (ttsEngine == TtsEngine.GOOGLE_CLOUD) {
-                    GoogleModelFilterChips(
-                        models = availableGoogleModels,
-                        selected = googleModelFilter,
-                        onSelected = { googleModelFilter = it },
-                    )
-                }
 
                 // Hidden while loading: "Showing 0 of 0 voices" over a spinner reads as an empty list.
                 if (ready != null) {

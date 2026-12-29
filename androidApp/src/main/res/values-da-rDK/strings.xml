@@ -357,17 +357,6 @@
     <string name="voice_no_system_match">Ingen systemstemmer matcher de aktuelle filtre</string>
     <string name="voice_no_azure_match">Ingen Azure-stemmer matcher de aktuelle filtre</string>
     <string name="voice_no_google_match">Ingen Google-stemmer matcher de aktuelle filtre</string>
-    <string name="voice_model_all">Alle modeller</string>
-    <string name="voice_model_gemini_3_1_flash">Gemini 3.1 Flash</string>
-    <string name="voice_model_gemini_2_5_flash">Gemini 2.5 Flash</string>
-    <string name="voice_model_gemini_2_5_flash_lite">Gemini 2.5 Flash Lite</string>
-    <string name="voice_model_gemini_2_5_pro">Gemini 2.5 Pro</string>
-    <string name="voice_model_chirp_3_hd">Chirp 3 HD</string>
-    <string name="voice_model_studio">Studio</string>
-    <string name="voice_model_neural2">Neural2</string>
-    <string name="voice_model_wavenet">WaveNet</string>
-    <string name="voice_model_standard">Standard</string>
-    <string name="voice_model_other">Andre</string>
     <string name="voice_selected">✓ Valgt</string>
     <string name="voice_settings">Indstillinger</string>
 
