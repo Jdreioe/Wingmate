@@ -512,6 +512,73 @@ private slots:
         QVERIFY(!audio.isPlaying());
     }
 
+    void arrivingSpeechPlaysBeforeItIsComplete() {
+        // Stand-ins that pass the audio through, so nothing is decoded or heard.
+        QTemporaryDir tools;
+        QVERIFY(tools.isValid());
+        const auto tool = [&](const char* name, const char* script) {
+            QFile file(tools.filePath(QString::fromLatin1(name)));
+            file.remove();
+            return file.open(QIODevice::WriteOnly) && file.write(script) > 0
+                && file.setPermissions(QFile::ReadOwner | QFile::ExeOwner);
+        };
+        QVERIFY(tool("ffmpeg", "#!/bin/sh\n[ \"$1\" = -y ] && exec cp \"$5\" \"$6\"\nexec cat\n"));
+        QVERIFY(tool("pw-play", "#!/bin/sh\nexec cat > \"${0%pw-play}played\"\n"));
+        const auto path = qgetenv("PATH");
+        const auto restorePath = qScopeGuard([&] { qputenv("PATH", path); });
+        qputenv("PATH", tools.path().toUtf8() + ":" + path);
+        const auto played = [&] {
+            QFile file(tools.filePath("played"));
+            return file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+        };
+
+        AudioSpeechEngine audio;
+        using Reply = AudioSpeechEngine::StreamReply;
+        QCOMPARE(audio.streamAudio("no request"), Reply::NeedsFile);
+        const auto speak = [&] { audio.setThreadSpeechRequestId(audio.nextSpeechRequestId()); };
+        speak();
+        QCOMPARE(audio.streamAudio("one "), Reply::Playing);
+        QTRY_COMPARE(played(), QByteArray("one "));
+        QCOMPARE(audio.streamAudio("two"), Reply::Playing);
+        audio.endAudioStream(true);
+        QTRY_VERIFY(!audio.isPlaying());
+        QCOMPARE(played(), QByteArray("one two"));
+
+        // A clip that breaks off goes silent without ending the request for the backup voice.
+        QCOMPARE(audio.streamAudio("broken"), Reply::Playing);
+        QTRY_COMPARE(played(), QByteArray("broken"));
+        audio.endAudioStream(false);
+        QTRY_VERIFY(!audio.isPlaying());
+        audio.enqueuePause(5000);
+        QTRY_VERIFY(audio.isPlaying());
+        audio.stop();
+
+        // When the player cannot stream, the finished clip plays from a file.
+        QVERIFY(tool("pw-play", "#!/bin/sh\n[ -f \"$1\" ] || exit 1\ncat \"$1\" > \"${0%pw-play}played\"\n"));
+        speak();
+        QCOMPARE(audio.streamAudio("whole "), Reply::Playing);
+        QTest::qWait(200);
+        QCOMPARE(audio.streamAudio("clip"), Reply::Playing);
+        audio.endAudioStream(true);
+        QTRY_COMPARE(played(), QByteArray("whole clip"));
+        QTRY_VERIFY(!audio.isPlaying());
+        QVERIFY(tool("pw-play", "#!/bin/sh\nexec cat > \"${0%pw-play}played\"\n"));
+
+        // Stop works while audio still arrives, and what comes later stays silent.
+        speak();
+        QCOMPARE(audio.streamAudio("stopped"), Reply::Playing);
+        QTRY_COMPARE(played(), QByteArray("stopped"));
+        QCOMPARE(audio.streamAudio({}), Reply::Playing);
+        audio.stop();
+        QCOMPARE(audio.streamAudio({}), Reply::NotWanted);
+        QCOMPARE(audio.streamAudio(" late"), Reply::NotWanted);
+        audio.endAudioStream(true);
+        QTest::qWait(200);
+        QCOMPARE(played(), QByteArray("stopped"));
+        QVERIFY(!audio.isPlaying());
+        audio.setThreadSpeechRequestId(0);
+    }
+
     void selectedSystemVoiceReachesThePlayer() {
         const auto synth = QStandardPaths::findExecutable("espeak-ng");
         if (synth.isEmpty()) QSKIP("Requires espeak-ng");
@@ -3472,6 +3539,50 @@ fi
         QVERIFY(QMetaObject::invokeMethod(page, "selectCellForEdit", Q_ARG(QVariant, 0), Q_ARG(QVariant, 0)));
         QCOMPARE(inspectorActions(), reordered);
         QCOMPARE(labelField->property("text").toString(), QStringLiteral("Hello"));
+    }
+
+    void backupVoiceIsOfferedForCloudSpeechAndSavesTheChoice() {
+        QTemporaryDir tmp;
+        QVERIFY(tmp.isValid());
+        WingmateController controller(tmp.path());
+        controller.bootstrap();
+        QTRY_VERIFY(controller.bootstrapped());
+        controller.updateSettings({{QStringLiteral("welcomeFlowCompleted"), true}, {QStringLiteral("primaryLanguage"), QStringLiteral("en-US")}});
+        controller.setTtsEngine(QStringLiteral("ELEVENLABS"));
+        QTRY_COMPARE(controller.settings().value(QStringLiteral("ttsEngine")).toString(), QStringLiteral("ELEVENLABS"));
+
+        QQmlEngine engine;
+        KLocalization::setupLocalizedContext(&engine);
+        engine.rootContext()->setContextProperty(QStringLiteral("wingmate"), &controller);
+        QQmlComponent component(&engine, QUrl::fromLocalFile(QFileInfo(QString::fromUtf8(__FILE__)).absolutePath()
+            + QStringLiteral("/../qml/pages/settings/SpeechSettingsTab.qml")));
+        std::unique_ptr<QObject> page(component.create());
+        QVERIFY2(page, qPrintable(component.errorString()));
+        QQuickWindow window;
+        window.resize(700, 900);
+        qobject_cast<QQuickItem*>(page.get())->setParentItem(window.contentItem());
+
+        const auto findCombo = [&]() -> QObject* {
+            QList<QQuickItem*> queue{qobject_cast<QQuickItem*>(page.get())};
+            while (!queue.isEmpty()) {
+                QQuickItem* item = queue.takeFirst();
+                if (item->objectName() == QLatin1String("backupVoice-en-US")) return item;
+                queue.append(item->childItems());
+            }
+            return nullptr;
+        };
+        QTRY_VERIFY(findCombo());
+        const QVariantList voices = controller.backupVoices().first().toMap().value(QStringLiteral("voices")).toList();
+        if (voices.isEmpty()) QSKIP("Requires an English system voice");
+        QCOMPARE(findCombo()->property("currentIndex").toInt(), 0);
+
+        const auto selected = [&] { return controller.backupVoices().first().toMap().value(QStringLiteral("selected")).toString(); };
+        QVERIFY(QMetaObject::invokeMethod(findCombo(), "activated", Q_ARG(int, 1)));
+        QTRY_COMPARE(selected(), voices.first().toMap().value(QStringLiteral("name")).toString());
+        QTRY_VERIFY(findCombo() && findCombo()->property("currentIndex").toInt() == 1);
+
+        QVERIFY(QMetaObject::invokeMethod(findCombo(), "activated", Q_ARG(int, 0)));
+        QTRY_VERIFY(selected().isEmpty());
     }
 
     void cloudTtsDialogOpensInsideSettingsWindowAndLocalizesErrors() {

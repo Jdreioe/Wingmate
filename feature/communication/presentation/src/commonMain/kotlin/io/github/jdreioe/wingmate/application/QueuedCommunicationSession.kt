@@ -28,6 +28,7 @@ import io.github.jdreioe.wingmate.domain.SpeechPlaybackStatus
 import io.github.jdreioe.wingmate.domain.TextPredictionService
 import io.github.jdreioe.wingmate.domain.TtsEngine
 import io.github.jdreioe.wingmate.domain.Voice
+import io.github.jdreioe.wingmate.domain.backupSpeech
 import io.github.jdreioe.wingmate.domain.withLanguageOverride
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -509,6 +510,15 @@ class QueuedCommunicationSession(
             awaitPlayback()
         }
 
+        // Speaks what the cloud voice could not, on the device voice chosen for each language.
+        suspend fun speakOnBackupVoice(segments: List<SpeechSegment>, voice: Voice?) {
+            for (part in currentSettings().backupSpeech(segments, voice, request.primaryLanguage)) {
+                awaitResume(request)
+                ensureNotStopped(request)
+                speakPending(part.segments, part.voice)
+            }
+        }
+
         suspend fun flushPending() {
             if (pending.isEmpty()) return
             awaitResume(request)
@@ -521,7 +531,7 @@ class QueuedCommunicationSession(
                 current.copy(playbackStatus = CommunicationPlaybackStatus.Playing)
             }
             try {
-                speakPending(segments, voice)
+                if (engine == request.engine) speakPending(segments, voice) else speakOnBackupVoice(segments, voice)
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (cloudFailure: Throwable) {
@@ -529,7 +539,7 @@ class QueuedCommunicationSession(
                 ensureNotStopped(request)
                 engine = TtsEngine.SYSTEM
                 markFailure(CommunicationFailureKind.SpeechFallback)
-                speakPending(segments, voice)
+                speakOnBackupVoice(segments, voice)
             }
             pending.clear()
             ensureNotStopped(request)

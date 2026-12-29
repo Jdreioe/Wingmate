@@ -253,6 +253,14 @@ data class LinuxWordFinderMatchDto(
     val steps: List<LinuxWordFinderStepDto>,
 )
 
+/** Backup voice for one language. An empty [selected] means the system default for that language. */
+@Serializable
+data class LinuxBackupVoiceChoiceDto(
+    val language: String,
+    val selected: String,
+    val voices: List<Voice>,
+)
+
 @Serializable
 data class LinuxSpeechConfigsDto(
     val azureEndpoint: String,

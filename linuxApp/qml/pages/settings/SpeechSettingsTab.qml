@@ -53,8 +53,16 @@ FormCard.FormCardPage {
         i18n("Up to 1 GB")
     ]
 
+    // The languages, and the voices installed for them, can change while this page is open.
+    Connections {
+        target: wingmate
+        function onSettingsChanged() { wingmate.refreshBackupVoices() }
+        function onVoicesChanged() { wingmate.refreshBackupVoices() }
+    }
+
     Component.onCompleted: {
         wingmate.refreshSpeechCache()
+        wingmate.refreshBackupVoices()
         if (wingmate.callAudioAvailable) wingmate.refreshMicrophones()
     }
 
@@ -161,6 +169,51 @@ FormCard.FormCardPage {
                          : i18np("1 custom pronunciation rule", "%1 custom pronunciation rules", wingmate.pronunciations.length)
             icon.name: "accessories-dictionary-symbolic"
             onClicked: if (speechTab.openModuleCallback) speechTab.openModuleCallback("pronunciation")
+        }
+    }
+
+    readonly property bool usesCloudVoice: !!s.ttsEngine && s.ttsEngine !== "SYSTEM"
+
+    FormCard.FormHeader {
+        visible: speechTab.usesCloudVoice
+        title: i18n("Backup Voice")
+    }
+    FormCard.FormCard {
+        visible: speechTab.usesCloudVoice
+
+        FormCard.FormTextDelegate {
+            text: i18n("Speaks when the cloud voice cannot")
+            description: i18n("A system voice takes over when you are offline or the provider fails. Choose one for each language you use.")
+        }
+
+        Repeater {
+            model: wingmate.backupVoices
+            delegate: ColumnLayout {
+                id: backupVoiceRow
+                required property var modelData
+                readonly property string languageName: Qt.locale(modelData.language).nativeLanguageName || modelData.language
+                spacing: 0
+                Layout.fillWidth: true
+
+                FormCard.FormDelegateSeparator {}
+                FormCard.FormComboBoxDelegate {
+                    objectName: "backupVoice-" + backupVoiceRow.modelData.language
+                    text: i18n("Backup voice for %1", backupVoiceRow.languageName)
+                    description: backupVoiceRow.modelData.voices.length > 0
+                                 ? "" : i18n("No system voice is installed for this language.")
+                    model: [i18n("System default")].concat(backupVoiceRow.modelData.voices.map(v => v.displayName || v.name))
+                    currentIndex: backupVoiceRow.modelData.voices.findIndex(v => v.name === backupVoiceRow.modelData.selected) + 1
+                    onActivated: function(idx) {
+                        wingmate.setBackupVoice(backupVoiceRow.modelData.language,
+                                                idx === 0 ? "" : backupVoiceRow.modelData.voices[idx - 1].name)
+                    }
+                }
+                FormCard.FormButtonDelegate {
+                    text: i18n("Test backup voice for %1", backupVoiceRow.languageName)
+                    icon.name: "audio-speakers-symbolic"
+                    onClicked: wingmate.testBackupVoice(backupVoiceRow.modelData.language, i18n("Hello, this is my Wingmate voice."))
+                }
+            }
         }
     }
 

@@ -46,6 +46,9 @@ class SimpleNGramPredictionService {
     private val surfaceCounts = mutableMapOf<String, MutableMap<String, Int>>()
     private val preferredSurface = mutableMapOf<String, String>()
     private var topFrequentWords: List<String> = emptyList()
+
+    /** Words counted since [finishTraining] last ran. Only these can change rank or spelling. */
+    private val changedWords = mutableSetOf<String>()
     private var trained = false
 
     suspend fun train(history: List<SaidText>) = train(history, clear = true)
@@ -56,6 +59,14 @@ class SimpleNGramPredictionService {
             history.forEach { entry ->
                 entry.saidText?.let { trainOnText(it, USER_WEIGHT) }
             }
+            finishTraining()
+        }
+    }
+
+    /** Adds visible Messages to the model without rebuilding what it already knows. */
+    suspend fun learn(messages: List<String>) = withContext(Dispatchers.Default) {
+        mutex.withLock {
+            messages.forEach { trainOnText(it, USER_WEIGHT) }
             finishTraining()
         }
     }
@@ -100,13 +111,13 @@ class SimpleNGramPredictionService {
         surfaceCounts.clear()
         preferredSurface.clear()
         topFrequentWords = emptyList()
+        changedWords.clear()
         trained = false
     }
 
     private fun finishTraining() {
-        preferredSurface.clear()
-        surfaceCounts.forEach { (canonical, variants) ->
-            preferredSurface[canonical] = variants.entries
+        changedWords.forEach { canonical ->
+            preferredSurface[canonical] = surfaceCounts.getValue(canonical).entries
                 .sortedWith(
                     compareByDescending<Map.Entry<String, Int>> { it.value }
                         .thenBy { surfacePreference(canonical, it.key) }
@@ -114,12 +125,12 @@ class SimpleNGramPredictionService {
                 )
                 .first().key
         }
-        topFrequentWords = wordFrequency.entries
-            .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
-            .asSequence()
-            .map { it.key }
+        // Counts only grow, so an unchanged word outside the list cannot move into it.
+        changedWords.addAll(topFrequentWords)
+        topFrequentWords = changedWords
+            .sortedWith(compareByDescending<String> { wordFrequency[it] ?: 0 }.thenBy { it })
             .take(TOP_WORD_CACHE_LIMIT)
-            .toList()
+        changedWords.clear()
         trained = true
         OperationalLogger.debug("prediction_model.train", "succeeded", count = wordFrequency.size)
     }
@@ -144,6 +155,7 @@ class SimpleNGramPredictionService {
         val word = canonical(surface)
         if (word.isEmpty()) return
 
+        changedWords.add(word)
         wordFrequency[word] = (wordFrequency[word] ?: 0) + weight
         surfaceCounts.getOrPut(word) { mutableMapOf() }
             .let { it[surface] = (it[surface] ?: 0) + weight }

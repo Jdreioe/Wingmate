@@ -13,6 +13,8 @@ CoreBridge::CoreBridge(const QString& dataDir, AudioSpeechEngine* audioEngine)
         dirUtf8.constData(),
         &CoreBridge::onSpeakSystem,
         &CoreBridge::onPlayFile,
+        &CoreBridge::onStreamAudio,
+        &CoreBridge::onEndStream,
         &CoreBridge::onEnqueuePause,
         &CoreBridge::onPause,
         &CoreBridge::onResume,
@@ -101,6 +103,16 @@ int CoreBridge::onPlayFile(const char* path, void* userData) {
     auto* self = static_cast<CoreBridge*>(userData);
     if (!self || !self->m_audio) return 0;
     return self->m_audio->playAudioFile(QString::fromUtf8(path ? path : "")) ? 1 : 0;
+}
+
+int CoreBridge::onStreamAudio(const char* data, int size, void* userData) {
+    auto* self = static_cast<CoreBridge*>(userData);
+    if (!self || !self->m_audio) return 0;
+    return static_cast<int>(self->m_audio->streamAudio(QByteArray(data, size)));
+}
+
+void CoreBridge::onEndStream(int complete, void* userData) {
+    if (auto* self = static_cast<CoreBridge*>(userData); self && self->m_audio) self->m_audio->endAudioStream(complete != 0);
 }
 
 void CoreBridge::onEnqueuePause(int64_t durationMs, void* userData) {

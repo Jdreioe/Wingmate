@@ -7,6 +7,7 @@ struct SpeechSettingsView: View {
     @ObservedObject var callAudio: CallAudioManager
     let onSecondaryLanguageChanged: () -> Void
     @State private var showVoicePicker = false
+    @State private var showBackupVoicePicker = false
     @State private var setupProvider: CloudSpeechProvider?
     @State private var showElevenLabsUsage = false
     @State private var voiceCreation: ElevenLabsVoiceCreation?
@@ -16,6 +17,8 @@ struct SpeechSettingsView: View {
     private var languages: [String] {
         speech.availableLanguages.isEmpty ? [speech.primaryLanguage] : speech.availableLanguages
     }
+
+    private var usesCloudVoice: Bool { CloudSpeechProvider(engineId: speech.ttsEngine) != nil }
 
     var body: some View {
         Form {
@@ -67,12 +70,21 @@ struct SpeechSettingsView: View {
                 elevenLabsSection
             }
 
-            Section("toolbar.voice") {
+            Section {
                 Button { showVoicePicker = true } label: {
                     SettingsNavigationLabel(
                         title: "settings.speech.voice.choose",
                         value: (speech.selectedVoice?.displayName ?? speech.selectedVoice?.name) ?? "—"
                     )
+                }
+
+                if usesCloudVoice {
+                    Button { showBackupVoicePicker = true } label: {
+                        SettingsNavigationLabel(
+                            title: "settings.speech.backup_voice",
+                            value: SystemVoicePreferences.voice(forLanguage: speech.primaryLanguage)?.name ?? "voice.system.default"
+                        )
+                    }
                 }
 
                 Picker("toolbar.language", selection: Binding(
@@ -93,6 +105,10 @@ struct SpeechSettingsView: View {
                         ForEach(languages.filter { $0 != speech.primaryLanguage }, id: \.self) { Text($0).tag($0) }
                     }
                 }
+            } header: {
+                Text("toolbar.voice")
+            } footer: {
+                if usesCloudVoice { Text("settings.speech.backup_voice.footer") }
             }
 
             Section {
@@ -118,6 +134,9 @@ struct SpeechSettingsView: View {
                     showVoicePicker = false
                 }
             }
+        }
+        .sheet(isPresented: $showBackupVoicePicker) {
+            BackupVoiceSheet(primaryLanguage: speech.primaryLanguage, onClose: { showBackupVoicePicker = false })
         }
         .sheet(item: $setupProvider) { provider in
             CloudSpeechSetupView(

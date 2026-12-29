@@ -59,6 +59,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -464,6 +465,133 @@ private fun VoiceFilterChips(
                     label = { Text(gender) }
                 )
             }
+        }
+    }
+}
+
+/** Settings → Voice → Backup voice: the device voice for each language when the cloud voice cannot speak. */
+@Composable
+internal fun BackupVoicePage(modifier: Modifier = Modifier) {
+    val operations = rememberVoiceSelectionOperations()
+    val viewModel: BackupVoiceViewModel = viewModel(
+        factory = remember(operations) { viewModelFactory { initializer { BackupVoiceViewModel(operations) } } }
+    )
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(viewModel) { viewModel.onAction(BackupVoiceAction.Load) }
+    // The view model outlives this page; a preview must stop when the page leaves.
+    DisposableEffect(viewModel) { onDispose { viewModel.onAction(BackupVoiceAction.PreviewStopped) } }
+    BackupVoiceContent(state = state, onAction = viewModel::onAction, modifier = modifier)
+}
+
+@Composable
+internal fun BackupVoiceContent(
+    state: BackupVoiceUiState,
+    onAction: (BackupVoiceAction) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val ready = when (state) {
+        BackupVoiceUiState.Loading -> {
+            DelayedLoadingIndicator(modifier.fillMaxSize())
+            return
+        }
+        BackupVoiceUiState.LoadFailed -> {
+            Column(modifier.padding(24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.voice_load_failed), color = MaterialTheme.colorScheme.error)
+                Button(onClick = { onAction(BackupVoiceAction.Load) }) { Text(stringResource(R.string.common_retry)) }
+            }
+            return
+        }
+        is BackupVoiceUiState.Ready -> state
+    }
+    val sampleText = stringResource(R.string.test_voice_default_text)
+    val cardShape = MaterialTheme.shapes.extraLarge
+    LazyColumn(
+        modifier = modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 24.dp, bottom = 32.dp),
+    ) {
+        item(key = "description") {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    stringResource(R.string.backup_voice_explanation),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (ready.saveFailed) {
+                    Text(
+                        stringResource(R.string.voice_save_failed),
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+            }
+        }
+        ready.languages.forEach { language ->
+            item(key = "default-${language.languageTag}") {
+                Spacer(Modifier.height(16.dp))
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = if (language.voices.isEmpty()) cardShape
+                    else cardShape.copy(bottomStart = ZeroCornerSize, bottomEnd = ZeroCornerSize),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        Text(
+                            text = localizedLocaleDisplayName(language.languageTag),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(top = 16.dp, bottom = 4.dp).semantics { heading() },
+                        )
+                        DeviceDefaultVoiceRow(
+                            isSelected = language.selected == null,
+                            onSelect = { onAction(BackupVoiceAction.VoiceSelected(language.languageTag, null)) },
+                        )
+                    }
+                }
+            }
+            itemsIndexed(
+                items = language.voices,
+                key = { index, voice -> "${language.languageTag}-${voice.name ?: index}" },
+            ) { index, voice ->
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = if (index == language.voices.lastIndex) {
+                        cardShape.copy(topStart = ZeroCornerSize, topEnd = ZeroCornerSize)
+                    } else RectangleShape,
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                        SettingsGroupDivider()
+                        VoiceRow(
+                            voice = voice,
+                            isSelected = voice.name == language.selected,
+                            showSettings = false,
+                            preview = ready.preview,
+                            onSelect = { onAction(BackupVoiceAction.VoiceSelected(language.languageTag, voice.name)) },
+                            onPreview = { onAction(BackupVoiceAction.PreviewToggled(voice, sampleText)) },
+                            onSettings = {},
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DeviceDefaultVoiceRow(isSelected: Boolean, onSelect: () -> Unit) {
+    Column(Modifier.fillMaxWidth().clickable(onClick = onSelect).padding(vertical = 14.dp)) {
+        Text(stringResource(R.string.backup_voice_default), style = MaterialTheme.typography.bodyLarge)
+        Text(
+            stringResource(R.string.backup_voice_default_desc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (isSelected) {
+            Text(
+                stringResource(R.string.voice_selected),
+                color = MaterialTheme.colorScheme.primary,
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 }

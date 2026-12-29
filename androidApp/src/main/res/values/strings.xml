@@ -841,6 +841,11 @@
     <string name="voice_preview_play">Play %1$s</string>
     <string name="voice_preview_stop">Stop %1$s</string>
     <string name="voice_preview_failed">This voice could not play.</string>
+    <string name="backup_voice_title">Backup voice</string>
+    <string name="backup_voice_desc">Speaks when the online voice cannot</string>
+    <string name="backup_voice_explanation">A device voice takes over when you are offline or the online voice fails. Choose one for each language you use.</string>
+    <string name="backup_voice_default">Device default</string>
+    <string name="backup_voice_default_desc">The voice chosen in the device’s text-to-speech settings</string>
     <string name="welcome_selected_voice">Selected: %1$s. Tap another voice to change it.</string>
     <string name="welcome_test_rate">Speed %1$.1f×</string>
     <string name="welcome_test_rate_failed">The speed could not be saved. Tap Continue to try again.</string>

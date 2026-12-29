@@ -26,6 +26,8 @@ import kotlin.native.CName
 
 typealias WmSpeakSystemFn = CPointer<CFunction<(CPointer<ByteVar>?, CPointer<ByteVar>?, CPointer<ByteVar>?, Double, Double, COpaquePointer?) -> Int>>
 typealias WmPlayFileFn = CPointer<CFunction<(CPointer<ByteVar>?, COpaquePointer?) -> Int>>
+typealias WmStreamAudioFn = CPointer<CFunction<(CPointer<ByteVar>?, Int, COpaquePointer?) -> Int>>
+typealias WmEndStreamFn = CPointer<CFunction<(Int, COpaquePointer?) -> Unit>>
 typealias WmEnqueuePauseFn = CPointer<CFunction<(Long, COpaquePointer?) -> Unit>>
 typealias WmSimpleAudioFn = CPointer<CFunction<(COpaquePointer?) -> Unit>>
 typealias WmQueryAudioFn = CPointer<CFunction<(COpaquePointer?) -> Int>>
@@ -33,6 +35,8 @@ typealias WmQueryAudioFn = CPointer<CFunction<(COpaquePointer?) -> Int>>
 private class CCallbackSpeechHost(
     private val speakSystemFn: WmSpeakSystemFn?,
     private val playFileFn: WmPlayFileFn?,
+    private val streamAudioFn: WmStreamAudioFn?,
+    private val endStreamFn: WmEndStreamFn?,
     private val enqueuePauseFn: WmEnqueuePauseFn?,
     private val pauseFn: WmSimpleAudioFn?,
     private val resumeFn: WmSimpleAudioFn?,
@@ -53,6 +57,16 @@ private class CCallbackSpeechHost(
         return memScoped {
             fn.invoke(path.cstr.ptr, userData) != 0
         }
+    }
+
+    override fun streamAudio(audio: ByteArray): AudioStreamReply {
+        val fn = streamAudioFn ?: return AudioStreamReply.NeedsFile
+        if (audio.isEmpty()) return AudioStreamReply.of(fn.invoke(null, 0, userData))
+        return AudioStreamReply.of(audio.usePinned { fn.invoke(it.addressOf(0), audio.size, userData) })
+    }
+
+    override fun endAudioStream(complete: Boolean) {
+        endStreamFn?.invoke(if (complete) 1 else 0, userData)
     }
 
     override fun enqueuePause(durationMs: Long) {
@@ -89,6 +103,8 @@ fun wmCreate(
     dataDirectory: CPointer<ByteVar>?,
     speakSystemFn: WmSpeakSystemFn?,
     playFileFn: WmPlayFileFn?,
+    streamAudioFn: WmStreamAudioFn?,
+    endStreamFn: WmEndStreamFn?,
     enqueuePauseFn: WmEnqueuePauseFn?,
     pauseFn: WmSimpleAudioFn?,
     resumeFn: WmSimpleAudioFn?,
@@ -103,6 +119,8 @@ fun wmCreate(
     val host = CCallbackSpeechHost(
         speakSystemFn = speakSystemFn,
         playFileFn = playFileFn,
+        streamAudioFn = streamAudioFn,
+        endStreamFn = endStreamFn,
         enqueuePauseFn = enqueuePauseFn,
         pauseFn = pauseFn,
         resumeFn = resumeFn,

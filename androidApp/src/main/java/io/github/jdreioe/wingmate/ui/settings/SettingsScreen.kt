@@ -430,6 +430,7 @@ private fun settingsRouteTitle(route: SettingsRoute): String = when (route) {
     is SettingsRoute.Category -> settingsCategoryTitle(route.tab)
     SettingsRoute.VoiceSelection -> stringResource(R.string.voice_select_title)
     SettingsRoute.VoiceTest -> stringResource(R.string.welcome_test_title)
+    SettingsRoute.BackupVoice -> stringResource(R.string.backup_voice_title)
     SettingsRoute.LanguageSelection -> stringResource(R.string.language_dialog_title)
     SettingsRoute.ElevenLabsSetup -> "ElevenLabs"
     SettingsRoute.GoogleSetup -> stringResource(R.string.google_setup_title)
@@ -484,6 +485,7 @@ private fun SettingsRouteContent(
                 standalone = false,
             )
         }
+        SettingsRoute.BackupVoice -> BackupVoicePage()
         SettingsRoute.LanguageSelection -> LanguageSelectionPage(
             onBack = { onAction(SettingsAction.BackClicked) }
         )
@@ -543,6 +545,7 @@ private fun CategoryContent(
                 onOpenGoogleSetup = { onAction(SettingsAction.GoogleSetupOpened) },
                 onClearGoogleCredentials = { onAction(SettingsAction.GoogleCredentialsCleared) },
                 onOpenVoiceSelection = { onAction(SettingsAction.VoiceSelectionOpened) },
+                onOpenBackupVoice = { onAction(SettingsAction.BackupVoiceOpened) },
                 onOpenLanguageSelection = { onAction(SettingsAction.LanguageSelectionOpened) },
                 onOpenF0Setup = { onAction(SettingsAction.F0SetupOpened) }
             )

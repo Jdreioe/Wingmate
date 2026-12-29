@@ -2978,6 +2978,30 @@ void WingmateController::testVoice(const QString& sampleText) {
     runAsync(QStringLiteral("speech.testVoice"), params, {}, false, Pool::Speech, reqId);
 }
 
+void WingmateController::refreshBackupVoices() {
+    runAsync(QStringLiteral("speech.backupVoices"), {}, [this](const CoreReply& r) { applyBackupVoices(r); });
+}
+
+void WingmateController::setBackupVoice(const QString& language, const QString& name) {
+    runAsync(QStringLiteral("speech.setBackupVoice"),
+             {{QStringLiteral("language"), language}, {QStringLiteral("name"), name}},
+             [this](const CoreReply& r) { applyBackupVoices(r); });
+}
+
+void WingmateController::applyBackupVoices(const CoreReply& reply) {
+    if (reply.ok) m_backupVoices = reply.data.toArray().toVariantList();
+    // Also after a failure, so the list goes back to showing the saved voice.
+    emit backupVoicesChanged();
+}
+
+void WingmateController::testBackupVoice(const QString& language, const QString& sampleText) {
+    if (!speechAvailable()) return;
+    const quint64 reqId = m_audio.nextSpeechRequestId();
+    m_lastSpeechRequestId = reqId;
+    runAsync(QStringLiteral("speech.testBackupVoice"),
+             {{QStringLiteral("language"), language}, {QStringLiteral("text"), sampleText}}, {}, false, Pool::Speech, reqId);
+}
+
 void WingmateController::saveAzureConfig(const QString& endpoint, const QString& key) {
     runAsync(QStringLiteral("speech.saveAzureConfig"), {
         {QStringLiteral("endpoint"), endpoint},

@@ -33,6 +33,7 @@ import io.github.jdreioe.wingmate.domain.GoogleSpeechConfig
 import io.github.jdreioe.wingmate.domain.TtsEngine
 import io.github.jdreioe.wingmate.domain.SpeechSegment
 import io.github.jdreioe.wingmate.domain.SpeechTextProcessor
+import io.github.jdreioe.wingmate.domain.backupSpeech
 import io.github.jdreioe.wingmate.domain.loggingClassName
 import io.github.jdreioe.wingmate.infrastructure.AzureTtsClient
 import io.ktor.client.*
@@ -72,14 +73,11 @@ class AndroidSpeechService(
     internal val context: Context,
     internal val googleApiRequestHeaders: GoogleApiRequestHeaders,
     internal val audioRouter: AndroidAudioPreviewRouter = AndroidAudioPreviewRouter(context),
+    internal val client: HttpClient = HttpClient(OkHttp) { followRedirects = false },
 ) : SpeechService {
     internal companion object {
         const val DEFAULT_AZURE_VOICE_NAME = "en-US-JennyNeural"
         const val DEFAULT_AZURE_LANGUAGE = "en-US"
-    }
-
-    internal val client = HttpClient(OkHttp) {
-        followRedirects = false
     }
 
     // Platform TTS (fallback)
@@ -92,6 +90,8 @@ class AndroidSpeechService(
 
     // MediaPlayer based playback for Azure synthesized audio
     internal var mediaPlayer: MediaPlayer? = null
+    /** Plays speech that started before it was completely generated, instead of [mediaPlayer]. Guarded by [playerLock]. */
+    internal var arrivingPlayer: ArrivingSpeechPlayer? = null
     internal val playerLock = Any()
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     internal val audioManager: AudioManager by lazy { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
@@ -458,7 +458,9 @@ class AndroidSpeechService(
                 null -> Unit
             }
             if (requestGeneration.get() != requestId) throw CancellationException("Speech request was replaced")
-            speakWithPlatformTts(requestId, combinedText, voice, pitch, rate)
+            val backupVoice = uiSettings
+                ?.backupSpeech(listOf(SpeechSegment(combinedText)), voice)?.single()?.voice ?: voice
+            speakWithPlatformTts(requestId, combinedText, backupVoice, pitch, rate)
             recordHistory(combinedText, voice)
             return
         }
@@ -518,12 +520,13 @@ class AndroidSpeechService(
         // Pause MediaPlayer if used; for platform TTS simulate pause with stop()
         synchronized(playerLock) {
             mediaPlayer?.let { if (it.isPlaying) it.pause() }
+            arrivingPlayer?.pause()
+            isPaused = true
         }
         try { tts?.stop() } catch (_: Throwable) {}
         pendingTtsUtterances.set(0)
         
         // Mark as paused for segmented playback
-        isPaused = true
         pausedAtSegment = true
         isPlaying = false
         state = SpeechPlaybackState(requestGeneration.get(), SpeechPlaybackStatus.PAUSED)
@@ -543,6 +546,8 @@ class AndroidSpeechService(
 
     internal fun stopNativePlayback() {
         synchronized(playerLock) {
+            arrivingPlayer?.stop()
+            arrivingPlayer = null
             try {
                 mediaPlayer?.let { try { it.stop(); it.release() } catch (_: Throwable) {} }
             } finally {
@@ -566,7 +571,26 @@ class AndroidSpeechService(
         offlineWarningShown.set(false)
     }
 
+    /**
+     * Continues paused audio where it stopped. False when there is none, or a call may need the file
+     * from the start. [arrivingPlayer] never plays into calls.
+     */
+    private fun resumePlayer(): Boolean = synchronized(playerLock) {
+        val resumesFile = mediaPlayer != null && callAudioSink?.isLikelyActive != true
+        if (!isPaused || (arrivingPlayer == null && !resumesFile)) return false
+        requestAudioFocus()
+        isPaused = false
+        pausedAtSegment = false
+        isPlaying = true
+        state = SpeechPlaybackState(requestGeneration.get(), SpeechPlaybackStatus.PLAYING)
+        updatePlaybackState(PlaybackState.STATE_PLAYING)
+        mediaPlayer?.start()
+        arrivingPlayer?.resume()
+        true
+    }
+
     override suspend fun resume() {
+        if (resumePlayer()) return
         if (isPaused && pausedAtSegment && currentSegments.isNotEmpty()) {
             isPaused = false
             pausedAtSegment = false

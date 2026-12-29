@@ -355,6 +355,8 @@
 "common.back" = "Zurück";
 "settings.speech.engine.system" = "System";
 "settings.speech.voice.choose" = "Ausgewählte Stimme";
+"settings.speech.backup_voice" = "Ersatzstimme";
+"settings.speech.backup_voice.footer" = "Die Ersatzstimme ist eine Gerätestimme. Sie spricht, wenn du offline bist oder die Online-Stimme ausfällt.";
 "settings.speech.language.none" = "Keine";
 "settings.display.grid" = "Rasterlayout";
 "settings.display.show_labels" = "Tastenbeschriftungen anzeigen";

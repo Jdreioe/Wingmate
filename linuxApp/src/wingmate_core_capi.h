@@ -8,6 +8,10 @@ extern "C" {
 
 typedef int (*wm_speak_system_fn)(const char* text, const char* voice_name, const char* language, double rate, double pitch, void* user_data);
 typedef int (*wm_play_file_fn)(const char* path, void* user_data);
+/* MP3 that is still arriving. Returns 1 when it plays, 0 when only finished files can be played,
+   and -1 when the speech was stopped or replaced. */
+typedef int (*wm_stream_audio_fn)(const char* data, int size, void* user_data);
+typedef void (*wm_end_stream_fn)(int complete, void* user_data);
 typedef void (*wm_enqueue_pause_fn)(int64_t duration_ms, void* user_data);
 typedef void (*wm_simple_audio_fn)(void* user_data);
 typedef int (*wm_query_audio_fn)(void* user_data);
@@ -16,6 +20,8 @@ void* wm_create(
     const char* data_directory,
     wm_speak_system_fn speak_system_fn,
     wm_play_file_fn play_file_fn,
+    wm_stream_audio_fn stream_audio_fn,
+    wm_end_stream_fn end_stream_fn,
     wm_enqueue_pause_fn enqueue_pause_fn,
     wm_simple_audio_fn pause_fn,
     wm_simple_audio_fn resume_fn,

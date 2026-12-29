@@ -204,6 +204,26 @@ struct VoiceSelectionSheet: View {
     }
 }
 
+/// The device voice for each language when the online voice cannot speak. It is the same choice
+/// Wingmate uses for the System engine, so it also applies after switching to that engine.
+struct BackupVoiceSheet: View {
+    let primaryLanguage: String
+    let onClose: () -> Void
+    @State private var query = ""
+
+    var body: some View {
+        NavigationStack {
+            SystemVoicePickerList(query: query, primaryLanguage: primaryLanguage)
+                .searchable(text: $query, prompt: Text("voice.search.placeholder"))
+                .navigationTitle(Text("settings.speech.backup_voice"))
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) { Button("category.close", action: onClose) }
+                }
+        }
+    }
+}
+
 /// Lists every on-device voice iOS exposes to apps (Apple voices, downloaded enhanced/premium
 /// voices, Personal Voice and third-party voice provider apps) and stores the choice per language
 /// in Wingmate, instead of deferring to iOS Accessibility > Spoken Content defaults.

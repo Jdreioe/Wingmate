@@ -55,6 +55,13 @@ per-segment language overrides and Wingmate's Azure pronunciation dictionary are
 not applied. v4 supports Danish and many other languages. Its normalization of
 numbers, dates, and currency differs from other providers.
 
+Speech starts playing while ElevenLabs still generates the rest, on Android, iOS and
+the KDE desktop app. Speech that is already cached, preloading, audio export and
+speech into calls through Wingmate Call on Android use finished clips. If the connection
+breaks off or no audio arrives for 5 seconds (10 seconds for the first audio),
+Wingmate goes silent and the backup voice speaks the text again from the start, so
+nothing is left out. Only complete clips are cached.
+
 Keys are stored using Android Keystore or this-device-only iOS Keychain items,
 separately from Azure and Google credentials. The setup screen can replace or
 remove the key. Keys are excluded from Wingmate backups and diagnostics. Requests

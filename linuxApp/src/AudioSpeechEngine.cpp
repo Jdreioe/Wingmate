@@ -1,4 +1,5 @@
 #include "AudioSpeechEngine.h"
+#include "ArrivingAudio.h"
 
 #include <KLocalizedString>
 
@@ -318,6 +319,44 @@ bool AudioSpeechEngine::playAudioFile(const QString& path) {
     return enqueueSegment(seg);
 }
 
+AudioSpeechEngine::StreamReply AudioSpeechEngine::streamAudio(const QByteArray& audio) {
+    const quint64 reqId = tlsSpeechRequestId;
+    if (m_shuttingDown.load() || reqId == 0) return StreamReply::NeedsFile;
+    if (reqId <= m_cancelledUpTo.load()) return StreamReply::NotWanted;
+
+    {
+        QMutexLocker lock(&m_mutex);
+        if (reqId < m_activeRequestId) return StreamReply::NotWanted;
+        if (m_stream && m_streamRequestId == reqId) {
+            m_stream->append(audio);
+            return StreamReply::Playing;
+        }
+    }
+    if (audio.isEmpty()) return StreamReply::NeedsFile;
+    if (findExecutable({QStringLiteral("ffmpeg")}).isEmpty()
+        || findExecutable({QStringLiteral("pw-play"), QStringLiteral("paplay")}).isEmpty()) {
+        return StreamReply::NeedsFile;
+    }
+    PendingSegment seg;
+    seg.requestId = reqId;
+    seg.kind = SegmentKind::AudioStream;
+    seg.stream = std::make_shared<ArrivingAudio>();
+    seg.stream->append(audio);
+    {
+        QMutexLocker lock(&m_mutex);
+        m_stream = seg.stream;
+        m_streamRequestId = reqId;
+    }
+    return enqueueSegment(seg) ? StreamReply::Playing : StreamReply::NeedsFile;
+}
+
+void AudioSpeechEngine::endAudioStream(bool complete) {
+    QMutexLocker lock(&m_mutex);
+    if (!m_stream || m_streamRequestId != tlsSpeechRequestId) return;
+    m_stream->end(complete);
+    m_stream.reset();
+}
+
 void AudioSpeechEngine::enqueuePause(qint64 durationMs) {
     if (m_shuttingDown.load() || durationMs <= 0) return;
     quint64 reqId = tlsSpeechRequestId;
@@ -447,6 +486,8 @@ void AudioSpeechEngine::processNextSegment() {
                 callMode ? QString::fromLatin1(kVirtualSinkName) : QString{},
                 callMode
             );
+        } else if (seg.kind == SegmentKind::AudioStream) {
+            runAudioStreamBlocking(gen, *seg.stream, m_callAudioEnabled.load());
         } else if (seg.kind == SegmentKind::Pause) {
             runPauseBlocking(gen, seg.pauseMs);
         }
@@ -581,35 +622,12 @@ void AudioSpeechEngine::runAudioFileBlocking(quint64 gen, const QString& path, c
         }
     }
 
-    const qint64 primaryPid = primary->processId();
-    const int primaryPidFd = openPidFd(primaryPid);
-    const qint64 monitorPid = monitor ? monitor->processId() : -1;
-    const int monitorPidFd = monitor ? openPidFd(monitorPid) : -1;
-
-    {
-        QMutexLocker lock(&m_mutex);
-        if (m_shuttingDown.load() || m_generation.load() != gen) {
-            sendSignalSafe(primaryPidFd, primaryPid, SIGTERM);
-            if (monitor) sendSignalSafe(monitorPidFd, monitorPid, SIGTERM);
-            int pFd = primaryPidFd;
-            int mFd = monitorPidFd;
-            closePidFd(pFd);
-            closePidFd(mFd);
-            primary->waitForFinished(1000);
-            if (monitor) monitor->waitForFinished(1000);
-            delete primary;
-            delete monitor;
-            return;
-        }
-        m_activePid = primaryPid;
-        m_activePidFd = primaryPidFd;
-        m_monitorPid = monitorPid;
-        m_monitorPidFd = monitorPidFd;
-        if (m_pauseRequested.load()) {
-            signalActiveProcessesLocked(SIGSTOP);
-            m_paused.store(true);
-            emit playbackStateChanged(true, true);
-        }
+    if (!trackPlayers(gen, *primary, monitor)) {
+        primary->waitForFinished(1000);
+        if (monitor) monitor->waitForFinished(1000);
+        delete primary;
+        delete monitor;
+        return;
     }
 
     primary->waitForFinished(-1);
@@ -618,13 +636,126 @@ void AudioSpeechEngine::runAudioFileBlocking(quint64 gen, const QString& path, c
         delete monitor;
     }
     delete primary;
+    untrackPlayers();
+}
 
-    // Close pidfds ONLY after waitForFinished() completes, guaranteeing zero PID reuse races
+// Lets Pause and Stop reach the players. When the request was replaced meanwhile, ends them and returns false.
+bool AudioSpeechEngine::trackPlayers(quint64 gen, const QProcess& primary, const QProcess* monitor) {
+    const qint64 primaryPid = primary.processId();
+    int primaryPidFd = openPidFd(primaryPid);
+    const qint64 monitorPid = monitor ? monitor->processId() : -1;
+    int monitorPidFd = monitor ? openPidFd(monitorPid) : -1;
+
+    QMutexLocker lock(&m_mutex);
+    if (m_shuttingDown.load() || m_generation.load() != gen) {
+        sendSignalSafe(primaryPidFd, primaryPid, SIGTERM);
+        if (monitor) sendSignalSafe(monitorPidFd, monitorPid, SIGTERM);
+        closePidFd(primaryPidFd);
+        closePidFd(monitorPidFd);
+        return false;
+    }
+    m_activePid = primaryPid;
+    m_activePidFd = primaryPidFd;
+    m_monitorPid = monitorPid;
+    m_monitorPidFd = monitorPidFd;
+    if (m_pauseRequested.load()) {
+        signalActiveProcessesLocked(SIGSTOP);
+        m_paused.store(true);
+        emit playbackStateChanged(true, true);
+    }
+    return true;
+}
+
+// Call ONLY after waitForFinished() completes, guaranteeing zero PID reuse races.
+void AudioSpeechEngine::untrackPlayers() {
     QMutexLocker lock(&m_mutex);
     closePidFd(m_activePidFd);
     closePidFd(m_monitorPidFd);
     m_activePid = -1;
     m_monitorPid = -1;
+}
+
+void AudioSpeechEngine::runAudioStreamBlocking(quint64 gen, ArrivingAudio& stream, bool callMode) {
+    if (streamToPlayers(gen, stream, callMode)) return;
+    const QByteArray clip = stream.waitForClip([&] { return m_shuttingDown.load() || m_generation.load() != gen; });
+    QTemporaryFile file(secureRuntimeDir() + QStringLiteral("/play-XXXXXX.mp3"));
+    if (clip.isEmpty() || !file.open() || file.write(clip) != clip.size() || !file.flush()) return;
+    runAudioFileBlocking(gen, file.fileName(), callMode ? QString::fromLatin1(kVirtualSinkName) : QString{}, callMode);
+}
+
+// ffmpeg decodes what has arrived straight into the player. A call gets its own pair next to the local one.
+// False when a program failed, so the clip still has to be played.
+bool AudioSpeechEngine::streamToPlayers(quint64 gen, ArrivingAudio& stream, bool callMode) {
+    const QString ffmpeg = findExecutable({QStringLiteral("ffmpeg")});
+    const QString player = findExecutable({QStringLiteral("pw-play"), QStringLiteral("paplay")});
+    const bool pipeWire = player.endsWith(QStringLiteral("pw-play"));
+
+    struct Output {
+        QProcess decoder;
+        QProcess player;
+    };
+    auto open = [&](const QString& sink) -> std::unique_ptr<Output> {
+        auto output = std::make_unique<Output>();
+        output->decoder.setStandardOutputProcess(&output->player);
+        output->decoder.start(ffmpeg, {
+            QStringLiteral("-loglevel"), QStringLiteral("quiet"),
+            // Start with the first frame instead of collecting seconds of audio to inspect.
+            QStringLiteral("-probesize"), QStringLiteral("32"), QStringLiteral("-analyzeduration"), QStringLiteral("0"),
+            QStringLiteral("-f"), QStringLiteral("mp3"), QStringLiteral("-i"), QStringLiteral("pipe:0"),
+            QStringLiteral("-f"), QStringLiteral("s16le"), QStringLiteral("-ar"), QStringLiteral("44100"),
+            QStringLiteral("-ac"), QStringLiteral("1"), QStringLiteral("-flush_packets"), QStringLiteral("1"),
+            QStringLiteral("pipe:1")});
+        QStringList args{QStringLiteral("--raw"), QStringLiteral("--rate=44100"), QStringLiteral("--channels=1")};
+        if (!sink.isEmpty()) args << (pipeWire ? QStringLiteral("--target=") : QStringLiteral("--device=")) + sink;
+        if (pipeWire) args << QStringLiteral("--format=s16") << QStringLiteral("-");
+        else args << QStringLiteral("--format=s16le");
+        output->player.start(player, args);
+        if (output->decoder.waitForStarted(2000) && output->player.waitForStarted(2000)) return output;
+        return nullptr;
+    };
+
+    const auto primary = open(callMode ? QString::fromLatin1(kVirtualSinkName) : QString{});
+    if (!primary) return false;
+    const auto monitor = callMode ? open({}) : nullptr;
+    const bool tracked = trackPlayers(gen, primary->player, monitor ? &monitor->player : nullptr);
+
+    bool allSent = false;
+    auto current = [&] { return !m_shuttingDown.load() && m_generation.load() == gen && !stream.broken(); };
+    // This thread has no event loop, so only waiting notices that a program ended.
+    const auto running = [](QProcess& process) { return process.state() != QProcess::NotRunning && !process.waitForFinished(0); };
+    while (tracked && current() && running(primary->player) && (allSent || running(primary->decoder))) {
+        const QByteArray audio = allSent ? QByteArray{} : stream.take(64 * 1024, 20);
+        bool sending = false;
+        for (Output* output : {primary.get(), monitor.get()}) {
+            if (!output || !running(output->decoder)) continue;
+            if (!audio.isEmpty()) output->decoder.write(audio);
+            if (output->decoder.bytesToWrite() > 0) output->decoder.waitForBytesWritten(20);
+            sending = sending || output->decoder.bytesToWrite() > 0;
+        }
+        if (!allSent && !sending && stream.finished()) {
+            allSent = true;
+            primary->decoder.closeWriteChannel();
+            if (monitor) monitor->decoder.closeWriteChannel();
+        }
+        if (allSent) primary->player.waitForFinished(20);
+    }
+
+    const bool playedOut = tracked && current();
+    const auto succeeded = [](QProcess& process) {
+        process.waitForFinished(1000);
+        return process.state() == QProcess::NotRunning && process.exitStatus() == QProcess::NormalExit && process.exitCode() == 0;
+    };
+    const bool failed = playedOut && !(allSent && succeeded(primary->decoder) && succeeded(primary->player));
+    for (Output* output : {primary.get(), monitor.get()}) {
+        if (!output) continue;
+        // The local copy of a call may end slightly later.
+        if (!playedOut || !output->player.waitForFinished(3000)) output->player.kill();
+        output->player.waitForFinished(1000);
+        output->decoder.kill();
+        output->decoder.waitForFinished(1000);
+    }
+    if (tracked) untrackPlayers();
+    return !failed;
 }
 
 void AudioSpeechEngine::pause() {

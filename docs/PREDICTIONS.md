@@ -18,9 +18,11 @@ persisted History. The sentences suggest a next word on a new installation witho
 internet; what the Communicator says weighs more.
 Dictionary downloads are cached by the existing loader and have a 15-second
 loading budget. A failed dictionary load falls back to local History; a failed
-History read still allows dictionary predictions. `refresh()` retries loading
-and replaces the model from current data, so removed History is not retained.
-Successful speech, History import, and backup restoration trigger this refresh.
+History read still allows dictionary predictions. `refresh()` runs after successful speech, History import, and backup restoration.
+It adds new Messages to the current model, so suggestions stay available while the
+Communicator speaks. If a Message was removed, it rebuilds the model from current
+data, so removed History is not retained. If the dictionary is still missing, it
+retries that load while the current model stays in use.
 Prediction loading and rebuilding run outside the speech queue. Unspoken phrase
 insertion and saving a Phrase do not train the model.
 

@@ -5,6 +5,10 @@ import io.ktor.client.HttpClient
 import io.ktor.client.engine.mock.*
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.http.*
+import io.ktor.utils.io.ByteChannel
+import io.ktor.utils.io.cancel
+import io.ktor.utils.io.writeByteArray
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.runBlocking
 import kotlin.test.*
 
@@ -164,6 +168,57 @@ class ElevenLabsTtsClientTest {
             respond(byteArrayOf(1, 2, 3), headers = headersOf(HttpHeaders.ContentType, "audio/mpeg"))
         }) { followRedirects = false }
         client.use { assertContentEquals(byteArrayOf(1, 2, 3), ElevenLabsTtsClient.synthesize(it, "Hello", voice, config, 2.0)) }
+    }
+
+    @Test
+    fun streamingHandsOverAudioBeforeTheClipIsFinished() = runBlocking {
+        val body = ByteChannel(autoFlush = true)
+        val client = HttpClient(MockEngine { request ->
+            assertEquals("/v1/text-to-speech/clone123/stream", request.url.encodedPath)
+            assertEquals("mp3_44100_128", request.url.parameters["output_format"])
+            respond(body, headers = headersOf(HttpHeaders.ContentType, "audio/mpeg"))
+        }) { followRedirects = false }
+        val played = mutableListOf<Byte>()
+        val clip = client.use {
+            body.writeByteArray(byteArrayOf(1, 2))
+            ElevenLabsTtsClient.stream(it, "Hello", voice, config) { audio ->
+                played += audio.toList()
+                // The rest is only sent once the first part was handed over.
+                if (played.size == 2) {
+                    body.writeByteArray(byteArrayOf(3))
+                    body.flushAndClose()
+                }
+            }
+        }
+        assertEquals(listOf<Byte>(1, 2, 3), played)
+        assertContentEquals(byteArrayOf(1, 2, 3), clip)
+    }
+
+    @Test
+    fun aStreamThatStallsOrBreaksFailsInsteadOfReturningAPartialClip() = runBlocking {
+        val stalled = ByteChannel(autoFlush = true).apply { writeByteArray(byteArrayOf(1)) }
+        val broken = ByteChannel(autoFlush = true).apply { writeByteArray(byteArrayOf(1)) }
+        val bodies = ArrayDeque(listOf(stalled, broken))
+        val client = HttpClient(MockEngine { respond(bodies.removeFirst()) }) { followRedirects = false }
+        client.use {
+            assertFailsWith<ElevenLabsStalledException> {
+                ElevenLabsTtsClient.stream(it, "Hello", voice, config, stalledAfterMs = 50) {}
+            }
+            val failure = runCatching {
+                ElevenLabsTtsClient.stream(it, "Hello", voice, config) { broken.cancel(IllegalStateException("connection lost")) }
+            }.exceptionOrNull()
+            assertTrue(failure != null && failure !is CancellationException, "was $failure")
+        }
+    }
+
+    @Test
+    fun aRefusedStreamReportsOnlyTheStatus() = runBlocking {
+        val client = HttpClient(MockEngine { respond("private phrase", HttpStatusCode.TooManyRequests) }) { followRedirects = false }
+        val failure = client.use {
+            assertFailsWith<ElevenLabsRequestException> { ElevenLabsTtsClient.stream(it, "private phrase", voice, config) {} }
+        }
+        assertEquals(429, failure.statusCode)
+        assertFalse(failure.message.orEmpty().contains("private"))
     }
 
     @Test
