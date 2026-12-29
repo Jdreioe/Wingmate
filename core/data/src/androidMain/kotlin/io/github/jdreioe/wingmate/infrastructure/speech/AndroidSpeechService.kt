@@ -135,7 +135,9 @@ class AndroidSpeechService(
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
             .build()
     }
+    /** Reused across segments of one message until Pause, Stop or completion releases focus. */
     internal var audioFocusRequest: AudioFocusRequest? = null
+        private set
     internal fun requestAudioFocus(attributes: AudioAttributes = ttsAudioAttributes): Boolean {
         return try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -163,7 +165,9 @@ class AndroidSpeechService(
     internal fun abandonAudioFocus() {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                audioFocusRequest?.let { audioManager.abandonAudioFocusRequest(it) }
+                val request = audioFocusRequest ?: return
+                audioFocusRequest = null
+                audioManager.abandonAudioFocusRequest(request)
             } else {
                 @Suppress("DEPRECATION")
                 audioManager.abandonAudioFocus(focusChangeListener)

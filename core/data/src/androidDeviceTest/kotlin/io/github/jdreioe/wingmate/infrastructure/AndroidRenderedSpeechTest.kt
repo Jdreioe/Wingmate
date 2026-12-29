@@ -22,6 +22,8 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -73,6 +75,25 @@ class AndroidRenderedSpeechTest {
     private fun CoroutineScope.speak(vararg segments: SpeechSegment) = async {
         val route = if (inCall) AudioRouteDecision.SystemDefault else AudioRouteDecision(AudioOutputRoute.Speaker)
         speech.speakSegmentsWithoutHistory(segments.toList(), null, null, null, false, TtsEngine.SYSTEM, route)
+    }
+
+    @Test
+    fun consecutiveMessagesRequestAudioFocusSeparately() = runBlocking {
+        withTimeout(10_000) {
+            val first = speak(SpeechSegment("one"))
+            renders.receive().complete(true)
+            starts.receive()
+            val firstFocus = speech.audioFocusRequest
+            assertNotNull(firstFocus)
+            first.await()
+
+            val second = speak(SpeechSegment("two"))
+            renders.receive().complete(true)
+            starts.receive()
+            assertNotNull(speech.audioFocusRequest)
+            assertNotSame(firstFocus, speech.audioFocusRequest)
+            second.await()
+        }
     }
 
     @Test
