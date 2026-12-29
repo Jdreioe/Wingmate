@@ -126,6 +126,8 @@ In Typing you can write free text or tap saved phrases, which are words and sent
 - When speech history is enabled, a **History** page appears.
 - **Likely next** suggests whole messages based on what you have previously spoken on this device. Turn it on with **Likely next messages (experimental)** under **Settings → Privacy** (requires **Show speech history**).
 
+Tap a page name to change pages. If you turn on **Settings → Accessibility → Swipe between pages**, you can also swipe across the phrases. Swipe left to move one page forward or right to go back, in the order shown above the grid. The new page opens at the top. Arrow keys start at the first visible button.
+
 Pages in Typing are built automatically from your phrases and categories and cannot be rearranged or deleted. To design custom page layouts, use **Screens**.
 
 ### Save a phrase
@@ -518,7 +520,7 @@ Under **Settings → Accessibility**, tailor how buttons are targeted and select
 - **Dwell to select (ms)** – selects a button automatically when a pointer rests on it without clicking (`0` disables it).
 - **Select on touch** – activates on initial touch instead of release (disables grid scrolling and **Swipe between pages**, while still honoring **Hold to select**).
 - **Touch Exit (slide to correct)** – slide across buttons to preview them, lift on the button you want, or slide away to cancel (disables scrolling and **Swipe between pages**).
-- **Swipe between pages** – swipe left for the next page and right for the previous page (not active alongside **Select on touch** or **Touch Exit**).
+- **Swipe between pages** – swipe left for the next page and right for the previous page. Turn off **Select on touch** and **Touch Exit** first. In Typing, also set **Hold to select (ms)** to 0.
 - **Selection debounce (ms)** – ignores rapid accidental repeat taps on the same button.
 - **Selection highlight (ms)** and **Selection sound** – brief visual outline and audio click on activation.
 - **Auditory fishing** – whispers button labels as you touch or hover over them.

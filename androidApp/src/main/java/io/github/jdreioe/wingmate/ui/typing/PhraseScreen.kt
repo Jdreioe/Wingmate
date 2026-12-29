@@ -251,7 +251,7 @@ internal fun PhraseScreenContent(
     val toggleSecondarySelection: (() -> Unit)? = if (ui.hasSecondaryLanguage) ({ control(ObfButtonActionEffect.ToggleSecondaryLanguage) }) else null
     val activatePhraseFromTypingScreen: (Phrase) -> Unit = { onAction(PhraseScreenAction.ActivatePhrase(it)) }
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            LaunchedEffect(inputSurface) {
+            LaunchedEffect(inputSurface, selectedPage) {
                 AndroidAccessInputBus.restartScan()
             }
             val focusManager = LocalFocusManager.current
@@ -516,7 +516,7 @@ internal fun PhraseScreenContent(
                             categories = categories,
                             selection = selectedPage,
                             // Kept after a failed load, since the retry is on the History Page.
-                            showHistory = settings.historyVisible && (historyItems.isNotEmpty() || ui.historyFailed),
+                            showHistory = settings.historyVisible && (historyItems.isNotEmpty() || ui.historyFailed || ui.isHistory),
                             history = historyItems,
                             showLikelyNext = ui.showLikelyNext,
                             likelyNext = ui.likelyNext,

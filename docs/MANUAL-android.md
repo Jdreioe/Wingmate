@@ -126,6 +126,8 @@ I Skrivning kan du både skrive fri tekst og trykke på gemte fraser – ord ell
 - Når talehistorik er slået til, vises siden **Historik**.
 - **Sandsynligt næste** foreslår hele beskeder ud fra det, der tidligere er sagt på enheden. Du slår funktionen til med **Sandsynlige næste beskeder (eksperimentel)** under **Indstillinger → Privatliv** (kræver, at **Vis talehistorik** er tændt).
 
+Tryk på et sidenavn for at skifte side. Med **Indstillinger → Tilgængelighed → Stryg mellem sider** kan du også stryge hen over fraserne. Stryg mod venstre for at gå én side frem eller mod højre for at gå én side tilbage. Siderne følger rækkefølgen over fraserne. Den nye side åbner øverst. Bruger du piletaster, starter du ved den første synlige knap.
+
 Siderne i Skrivning styres automatisk af dine fraser og kategorier og kan ikke omarrangeres eller slettes. Vil du selv designe sider og layouts, bruger du **Skærme**.
 
 ### Gem en frase
@@ -520,7 +522,7 @@ Under **Indstillinger → Tilgængelighed** tilpasser du, hvordan knapper peges 
 - **Dwell-valg (ms)** – vælger knappen automatisk, når markøren hviler på den uden klik (`0` slår det fra).
 - **Vælg ved berøring** – aktiverer knappen, så snart fingeren rører skærmen, frem for ved slip (deaktiverer rulning i knapfelter og **Stryg mellem sider**, men fungerer sammen med **Hold for at vælge**).
 - **Berøringsslip (glid for at rette)** – glid fingeren over knapperne for at høre dem, slip på den ønskede knap, eller glid væk for at fortryde (deaktiverer rulning og **Stryg mellem sider**).
-- **Stryg mellem sider** – stryg mod venstre for næste side og mod højre for forrige side (virker ikke sammen med **Vælg ved berøring** eller **Berøringsslip**).
+- **Stryg mellem sider** – stryg mod venstre for næste side og mod højre for forrige side. Slå **Vælg ved berøring** og **Berøringsslip** fra først. I Skrivning skal du også sætte **Hold for at vælge (ms)** til 0.
 - **Markeringsde-bounce (ms)** – ignorerer utilsigtede hurtige gentagelsestryk på samme knap.
 - **Markeringsfremhævning (ms)** og **Markeringslyd** – giver en kort visuel ramme og kliklyd ved valg.
 - **Auditiv bekræftelse** – hvisker knappens tekst, når du rører eller hviler markøren over den.

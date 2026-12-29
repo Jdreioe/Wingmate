@@ -3,6 +3,7 @@ package io.github.jdreioe.wingmate.ui
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
@@ -12,6 +13,10 @@ import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -138,6 +143,62 @@ class PhraseScreenContentTest {
 
         composeRule.onNode(hasSetTextAction() and hasText(context.getString(R.string.phrase_screen_enter_text_placeholder)))
             .assertIsDisplayed()
+    }
+
+    @Test
+    fun swipingTheGridFollowsVisibleChipsAndStopsAtBothEndsWithoutSelectingAPhrase() {
+        val actions = mutableListOf<PhraseScreenAction>()
+        val page = mutableStateOf<TypingPageSelection>(TypingPageSelection.AllPhrases)
+        val state = ready.copy(
+            settings = Settings(swipeBetweenPages = true, likelyNextPageEnabled = true),
+            phrases = listOf(water.copy(parentId = food.id)),
+            history = listOf(SaidText(id = 1, saidText = "Recent")),
+            likelyNext = listOf(SaidText(id = 2, saidText = "Suggestion")),
+        )
+        composeRule.setPhoneContent {
+            AppTheme {
+                PhraseScreenContent(ui = state.copy(selectedPage = page.value), onAction = {
+                    actions += it
+                    if (it is PhraseScreenAction.SelectPage) page.value = it.page
+                })
+            }
+        }
+
+        val grid = composeRule.onNodeWithTag("board-grid")
+        grid.performTouchInput {
+            down(center)
+            moveBy(Offset(-width * 0.4f, 0f))
+            cancel()
+        }
+        grid.performTouchInput { swipeRight() }
+        grid.performTouchInput { swipeLeft() }
+        composeRule.onNodeWithText("Food").assertIsSelected()
+        grid.performTouchInput { swipeLeft() }
+        composeRule.onNodeWithText("Recent").assertIsDisplayed()
+        grid.performTouchInput { swipeLeft() }
+        composeRule.onNodeWithText("Suggestion").assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.category_likely_next)).assertIsDisplayed().assertIsSelected()
+        grid.performTouchInput { swipeLeft() }
+        grid.performTouchInput { swipeRight() }
+        composeRule.onNodeWithText("Recent").assertIsDisplayed()
+        composeRule.onNodeWithText(message).assertIsDisplayed()
+        assertEquals(
+            listOf(
+                PhraseScreenAction.SelectPage(TypingPageSelection.Category(food)),
+                PhraseScreenAction.SelectPage(TypingPageSelection.History),
+                PhraseScreenAction.SelectPage(TypingPageSelection.LikelyNext),
+                PhraseScreenAction.SelectPage(TypingPageSelection.History),
+            ),
+            actions,
+        )
+    }
+
+    @Test
+    fun holdToSelectKeepsItsGestureAndCategoryChipsStillNavigate() {
+        val actions = render(ready.copy(settings = Settings(swipeBetweenPages = true, holdToSelectMillis = 800)))
+        composeRule.onNodeWithTag("board-grid").performTouchInput { swipeLeft() }
+        composeRule.onNodeWithText("Food").performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf(PhraseScreenAction.SelectPage(TypingPageSelection.Category(food))), actions)
     }
 
     // --- #110: select on touch-down ---
