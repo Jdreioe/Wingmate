@@ -116,7 +116,10 @@ class AndroidSpeechService(
     internal fun AudioRouteDecision.shouldSendToCall(): Boolean =
         route != AudioOutputRoute.HeadphonesOrEarpiece && !duckAudio
 
-    /** System-voice renders for phone calls in progress, keyed by utterance id. */
+    /** The same request owns synthesis, pauses between segments and file playback. */
+    internal var renderedSpeech: RenderedSpeech? = null
+
+    /** System-voice renders in progress, keyed by utterance id. */
     internal val pendingCallSyntheses = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.CompletableDeferred<Boolean>>()
 
     internal val focusChangeListener = AudioManager.OnAudioFocusChangeListener { change ->
@@ -515,17 +518,23 @@ class AndroidSpeechService(
         audioRoute: AudioRouteDecision,
     ): Boolean = speakRecordedAudioImpl(audioFilePath, textForHistory, voice, audioRoute)
 
-    override suspend fun pause() {
-        if (!isPlaying) return
+    override suspend fun pause() = withContext<Unit>(Dispatchers.Main.immediate) {
+        if (!isPlaying) return@withContext
         // Pause MediaPlayer if used; for platform TTS simulate pause with stop()
         synchronized(playerLock) {
             mediaPlayer?.let { if (it.isPlaying) it.pause() }
             arrivingPlayer?.pause()
             isPaused = true
         }
-        try { tts?.stop() } catch (_: Throwable) {}
-        pendingTtsUtterances.set(0)
-        
+        // File synthesis is silent. Let it finish and wait before starting the player.
+        val rendered = renderedSpeech
+        if (rendered != null) {
+            rendered.pause()
+        } else {
+            try { tts?.stop() } catch (_: Throwable) {}
+            pendingTtsUtterances.set(0)
+        }
+
         // Mark as paused for segmented playback
         pausedAtSegment = true
         isPlaying = false
@@ -546,6 +555,7 @@ class AndroidSpeechService(
 
     internal fun stopNativePlayback() {
         synchronized(playerLock) {
+            renderedSpeech = null
             arrivingPlayer?.stop()
             arrivingPlayer = null
             try {
@@ -571,26 +581,33 @@ class AndroidSpeechService(
         offlineWarningShown.set(false)
     }
 
-    /**
-     * Continues paused audio where it stopped. False when there is none, or a call may need the file
-     * from the start. [arrivingPlayer] never plays into calls.
-     */
+    /** A rendered request may be paused before its player exists or between two files. */
     private fun resumePlayer(): Boolean = synchronized(playerLock) {
-        val resumesFile = mediaPlayer != null && callAudioSink?.isLikelyActive != true
-        if (!isPaused || (arrivingPlayer == null && !resumesFile)) return false
-        requestAudioFocus()
+        val rendered = renderedSpeech
+        val inCall = callAudioSink?.isLikelyActive == true
+        val resumesFile = mediaPlayer != null && !inCall
+        if (!isPaused || (rendered == null && arrivingPlayer == null && !resumesFile)) return false
+        if (arrivingPlayer != null || resumesFile) requestAudioFocus()
         isPaused = false
         pausedAtSegment = false
         isPlaying = true
         state = SpeechPlaybackState(requestGeneration.get(), SpeechPlaybackStatus.PLAYING)
         updatePlaybackState(PlaybackState.STATE_PLAYING)
-        mediaPlayer?.start()
+        mediaPlayer?.let { player ->
+            // The call sink restarts at the beginning. Keep the player whose completion
+            // the speech queue is awaiting, and replay the same file on both sides.
+            val replay = rendered?.callFile?.takeIf { inCall }
+            if (replay != null) player.seekTo(0)
+            player.start()
+            if (replay != null) callAudioSink?.onPlaybackStarted(replay)
+        }
         arrivingPlayer?.resume()
+        rendered?.resume()
         true
     }
 
     override suspend fun resume() {
-        if (resumePlayer()) return
+        if (withContext(Dispatchers.Main.immediate) { resumePlayer() }) return
         if (isPaused && pausedAtSegment && currentSegments.isNotEmpty()) {
             isPaused = false
             pausedAtSegment = false

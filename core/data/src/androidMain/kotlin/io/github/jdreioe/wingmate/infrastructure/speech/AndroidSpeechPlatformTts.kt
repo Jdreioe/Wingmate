@@ -123,6 +123,10 @@ internal suspend fun AndroidSpeechService.ensureTts(enginePackageName: String? =
             }
         }
 
+        override fun onStop(utteranceId: String, interrupted: Boolean) {
+            pendingCallSyntheses.remove(utteranceId)?.complete(false)
+        }
+
         override fun onDone(utteranceId: String?) {
             pendingCallSyntheses.remove(utteranceId)?.let { it.complete(true); return }
             onTtsUtteranceFinished(utteranceId)
@@ -161,7 +165,9 @@ internal suspend fun AndroidSpeechService.ensureTts(enginePackageName: String? =
 internal suspend fun AndroidSpeechService.speakWithPlatformTts(requestId: Long, text: String, voice: Voice?, pitch: Double?, rate: Double?) {
     // System TTS reads markup aloud, so strip SSML and audio tags.
     val cleanText = SpeechTextProcessor.stripAudioTags(text.replace(Regex("<[^>]+>"), ""))
-    if (isSpeakingIntoCall()) return speakPlatformTtsViaFile(requestId, cleanText, voice, pitch, rate)
+    if (isSpeakingIntoCall()) {
+        return playRenderedSegments(requestId, listOf(SpeechSegment(cleanText)), voice, pitch, rate, AudioRouteDecision.SystemDefault)
+    }
     withContext(Dispatchers.Main) {
         val parsedVoiceId = AndroidTtsVoiceId.parse(voice?.name)
         val t = ensureTts(parsedVoiceId.enginePackageName)
@@ -205,19 +211,11 @@ internal suspend fun AndroidSpeechService.playSegmentsWithPlatformTts(
     if (audioRoute.shouldSendToCall() && isSpeakingIntoCall()) {
         // Pauses between segments are dropped: the call gets one rendered file.
         val text = segments.joinToString(" ") { it.text }.trim()
-        return speakPlatformTtsViaFile(requestId, text, voice, pitch, rate, audioRoute)
+        return playRenderedSegments(requestId, listOf(SpeechSegment(text)), voice, pitch, rate, audioRoute)
     }
     // TextToSpeech cannot play on a chosen device, but MediaPlayer can play a rendered file there.
     if (audioRouter.requiresRenderedSpeech(audioRoute) && audioRouter.preferredOutputDeviceFor(audioRoute) != null) {
-        for (segment in segments) {
-            if (segment.text.isNotBlank()) {
-                val segmentVoice = voice.applyLanguageOverride(segment.languageTag)
-                speakPlatformTtsViaFile(requestId, segment.text, segmentVoice, pitch, rate, audioRoute)
-            }
-            delay(segment.pauseDurationMs)
-        }
-        finishPlayback(requestId)
-        return
+        return playRenderedSegments(requestId, segments, voice, pitch, rate, audioRoute)
     }
     withContext(Dispatchers.Main) {
         val parsedVoiceId = AndroidTtsVoiceId.parse(voice?.name)
@@ -313,6 +311,54 @@ private suspend fun AndroidSpeechService.isSpeakingIntoCall(): Boolean {
     return withContext(Dispatchers.IO) { runCatching { sink.isActive() }.getOrDefault(false) }
 }
 
+/** Main-thread pause control for one request, including the time when there is no player. */
+internal class RenderedSpeech {
+    private var resumeSignal: CompletableDeferred<Unit>? = null
+    var callFile: File? = null
+
+    fun pause() {
+        resumeSignal = CompletableDeferred()
+    }
+
+    fun resume() {
+        val signal = resumeSignal
+        resumeSignal = null
+        signal?.complete(Unit)
+    }
+
+    suspend fun awaitResume() {
+        resumeSignal?.await()
+    }
+}
+
+private suspend fun AndroidSpeechService.playRenderedSegments(
+    requestId: Long,
+    segments: List<SpeechSegment>,
+    voice: Voice?,
+    pitch: Double?,
+    rate: Double?,
+    audioRoute: AudioRouteDecision,
+) = withContext(Dispatchers.Main.immediate) {
+    check(requestGeneration.get() == requestId) { "Speech request was replaced" }
+    val playback = RenderedSpeech()
+    renderedSpeech = playback
+    try {
+        if (isPaused) playback.pause()
+        playback.awaitResume()
+        for (segment in segments) {
+            if (segment.text.isNotBlank()) {
+                val segmentVoice = voice.applyLanguageOverride(segment.languageTag)
+                speakPlatformTtsViaFile(requestId, segment.text, segmentVoice, pitch, rate, audioRoute)
+            }
+            delay(segment.pauseDurationMs)
+            playback.awaitResume()
+        }
+        finishPlayback(requestId)
+    } finally {
+        if (renderedSpeech === playback) renderedSpeech = null
+    }
+}
+
 /** Render system speech to a temporary WAV for a chosen output or Wingmate Call (#438). */
 private suspend fun AndroidSpeechService.speakPlatformTtsViaFile(
     requestId: Long,
@@ -320,7 +366,7 @@ private suspend fun AndroidSpeechService.speakPlatformTtsViaFile(
     voice: Voice?,
     pitch: Double?,
     rate: Double?,
-    audioRoute: AudioRouteDecision = AudioRouteDecision.SystemDefault,
+    audioRoute: AudioRouteDecision,
 ) {
     val file = File(context.cacheDir, "tts_call_${System.nanoTime()}.wav")
     val utteranceId = "call-synth-${System.nanoTime()}"
