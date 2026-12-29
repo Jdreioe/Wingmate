@@ -3603,3 +3603,31 @@ msgid "1 Button with its own look, recording or action no longer matches the tex
 msgid_plural "%1 Buttons with their own look, recording or action no longer match the text and will be removed."
 msgstr[0] "1 knap med eget udseende, egen optagelse eller handling passer ikke længere til teksten og bliver fjernet."
 msgstr[1] "%1 knapper med eget udseende, egen optagelse eller handling passer ikke længere til teksten og bliver fjernet."
+
+#, kde-format
+msgid "Backup Voice"
+msgstr "Reservestemme"
+
+#, kde-format
+msgid "Speaks when the cloud voice cannot"
+msgstr "Taler, når cloud-stemmen ikke kan"
+
+#, kde-format
+msgid "A system voice takes over when you are offline or the provider fails. Choose one for each language you use."
+msgstr "En systemstemme tager over, når du er offline, eller udbyderen fejler. Vælg en til hvert sprog, du bruger."
+
+#, kde-format
+msgid "Backup voice for %1"
+msgstr "Reservestemme til %1"
+
+#, kde-format
+msgid "No system voice is installed for this language."
+msgstr "Der er ingen systemstemme installeret til dette sprog."
+
+#, kde-format
+msgid "System default"
+msgstr "Systemets standard"
+
+#, kde-format
+msgid "Test backup voice for %1"
+msgstr "Test reservestemme til %1"

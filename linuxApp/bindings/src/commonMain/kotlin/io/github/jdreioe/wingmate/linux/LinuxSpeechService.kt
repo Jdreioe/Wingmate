@@ -22,13 +22,32 @@ import io.github.jdreioe.wingmate.infrastructure.ElevenLabsTtsClient
 import io.github.jdreioe.wingmate.infrastructure.GoogleTtsClient
 import io.github.jdreioe.wingmate.infrastructure.NoGoogleApiRequestHeaders
 import io.ktor.client.HttpClient
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import okio.FileSystem
 import okio.Path
 import okio.Path.Companion.toPath
 import kotlin.concurrent.Volatile
 import kotlin.time.Clock
+
+/** What the player did with arriving audio. The codes are part of the C API. */
+enum class AudioStreamReply(val code: Int) {
+    Playing(1),
+
+    /** This host only plays finished files. */
+    NeedsFile(0),
+
+    /** The speech was stopped or replaced, so the rest need not be downloaded. */
+    NotWanted(-1),
+    ;
+
+    companion object {
+        fun of(code: Int): AudioStreamReply = entries.firstOrNull { it.code == code } ?: NeedsFile
+    }
+}
 
 /**
  * Native C++ audio/TTS hooks wired into the Linux Kotlin/Native runtime.
@@ -36,6 +55,15 @@ import kotlin.time.Clock
 interface LinuxSpeechHost {
     fun speakSystem(text: String, voiceName: String, language: String, rate: Double, pitch: Double): Boolean
     fun playAudioFile(path: String): Boolean
+
+    /**
+     * Plays MP3 that is still arriving: the first call starts a stream and later calls continue it.
+     * Empty [audio] only asks whether the speech is still wanted.
+     */
+    fun streamAudio(audio: ByteArray): AudioStreamReply = AudioStreamReply.NeedsFile
+
+    /** Ends the stream: a [complete] one plays to its end, otherwise it goes silent at once. */
+    fun endAudioStream(complete: Boolean) = Unit
     fun enqueuePause(durationMs: Long) = Unit
     fun pauseAudio()
     fun resumeAudio()
@@ -449,9 +477,16 @@ internal class LinuxSpeechService(
                 }
 
                 else -> {
-                    val file = cloudAudio(engine, effectiveVoice, language, effectiveRate, effectivePitch, normalized, dictionary, keep)
-                    cachedPath = if (keep) file.toString() else null
-                    if (!host.playAudioFile(file.toString())) error("Audio playback failed")
+                    val stream = PlayingStream()
+                    val file = try {
+                        cloudAudio(
+                            engine, effectiveVoice, language, effectiveRate, effectivePitch, normalized, dictionary, keep, stream,
+                        )
+                    } catch (_: SpeechNotWanted) {
+                        null
+                    }
+                    cachedPath = if (keep) file?.toString() else null
+                    if (file != null && !stream.playing && !host.playAudioFile(file.toString())) error("Audio playback failed")
                 }
             }
 
@@ -500,6 +535,7 @@ internal class LinuxSpeechService(
         normalized: String,
         dictionary: List<io.github.jdreioe.wingmate.domain.PronunciationEntry>,
         cacheAudio: Boolean,
+        playWhileArriving: PlayingStream? = null,
     ): Path = when (engine) {
         TtsEngine.SYSTEM -> error("System speech cannot be cached")
         TtsEngine.AZURE_USER_RESOURCE,
@@ -558,13 +594,46 @@ internal class LinuxSpeechService(
             }
             val spoken = applyPlainPronunciations(normalized, dictionary)
             generatedAudio(cacheAudio, "elevenlabs", "${elVoice.name.orEmpty()}|$language|$effectiveRate|$effectivePitch|$spoken") {
-                ElevenLabsTtsClient.synthesize(
-                    client = httpClient,
-                    text = spoken,
-                    voice = elVoice,
-                    config = config,
-                    rate = effectiveRate,
-                )
+                if (playWhileArriving == null) {
+                    ElevenLabsTtsClient.synthesize(httpClient, spoken, elVoice, config, effectiveRate)
+                } else {
+                    playWhileArriving.playAll { onAudio ->
+                        ElevenLabsTtsClient.stream(httpClient, spoken, elVoice, config, effectiveRate, onAudio = onAudio)
+                    }
+                }
+            }
+        }
+    }
+
+    /** Ends a download whose speech was stopped or replaced. That is not a failure, so no backup voice speaks. */
+    private class SpeechNotWanted : Exception()
+
+    /** Speech played while the provider still generates it. */
+    private inner class PlayingStream {
+        private var reply: AudioStreamReply? = null
+
+        /** False when the host only plays finished files, or the audio was already cached. */
+        val playing get() = reply == AudioStreamReply.Playing
+
+        suspend fun playAll(receive: suspend (onAudio: suspend (ByteArray) -> Unit) -> ByteArray): ByteArray {
+            var complete = false
+            try {
+                return coroutineScope {
+                    // The provider may be silent for seconds, and a stopped download holds up later speech.
+                    val stopWatch = launch {
+                        while (true) {
+                            delay(100)
+                            if (host.streamAudio(ByteArray(0)) == AudioStreamReply.NotWanted) throw SpeechNotWanted()
+                        }
+                    }
+                    receive { audio ->
+                        if (reply != AudioStreamReply.NeedsFile) reply = host.streamAudio(audio)
+                        if (reply == AudioStreamReply.NotWanted) throw SpeechNotWanted()
+                    }.also { stopWatch.cancel() }
+                }.also { complete = true }
+            } finally {
+                // A clip that broke off goes silent; the session then speaks all of it on the backup voice.
+                if (playing) host.endAudioStream(complete)
             }
         }
     }

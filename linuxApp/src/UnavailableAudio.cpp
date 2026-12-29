@@ -15,6 +15,8 @@ void AudioSpeechEngine::setThreadSpeechRequestId(quint64) {}
 void AudioSpeechEngine::cancelSpeechUpTo(quint64) {}
 bool AudioSpeechEngine::speakSystem(const QString&, const QString&, const QString&, double, double) { return false; }
 bool AudioSpeechEngine::playAudioFile(const QString&) { return false; }
+AudioSpeechEngine::StreamReply AudioSpeechEngine::streamAudio(const QByteArray&) { return StreamReply::NeedsFile; }
+void AudioSpeechEngine::endAudioStream(bool) {}
 void AudioSpeechEngine::enqueuePause(qint64) {}
 void AudioSpeechEngine::speakLocalCue(const QString&, const QString&) {}
 void AudioSpeechEngine::pause() {}

@@ -46,6 +46,8 @@ data class Voice(
     val providerVoiceName: String? = null,
     /** Request Azure's Math-domain pronunciation rules for plain-text expressions. */
     @Transient val mathMode: Boolean = false,
+    /** False for a device voice that streams from the internet or still has to be downloaded. */
+    val availableOffline: Boolean = true,
 ) {
     /** String bridge for Swift, which cannot reliably bind nullable Kotlin enum properties. */
     val googleModelId: String?

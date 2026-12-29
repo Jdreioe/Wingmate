@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material3.Button
@@ -40,6 +41,7 @@ internal fun SpeechSection(
     onOpenGoogleSetup: () -> Unit,
     onClearGoogleCredentials: () -> Unit,
     onOpenVoiceSelection: () -> Unit = {},
+    onOpenBackupVoice: () -> Unit = {},
     onOpenLanguageSelection: () -> Unit = {},
     onOpenF0Setup: () -> Unit = {}
 ) {
@@ -141,6 +143,15 @@ internal fun SpeechSection(
             onClick = onOpenVoiceSelection
         )
         SettingsGroupDivider()
+        if (ttsEngine != TtsEngine.SYSTEM) {
+            SettingsNavRow(
+                title = stringResource(R.string.backup_voice_title),
+                subtitle = stringResource(R.string.backup_voice_desc),
+                icon = Icons.Filled.CloudOff,
+                onClick = onOpenBackupVoice,
+            )
+            SettingsGroupDivider()
+        }
         SettingsNavRow(
             title = stringResource(R.string.common_language),
             subtitle = stringResource(R.string.ui_settings_speech_desc),

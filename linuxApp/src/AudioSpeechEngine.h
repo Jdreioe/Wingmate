@@ -10,6 +10,10 @@
 #include <QThreadPool>
 #include <QVariantList>
 #include <atomic>
+#include <memory>
+
+class ArrivingAudio;
+class QProcess;
 
 class AudioSpeechEngine : public QObject {
     Q_OBJECT
@@ -34,6 +38,13 @@ public:
     // voice stays identical between speaker mode and PipeWire Call Audio mode.
     bool speakSystem(const QString& text, const QString& voiceName, const QString& language, double rate, double pitch);
     bool playAudioFile(const QString& path);
+    // Plays MP3 while it is still arriving. The first call of a request starts the stream and later calls
+    // continue it. Empty audio only asks whether the speech is still wanted. When streaming fails, the
+    // engine plays the finished clip instead. The values are part of the core's C API.
+    enum class StreamReply { NotWanted = -1, NeedsFile = 0, Playing = 1 };
+    StreamReply streamAudio(const QByteArray& audio);
+    // A complete stream plays to its end; an incomplete one goes silent, and the request can go on.
+    void endAudioStream(bool complete);
     void enqueuePause(qint64 durationMs);
     // Speaks a brief auditory-scanning cue ONLY on local speakers (never over the Call Virtual Mic,
     // and never interrupts active Communicator speech).
@@ -76,6 +87,8 @@ private:
         QString text, voice, language, file;
         double rate = 1, pitch = 1;
         qint64 delay = 0;
+        std::shared_ptr<ArrivingAudio> stream;
+        QByteArray clip;
     };
     bool enqueue(Segment segment, bool cue = false);
     bool play(const Segment& segment, quint64 id);
@@ -84,10 +97,12 @@ private:
     std::atomic<quint64> m_active{0};
     std::atomic<bool> m_paused{false};
     std::atomic<int> m_pending{0};
+    std::shared_ptr<ArrivingAudio> m_stream;
+    quint64 m_streamRequestId = 0;
     quint64 m_cancelled = 0;
 #endif
 #ifdef WINGMATE_LINUX_INTEGRATIONS
-    enum class SegmentKind { SystemText, AudioFile, Pause };
+    enum class SegmentKind { SystemText, AudioFile, AudioStream, Pause };
     struct PendingSegment {
         quint64 requestId = 0;
         SegmentKind kind = SegmentKind::SystemText;
@@ -98,12 +113,17 @@ private:
         double pitch = 1.0;
         QString filePath;
         qint64 pauseMs = 0;
+        std::shared_ptr<ArrivingAudio> stream;
     };
 
     bool enqueueSegment(const PendingSegment& seg);
     void processNextSegment();
     void runSystemSpeechBlocking(quint64 gen, const PendingSegment& seg);
     void runAudioFileBlocking(quint64 gen, const QString& path, const QString& sinkName, bool monitorLocally);
+    void runAudioStreamBlocking(quint64 gen, ArrivingAudio& stream, bool callMode);
+    bool streamToPlayers(quint64 gen, ArrivingAudio& stream, bool callMode);
+    bool trackPlayers(quint64 gen, const QProcess& primary, const QProcess* monitor);
+    void untrackPlayers();
     void runPauseBlocking(quint64 gen, qint64 durationMs);
     bool ensurePipeWireVirtualMic();
     void teardownPipeWireVirtualMic();
@@ -129,6 +149,8 @@ private:
     mutable QSet<QString> m_validEspeakVoices;
     QList<PendingSegment> m_segmentQueue;
     quint64 m_activeRequestId = 0;
+    std::shared_ptr<ArrivingAudio> m_stream;
+    quint64 m_streamRequestId = 0;
     bool m_workerRunning = false;
     int m_activePidFd = -1;
     int m_monitorPidFd = -1;

@@ -26,7 +26,8 @@ import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -54,6 +55,9 @@ class IosSpeechService(
     private val sentenceAudioCacheMutex = Mutex()
     private var currentPlayer: AVAudioPlayer? = null
     private var currentPlayerRequestId: Long = 0
+
+    /** Plays speech that started before it was completely generated, instead of [currentPlayer]. */
+    private var arrivingPlayer: IosArrivingSpeechPlayer? = null
     private var requestGeneration: Long = 0
     private var activeRequestJob: Job? = null
     private var state = SpeechPlaybackState()
@@ -72,10 +76,11 @@ class IosSpeechService(
     }
 
     private suspend fun beginRequest(): Long = withContext(Dispatchers.Main) {
-        val job = currentCoroutineContext()[Job]
-        activeRequestJob?.takeIf { it !== job }?.cancel()
-        activeRequestJob = job
+        activeRequestJob?.cancel()
+        activeRequestJob = null
         requestGeneration += 1
+        arrivingPlayer?.stop()
+        arrivingPlayer = null
         currentPlayer?.stop()
         currentPlayer = null
         currentPlayerRequestId = 0
@@ -84,7 +89,14 @@ class IosSpeechService(
     }
 
     private suspend fun <T> executeRequest(requestId: Long, block: suspend () -> T): T = try {
-        block()
+        coroutineScope {
+            val job = coroutineContext[Job]
+            withContext(Dispatchers.Main) {
+                if (requestGeneration != requestId) throw CancellationException("Speech request was replaced")
+                activeRequestJob = job
+            }
+            block()
+        }
     } catch (cancelled: CancellationException) {
         if (requestGeneration == requestId) {
             state = SpeechPlaybackState(requestId, SpeechPlaybackStatus.IDLE)
@@ -163,10 +175,11 @@ class IosSpeechService(
             if (engine == TtsEngine.SYSTEM) error("System speech is handled by the iOS host")
             val cacheKey = speechCacheKey(normalizedText, engine, effectiveVoice, pitch, rate)
             val cached = if (cacheAudio) sentenceAudioCacheMutex.withLock { sentenceAudioCache[cacheKey] } else null
-            val audioBytes = cached ?: synthesize(normalizedText, effectiveVoice, engine)
+            val arriving = ArrivingSpeech(requestId, audioRoute)
+            val audioBytes = cached ?: synthesize(normalizedText, effectiveVoice, engine, arriving)
                 ?: error("The selected cloud speech engine is not configured")
             if (cacheAudio && cached == null) sentenceAudioCacheMutex.withLock { sentenceAudioCache[cacheKey] = audioBytes }
-            playAudio(requestId, audioBytes, audioRoute)
+            if (!arriving.isPlayed) playAudio(requestId, audioBytes, audioRoute)
             if (recordInHistory) trySaveHistory(normalizedText, effectiveVoice, pitch, rate, null)
         }
     }
@@ -232,10 +245,11 @@ class IosSpeechService(
             if (engine == TtsEngine.SYSTEM) error("System speech is handled by the iOS host")
             val cacheKey = speechCacheKey(segments.joinToString(), engine, effectiveVoice, pitch, rate)
             val cached = if (cacheAudio) sentenceAudioCacheMutex.withLock { sentenceAudioCache[cacheKey] } else null
-            val audioBytes = cached ?: synthesizeSegments(segments, effectiveVoice, engine)
+            val arriving = ArrivingSpeech(requestId, audioRoute)
+            val audioBytes = cached ?: synthesizeSegments(segments, effectiveVoice, engine, arriving)
                 ?: error("The selected cloud speech engine is not configured")
             if (cacheAudio && cached == null) sentenceAudioCacheMutex.withLock { sentenceAudioCache[cacheKey] = audioBytes }
-            playAudio(requestId, audioBytes, audioRoute)
+            if (!arriving.isPlayed) playAudio(requestId, audioBytes, audioRoute)
             if (recordInHistory) trySaveHistory(combinedText, effectiveVoice, pitch, rate, null)
         }
     }
@@ -286,9 +300,15 @@ class IosSpeechService(
     }
 
     override suspend fun pause() = withContext(Dispatchers.Main) {
-        currentPlayer?.takeIf { it.playing }?.let {
-            it.pause()
-            state = SpeechPlaybackState(currentPlayerRequestId, SpeechPlaybackStatus.PAUSED)
+        val arriving = arrivingPlayer
+        if (arriving != null) {
+            arriving.pause()
+            state = SpeechPlaybackState(requestGeneration, SpeechPlaybackStatus.PAUSED)
+        } else {
+            currentPlayer?.takeIf { it.playing }?.let {
+                it.pause()
+                state = SpeechPlaybackState(currentPlayerRequestId, SpeechPlaybackStatus.PAUSED)
+            }
         }
         Unit
     }
@@ -297,6 +317,8 @@ class IosSpeechService(
         requestGeneration += 1
         activeRequestJob?.cancel()
         activeRequestJob = null
+        arrivingPlayer?.stop()
+        arrivingPlayer = null
         currentPlayer?.stop()
         currentPlayer = null
         currentPlayerRequestId = 0
@@ -304,8 +326,13 @@ class IosSpeechService(
     }
 
     override suspend fun resume() = withContext(Dispatchers.Main) {
-        val player = currentPlayer ?: return@withContext
         if (state.status != SpeechPlaybackStatus.PAUSED) return@withContext
+        arrivingPlayer?.let {
+            it.resume()
+            state = SpeechPlaybackState(requestGeneration, SpeechPlaybackStatus.PLAYING)
+            return@withContext
+        }
+        val player = currentPlayer ?: return@withContext
         if (!player.play()) {
             failRequest(currentPlayerRequestId)
             error("Audio playback could not be resumed")
@@ -314,9 +341,11 @@ class IosSpeechService(
         Unit
     }
 
-    override fun isPlaying(): Boolean = currentPlayer?.playing == true && state.status == SpeechPlaybackStatus.PLAYING
+    override fun isPlaying(): Boolean =
+        (arrivingPlayer != null || currentPlayer?.playing == true) && state.status == SpeechPlaybackStatus.PLAYING
 
-    override fun isPaused(): Boolean = currentPlayer != null && state.status == SpeechPlaybackStatus.PAUSED
+    override fun isPaused(): Boolean =
+        (arrivingPlayer != null || currentPlayer != null) && state.status == SpeechPlaybackStatus.PAUSED
 
     override fun playbackState(): SpeechPlaybackState = state
 
@@ -324,13 +353,19 @@ class IosSpeechService(
         SpeechCacheIdentity.speech(content, engine, voice, pitch, rate, pronunciationDictionaryRepository?.getAll().orEmpty())
 
     // Synthesizes with exactly [engine]; the session may have chosen it before settings changed.
-    private suspend fun synthesize(message: String, voice: Voice, engine: TtsEngine): ByteArray? = withContext(Dispatchers.Default) {
+    private suspend fun synthesize(
+        message: String,
+        voice: Voice,
+        engine: TtsEngine,
+        arriving: ArrivingSpeech? = null,
+    ): ByteArray? = withContext(Dispatchers.Default) {
         // Cache keys use the Message's own text; only the request drops audio tags.
         val text = if (engine == TtsEngine.ELEVENLABS) message else SpeechTextProcessor.stripAudioTags(message)
         when (engine) {
             TtsEngine.ELEVENLABS -> {
                 val config = configRepository.getElevenLabsSpeechConfig() ?: return@withContext null
-                ElevenLabsTtsClient.synthesize(httpClient, text, voice, config)
+                arriving?.play { onAudio -> ElevenLabsTtsClient.stream(httpClient, text, voice, config, onAudio = onAudio) }
+                    ?: ElevenLabsTtsClient.synthesize(httpClient, text, voice, config)
             }
             TtsEngine.GOOGLE_CLOUD -> {
                 val config = configRepository.getGoogleSpeechConfig() ?: return@withContext null
@@ -352,12 +387,18 @@ class IosSpeechService(
         }
     }
 
-    private suspend fun synthesizeSegments(messageSegments: List<SpeechSegment>, voice: Voice, engine: TtsEngine): ByteArray? = withContext(Dispatchers.Default) {
+    private suspend fun synthesizeSegments(
+        messageSegments: List<SpeechSegment>,
+        voice: Voice,
+        engine: TtsEngine,
+        arriving: ArrivingSpeech,
+    ): ByteArray? = withContext(Dispatchers.Default) {
         val segments = SpeechTextProcessor.segmentsFor(engine, messageSegments)
         when (engine) {
             TtsEngine.ELEVENLABS -> {
                 val config = configRepository.getElevenLabsSpeechConfig() ?: return@withContext null
-                ElevenLabsTtsClient.synthesizeSegments(httpClient, segments, voice, config)
+                val text = ElevenLabsTtsClient.requestText(segments)
+                arriving.play { onAudio -> ElevenLabsTtsClient.stream(httpClient, text, voice, config, onAudio = onAudio) }
             }
             TtsEngine.GOOGLE_CLOUD -> {
                 val config = configRepository.getGoogleSpeechConfig() ?: return@withContext null
@@ -376,6 +417,74 @@ class IosSpeechService(
                 AzureTtsClient.synthesize(httpClient, ssml, config)
             }
             TtsEngine.SYSTEM -> null
+        }
+    }
+
+    /** Speech of one request, played while the provider still generates it. */
+    private inner class ArrivingSpeech(private val requestId: Long, private val audioRoute: AudioRouteDecision) {
+        /** False when the clip did not play while it arrived, so all of it still has to. */
+        var isPlayed = false
+            private set
+
+        suspend fun play(receive: suspend (onAudio: suspend (ByteArray) -> Unit) -> ByteArray): ByteArray {
+            var brokenAfterSeconds: Double? = null
+            var clip: ByteArray? = null
+            val player = withContext(Dispatchers.Main) {
+                check(requestGeneration == requestId) { "Speech request was replaced" }
+                IosArrivingSpeechPlayer(
+                    volume = audioRoute.playerVolume,
+                    onStarted = {
+                        if (state.status != SpeechPlaybackStatus.PAUSED) {
+                            state = SpeechPlaybackState(requestId, SpeechPlaybackStatus.PLAYING)
+                        }
+                    },
+                    onEnded = { finish() },
+                    onInterrupted = { finish() },
+                    onBroken = { heardSeconds ->
+                        val finished = clip
+                        if (finished == null) brokenAfterSeconds = heardSeconds else continueWith(finished, heardSeconds)
+                    },
+                ).also { arrivingPlayer = it }
+            }
+            try {
+                val audio = receive { audio -> withContext(Dispatchers.Main) { player.append(audio) } }
+                withContext(Dispatchers.Main) {
+                    check(requestGeneration == requestId) { "Speech request was replaced" }
+                    player.complete()
+                    clip = audio
+                    brokenAfterSeconds?.let { continueWith(audio, it) }
+                    isPlayed = true
+                }
+                return audio
+            } catch (failure: Throwable) {
+                // Silent at once; the session then speaks all of it on the backup voice.
+                withContext(NonCancellable + Dispatchers.Main) {
+                    player.stop()
+                    if (arrivingPlayer === player) arrivingPlayer = null
+                }
+                throw failure
+            }
+        }
+
+        private fun finish() {
+            if (requestGeneration != requestId) return
+            arrivingPlayer = null
+            state = SpeechPlaybackState(requestId, SpeechPlaybackStatus.IDLE)
+        }
+
+        /** Hands the rest of the finished clip to AVAudioPlayer, which follows output changes itself. */
+        private fun continueWith(clip: ByteArray, heardSeconds: Double) {
+            if (requestGeneration != requestId) return
+            val wasPaused = state.status == SpeechPlaybackStatus.PAUSED
+            arrivingPlayer = null
+            runCatching {
+                val player = audioPlayer(clip).apply { currentTime = heardSeconds }
+                startPlayer(requestId, player, audioRoute)
+                if (wasPaused) {
+                    player.pause()
+                    state = SpeechPlaybackState(requestId, SpeechPlaybackStatus.PAUSED)
+                }
+            }.onFailure { failRequest(requestId) }
         }
     }
 
@@ -426,12 +535,17 @@ class IosSpeechService(
     ) = withContext(Dispatchers.Main) {
         require(audioBytes.isNotEmpty()) { "Speech synthesis returned no audio" }
         check(requestGeneration == requestId) { "Speech request was replaced" }
+        startPlayer(requestId, audioPlayer(audioBytes), audioRoute)
+    }
+
+    private fun audioPlayer(audioBytes: ByteArray): AVAudioPlayer {
         val data = audioBytes.usePinned { pinned ->
             NSData.create(bytes = pinned.addressOf(0), length = audioBytes.size.toULong())
         }
-        val audioPlayer = AVAudioPlayer(data = data, error = null)
-        startPlayer(requestId, audioPlayer, audioRoute)
+        return AVAudioPlayer(data = data, error = null)
     }
+
+    private val AudioRouteDecision.playerVolume: Float get() = if (duckAudio) PREVIEW_DUCKED_VOLUME else 1.0f
 
     private fun startPlayer(
         requestId: Long,
@@ -439,7 +553,7 @@ class IosSpeechService(
         audioRoute: AudioRouteDecision = AudioRouteDecision.SystemDefault,
     ) {
         audioPlayer.delegate = playerDelegate
-        audioPlayer.volume = if (audioRoute.duckAudio) PREVIEW_DUCKED_VOLUME else 1.0f
+        audioPlayer.volume = audioRoute.playerVolume
         check(audioPlayer.prepareToPlay()) { "Audio playback could not be prepared" }
         currentPlayer = audioPlayer
         currentPlayerRequestId = requestId

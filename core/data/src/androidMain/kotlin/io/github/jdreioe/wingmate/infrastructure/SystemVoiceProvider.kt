@@ -250,7 +250,9 @@ class AndroidSystemVoiceProvider : SystemVoiceProvider {
             displayName = "$engineLabel - $name",
             primaryLanguage = languageTag.ifBlank { Locale.getDefault().toLanguageTag() },
             supportedLanguages = listOf(languageTag.ifBlank { Locale.getDefault().toLanguageTag() }),
-            gender = inferGender(name, features)
+            gender = inferGender(name, features),
+            availableOffline = !isNetworkConnectionRequired &&
+                TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in features.orEmpty(),
         )
     }
 
@@ -308,7 +310,8 @@ class AndroidSystemVoiceProvider : SystemVoiceProvider {
     }
 
     private companion object {
-        const val PREFS_NAME = "wingmate_system_voices_v1"
+        // v2 records which voices work offline.
+        const val PREFS_NAME = "wingmate_system_voices_v2"
         const val KEY_VOICES_JSON = "voices_json"
         const val KEY_CACHED_AT_EPOCH_MS = "cached_at_epoch_ms"
         const val DEFAULT_CACHE_TTL_MS = 48L * 60L * 60L * 1000L

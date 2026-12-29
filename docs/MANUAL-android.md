@@ -406,7 +406,7 @@ Når ElevenLabs er sat op, får du tre ekstra funktioner under **ElevenLabs** i 
 - **Design stemme** – lav en ny stemme ud fra en tekstbeskrivelse under **Beskriv stemmen**, hør prøver med **Lav stemmeprøver**, og gem din favorit på din konto.
 - **Klon stemme** – optag eller vælg en lydfil (MP3, WAV eller M4A), bekræft at du har tilladelse til at klone stemmen, og tilføj den til din ElevenLabs-konto.
 
-Hvis en online-stemme midlertidigt er utilgængelig, skifter Wingmate automatisk over til enhedens egen stemme og giver besked, uden at din tekst går tabt.
+Hvis en online-stemme midlertidigt er utilgængelig, skifter Wingmate automatisk over til enhedens egen stemme og giver besked, uden at din tekst går tabt. Du vælger selv stemmen under **Indstillinger → Tale og sprog → Reservestemme**, som vises, når du bruger en online-stemme. Du kan vælge en til dit hovedsprog og en til dit andet sprog og trykke på afspilknappen for at høre stemmen først. Listen viser kun stemmer, der virker offline. **Enhedens standard** bruger stemmen fra Androids indstillinger for tekst til tale.
 
 Under **Udtaleordbog** på forsiden af **Indstillinger** kan du tilpasse udtalen af navne og særlige ord (gælder ikke ElevenLabs). Se [elevenlabs-tts.md](elevenlabs-tts.md) og [google-cloud-tts.md](google-cloud-tts.md) (på engelsk) for detaljer om opsætning af nøgler.
 

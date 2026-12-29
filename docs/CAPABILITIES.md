@@ -60,7 +60,10 @@ cloud voice, provider credits, and device storage. Pages inherit the Screen sett
 unless overridden. Existing audio remains cached when preloading is turned off.
 Cloud synthesis requires a network for
 uncached text. If a cloud voice is unavailable or fails, the device voice speaks
-the Message instead and Wingmate shows a notice. A network failure must not
+the Message instead and Wingmate shows a notice. Communicators can choose this
+backup voice for each language they use, on Android, iOS and the KDE desktop app.
+ElevenLabs speech starts before the whole Message has been generated. If it breaks off,
+the backup voice speaks the text again from the start. A network failure must not
 discard the active Message.
 
 ## Access

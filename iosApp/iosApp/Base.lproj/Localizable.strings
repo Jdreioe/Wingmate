@@ -190,6 +190,8 @@
 "common.back" = "Back";
 "settings.speech.engine.system" = "System";
 "settings.speech.voice.choose" = "Selected Voice";
+"settings.speech.backup_voice" = "Backup voice";
+"settings.speech.backup_voice.footer" = "The backup voice is a device voice. It speaks when you are offline or the online voice fails.";
 "settings.speech.language.none" = "None";
 "settings.display.grid" = "Grid Layout";
 "settings.display.show_labels" = "Show Button Labels";

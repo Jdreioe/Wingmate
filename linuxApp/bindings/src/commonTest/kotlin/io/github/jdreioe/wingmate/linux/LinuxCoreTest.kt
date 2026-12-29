@@ -164,6 +164,50 @@ class LinuxCoreTest {
         override fun isAudioPaused(): Boolean = false
     }
 
+    @Test
+    fun failedCloudVoiceUsesTheBackupVoiceChosenForEachLanguage() {
+        val (core, host, dir) = newCore()
+        fun call(method: String, params: String = "{}") =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok")
+        fun speak() = call(
+            "session.speakPrepared",
+            """{"activeText":"Hello hej","visibleInHistory":true,"segments":[{"text":"Hello"},{"text":"hej","languageTag":"da-DK"}]}""",
+        ).jsonObject
+        try {
+            call(
+                "speech.setSystemVoices",
+                """{"voices":[{"name":"adam","language":"en-US"},{"name":"alice","language":"en-GB"},
+                    {"name":"mads","language":"da"},{"name":"mette","language":"da"}]}""",
+            )
+            call("settings.update", """{"primaryLanguage":"en-US","secondaryLanguage":"da-DK"}""")
+            // No provider is configured, so every cloud attempt fails.
+            call("speech.setEngine", """{"engine":"ELEVENLABS"}""")
+            call("speech.setBackupVoice", """{"language":"en-US","name":"alice"}""")
+            val choices = call("speech.setBackupVoice", """{"language":"da-DK","name":"mette"}""").jsonArray.map { it.jsonObject }
+            assertEquals(listOf("alice", "mette"), choices.map { it.getValue("selected").jsonPrimitive.content })
+            assertEquals(
+                listOf("mads", "mette"),
+                choices[1].getValue("voices").jsonArray.map { it.jsonObject.getValue("name").jsonPrimitive.content },
+            )
+
+            assertEquals("SpeechFallback", speak().getValue("notice").jsonPrimitive.content)
+            assertEquals(listOf("alice" to "en-US", "mette" to "da-DK"), host.voices)
+            val history = call("typing.state").jsonObject.getValue("history").jsonArray
+            assertEquals("Hello hej", history.single().jsonObject.getValue("text").jsonPrimitive.content)
+
+            // Uninstalled and cleared choices both return to the language's default voice.
+            call("speech.setSystemVoices", """{"voices":[{"name":"adam","language":"en-US"},{"name":"mads","language":"da"}]}""")
+            call("speech.setBackupVoice", """{"language":"en-US","name":""}""")
+            host.voices.clear()
+            speak()
+            assertEquals("mads" to "da-DK", host.voices.last())
+            assertFalse(host.voices.any { it.first == "alice" })
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
     // Synthetic mono 16 kHz PCM, two distinct square waves.
     private val firstTake = "UklGRkQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YSAAAAAJAPf/CQD3/wkA9/8JAPf/CQD3/wkA9/8JAPf/CQD3/w=="
     private val secondTake = "UklGRkQAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YSAAAAAUAOz/FADs/xQA7P8UAOz/FADs/xQA7P8UAOz/FADs/w=="

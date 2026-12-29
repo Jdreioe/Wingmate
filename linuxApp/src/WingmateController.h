@@ -49,6 +49,8 @@ class WingmateController : public QObject {
     Q_PROPERTY(bool stayOnCurrentPage READ stayOnCurrentPage NOTIFY pageStayChanged)
     Q_PROPERTY(QVariantList voices READ voices NOTIFY voicesChanged)
     Q_PROPERTY(QVariantMap selectedVoice READ selectedVoice NOTIFY voicesChanged)
+    /** Backup voices for cloud speech, one entry per language in use: language, selected ("" is the default) and voices. */
+    Q_PROPERTY(QVariantList backupVoices READ backupVoices NOTIFY backupVoicesChanged)
     Q_PROPERTY(QVariantMap speechConfigs READ speechConfigs NOTIFY speechConfigsChanged)
     /** Generated speech storage: usedBytes, usedText, fileCount and limit (off, 100mb, 500mb, 1gb). Empty until loaded. */
     Q_PROPERTY(QVariantMap speechCache READ speechCache NOTIFY speechCacheChanged)
@@ -128,6 +130,7 @@ public:
     /** The Communicator's temporary Stay Here choice for this visit to the active Page. */
     bool stayOnCurrentPage() const { return !m_stayPageId.isEmpty() && m_stayPageId == m_activeBoardId; }
     QVariantList voices() const { return m_voices; }
+    QVariantList backupVoices() const { return m_backupVoices; }
     QVariantMap selectedVoice() const { return m_selectedVoice; }
     QVariantMap speechConfigs() const { return m_speechConfigs; }
     QVariantMap speechCache() const { return m_speechCache; }
@@ -355,6 +358,10 @@ public:
     Q_INVOKABLE void selectVoice(const QVariantMap& voiceMap);
     Q_INVOKABLE void refreshVoices();
     Q_INVOKABLE void testVoice(const QString& sampleText = {});
+    Q_INVOKABLE void refreshBackupVoices();
+    /** An empty name goes back to the system's default voice for the language. */
+    Q_INVOKABLE void setBackupVoice(const QString& language, const QString& name);
+    Q_INVOKABLE void testBackupVoice(const QString& language, const QString& sampleText);
     Q_INVOKABLE void saveAzureConfig(const QString& endpoint, const QString& key);
     Q_INVOKABLE void clearAzureConfig();
     Q_INVOKABLE void saveGoogleConfig(const QString& apiKey);
@@ -433,6 +440,7 @@ signals:
     void activeBoardChanged();
     void pageStayChanged();
     void voicesChanged();
+    void backupVoicesChanged();
     void speechConfigsChanged();
     void speechCacheChanged();
     void elevenLabsUsageChanged();
@@ -535,6 +543,7 @@ private:
     QString localizeCoreError(const QString& kind, const QString& rawMessage) const;
     void showBanner(const QString& msg, bool isError = false);
     void applySpeechCache(const QJsonObject& usage);
+    void applyBackupVoices(const CoreReply& reply);
     void setBusy(bool b);
     QString callAccess(const QString& method, QJsonObject params = {});
     bool handleAccessKey(const QKeyEvent* event);
@@ -572,6 +581,7 @@ private:
     QString m_activeBoardId;
     QStringList m_boardStack;
     QVariantList m_voices;
+    QVariantList m_backupVoices;
     QVariantMap m_selectedVoice;
     QVariantMap m_speechConfigs;
     QVariantMap m_speechCache;

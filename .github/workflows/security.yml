@@ -133,6 +133,22 @@ jobs:
             target=IosX64
           fi
           ./gradlew ":shared:linkDebugFramework${target}" --build-cache --console=plain
+      # The speech tests need audio output, which only a booted simulator has.
+      - name: Test the shared iOS code
+        shell: bash
+        run: |
+          if [[ "$(uname -m)" == "arm64" ]]; then
+            target=iosSimulatorArm64
+          else
+            target=iosX64
+          fi
+          simulator="$(
+            xcrun simctl list devices available \
+              | sed -nE '/iPhone/ { s/.*\(([0-9A-Fa-f-]{36})\).*/\1/p; q; }'
+          )"
+          xcrun simctl boot "$simulator"
+          xcrun simctl bootstatus "$simulator"
+          ./gradlew ":core:data:${target}Test" "-PiosSimulator=$simulator" --build-cache --console=plain
       - name: Build the Swift app and tests (run the tests on main)
         shell: bash
         run: bash ci_scripts/verify_ios.sh

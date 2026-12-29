@@ -419,6 +419,8 @@ There is no separate pitch control in Settings.
 
 Failed checks use the provider's own message, for example **ElevenLabs rejected this API key**, **Azure Speech rejected these credentials**, or **Google Cloud rejected this API key**. If a cloud voice cannot be reached at speak time, Wingmate speaks with the system voice and shows the notice in the Message bar.
 
+**Backup Voice** (Reservestemme) appears while a cloud engine is selected. Choose which system voice takes over for your primary language and your secondary language, and use **Test backup voice for …** (Test reservestemme til …) to hear it. **System default** (Systemets standard) leaves the choice to the system. A chosen voice that has been uninstalled counts as **System default**.
+
 While a cloud engine is selected, Privacy shows **A cloud speech engine is currently active. Spoken text is sent to your configured speech provider for audio synthesis.**
 
 ### Pronunciation

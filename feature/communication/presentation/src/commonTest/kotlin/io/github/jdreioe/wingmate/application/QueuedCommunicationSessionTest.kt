@@ -329,6 +329,34 @@ class QueuedCommunicationSessionTest {
     }
 
     @Test
+    fun `the chosen backup voice speaks the whole message once the cloud voice has failed`() = runTest {
+        val speech = RecordingSpeechService(failingEngines = setOf(TtsEngine.ELEVENLABS))
+        val session = session(
+            speechService = speech,
+            ttsEngine = TtsEngine.ELEVENLABS,
+            backupVoices = mapOf("en" to "alice", "da" to "mette"),
+        )
+        runCurrent()
+        session.accept(
+            CommunicationAction.ReplaceMessage(
+                Message(
+                    parts = listOf(
+                        MessagePart("hello"),
+                        MessagePart("hej", languageTag = "da-DK"),
+                        MessagePart(displayText = "", recordingPath = "audio/button.wav"),
+                        MessagePart("bye"),
+                    ),
+                ),
+            ),
+        )
+        session.accept(CommunicationAction.SpeakActive(Voice(name = "cloud")))
+        runCurrent()
+
+        assertEquals(listOf<String?>("cloud", "alice", "mette", "alice"), speech.voices.toList())
+        assertEquals(1, speech.engines.count { it == TtsEngine.ELEVENLABS })
+    }
+
+    @Test
     fun `when cloud and device voices both fail the message stays and nothing enters history`() = runTest {
         val history = FakeSaidTextRepository()
         val speech = RecordingSpeechService(
@@ -703,6 +731,7 @@ class QueuedCommunicationSessionTest {
         audioRouter: SpeechAudioRouter = NoopSpeechAudioRouter,
         messageStats: MessageStatsRepository? = null,
         statsSettings: () -> Settings = { Settings() },
+        backupVoices: Map<String, String> = emptyMap(),
     ) = QueuedCommunicationSession(
         dataSource = dataSource,
         speechService = speechService,
@@ -712,6 +741,7 @@ class QueuedCommunicationSessionTest {
                 primaryLanguage = "en-US",
                 historyVisible = true,
                 ttsEngine = ttsEngine,
+                backupVoices = backupVoices,
                 routeAuditoryPreviewToHeadphones = routeAuditoryPreviewToHeadphones,
                 speechOutput = speechOutput,
                 messageStatsEnabled = statsSettings().messageStatsEnabled,
@@ -794,6 +824,7 @@ private class RecordingSpeechService(
 ) : SpeechService {
     val spoken = mutableListOf<String>()
     val engines = mutableListOf<TtsEngine>()
+    val voices = mutableListOf<String?>()
     val routes = mutableListOf<AudioRouteDecision>()
     val recordings = mutableListOf<String>()
     val firstStarted = CompletableDeferred<Unit>()
@@ -833,6 +864,7 @@ private class RecordingSpeechService(
     ) {
         callerJob = currentCoroutineContext()[Job]
         engines += engine
+        voices += voice?.name
         routes += audioRoute
         if (engine in failingEngines) error("$engine failed")
         spoken += text

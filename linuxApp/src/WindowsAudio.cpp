@@ -1,4 +1,5 @@
 #include "AudioSpeechEngine.h"
+#include "ArrivingAudio.h"
 #include "WindowsVoices.h"
 
 #include <QAudioDevice>
@@ -12,8 +13,39 @@
 #include <QThread>
 #include <QTimer>
 
+#include <algorithm>
+#include <functional>
+
 namespace {
 thread_local quint64 request = 0;
+
+/** Lets the decoder wait for audio that has not arrived yet instead of seeing the end of the clip. */
+class ArrivingAudioDevice : public QIODevice {
+public:
+    ArrivingAudioDevice(std::shared_ptr<ArrivingAudio> audio, std::function<bool()> cancelled)
+        : m_audio(std::move(audio)), m_cancelled(std::move(cancelled)) {
+        open(QIODevice::ReadOnly | QIODevice::Unbuffered);
+    }
+    bool isSequential() const override { return true; }
+    bool atEnd() const override { return m_audio->finished() || m_cancelled(); }
+    qint64 bytesAvailable() const override { return atEnd() ? 0 : 1; }
+
+protected:
+    qint64 readData(char* data, qint64 limit) override {
+        while (!atEnd()) {
+            const QByteArray audio = m_audio->take(limit, 20);
+            if (audio.isEmpty()) continue;
+            std::copy(audio.begin(), audio.end(), data);
+            return audio.size();
+        }
+        return -1;
+    }
+    qint64 writeData(const char*, qint64) override { return -1; }
+
+private:
+    std::shared_ptr<ArrivingAudio> m_audio;
+    std::function<bool()> m_cancelled;
+};
 }
 
 AudioSpeechEngine::AudioSpeechEngine(QObject* parent, bool) : QObject(parent) {
@@ -43,6 +75,32 @@ bool AudioSpeechEngine::hasAudioFilePlayerFor(const QString& path) const {
 
 bool AudioSpeechEngine::playAudioFile(const QString& path) {
     return hasAudioFilePlayerFor(path) && enqueue({.file = path});
+}
+
+AudioSpeechEngine::StreamReply AudioSpeechEngine::streamAudio(const QByteArray& audio) {
+    if (!request) return StreamReply::NeedsFile;
+    Segment segment;
+    {
+        QMutexLocker lock(&m_lock);
+        if (request <= m_cancelled || request < m_active) return StreamReply::NotWanted;
+        if (m_stream && m_streamRequestId == request) {
+            m_stream->append(audio);
+            return StreamReply::Playing;
+        }
+        if (audio.isEmpty()) return StreamReply::NeedsFile;
+        m_stream = std::make_shared<ArrivingAudio>();
+        m_stream->append(audio);
+        m_streamRequestId = request;
+        segment.stream = m_stream;
+    }
+    return enqueue(std::move(segment)) ? StreamReply::Playing : StreamReply::NotWanted;
+}
+
+void AudioSpeechEngine::endAudioStream(bool complete) {
+    QMutexLocker lock(&m_lock);
+    if (!m_stream || m_streamRequestId != request) return;
+    m_stream->end(complete);
+    m_stream.reset();
 }
 
 bool AudioSpeechEngine::speakSystem(const QString& text, const QString& voice, const QString& language,
@@ -132,13 +190,22 @@ bool AudioSpeechEngine::play(const Segment& segment, quint64 id) {
     if (device.isNull()) return false;
     QBuffer speech;
     QIODevice* source = &file;
-    if (segment.file.isEmpty()) {
+    std::unique_ptr<ArrivingAudioDevice> arriving;
+    std::atomic<bool> released{false};
+    if (segment.stream) {
+        arriving = std::make_unique<ArrivingAudioDevice>(segment.stream, [&] { return released || cancelled(); });
+        source = arriving.get();
+    } else if (!segment.clip.isEmpty()) {
+        speech.setData(segment.clip);
+        if (!speech.open(QIODevice::ReadOnly)) return false;
+        source = &speech;
+    } else if (segment.file.isEmpty()) {
         speech.setData(WindowsVoices::synthesize(segment.text, segment.voice, segment.language,
                                                 segment.rate, segment.pitch, cancelled));
         if (!speech.open(QIODevice::ReadOnly)) return false;
         source = &speech;
     }
-    if (cancelled() || !source->size()) return false;
+    if (cancelled() || (!segment.stream && !source->size())) return false;
 
     QEventLoop loop;
     QTimer check;
@@ -146,12 +213,17 @@ bool AudioSpeechEngine::play(const Segment& segment, quint64 id) {
     QAudioOutput output(device);
     QMediaPlayer player;
     bool complete = false;
+    bool rejected = false;
     bool paused = false;
     player.setAudioOutput(&output);
-    connect(&player, &QMediaPlayer::errorOccurred, &loop, &QEventLoop::quit);
+    connect(&player, &QMediaPlayer::errorOccurred, &loop, [&] {
+        rejected = true;
+        loop.quit();
+    });
     connect(&player, &QMediaPlayer::mediaStatusChanged, &loop, [&](auto status) {
         if (status == QMediaPlayer::EndOfMedia || status == QMediaPlayer::InvalidMedia) {
             complete = status == QMediaPlayer::EndOfMedia;
+            rejected = !complete;
             loop.quit();
         }
     });
@@ -160,7 +232,7 @@ bool AudioSpeechEngine::play(const Segment& segment, quint64 id) {
         if (QMediaDevices::defaultAudioOutput().id() != device.id()) loop.quit();
     });
     connect(&check, &QTimer::timeout, &loop, [&] {
-        if (cancelled()) {
+        if (cancelled() || (segment.stream && segment.stream->broken())) {
             loop.quit();
             return;
         }
@@ -170,7 +242,10 @@ bool AudioSpeechEngine::play(const Segment& segment, quint64 id) {
             else player.play();
         }
         if (paused) progress.restart();
-        if (progress.elapsed() > 10000) loop.quit();
+        if (progress.elapsed() > 10000) {
+            rejected = true;
+            loop.quit();
+        }
     });
     // Never hand the decoder a profile URL or the text being spoken.
     QTimer::singleShot(0, &loop, [&] {
@@ -182,7 +257,17 @@ bool AudioSpeechEngine::play(const Segment& segment, quint64 id) {
     progress.start();
     check.start(20);
     loop.exec();
+    if (segment.stream) {
+        // The request goes on after a clip that broke off: the backup voice speaks next.
+        if (segment.stream->broken()) complete = true;
+        released = true; // A decoder may still wait for audio.
+    }
     player.stop();
+    if (segment.stream && rejected && !complete) {
+        const auto clip = segment.stream->waitForClip(cancelled);
+        // Broken off: the request goes on for the backup voice. Cancelled: the result is not used.
+        return clip.isEmpty() || play({.clip = clip}, id);
+    }
     return complete;
 }
 

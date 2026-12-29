@@ -82,3 +82,11 @@ kotlin {
         }
     }
 }
+
+// Runs the iOS tests on a simulator that is already booted. Without one, the speech player tests have no audio output.
+providers.gradleProperty("iosSimulator").orNull?.let { simulator ->
+    tasks.withType<org.jetbrains.kotlin.gradle.targets.native.tasks.KotlinNativeSimulatorTest>().configureEach {
+        standalone.set(false)
+        device.set(simulator)
+    }
+}

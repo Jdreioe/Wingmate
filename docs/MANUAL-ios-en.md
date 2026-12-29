@@ -387,7 +387,7 @@ When ElevenLabs is configured, three extra options appear under **ElevenLabs** i
 - **Design voice** – generate previews from a text description under **Describe the voice** and save your favorite.
 - **Clone voice** – record or pick an MP3, WAV, or M4A file, confirm permission to clone, and add the voice to your ElevenLabs account.
 
-If an online voice is temporarily unavailable, Wingmate automatically falls back to your device voice and notifies you without losing your message.
+If an online voice is temporarily unavailable, Wingmate automatically falls back to your device voice and notifies you without losing your message. Choose that voice for each language under **Settings → Speech & Language → Backup voice**, which appears when an online voice is selected. Wingmate uses the same choice if you later switch to the **System** engine.
 
 Use **Pronunciation dictionary** on the main **Settings** page to customize how names and special words are spoken (does not apply to ElevenLabs). See [elevenlabs-tts.md](elevenlabs-tts.md) and [google-cloud-tts.md](google-cloud-tts.md) for API key setup details.
 

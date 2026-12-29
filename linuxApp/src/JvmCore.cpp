@@ -109,6 +109,8 @@ struct Frame {
 struct Audio {
     wm_speak_system_fn speak;
     wm_play_file_fn play;
+    wm_stream_audio_fn stream;
+    wm_end_stream_fn endStream;
     wm_enqueue_pause_fn delay;
     wm_simple_audio_fn pause, resume, stop;
     wm_query_audio_fn playing, paused;
@@ -135,6 +137,17 @@ jboolean JNICALL speak(JNIEnv* env, jobject host, jstring text, jstring voice, j
 jboolean JNICALL play(JNIEnv* env, jobject host, jstring path) {
     auto& a = audio(env, host);
     return a.play && a.play(utf8(env, path), a.user);
+}
+jint JNICALL stream(JNIEnv* env, jobject host, jbyteArray chunk) {
+    auto& a = audio(env, host);
+    if (!a.stream) return 0;
+    QByteArray bytes(env->GetArrayLength(chunk), Qt::Uninitialized);
+    env->GetByteArrayRegion(chunk, 0, bytes.size(), reinterpret_cast<jbyte*>(bytes.data()));
+    return a.stream(bytes.constData(), static_cast<int>(bytes.size()), a.user);
+}
+void JNICALL endStream(JNIEnv* env, jobject host, jboolean complete) {
+    auto& a = audio(env, host);
+    if (a.endStream) a.endStream(complete, a.user);
 }
 void JNICALL delay(JNIEnv* env, jobject host, jlong ms) {
     auto& a = audio(env, host);
@@ -164,6 +177,8 @@ jobject speechHost(JNIEnv* env, Audio* callbacks) {
     const JNINativeMethod methods[] = {
         binding("speakSystem", "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;DD)Z", speak),
         binding("playAudioFile", "(Ljava/lang/String;)Z", play),
+        binding("streamAudioCode", "([B)I", stream),
+        binding("endAudioStream", "(Z)V", endStream),
         binding("enqueuePause", "(J)V", delay),
         binding("pauseAudio", "()V", control<&Audio::pause>),
         binding("resumeAudio", "()V", control<&Audio::resume>),
@@ -185,7 +200,8 @@ struct Core {
 };
 }
 
-void* wm_create(const char* path, wm_speak_system_fn speech, wm_play_file_fn file, wm_enqueue_pause_fn gap,
+void* wm_create(const char* path, wm_speak_system_fn speech, wm_play_file_fn file, wm_stream_audio_fn stream,
+                wm_end_stream_fn endStream, wm_enqueue_pause_fn gap,
                 wm_simple_audio_fn pause, wm_simple_audio_fn resume, wm_simple_audio_fn stop,
                 wm_query_audio_fn playing, wm_query_audio_fn paused, void (*)(int, void*), int (*)(const char*, int), void* user) {
     if (!path || !*path) return nullptr;
@@ -205,7 +221,7 @@ void* wm_create(const char* path, wm_speak_system_fn speech, wm_play_file_fn fil
     auto directory = frame.string(path);
     if (!directory) return nullptr;
     auto core = std::unique_ptr<Core>(new (std::nothrow) Core{
-        {speech, file, gap, pause, resume, stop, playing, paused, user}, nullptr, call, cancel, close});
+        {speech, file, stream, endStream, gap, pause, resume, stop, playing, paused, user}, nullptr, call, cancel, close});
     if (!core) return nullptr;
     auto host = speechHost(env, &core->callbacks);
     if (!host || env->ExceptionCheck()) return nullptr;

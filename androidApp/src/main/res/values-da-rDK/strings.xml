@@ -841,6 +841,11 @@
     <string name="voice_preview_play">Afspil %1$s</string>
     <string name="voice_preview_stop">Stop %1$s</string>
     <string name="voice_preview_failed">Stemmen kunne ikke afspilles.</string>
+    <string name="backup_voice_title">Reservestemme</string>
+    <string name="backup_voice_desc">Taler, når online-stemmen ikke kan</string>
+    <string name="backup_voice_explanation">En af enhedens stemmer tager over, når du er offline, eller online-stemmen fejler. Vælg en til hvert sprog, du bruger.</string>
+    <string name="backup_voice_default">Enhedens standard</string>
+    <string name="backup_voice_default_desc">Stemmen, der er valgt i enhedens indstillinger for tekst til tale</string>
     <string name="welcome_selected_voice">Valgt: %1$s. Tryk på en anden stemme for at skifte.</string>
     <string name="welcome_test_rate">Hastighed %1$.1f×</string>
     <string name="welcome_test_rate_failed">Hastigheden kunne ikke gemmes. Tryk på Fortsæt for at prøve igen.</string>

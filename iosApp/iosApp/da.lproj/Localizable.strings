@@ -357,6 +357,8 @@
 "common.back" = "Tilbage";
 "settings.speech.engine.system" = "System";
 "settings.speech.voice.choose" = "Valgt stemme";
+"settings.speech.backup_voice" = "Reservestemme";
+"settings.speech.backup_voice.footer" = "Reservestemmen er en af enhedens stemmer. Den taler, når du er offline, eller online-stemmen fejler.";
 "settings.speech.language.none" = "Ingen";
 "settings.display.grid" = "Gitterlayout";
 "settings.display.show_labels" = "Vis knaptekster";

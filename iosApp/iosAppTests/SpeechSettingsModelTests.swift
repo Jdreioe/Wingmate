@@ -187,7 +187,8 @@ final class SpeechSettingsModelTests: XCTestCase {
             provider: .azure,
             googleModel: nil,
             providerVoiceName: nil,
-            mathMode: false
+            mathMode: false,
+            availableOffline: true
         )
         let service = FakeSpeechSettingsService()
         service.storedVoice = voice
@@ -220,7 +221,8 @@ final class SpeechSettingsModelTests: XCTestCase {
             provider: .azure,
             googleModel: nil,
             providerVoiceName: nil,
-            mathMode: false
+            mathMode: false,
+            availableOffline: true
         )
         let service = FakeSpeechSettingsService()
         service.selectVoiceHandler = { _ in throw FakeSpeechError.storage }
@@ -260,7 +262,8 @@ final class SpeechSettingsModelTests: XCTestCase {
             provider: .azure,
             googleModel: nil,
             providerVoiceName: nil,
-            mathMode: false
+            mathMode: false,
+            availableOffline: true
         )
         let succeeded = await model.updateLanguage("da-DK").value
         XCTAssertTrue(succeeded)

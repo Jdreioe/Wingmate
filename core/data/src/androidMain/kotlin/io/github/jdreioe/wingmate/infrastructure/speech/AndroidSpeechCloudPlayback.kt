@@ -220,8 +220,19 @@ internal suspend fun AndroidSpeechService.playCloud(
             
             // The cache key above keeps the Message's own text; only the request drops audio tags.
             val spokenSegments = SpeechTextProcessor.segmentsFor(engine, segments)
+            var playedWhileArriving = false
             val bytes = if (engine == TtsEngine.ELEVENLABS) {
-                ElevenLabsTtsClient.synthesizeSegments(client, spokenSegments, vForSsml, elevenLabsConfig!!, rate)
+                // Wingmate Call can only send finished files into a call.
+                if (audioRoute.shouldSendToCall() && callAudioSink?.isActive() == true) {
+                    ElevenLabsTtsClient.synthesizeSegments(client, spokenSegments, vForSsml, elevenLabsConfig!!, rate)
+                } else {
+                    val text = ElevenLabsTtsClient.requestText(spokenSegments)
+                    val clip = playWhileArriving(requestId, outFile.nameWithoutExtension, vForSsml, audioRoute) { onAudio ->
+                        ElevenLabsTtsClient.stream(client, text, vForSsml, elevenLabsConfig!!, rate, onAudio = onAudio)
+                    }
+                    playedWhileArriving = clip.played
+                    clip.audio
+                }
             } else if (engine == TtsEngine.GOOGLE_CLOUD) {
                 GoogleTtsClient.synthesizeSegments(
                     client,
@@ -245,7 +256,8 @@ internal suspend fun AndroidSpeechService.playCloud(
             // Persist to an app-private Music directory so history can reference it later.
             // Use a stable hash for the filename to allow aggressive caching and reuse.
             // If file already exists and is valid, skip writing (unless 0 bytes)
-            if (!outFile.exists() || outFile.length() == 0L) {
+            val needsFile = cacheAudio || !playedWhileArriving
+            if (needsFile && (!outFile.exists() || outFile.length() == 0L)) {
                 FileOutputStream(outFile).use { fos ->
                     fos.write(bytes)
                     fos.flush()
@@ -255,7 +267,9 @@ internal suspend fun AndroidSpeechService.playCloud(
                 }
             }
 
-            startPlayback(requestId, outFile, vForSsml, deleteAfterPlayback = !cacheAudio, audioRoute = audioRoute)
+            if (!playedWhileArriving) {
+                startPlayback(requestId, outFile, vForSsml, deleteAfterPlayback = !cacheAudio, audioRoute = audioRoute)
+            }
             CloudPlayback(vForSsml, outFile.absolutePath.takeIf { cacheAudio })
         } catch (cancelled: CancellationException) {
             throw cancelled
@@ -270,6 +284,51 @@ internal suspend fun AndroidSpeechService.playCloud(
             }
             throw t
         }
+    }
+}
+
+/** A finished clip, and whether it already plays since it arrived. */
+private class ArrivedClip(val audio: ByteArray, val played: Boolean)
+
+/**
+ * Starts playback as soon as [receive] delivers audio, and returns the clip once all of it arrived.
+ * When this device cannot play it that way, the caller still has the finished clip to play.
+ */
+private suspend fun AndroidSpeechService.playWhileArriving(
+    requestId: Long,
+    title: String,
+    voice: Voice,
+    audioRoute: AudioRouteDecision,
+    receive: suspend (onAudio: suspend (ByteArray) -> Unit) -> ByteArray,
+): ArrivedClip {
+    val attributes = if (audioRoute.requiresRouteOverride) audioRouter.audioAttributesFor(audioRoute) else ttsAudioAttributes
+    val started = CompletableDeferred<Boolean>()
+    val player = ArrivingSpeechPlayer(
+        attributes = attributes,
+        output = if (audioRoute.requiresRouteOverride) audioRouter.preferredOutputDeviceFor(audioRoute) else null,
+        volume = if (audioRoute.duckAudio) audioRouter.volumeFor(audioRoute) else null,
+        onStarted = {
+            if (!isPaused) markPlaybackStarted(title, voice, requestId)
+            started.complete(true)
+        },
+        onEnded = { played ->
+            if (started.isCompleted) finishPlayback(requestId, failed = !played) else started.complete(false)
+        },
+    )
+    try {
+        synchronized(playerLock) {
+            check(requestGeneration.get() == requestId) { "Speech request was replaced" }
+            arrivingPlayer = player
+            if (isPaused) player.pause()
+        }
+        requestAudioFocus(attributes)
+        val audio = receive(player::append)
+        player.complete()
+        return ArrivedClip(audio, started.await())
+    } catch (failure: Throwable) {
+        // Silent at once; the session then speaks all of it on the backup voice.
+        player.stop()
+        throw failure
     }
 }
 

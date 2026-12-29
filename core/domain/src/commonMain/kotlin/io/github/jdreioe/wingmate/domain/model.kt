@@ -130,6 +130,9 @@ data class Settings(
     val userName: String = "",
     // TTS engine selection
     val ttsEngine: TtsEngine = TtsEngine.SYSTEM,
+    // Device voice that speaks when a cloud voice fails, by language code ("da"). A missing language,
+    // or a voice this device does not have, uses the device's default. iOS keeps its own list.
+    val backupVoices: Map<String, String> = emptyMap(),
     // UI scaling settings (multipliers)
     val fontSizeScale: Float = 1.0f,
     val playbackIconScale: Float = 1.0f,

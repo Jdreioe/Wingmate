@@ -58,10 +58,15 @@ import io.github.jdreioe.wingmate.domain.UsageLogWrite
 import io.github.jdreioe.wingmate.domain.Voice
 import io.github.jdreioe.wingmate.domain.VoiceProvider
 import io.github.jdreioe.wingmate.domain.VoiceRepository
+import io.github.jdreioe.wingmate.domain.backupSpeech
+import io.github.jdreioe.wingmate.domain.backupVoiceFor
+import io.github.jdreioe.wingmate.domain.backupVoiceLanguages
+import io.github.jdreioe.wingmate.domain.backupVoicesFor
 import io.github.jdreioe.wingmate.domain.isFolderPhrase
 import io.github.jdreioe.wingmate.domain.isGridPhrase
 import io.github.jdreioe.wingmate.domain.likelyNextMessages
 import io.github.jdreioe.wingmate.domain.resolvedProvider
+import io.github.jdreioe.wingmate.domain.withBackupVoice
 import io.github.jdreioe.wingmate.domain.obf.BoardActivationBehavior
 import io.github.jdreioe.wingmate.domain.obf.BoardReturnBehavior
 import io.github.jdreioe.wingmate.domain.obf.BoardSettingsOverrides
@@ -2054,6 +2059,20 @@ class LinuxCore @JvmOverloads constructor(
             ensureSelectedVoiceForEngine(engine, voices)
             json.encodeToJsonElement(voices)
         }
+        "speech.backupVoices" -> json.encodeToJsonElement(backupVoiceChoices())
+        "speech.setBackupVoice" -> stateMutex.withLock {
+            val updated = settingsFacade.getSettings().withBackupVoice(p.str("language"), p.str("name").ifBlank { null })
+            store.update(updated)
+            settingsStateManager.applyLoadedSettings(updated)
+            json.encodeToJsonElement(backupVoiceChoices())
+        }
+        "speech.testBackupVoice" -> {
+            val sample = SpeechSegment(p.str("text"), languageTag = p.str("language"))
+            for (part in settingsWithInstalledBackupVoices().backupSpeech(listOf(sample), resolveActiveVoice())) {
+                linuxSpeech.speakSegments(part.segments, part.voice, cacheAudio = false, engine = TtsEngine.SYSTEM, history = SpeechHistory.Skip)
+            }
+            JsonPrimitive(true)
+        }
         "speech.getConfigs" -> json.encodeToJsonElement(buildSpeechConfigs())
         "speech.saveAzureConfig" -> {
             val endpoint = p.str("endpoint").trim()
@@ -2918,7 +2937,7 @@ class LinuxCore @JvmOverloads constructor(
         SpeechHistory.Record(visibleInHistory = settingsFacade.getSettings().historyVisible)
 
     /**
-     * Speaks [segments] on the active engine and retries on system speech when a cloud engine fails.
+     * Speaks [segments] on the active engine and retries on the chosen backup voices when a cloud engine fails.
      * Both attempts share the request-time [history] decision, so fallback never changes visibility.
      */
     private suspend fun speakWithSystemFallback(
@@ -2937,7 +2956,13 @@ class LinuxCore @JvmOverloads constructor(
                 throw IllegalStateException(err.message?.ifBlank { null } ?: "System speech synthesis failed")
             }
             try {
-                linuxSpeech.speakSegments(segments, voice, cacheAudio = false, engine = TtsEngine.SYSTEM, history = history)
+                val parts = settingsWithInstalledBackupVoices().backupSpeech(segments, voice)
+                // A Message spoken by several voices is still one History entry.
+                val partHistory = if (parts.size == 1) history else SpeechHistory.Skip
+                for (part in parts) {
+                    linuxSpeech.speakSegments(part.segments, part.voice, cacheAudio = false, engine = TtsEngine.SYSTEM, history = partHistory)
+                }
+                if (parts.size > 1) linuxSpeech.recordMessage(segments.joinToString(" ") { it.text.trim() }.trim(), voice, history)
                 localSpeechNotice = "SpeechFallback"
             } catch (_: Throwable) {
                 localSpeechNotice = "PlaybackFailed"
@@ -2946,6 +2971,20 @@ class LinuxCore @JvmOverloads constructor(
         }
         if (history is SpeechHistory.Record && history.visibleInHistory) {
             predictionService.refresh()
+        }
+    }
+
+    /** Leaves out voices that have been uninstalled, so their language falls back to its default voice. */
+    private suspend fun settingsWithInstalledBackupVoices(): Settings {
+        val settings = settingsFacade.getSettings()
+        return settings.copy(backupVoices = settings.backupVoices.filterValues { name -> systemVoices.any { it.name == name } })
+    }
+
+    /** The system voices that can stand in for cloud voices in the primary and secondary language. */
+    private suspend fun backupVoiceChoices(): List<LinuxBackupVoiceChoiceDto> {
+        val settings = settingsWithInstalledBackupVoices()
+        return settings.backupVoiceLanguages().map { language ->
+            LinuxBackupVoiceChoiceDto(language, settings.backupVoiceFor(language).orEmpty(), systemVoices.backupVoicesFor(language))
         }
     }
 

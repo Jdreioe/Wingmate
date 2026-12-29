@@ -36,6 +36,8 @@ signals:
 private:
     static int onSpeakSystem(const char* text, const char* voice, const char* lang, double rate, double pitch, void* userData);
     static int onPlayFile(const char* path, void* userData);
+    static int onStreamAudio(const char* data, int size, void* userData);
+    static void onEndStream(int complete, void* userData);
     static void onEnqueuePause(int64_t durationMs, void* userData);
     static void onPause(void* userData);
     static void onResume(void* userData);
