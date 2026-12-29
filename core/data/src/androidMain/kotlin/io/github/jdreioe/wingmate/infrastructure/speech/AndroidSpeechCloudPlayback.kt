@@ -342,7 +342,25 @@ internal suspend fun AndroidSpeechService.speakRecordedAudioImpl(
     if (!file.exists() || file.length() <= 0L) return false
     val requestId = beginRequest()
 
-    val played = runCatching {
+    val played = playFileAndAwaitCompletion(requestId, file, textForHistory ?: file.nameWithoutExtension, voice, audioRoute)
+    if (played) {
+        textForHistory?.takeIf { it.isNotBlank() }?.let {
+            recordHistory(it, voice, file.absolutePath)
+        }
+    }
+
+    return played
+}
+
+/** Wait for the player so the next system-voice segment cannot replace one still playing. */
+internal suspend fun AndroidSpeechService.playFileAndAwaitCompletion(
+    requestId: Long,
+    file: File,
+    title: String,
+    voice: Voice?,
+    audioRoute: AudioRouteDecision,
+): Boolean {
+    return runCatching {
         withContext(Dispatchers.Main) {
             suspendCancellableCoroutine<Boolean> { cont ->
                 val player = MediaPlayer()
@@ -402,15 +420,13 @@ internal suspend fun AndroidSpeechService.speakRecordedAudioImpl(
                 }
 
                 try {
-                    updateNowPlaying(textForHistory ?: file.nameWithoutExtension, voice)
-                    applyMediaPlayerRoute(player, attributes, audioRoute)
-                    player.setDataSourceFromFile(file)
-                    player.prepare()
+                    updateNowPlaying(title, voice)
+                    prepareMediaPlayer(player, file, attributes, audioRoute)
                     synchronized(playerLock) {
                         check(requestGeneration.get() == requestId) { "Speech request was replaced" }
                         mediaPlayer?.let { try { it.stop(); it.release() } catch (_: Throwable) {} }
                         mediaPlayer = player
-                        markPlaybackStarted(textForHistory ?: file.nameWithoutExtension, voice, requestId)
+                        markPlaybackStarted(title, voice, requestId)
                         player.start()
                     }
                     // Also speak it into an active call or app (#438), except private previews.
@@ -425,21 +441,16 @@ internal suspend fun AndroidSpeechService.speakRecordedAudioImpl(
         finishPlayback(requestId)
         false
     }
-
-    if (played) {
-        textForHistory?.takeIf { it.isNotBlank() }?.let {
-            recordHistory(it, voice, file.absolutePath)
-        }
-    }
-
-    return played
 }
 
-internal fun AndroidSpeechService.applyMediaPlayerRoute(
+private fun AndroidSpeechService.prepareMediaPlayer(
     player: MediaPlayer,
+    file: File,
     attributes: AudioAttributes,
     audioRoute: AudioRouteDecision,
 ) {
+    // setPreferredDevice needs the native player created by setDataSource.
+    player.setDataSourceFromFile(file)
     try { player.setAudioAttributes(attributes) } catch (_: Throwable) {}
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P && audioRoute.requiresRouteOverride) {
         audioRouter.preferredOutputDeviceFor(audioRoute)?.let { device ->
@@ -450,6 +461,7 @@ internal fun AndroidSpeechService.applyMediaPlayerRoute(
         val volume = audioRouter.volumeFor(audioRoute)
         runCatching { player.setVolume(volume, volume) }
     }
+    player.prepare()
 }
 
 /**
@@ -501,9 +513,7 @@ internal fun AndroidSpeechService.startPlayback(
         finishPlayback(requestId)
         true
     }
-    applyMediaPlayerRoute(player, attributes, audioRoute)
-    player.setDataSourceFromFile(file)
-    player.prepare()
+    prepareMediaPlayer(player, file, attributes, audioRoute)
     synchronized(playerLock) {
         check(requestGeneration.get() == requestId) { "Speech request was replaced" }
         mediaPlayer?.let { try { it.stop(); it.release() } catch (_: Throwable) {} }
@@ -605,11 +615,8 @@ internal suspend fun AndroidSpeechService.maybePlayFromHistoryCache(
             finishPlayback(requestId)
             true
         }
-        // Ensure proper routing for car/AA through media usage speech attributes.
-        applyMediaPlayerRoute(player, attributes, audioRoute)
         try {
-            player.setDataSourceFromFile(file)
-            player.prepare()
+            prepareMediaPlayer(player, file, attributes, audioRoute)
             synchronized(playerLock) {
                 check(requestGeneration.get() == requestId) { "Speech request was replaced" }
                 mediaPlayer?.let { try { it.stop(); it.release() } catch (_: Throwable) {} }

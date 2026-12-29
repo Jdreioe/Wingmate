@@ -18,7 +18,6 @@ import android.net.Network
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
-import io.github.jdreioe.wingmate.domain.AudioOutputRoute
 import io.github.jdreioe.wingmate.domain.AudioRouteDecision
 import io.github.jdreioe.wingmate.domain.SpeechService
 import io.github.jdreioe.wingmate.domain.SpeechPlaybackState
@@ -45,6 +44,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
@@ -193,10 +193,6 @@ internal suspend fun AndroidSpeechService.speakWithPlatformTts(requestId: Long, 
     }
 }
 
-/**
- * Internal helper to record speech history for all playback paths
- */
-
 internal suspend fun AndroidSpeechService.playSegmentsWithPlatformTts(
     requestId: Long,
     messageSegments: List<SpeechSegment>,
@@ -212,9 +208,16 @@ internal suspend fun AndroidSpeechService.playSegmentsWithPlatformTts(
         return speakPlatformTtsViaFile(requestId, text, voice, pitch, rate, audioRoute)
     }
     // TextToSpeech cannot play on a chosen device, but MediaPlayer can play a rendered file there.
-    if (audioRoute.route == AudioOutputRoute.SelectedDevice && audioRouter.preferredOutputDeviceFor(audioRoute) != null) {
-        val text = segments.joinToString(" ") { it.text }.trim()
-        if (text.isNotEmpty()) return speakPlatformTtsViaFile(requestId, text, voice, pitch, rate, audioRoute)
+    if (audioRouter.requiresRenderedSpeech(audioRoute) && audioRouter.preferredOutputDeviceFor(audioRoute) != null) {
+        for (segment in segments) {
+            if (segment.text.isNotBlank()) {
+                val segmentVoice = voice.applyLanguageOverride(segment.languageTag)
+                speakPlatformTtsViaFile(requestId, segment.text, segmentVoice, pitch, rate, audioRoute)
+            }
+            delay(segment.pauseDurationMs)
+        }
+        finishPlayback(requestId)
+        return
     }
     withContext(Dispatchers.Main) {
         val parsedVoiceId = AndroidTtsVoiceId.parse(voice?.name)
@@ -310,10 +313,7 @@ private suspend fun AndroidSpeechService.isSpeakingIntoCall(): Boolean {
     return withContext(Dispatchers.IO) { runCatching { sink.isActive() }.getOrDefault(false) }
 }
 
-/**
- * System voice during a phone call (#438) or on a chosen output device: render the phrase to a temporary WAV and play it as a
- * file, so [startPlayback] can also hand it to the Wingmate Call extension. Deleted after playback.
- */
+/** Render system speech to a temporary WAV for a chosen output or Wingmate Call (#438). */
 private suspend fun AndroidSpeechService.speakPlatformTtsViaFile(
     requestId: Long,
     text: String,
@@ -343,18 +343,12 @@ private suspend fun AndroidSpeechService.speakPlatformTtsViaFile(
             }
         }
         val ok = kotlinx.coroutines.withTimeoutOrNull(30_000) { rendered.await() } ?: false
-        if (!ok || file.length() == 0L) {
-            file.delete()
-            error("Device text-to-speech couldn't render the phrase")
-        }
-        val playbackVoice = voice ?: Voice(name = "System", primaryLanguage = Locale.getDefault().toLanguageTag())
-        try {
-            startPlayback(requestId, file, playbackVoice, deleteAfterPlayback = true, audioRoute = audioRoute)
-        } catch (failure: Throwable) {
-            file.delete()
-            throw failure
+        check(ok && file.length() > 0L) { "Device text-to-speech couldn't render the phrase" }
+        check(playFileAndAwaitCompletion(requestId, file, file.nameWithoutExtension, voice, audioRoute)) {
+            "Device text-to-speech couldn't play the phrase"
         }
     } finally {
+        file.delete()
         pendingCallSyntheses.remove(utteranceId)
     }
 }

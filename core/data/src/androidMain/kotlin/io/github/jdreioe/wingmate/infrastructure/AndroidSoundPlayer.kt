@@ -35,8 +35,8 @@ class AndroidSoundPlayer(
                     null
                 }
                 val player = MediaPlayer().apply {
-                    if (output != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) preferredDevice = output
                     setDataSource(file.absolutePath)
+                    if (output != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) preferredDevice = output
                     setOnCompletionListener {
                         it.release()
                         runCatching { file.delete() }
