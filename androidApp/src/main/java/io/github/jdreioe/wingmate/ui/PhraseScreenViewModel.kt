@@ -29,6 +29,12 @@ internal enum class TypingLoadStatus { Loading, Ready, Failed }
 
 private const val LIKELY_NEXT_LIMIT = 8
 
+/** Build both Typing Pages from the same read, off the UI thread. */
+internal class TypingHistory(items: List<SaidText>, includeLikelyNext: Boolean) {
+    val entries = items.filter { it.visibleInHistory }.sortedByDescending { it.date ?: it.createdAt ?: 0L }
+    val likelyNext = if (includeLikelyNext) likelyNextMessages(entries, LIKELY_NEXT_LIMIT) else emptyList()
+}
+
 /** History and Likely next are read-only Pages of History entries. */
 private val TypingPageSelection.showsHistory: Boolean
     get() = this == TypingPageSelection.History || this == TypingPageSelection.LikelyNext
@@ -149,7 +155,7 @@ internal interface PhraseScreenOperations {
     suspend fun addCategory(category: CategoryItem): CategoryItem
     suspend fun moveCategory(from: Int, to: Int)
     suspend fun deleteCategory(id: String)
-    suspend fun history(): List<SaidText>
+    suspend fun history(includeLikelyNext: Boolean): TypingHistory
     suspend fun voice(): Voice?
     suspend fun requiresUnlock(): Boolean
     fun report(name: String, vararg properties: Pair<String, String>)
@@ -196,7 +202,9 @@ internal class DefaultPhraseScreenOperations(
         deletePhraseUseCase(id)
         report(FeatureUsageEvents.CATEGORY_DELETED, "source" to "typing")
     }
-    override suspend fun history() = withContext(Dispatchers.IO) { saidRepository.list() }
+    override suspend fun history(includeLikelyNext: Boolean) = withContext(Dispatchers.IO) {
+        TypingHistory(saidRepository.list(), includeLikelyNext)
+    }
     override suspend fun voice() = withContext(Dispatchers.IO) { voices.selected() }
     override suspend fun requiresUnlock() = editingAccess?.requiresUnlock() == true
     override fun report(name: String, vararg properties: Pair<String, String>) { reporter.reportEvent(name, *properties) }
@@ -272,9 +280,7 @@ internal class PhraseScreenViewModel(
                     current.copy(communication = communication, input = input)
                 }
                 if (communication.isInitialized) selectionRestored = true
-                if (previousRequest != null && communication.currentSpeechRequestId == null &&
-                    (state.value.settings.historyVisible || state.value.likelyNextEnabled)
-                ) {
+                if (previousRequest != null && communication.currentSpeechRequestId == null) {
                     loadHistory()
                 }
                 previousRequest = communication.currentSpeechRequestId
@@ -630,12 +636,15 @@ internal class PhraseScreenViewModel(
 
     private fun loadHistory(clearCurrent: Boolean = false) {
         historyJob?.cancel()
-        if (clearCurrent) _state.update { it.copy(history = emptyList(), likelyNext = emptyList()) }
+        val current = state.value
+        if (clearCurrent || !current.settings.historyVisible) {
+            _state.update { it.copy(history = emptyList(), likelyNext = emptyList(), historyFailed = false) }
+        }
+        if (!current.settings.historyVisible) return
         historyJob = viewModelScope.launch {
             try {
-                val history = operations.history().filter { it.visibleInHistory }.sortedByDescending { it.date ?: it.createdAt ?: 0L }
-                val likelyNext = likelyNextMessages(history, LIKELY_NEXT_LIMIT)
-                _state.update { it.copy(history = history, likelyNext = likelyNext, historyFailed = false) }
+                val history = operations.history(includeLikelyNext = current.likelyNextEnabled)
+                _state.update { it.copy(history = history.entries, likelyNext = history.likelyNext, historyFailed = false) }
             } catch (cancelled: CancellationException) { throw cancelled }
             catch (_: Exception) { _state.update { it.copy(historyFailed = true) } }
         }
