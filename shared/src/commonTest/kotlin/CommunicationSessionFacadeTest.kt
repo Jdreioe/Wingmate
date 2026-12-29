@@ -103,6 +103,23 @@ class CommunicationSessionFacadeTest {
     }
 
     @Test
+    fun danishStarterButtonErCanChangeTenseWithoutAddingAnotherButton() = facadeTest(
+        settings = Settings(smartGrammarEnabled = true)
+    ) { facade ->
+        val home = page.copy(buttons = listOf(ObfButton(id = "is", label = "er").withWordType(WordType.Verb)))
+        facade.editText("Jeg")
+        facade.appendScreenPart("er", "core", home.id, "is", false, vocabularyPage = home)
+        val message = facade.state().activeMessage
+        assertEquals("Jeg er", message.spokenText)
+        val selected = message.parts.last()
+        assertEquals(listOf("er", "var", "været", "være"), selected.screenWord?.forms)
+
+        facade.selectWordForm(selected, "var")
+        assertEquals("Jeg var", facade.state().activeMessage.displayText)
+        assertEquals("Jeg var", facade.state().activeMessage.spokenText)
+    }
+
+    @Test
     fun grammarIsOffByDefault() = facadeTest { facade ->
         facade.editText("Jeg")
         facade.appendScreenPart("gå", "core", page.id, "walk", false, vocabularyPage = page)

@@ -73,7 +73,7 @@ private val presentBe = setOf("be", "am", "is", "are")
 // Verb tags also occur on modals, imperatives and already inflected words. Only
 // known base forms can trigger automatic edits. Present agreement is always first.
 private val englishVerbs = buildMap {
-    val doubledVerbs = setOf("stop", "hug", "plan", "drop", "hop", "shop", "get", "put", "swim", "run", "sit")
+    val doubledVerbs = setOf("stop", "hug", "plan", "drop", "hop", "shop", "get", "put", "swim", "run", "sit", "forget", "prefer")
     fun verb(base: String, past: String, participle: String = past) {
         val present = when (base) {
             "have" -> "has"
@@ -94,7 +94,9 @@ private val englishVerbs = buildMap {
     val regular = "stop hug plan drop hop shop want like need help play look open close turn walk jump " +
         "wash watch listen talk ask answer wait work learn count love hate laugh cry try carry hurry " +
         "worry move live use dance cook paint tie " +
-        "push clean start finish rest smile kiss wish fix share change call visit enjoy pee poop"
+        "push clean start finish rest smile kiss wish fix share change call visit enjoy pee poop " +
+        "shout whisper explain repeat spell joke tease complain promise argue agree disagree thank greet sign point " +
+        "remember guess decide wonder believe hope imagine pretend notice prefer miss care concentrate"
     for (base in regular.split(' ')) {
         val past = when {
             base in doubledVerbs -> base + base.last() + "ed"
@@ -123,6 +125,9 @@ private val englishVerbs = buildMap {
     verb("tell", "told")
     verb("speak", "spoke", "spoken")
     verb("think", "thought")
+    verb("forget", "forgot", "forgotten")
+    verb("understand", "understood")
+    verb("mean", "meant")
     verb("know", "knew", "known")
     verb("find", "found")
     verb("buy", "bought")
@@ -198,14 +203,17 @@ private val danishVerbs = buildMap {
 
     val weak = "lege lave åbne lukke kigge stoppe hoppe kramme lytte vente arbejde vaske vågne " +
         "tegne male danse gynge rutsje cykle svømme kaste snakke svare ønske elske savne prøve " +
-        "spille smile tisse slukke grine skubbe"
+        "spille smile tisse slukke grine skubbe hviske forklare stave drille klage love takke " +
+        "pege huske gætte håbe hade"
     for (base in weak.split(' ')) verb(base, base + "de", base + "t")
-    for (base in "spise læse høre føle tænke købe vise lære bruge".split(' ')) {
+    for (base in "spise læse høre føle tænke købe vise lære bruge råbe kalde hilse mene".split(' ')) {
         val stem = base.dropLast(1)
         verb(base, stem + "te", stem + "t")
     }
 
     verb("være", "var", "været", "er")
+    // The starter Screen uses the present form. Keep it first for subject agreement.
+    put("er", listOf("er", "var", "været", "være"))
     verb("have", "havde", "haft", "har")
     verb("gøre", "gjorde", "gjort", "gør")
     verb("gå", "gik", "gået")
@@ -233,6 +241,16 @@ private val danishVerbs = buildMap {
     verb("tænde", "tændte", "tændt")
     verb("fortælle", "fortalte", "fortalt")
     verb("bo", "boede", "boet")
+    verb("spørge", "spurgte", "spurgt")
+    verb("gentage", "gentog", "gentaget")
+    verb("lyve", "løj", "løjet")
+    verb("glemme", "glemte", "glemt")
+    verb("forstå", "forstod", "forstået")
+    verb("bestemme", "bestemte", "bestemt")
+    verb("vælge", "valgte", "valgt")
+    verb("tro", "troede", "troet")
+    verb("planlægge", "planlagde", "planlagt")
+    verb("foretrække", "foretrak", "foretrukket")
 }
 
 // Danish gender and plural class cannot in general be inferred from spelling.
