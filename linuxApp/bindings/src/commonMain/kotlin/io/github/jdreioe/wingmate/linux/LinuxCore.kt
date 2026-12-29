@@ -38,6 +38,7 @@ import io.github.jdreioe.wingmate.domain.CommunicationSession
 import io.github.jdreioe.wingmate.domain.CommunicationSessionDataSource
 import io.github.jdreioe.wingmate.domain.ConfigRepository
 import io.github.jdreioe.wingmate.domain.FileStorage
+import io.github.jdreioe.wingmate.domain.GoogleVoiceModel
 import io.github.jdreioe.wingmate.domain.Message
 import io.github.jdreioe.wingmate.domain.MessagePart
 import io.github.jdreioe.wingmate.domain.fromScreenButton
@@ -65,6 +66,7 @@ import io.github.jdreioe.wingmate.domain.backupVoicesFor
 import io.github.jdreioe.wingmate.domain.isFolderPhrase
 import io.github.jdreioe.wingmate.domain.isGridPhrase
 import io.github.jdreioe.wingmate.domain.likelyNextMessages
+import io.github.jdreioe.wingmate.domain.resolvedGoogleModel
 import io.github.jdreioe.wingmate.domain.resolvedProvider
 import io.github.jdreioe.wingmate.domain.withBackupVoice
 import io.github.jdreioe.wingmate.domain.obf.BoardActivationBehavior
@@ -2481,6 +2483,13 @@ class LinuxCore @JvmOverloads constructor(
         TtsEngine.ELEVENLABS -> voice.resolvedProvider() == VoiceProvider.ELEVENLABS
     }
 
+    private fun canKeepVoice(selected: Voice, engine: TtsEngine, available: List<Voice>): Boolean =
+        voiceMatchesEngine(selected, engine) && (
+            available.isEmpty() || available.any { it.name == selected.name } ||
+                // Chosen before Wingmate only offered Chirp 3 HD. It still speaks.
+                (engine == TtsEngine.GOOGLE_CLOUD && selected.resolvedGoogleModel() != GoogleVoiceModel.CHIRP_3_HD)
+            )
+
     private fun pickPreferredVoice(voices: List<Voice>, primaryLanguage: String): Voice? {
         if (voices.isEmpty()) return null
         val target = primaryLanguage.trim().lowercase()
@@ -2501,11 +2510,7 @@ class LinuxCore @JvmOverloads constructor(
 
     private suspend fun ensureSelectedVoiceForEngine(engine: TtsEngine, availableVoices: List<Voice>): Voice? {
         val selected = speechFacade.selectedVoice()
-        if (selected != null && voiceMatchesEngine(selected, engine)) {
-            if (availableVoices.isEmpty() || availableVoices.any { it.name == selected.name }) {
-                return selected
-            }
-        }
+        if (selected != null && canKeepVoice(selected, engine, availableVoices)) return selected
         val chosen = pickPreferredVoice(availableVoices, settingsFacade.getSettings().primaryLanguage) ?: return null
         store.saveSelected(chosen)
         return chosen
@@ -2515,11 +2520,7 @@ class LinuxCore @JvmOverloads constructor(
         val engine = settingsFacade.getSettings().ttsEngine
         val available = listVoicesForActiveEngine()
         val selected = speechFacade.selectedVoice()
-        if (selected != null && voiceMatchesEngine(selected, engine)) {
-            if (available.isEmpty() || available.any { it.name == selected.name }) {
-                return selected
-            }
-        }
+        if (selected != null && canKeepVoice(selected, engine, available)) return selected
         return pickPreferredVoice(available, settingsFacade.getSettings().primaryLanguage)
     }
 

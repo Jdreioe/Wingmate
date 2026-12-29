@@ -138,7 +138,7 @@ class GoogleTtsClientTest {
     fun aRefusedStreamFallsBackToTheDocumentedRequestWithoutPitch() = runBlocking {
         val client = testClient { request ->
             if (request.url.toString() == GoogleTtsClient.STREAMING_URL) {
-                respond("not found", HttpStatusCode.NotFound)
+                respond("quota for streaming", HttpStatusCode.TooManyRequests)
             } else {
                 // Google refuses Chirp 3 HD requests that ask for another pitch.
                 assertFalse(request.body.toByteArray().decodeToString().contains("pitch"))
@@ -167,16 +167,11 @@ class GoogleTtsClientTest {
     }
 
     @Test
-    fun aRejectedKeyIsNotTriedAgain() = runBlocking {
-        var requests = 0
-        val client = testClient {
-            requests++
-            respond("private phrase", HttpStatusCode.Forbidden)
-        }
+    fun aKeyThatBothRequestsRejectReportsOnlyTheStatus() = runBlocking {
+        val client = testClient { respond("private phrase", HttpStatusCode.Forbidden) }
         val failure = assertFailsWith<GoogleCloudRequestException> { client.speak(listOf(SpeechSegment("private phrase"))) }
         assertEquals(403, failure.statusCode)
         assertFalse(failure.message.orEmpty().contains("private"))
-        assertEquals(1, requests)
     }
 
     @Test

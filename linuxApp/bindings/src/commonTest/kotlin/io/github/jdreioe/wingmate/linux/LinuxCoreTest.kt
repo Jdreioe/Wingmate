@@ -1,6 +1,7 @@
 package io.github.jdreioe.wingmate.linux
 
 import io.github.jdreioe.wingmate.application.TYPING_SCREEN_ID
+import io.github.jdreioe.wingmate.domain.GoogleVoiceModel
 import io.github.jdreioe.wingmate.domain.SpeechServiceConfig
 import io.github.jdreioe.wingmate.domain.TtsEngine
 import io.github.jdreioe.wingmate.domain.Voice
@@ -2429,6 +2430,36 @@ class LinuxCoreTest {
             val cleared = json.parseToJsonElement(core.callJson("speech.clearAzureConfig", "{}")).jsonObject["ok"]!!.jsonObject
             assertEquals("SYSTEM", cleared["settings"]!!.jsonObject["ttsEngine"]!!.jsonPrimitive.content)
             assertTrue(!cleared["speechConfigs"]!!.jsonObject["azureConfigured"]!!.jsonPrimitive.boolean)
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
+    fun aGoogleVoiceThatIsNoLongerOfferedStaysSelected() {
+        val dir = tempDir()
+        val store = LinuxStore(dir.toString())
+        runBlocking {
+            store.update(store.get().copy(ttsEngine = TtsEngine.GOOGLE_CLOUD))
+            store.saveVoices(
+                listOf(
+                    Voice(name = "google|WAVENET|F", provider = VoiceProvider.GOOGLE, googleModel = GoogleVoiceModel.WAVENET),
+                    Voice(name = "google|CHIRP_3_HD|Kore", provider = VoiceProvider.GOOGLE, googleModel = GoogleVoiceModel.CHIRP_3_HD),
+                ),
+            )
+            store.saveSelected(store.getVoices().first())
+        }
+        val (core, _, _) = newCore(dir)
+        fun call(method: String, params: String = "{}") =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok")
+        fun nameOf(voice: JsonElement) = voice.jsonObject.getValue("name").jsonPrimitive.content
+        try {
+            assertEquals(listOf("google|CHIRP_3_HD|Kore"), call("speech.listVoices").jsonArray.map(::nameOf))
+            assertEquals("google|WAVENET|F", nameOf(call("speech.selectedVoice")))
+            // Goes through the path that would save a replacement.
+            call("speech.setEngine", """{"engine":"GOOGLE_CLOUD"}""")
+            assertEquals("google|WAVENET|F", nameOf(call("speech.selectedVoice")))
         } finally {
             core.close()
             FileSystem.SYSTEM.deleteRecursively(dir)

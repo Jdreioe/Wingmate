@@ -124,8 +124,7 @@ object GoogleTtsClient {
             } catch (stalled: SpeechStalledException) {
                 throw stalled
             } catch (failure: IllegalStateException) {
-                // Asking again would not help against these, and what was heard must not be repeated.
-                if (started || (failure as? GoogleCloudRequestException)?.statusCode in setOf(401, 403, 429)) throw failure
+                if (started) throw failure // What was heard must not be repeated.
                 OperationalLogger.warn("google_tts.stream", "failed", exceptionClass = failure.loggingClassName())
             }
         }
