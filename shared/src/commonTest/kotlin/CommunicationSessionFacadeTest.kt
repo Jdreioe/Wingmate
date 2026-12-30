@@ -187,6 +187,23 @@ class CommunicationSessionFacadeTest {
     }
 
     @Test
+    fun undoFixRestoresTheExactAbbreviatedDraft() = facadeTest(
+        settings = Settings(smartGrammarEnabled = true)
+    ) { facade ->
+        facade.editText("cn u hlp me pls?")
+        runCurrent()
+        val original = facade.state().activeMessage
+        assertEquals("cn u hlp me pls?", original.spokenText)
+        facade.applySentenceEdit(requireNotNull(facade.state().sentenceEdit))
+        runCurrent()
+        val fixed = facade.state()
+        assertEquals("Can you help me please?", fixed.activeMessage.spokenText)
+        facade.applySentenceEdit(requireNotNull(fixed.sentenceEdit))
+        runCurrent()
+        assertEquals(original, facade.state().activeMessage)
+    }
+
+    @Test
     fun grammarIsOffByDefault() = facadeTest { facade ->
         facade.editText("I tired")
         runCurrent()

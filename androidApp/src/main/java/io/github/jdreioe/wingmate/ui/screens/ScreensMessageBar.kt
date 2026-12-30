@@ -126,10 +126,12 @@ internal fun SentenceEditButton(edit: SentenceEdit, onApply: (SentenceEdit) -> U
         onClick = { onApply(edit) },
         modifier = Modifier.heightIn(min = 48.dp),
     ) {
-        Text(
-            if (edit.isUndo) stringResource(R.string.grammar_undo)
-            else stringResource(R.string.grammar_use, edit.replacement.displayText)
-        )
+        if (edit.isUndo) {
+            Text(stringResource(R.string.grammar_undo))
+        } else {
+            Text(stringResource(R.string.grammar_fix), fontWeight = FontWeight.Bold)
+            Text(edit.replacement.displayText, modifier = Modifier.padding(start = 12.dp).weight(1f, fill = false))
+        }
     }
 }
 
