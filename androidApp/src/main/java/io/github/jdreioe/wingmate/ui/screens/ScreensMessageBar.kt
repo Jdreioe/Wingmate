@@ -44,6 +44,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -77,6 +78,7 @@ import com.hojmoseit.wingmate.R
 import io.github.jdreioe.wingmate.domain.Base64Decoder
 import io.github.jdreioe.wingmate.domain.CommunicationAction
 import io.github.jdreioe.wingmate.domain.Message
+import io.github.jdreioe.wingmate.domain.MessagePart
 import io.github.jdreioe.wingmate.domain.MessagePartSource
 import io.github.jdreioe.wingmate.domain.TextSpan
 import io.github.jdreioe.wingmate.domain.obf.BoardSetGraph
@@ -117,15 +119,22 @@ internal fun buildScreensMessagePartItems(
 }
 
 @Composable
-internal fun ScreenWordForms(forms: List<String>, current: String, onSelect: (String) -> Unit) {
-    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        itemsIndexed(forms) { _, form ->
-            FilterChip(
-                selected = form == current,
-                onClick = { onSelect(form) },
-                label = { Text(form) },
-                modifier = Modifier.heightIn(min = 48.dp),
-            )
+internal fun ScreenWordForms(message: Message, onSelect: (MessagePart, String) -> Unit) {
+    val last = message.parts.lastOrNull() ?: return
+    val word = last.screenWord ?: return
+    val forms = remember(word) { word.forms }
+    val current = last.displayText.trim()
+    // Reset scrolling for each insertion, even when the same Button is used twice.
+    key(message.parts.size, word) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            itemsIndexed(forms) { _, form ->
+                FilterChip(
+                    selected = form == current,
+                    onClick = { onSelect(last, form) },
+                    label = { Text(form) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                )
+            }
         }
     }
 }
