@@ -1,6 +1,7 @@
-Wingmate offline verb forms
+Wingmate offline grammar
 
 Danish: Dansk Sprognævn, COR₁ 1.5.1.0 (CC0 1.0), https://ordregister.dk/
+Danish: Det Danske Sprog- og Litteraturselskab, COR.EXT 1.0 (CC0 1.0), https://ordregister.dk/doc/COR.EXT.html
 English: ESDB 2026.02.25 (US, size 60), https://github.com/en-wl/wordlist
 
 Copyright 2000-2026 by Kevin Atkinson

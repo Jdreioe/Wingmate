@@ -120,6 +120,23 @@ class CommunicationSessionFacadeTest {
     }
 
     @Test
+    fun choosingADefiniteNounUpdatesSpeechWithoutChangingTheButton() = facadeTest(
+        settings = Settings(smartGrammarEnabled = true)
+    ) { facade ->
+        val button = ObfButton(id = "chair", label = "kørestol").withWordType(WordType.Noun)
+        val home = page.copy(buttons = listOf(button))
+        facade.editText("Hent")
+        facade.appendScreenPart("kørestol", "core", home.id, button.id, false, vocabularyPage = home)
+        val selected = facade.state().activeMessage.parts.last()
+        assertEquals(listOf("kørestol", "kørestolen", "kørestole", "kørestols"), selected.screenWord?.forms)
+        facade.selectWordForm(selected, "kørestolen")
+        val message = facade.state().activeMessage
+        assertEquals("Hent kørestolen", message.displayText)
+        assertEquals(message.displayText, message.spokenText)
+        assertEquals(selected.source, message.parts.last().source)
+    }
+
+    @Test
     fun grammarIsOffByDefault() = facadeTest { facade ->
         facade.editText("Jeg")
         facade.appendScreenPart("gå", "core", page.id, "walk", false, vocabularyPage = page)

@@ -10,13 +10,13 @@ fun inflectedForms(word: String, type: WordType?, locale: String?): List<String>
     val forms = when (locale.languageCode()) {
         "en" -> when (type) {
             WordType.Verb -> verbForms(base, "en")?.choices
-            WordType.Noun -> englishNounForms(base)
+            WordType.Noun -> nounForms(base, englishNounBucket(base.take(2)))
             WordType.Descriptor -> englishAdjectives[base]
             else -> null
         }
         "da" -> when (type) {
             WordType.Verb -> verbForms(base, "da")?.choices
-            WordType.Noun -> danishNouns[base]
+            WordType.Noun -> danishNounForms(base)
             WordType.Descriptor -> danishAdjectives[base]
             else -> null
         }
@@ -62,12 +62,6 @@ private fun String.matchCase(original: String): String = when {
 
 private fun String.consonantY() = endsWith('y') && this[lastIndex - 1] !in "aeiou"
 
-private fun String.withEnglishS() = when {
-    consonantY() -> dropLast(1) + "ies"
-    endsWith('s') || endsWith('x') || endsWith('z') || endsWith("sh") || endsWith("ch") -> this + "es"
-    else -> this + "s"
-}
-
 private val presentBe = setOf("be", "am", "is", "are")
 
 private class VerbForms(val present: String, val choices: List<String>)
@@ -82,31 +76,30 @@ private fun verbForms(base: String, language: String): VerbForms? {
         "da" -> if (base == "er") return danishEr else danishVerbBucket(base.take(2))
         else -> null
     } ?: return null
+    val choices = lookup(base, bucket) ?: return null
+    return VerbForms(choices.first(), choices)
+}
+
+private fun lookup(base: String, bucket: String): List<String>? {
     val key = "\n$base "
     val row = bucket.indexOf(key)
     if (row < 0) return null
     val start = row + key.length
-    val choices = bucket.substring(start, bucket.indexOf('\n', start)).split(' ')
-    return VerbForms(choices.first(), choices)
+    return bucket.substring(start, bucket.indexOf('\n', start)).split(' ')
 }
 
-private val englishPlurals = mapOf(
-    "person" to "people", "child" to "children", "man" to "men", "woman" to "women",
-    "tooth" to "teeth", "foot" to "feet", "mouse" to "mice", "goose" to "geese",
-    "knife" to "knives", "leaf" to "leaves", "life" to "lives", "wolf" to "wolves",
-    "tomato" to "tomatoes", "potato" to "potatoes"
-)
+/** Regular endings are stored as +suffix. A stem change has its full spelling. */
+private fun nounForms(base: String, bucket: String?): List<String>? {
+    if (bucket == null) return null
+    return lookup(base, bucket)?.map { form ->
+        if (form.startsWith('+')) base + form.drop(1) else form
+    }
+}
 
-private val noEnglishPlural = setOf(
-    "sheep", "fish", "deer", "food", "milk", "bread", "water", "music", "rice", "money",
-    "homework", "furniture", "police", "clothing", "weather", "snow", "rain", "hair"
-)
-
-private fun englishNounForms(base: String): List<String> {
-    if (base in englishPlurals.values || base in noEnglishPlural) return listOf("$base's")
-    // Many starter Buttons already name plurals, e.g. shoes, toys and glasses.
-    if (base.endsWith('s') && !base.endsWith("ss") && !base.endsWith("us")) return listOf("$base'")
-    return listOf(englishPlurals[base] ?: base.withEnglishS(), "$base's")
+private fun danishNounForms(base: String): List<String>? {
+    val forms = nounForms(base, danishNounBucket(base.take(2))) ?: return null
+    val possessive = if (base.last() in "sxz") "$base'" else base + "s"
+    return forms + possessive
 }
 
 // Descriptor also covers adverbs like "again" and "nu" in the starter vocabulary.
@@ -129,52 +122,6 @@ private val englishAdjectives = buildMap {
     for (base in "tired difficult beautiful important excited worried nervous interesting scared".split(' ')) {
         put(base, listOf("more $base", "most $base"))
     }
-}
-
-// Danish gender and plural class cannot in general be inferred from spelling.
-// Group known nouns by gender, with an explicit stem for e.g. kat → katten.
-private val danishNouns = buildMap {
-    fun noun(base: String, genderEnding: String, plural: String?, stem: String) {
-        val definite = stem.removeSuffix("e") + genderEnding
-        val possessive = if (base.last() in "sxz") "$base'" else base + "s"
-        put(base, listOfNotNull(definite, plural, possessive))
-    }
-    fun common(base: String, plural: String? = null, stem: String = base) = noun(base, "en", plural, stem)
-    fun neuter(base: String, plural: String? = null, stem: String = base) = noun(base, "et", plural, stem)
-
-    for (base in "pige skole kvinde familie læge sygeplejerske tante flaske kage jakke trøje uge".split(' ')) {
-        common(base, base + "r")
-    }
-    for (base in "bil telefon person banan appelsin".split(' ')) {
-        common(base, base + "er")
-    }
-    for (base in "hund dreng hest gris stol computer bold dag seng arm".split(' ')) common(base, base + "e")
-    for (base in "mad mælk musik medicin kaffe is fisk".split(' ')) common(base)
-    common("bog", "bøger")
-    common("mor", "mødre")
-    common("far", "fædre")
-    common("søster", "søstre")
-    common("bror", "brødre")
-    common("ven", "venner", "venn")
-    common("mand", "mænd")
-    common("kat", "katte", "katt")
-    common("bus", "busser", "buss")
-    common("kop", "kopper", "kopp")
-    common("hånd", "hænder")
-    common("fod", "fødder")
-    common("tand", "tænder")
-    common("lærer", "lærere")
-    common("smerte", "smerter")
-    for (base in "æble badeværelse værelse vindue tæppe".split(' ')) neuter(base, base + "r")
-    for (base in "hus bord".split(' ')) neuter(base, base + "e")
-    for (base in "vand brød spil puslespil kort ben hår svar lys tog".split(' ')) neuter(base)
-    neuter("barn", "børn")
-    neuter("glas", stem = "glass")
-    neuter("hjem", stem = "hjemm")
-    neuter("arbejde", "arbejder")
-    neuter("toilet", "toiletter", "toilett")
-    neuter("æg", stem = "ægg")
-    neuter("menneske", "mennesker")
 }
 
 private val danishAdjectives = buildMap {
