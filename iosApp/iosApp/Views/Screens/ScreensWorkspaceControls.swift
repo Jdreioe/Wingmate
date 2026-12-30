@@ -256,7 +256,8 @@ extension SymbolBoardWorkspaceView {
                                 .id(GrammarStripID(partCount: model.communication.messageParts.count, word: word))
                             }
                             if model.settings.smartGrammarEnabled {
-                                SentenceEditButton(communication: model.communication)
+                                SentenceEditRow(communication: model.communication, settings: model.settings, offersWordingAlone: true)
+                                    .padding(.horizontal)
                             }
                         }
                     } else if model.screens.boardMessageBarVisible {

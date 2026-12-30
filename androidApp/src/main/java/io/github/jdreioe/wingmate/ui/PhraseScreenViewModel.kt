@@ -112,6 +112,7 @@ internal sealed interface PhraseScreenAction {
     data object RetryHistory : PhraseScreenAction
     data object RetryMutation : PhraseScreenAction
     data class ApplySentence(val edit: SentenceEdit) : PhraseScreenAction
+    data class UseWording(val draft: WordingDraft, val wording: String) : PhraseScreenAction
     data class EditInput(val value: TextFieldValue) : PhraseScreenAction
     data class MathMode(val enabled: Boolean) : PhraseScreenAction
     data class FocusCell(val cell: Pair<Int, Int>?) : PhraseScreenAction
@@ -297,6 +298,15 @@ internal class PhraseScreenViewModel(
         loadHistory()
     }
 
+    /** The cursor continues after the new wording. */
+    private fun rewordMessage(action: CommunicationAction) {
+        operations.communicate(action)
+        val text = operations.communication.value.activeMessage.displayText
+        savedState["cursor"] = text.length
+        savedState["cursorEnd"] = text.length
+        _state.update { it.copy(input = TextFieldValue(text, TextRange(text.length))) }
+    }
+
     fun onAction(action: PhraseScreenAction) {
         when (action) {
             PhraseScreenAction.RetryLoad -> { loadPhrases(); loadTemplate(); loadCategories(); loadVoice() }
@@ -304,13 +314,10 @@ internal class PhraseScreenViewModel(
             PhraseScreenAction.RetryHistory -> loadHistory()
             PhraseScreenAction.RetryMutation -> state.value.failedMutation?.let(::onAction)
             is PhraseScreenAction.EditInput -> editInput(action.value)
-            is PhraseScreenAction.ApplySentence -> {
-                operations.communicate(CommunicationAction.ApplySentenceEdit(action.edit))
-                val text = operations.communication.value.activeMessage.displayText
-                savedState["cursor"] = text.length
-                savedState["cursorEnd"] = text.length
-                _state.update { it.copy(input = TextFieldValue(text, TextRange(text.length))) }
-            }
+            is PhraseScreenAction.ApplySentence ->
+                rewordMessage(CommunicationAction.ApplySentenceEdit(action.edit))
+            is PhraseScreenAction.UseWording ->
+                rewordMessage(CommunicationAction.UseWording(action.draft, action.wording))
             is PhraseScreenAction.MathMode -> {
                 savedState["math"] = action.enabled && supportsMathMode(state.value.settings.ttsEngine)
                 _state.update { it.copy(mathMode = savedState["math"] ?: false) }

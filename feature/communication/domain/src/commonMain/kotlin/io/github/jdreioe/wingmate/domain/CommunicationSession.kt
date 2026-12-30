@@ -48,6 +48,19 @@ data class CommunicationSessionState(
 ) {
     val activeMessage: Message get() = snapshot.activeMessage
     val heldMessage: Message? get() = snapshot.heldMessage
+
+    /** Offered next to a suggestion, right after applying one, or once two Buttons are selected. */
+    val wordingDraft: WordingDraft?
+        get() {
+            val edit = sentenceEdit
+            return when {
+                edit?.isUndo == true -> WordingDraft(edit.replacement, activeMessage.displayText.trim())
+                edit != null -> WordingDraft(activeMessage, edit.replacement.displayText.trim())
+                activeMessage.parts.count { it.source is MessagePartSource.ScreenButton } >= 2 &&
+                    activeMessage.canBeReworded() -> WordingDraft(activeMessage, activeMessage.displayText.trim())
+                else -> null
+            }
+        }
 }
 
 sealed interface CommunicationAction {
@@ -66,6 +79,8 @@ sealed interface CommunicationAction {
     ) : CommunicationAction
 
     data class ApplySentenceEdit(val edit: SentenceEdit) : CommunicationAction
+    /** Says the draft's selection in the Communicator's own words. A newer Message is left alone. */
+    data class UseWording(val draft: WordingDraft, val wording: String) : CommunicationAction
     data class ReplaceMessage(val message: Message) : CommunicationAction
     data class RemoveLastPart(val spellingMode: Boolean) : CommunicationAction
     data class ToggleLanguage(val range: TextSpan, val languageTag: String) : CommunicationAction

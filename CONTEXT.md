@@ -40,6 +40,10 @@ _Avoid_: Sentence, Input, Thought
 One meaningful portion of a Message, containing display text, spoken text, and optional visual metadata. Typed text, a Phrase, and a Screen Button may each contribute a Message part.
 _Avoid_: Token, Segment
 
+**Wording**:
+How the Communicator wants one exact selection said, saved on purpose and offered whenever that selection is made again. Shown as "My wording".
+_Avoid_: Pattern, Learned phrase, Correction
+
 **Held message**:
 A single Message set aside temporarily so the Communicator can compose another Message. Holding again swaps the active and held Messages without overwriting either.
 _Avoid_: Held thought, Pinned thought

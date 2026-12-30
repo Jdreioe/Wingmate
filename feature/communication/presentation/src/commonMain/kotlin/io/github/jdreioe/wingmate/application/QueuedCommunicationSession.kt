@@ -20,6 +20,8 @@ import io.github.jdreioe.wingmate.domain.NoopSpeechAudioRouter
 import io.github.jdreioe.wingmate.domain.SaidText
 import io.github.jdreioe.wingmate.domain.SaidTextRepository
 import io.github.jdreioe.wingmate.domain.SentenceEdit
+import io.github.jdreioe.wingmate.domain.withWording
+import io.github.jdreioe.wingmate.domain.wordingFor
 import io.github.jdreioe.wingmate.domain.Settings
 import io.github.jdreioe.wingmate.domain.SpeechAudioRouter
 import io.github.jdreioe.wingmate.domain.SpeechOutputRole
@@ -166,19 +168,26 @@ class QueuedCommunicationSession(
         }
     }
 
-    /** Runs independently of speech and persistence. A newer edit invalidates an in-flight result. */
+    /**
+     * The Communicator's own wording wins over [suggest]. Runs independently of speech and
+     * persistence. A newer edit invalidates an in-flight result.
+     */
     fun observeSentenceSuggestions(settings: StateFlow<Settings>, suggest: (Message, String) -> Message?) {
         scope.launch {
-            val language = settings.map { if (it.smartGrammarEnabled) it.primaryLanguage else null }
+            val grammar = settings.map { if (it.smartGrammarEnabled) it.primaryLanguage to it.personalWordings else null }
             val revisions = state.map { if (it.isInitialized) it.revision else null }
-            combine(language.distinctUntilChanged(), revisions.distinctUntilChanged()) { locale, revision ->
-                locale to revision
-            }.collect { (locale, revision) ->
+            combine(grammar.distinctUntilChanged(), revisions.distinctUntilChanged()) { input, revision ->
+                input to revision
+            }.collect { (input, revision) ->
                 val current = state.value
                 if (revision == null || revision != current.revision) return@collect
-                if (locale == null && current.sentenceEdit == null) return@collect
-                if (locale != null && current.sentenceEdit?.isUndo == true) return@collect
-                val replacement = locale?.let { suggest(current.activeMessage, it) }
+                if (input == null && current.sentenceEdit == null) return@collect
+                if (input != null && current.sentenceEdit?.isUndo == true) return@collect
+                val replacement = input?.let { (language, wordings) ->
+                    val message = current.activeMessage
+                    val own = wordings.wordingFor(message) ?: return@let suggest(message, language)
+                    message.withWording(own).takeIf { it != message }
+                }
                 mutableState.update { latest ->
                     if (latest.revision != revision) latest
                     else latest.copy(sentenceEdit = replacement?.let { SentenceEdit(it, isUndo = false) })
@@ -211,8 +220,22 @@ class QueuedCommunicationSession(
                     activeMessage = snapshot.activeMessage.appendPart(action.part, action.spellingMode)
                 )
             }
-            is CommunicationAction.ApplySentenceEdit -> mutateSnapshot(sentenceEdit = action.edit) { snapshot ->
+            is CommunicationAction.ApplySentenceEdit -> mutateSnapshot(
+                accepts = { it.sentenceEdit === action.edit && currentSettings().smartGrammarEnabled },
+                undo = { current -> current.activeMessage.takeUnless { action.edit.isUndo } },
+            ) { snapshot ->
                 snapshot.copy(activeMessage = action.edit.replacement.immutableSnapshot())
+            }
+            is CommunicationAction.UseWording -> {
+                val selection = action.draft.selection
+                val replacement = selection.withWording(action.wording).immutableSnapshot()
+                mutateSnapshot(
+                    accepts = {
+                        it.wordingDraft?.selection == selection && action.wording.isNotBlank() &&
+                            currentSettings().smartGrammarEnabled
+                    },
+                    undo = { selection.takeIf { it != replacement } },
+                ) { snapshot -> snapshot.copy(activeMessage = replacement) }
             }
             is CommunicationAction.ReplaceMessage -> mutateSnapshot { snapshot ->
                 snapshot.copy(activeMessage = action.message.immutableSnapshot())
@@ -337,7 +360,8 @@ class QueuedCommunicationSession(
 
     private fun mutateSnapshot(
         heldSwap: Boolean = false,
-        sentenceEdit: SentenceEdit? = null,
+        accepts: (CommunicationSessionState) -> Boolean = { true },
+        undo: (CommunicationSessionState) -> Message? = { null },
         origin: MessageChangeOrigin = MessageChangeOrigin.Other,
         transform: (CommunicationSessionSnapshot) -> CommunicationSessionSnapshot,
     ) {
@@ -345,7 +369,7 @@ class QueuedCommunicationSession(
         var before = CommunicationSessionSnapshot()
         var after = before
         mutableState.update { current ->
-            if (sentenceEdit != null && (current.sentenceEdit !== sentenceEdit || !currentSettings().smartGrammarEnabled)) {
+            if (!accepts(current)) {
                 changed = false
                 return@update current
             }
@@ -359,9 +383,7 @@ class QueuedCommunicationSession(
                 changed = true
                 current.copy(
                     snapshot = updated,
-                    sentenceEdit = if (sentenceEdit?.isUndo == false) {
-                        SentenceEdit(current.activeMessage, isUndo = true)
-                    } else null,
+                    sentenceEdit = undo(current)?.let { SentenceEdit(it, isUndo = true) },
                     revision = current.revision + 1,
                     persistenceStatus = CommunicationPersistenceStatus.Saving,
                 )

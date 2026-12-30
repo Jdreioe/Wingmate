@@ -288,7 +288,7 @@ I **Rediger felt** kan du blandt andet indstille:
 
 **Automatiske Fitzgerald-ordtypefarver** (under **Indstillinger → Visning og layout**) farvelægger automatisk knapper efter ordtype, medmindre knappen har sin egen farve.
 
-**Smart grammatik** (slået fra som standard under **Indstillinger → Visning og layout**) viser bøjningsformer af det sidste ord lige under beskedlinjen på dansk og engelsk – fx *jeg går* med hurtigt skift til *jeg gik*, mens *vil gå* bevarer grundformen. Funktionen virker offline og ændrer ikke knapper med egne lydoptagelser eller stavesider.
+**Smart grammatik** (slået fra som standard under **Indstillinger → Visning og layout**) viser bøjningsformer af det sidste ord lige under beskedlinjen på dansk og engelsk – fx *jeg går* med hurtigt skift til *jeg gik*, mens *vil gå* bevarer grundformen. Funktionen virker offline og ændrer ikke knapper med egne lydoptagelser eller stavesider. Når du har valgt mindst to knapper, kan du trykke på blyanten og gemme **Min formulering**. Wingmate foreslår den, næste gang du vælger de samme ord. Ret eller glem gemte formuleringer under **Indstillinger → Visning og layout → Min formulering**.
 
 ### Sider, navigation og alternative handlinger
 

@@ -6,6 +6,8 @@ import io.github.jdreioe.wingmate.domain.SpeechPolicy
 import io.github.jdreioe.wingmate.domain.StartupMode
 import io.github.jdreioe.wingmate.domain.TtsEngine
 import io.github.jdreioe.wingmate.domain.WordTypeColorScheme
+import io.github.jdreioe.wingmate.domain.withWording
+import io.github.jdreioe.wingmate.domain.withoutWording
 import io.github.jdreioe.wingmate.domain.obf.BoardActivationBehavior
 import io.github.jdreioe.wingmate.domain.obf.shouldSpeakSelectionImmediately
 import kotlin.coroutines.cancellation.CancellationException
@@ -76,6 +78,10 @@ class SettingsFacade(
     suspend fun updateHighContrastMode(enabled: Boolean) = updateSettings { it.copy(highContrastMode = enabled) }
     @Throws(NativeFailure::class, CancellationException::class)
     suspend fun updateSmartGrammarEnabled(enabled: Boolean) = updateSettings { it.copy(smartGrammarEnabled = enabled) }
+    @Throws(NativeFailure::class, CancellationException::class)
+    suspend fun saveWording(selection: String, wording: String) = updateSettings { it.withWording(selection, wording) }
+    @Throws(NativeFailure::class, CancellationException::class)
+    suspend fun forgetWording(selection: String) = updateSettings { it.withoutWording(selection) }
     @Throws(NativeFailure::class, CancellationException::class)
     suspend fun updateWordTypeColorScheme(scheme: String) = updateSettings {
         it.copy(wordTypeColorScheme = enumNamed<WordTypeColorScheme>(scheme))

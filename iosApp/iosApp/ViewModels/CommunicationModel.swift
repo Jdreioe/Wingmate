@@ -32,6 +32,7 @@ protocol CommunicationService {
     )
     func selectWordForm(expected: Shared.MessagePart, form: String)
     func applySentenceEdit(_ edit: Shared.SentenceEdit)
+    func useWording(_ wording: String, for draft: Shared.WordingDraft)
     func removeLastPart(spellingMode: Bool)
     func clearMessage()
     func swapHeldMessage()
@@ -134,6 +135,10 @@ struct SharedCommunicationService: CommunicationService {
         resolveSession().applySentenceEdit(edit: edit)
     }
 
+    func useWording(_ wording: String, for draft: Shared.WordingDraft) {
+        resolveSession().useWording(draft: draft, wording: wording)
+    }
+
     func selectWordForm(expected: Shared.MessagePart, form: String) {
         resolveSession().selectWordForm(expected: expected, form: form)
     }
@@ -231,6 +236,7 @@ final class CommunicationModel: ObservableObject {
     @Published private(set) var input: String = ""
     var inputSelectionRange: NSRange = NSRange(location: 0, length: 0)
     @Published private(set) var sentenceEdit: Shared.SentenceEdit?
+    @Published private(set) var wordingDraft: Shared.WordingDraft?
     @Published private(set) var messageParts: [Shared.MessagePart] = []
     @Published private(set) var heldMessageText: String? = nil
     @Published private(set) var playback: Shared.SessionPlayback = .idle
@@ -355,6 +361,7 @@ final class CommunicationModel: ObservableObject {
             .map { NSRange(location: Int($0.range.start), length: Int($0.range.length)) }
         if ranges != secondaryLanguageRanges { secondaryLanguageRanges = ranges }
         if sentenceEdit !== state.sentenceEdit { sentenceEdit = state.sentenceEdit }
+        if wordingDraft != state.wordingDraft { wordingDraft = state.wordingDraft }
         if messageParts != state.activeMessage.parts {
             messageParts = state.activeMessage.parts
             resolveScreenButtonLooks(for: state.activeMessage.parts + (state.heldMessage?.parts ?? []))
@@ -504,6 +511,11 @@ final class CommunicationModel: ObservableObject {
 
     func applySentenceEdit(_ suggestion: Shared.SentenceEdit) {
         editMessage { service.applySentenceEdit(suggestion) }
+        inputSelectionRange = NSRange(location: (input as NSString).length, length: 0)
+    }
+
+    func useWording(_ wording: String, for draft: Shared.WordingDraft) {
+        editMessage { service.useWording(wording, for: draft) }
         inputSelectionRange = NSRange(location: (input as NSString).length, length: 0)
     }
 

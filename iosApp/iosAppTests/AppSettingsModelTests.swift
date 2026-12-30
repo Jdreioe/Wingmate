@@ -58,6 +58,25 @@ final class AppSettingsModelTests: XCTestCase {
         XCTAssertNil(model.lastFailureKind)
     }
 
+    func testWordingsUpdateTheListOnlyWhenSaved() async {
+        let service = FakeAppSettingsService()
+        let model = AppSettingsModel(service: service)
+
+        let saved = await model.saveWording(selection: "me tea", wording: "Tea, please")
+        XCTAssertTrue(saved)
+        XCTAssertEqual(model.personalWordings.map(\.wording), ["Tea, please"])
+
+        service.mutationError = NSError(domain: "test", code: 1)
+        let failed = await model.forgetWording(selection: "me tea")
+        XCTAssertFalse(failed)
+        XCTAssertEqual(model.personalWordings.count, 1)
+
+        service.mutationError = nil
+        let forgotten = await model.forgetWording(selection: "me tea")
+        XCTAssertTrue(forgotten)
+        XCTAssertTrue(model.personalWordings.isEmpty)
+    }
+
     func testParentalControlsDefaultToSearchWithoutSensitiveSymbolsAndPersist() async {
         let service = FakeAppSettingsService()
         let model = AppSettingsModel(service: service)
@@ -309,6 +328,15 @@ private final class FakeAppSettingsService: AppSettingsService {
     func updateGridColumns(_ columns: Int32) async throws { try await record("gridColumns:\(columns)") }
     func updateHighContrastMode(_ enabled: Bool) async throws { try await record("highContrast:\(enabled)") }
     func updateSmartGrammarEnabled(_ enabled: Bool) async throws { try await record("grammar:\(enabled)") }
+    func saveWording(selection: String, wording: String) async throws {
+        try await record("wording:\(selection)")
+        snapshot.personalWordings = [Shared.PersonalWording(selection: selection, wording: wording)]
+    }
+    func forgetWording(selection: String) async throws {
+        try await record("forget:\(selection)")
+        snapshot.personalWordings = []
+    }
+    func personalWordings() async throws -> [Shared.PersonalWording] { snapshot.personalWordings }
     func updateWordTypeColorScheme(_ scheme: String) async throws { try await record("wordType:\(scheme)") }
     func updateHoldToSelectMillis(_ millis: Int64) async throws { try await record("holdToSelectMillis:\(millis)") }
     func updateDwellToSelectMillis(_ millis: Int64) async throws { try await record("dwellToSelectMillis:\(millis)") }

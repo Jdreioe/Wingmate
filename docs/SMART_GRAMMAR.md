@@ -21,6 +21,18 @@ With Smart Grammar on, Typing and Screens show **Fix it** alongside a proposed c
 
 For a single typed part, [typing repair](../core/data/src/commonMain/kotlin/io/github/jdreioe/wingmate/infrastructure/TypingRepair.kt) checks a short list of abbreviations and compares the letters with runs of up to eight words from bundled examples. It can recover missing spaces and vowels together. Nearby words help distinguish alternatives such as Danish *hjælp* and *hjælpe*. Button labels never go through spelling repair.
 
+### My wording
+
+The pencil beside **Fix it** opens **My wording**, where the Communicator writes how the current selection should be said. Saving applies it and remembers it. The next time the same words are chosen, Wingmate offers that wording instead of its own. On Screens the pencil appears once two Buttons are selected, even without a suggestion, so *mom · hospital* can become *I want mom to come to the hospital*. After **Fix it**, the pencil still saves against the original selection.
+
+- **Exact matches only.** The whole Message must match, ignoring case and extra spaces. Word order, word forms and punctuation count. Wingmate doesn't guess at similar Messages.
+- **Any language.** Matching doesn't use the grammar tables. Smart Grammar must be on.
+- **Saving the selection unchanged** turns off the suggestion for it.
+- **Symbols stay** where a Button's word, or another form of it, is in the wording.
+- **Nothing is learned silently.** Only **Save** stores a wording. **Settings → Display and layout → My wording** lists them all to edit or forget.
+
+[Wordings](../core/domain/src/commonMain/kotlin/io/github/jdreioe/wingmate/domain/PersonalWording.kt) are part of `Settings`, so they stay on the device and are included in a Backup. Never log them.
+
 ### Rebuilding a sentence
 
 Wingmate has no language model that writes text. It reads each clause as a time, question, subject, negation and predicate, then writes that clause using the grammar tables. [English](../core/domain/src/commonMain/kotlin/io/github/jdreioe/wingmate/domain/EnglishSentence.kt) and [Danish](../core/domain/src/commonMain/kotlin/io/github/jdreioe/wingmate/domain/DanishSentence.kt) have separate rules. Danish puts the finite verb second and inflects plural adjectives.

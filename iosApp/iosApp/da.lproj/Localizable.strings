@@ -370,6 +370,13 @@
 "settings.display.smart_grammar_detail" = "Vis Ret teksten for danske og engelske beskeder. Se og godkend rettelser offline. På skærme vises også bøjningsformer, og udsagnsord bøjes efter stedord.";
 "grammar.fix" = "Ret teksten";
 "grammar.undo" = "Fortryd rettelse";
+"wording.title" = "Min formulering";
+"wording.selection %@" = "Når jeg vælger: %@";
+"wording.label" = "Sig";
+"wording.help" = "Wingmate foreslår det, næste gang du vælger de samme ord.";
+"wording.save_failed" = "Kunne ikke gemme. Prøv igen.";
+"wording.forget" = "Glem";
+"wording.empty" = "Intet gemt endnu. Slå Smart grammatik til, vælg mindst to knapper, og tryk på blyanten ved beskeden.";
 "settings.display.word_type_colors" = "Automatiske Fitzgerald-ordtypefarver";
 "boardset.cell.word_type" = "Ordtype";
 "boardset.cell.word_type.automatic" = "Automatisk";

@@ -43,6 +43,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
+import io.github.jdreioe.wingmate.domain.withWording
+import io.github.jdreioe.wingmate.domain.withoutWording
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -55,6 +57,7 @@ internal enum class SettingsTab { Speech, Display, Accessibility, Sync, Stats, P
 internal sealed interface SettingsRoute {
     data object Home : SettingsRoute
     data object PronunciationDictionary : SettingsRoute
+    data object PersonalWordings : SettingsRoute
     data class Category(val tab: SettingsTab) : SettingsRoute
     data object VoiceSelection : SettingsRoute
     /** "Hear your voice" for the voice just picked on [VoiceSelection]; Back returns there. */
@@ -193,6 +196,10 @@ internal sealed interface SettingsAction {
     data object EditingAccessDisableClicked : SettingsAction
     data object EditingAccessLockNowClicked : SettingsAction
     data object EditingAccessDialogDismissed : SettingsAction
+
+    data object PersonalWordingsOpened : SettingsAction
+    data class WordingSaved(val selection: String, val wording: String) : SettingsAction
+    data class WordingForgotten(val selection: String) : SettingsAction
 
     data class DictionaryEntryAdded(
         val word: String,
@@ -391,6 +398,7 @@ internal class SettingsViewModel(
     private val restoredRoute: SettingsRoute = savedStateHandle.get<String>(ROUTE_KEY)
         ?.let { stored ->
             when {
+                stored == ROUTE_WORDINGS -> SettingsRoute.PersonalWordings
                 stored == ROUTE_DICTIONARY -> SettingsRoute.PronunciationDictionary
                 stored.startsWith(ROUTE_CATEGORY_PREFIX) -> stored
                     .removePrefix(ROUTE_CATEGORY_PREFIX)
@@ -431,6 +439,7 @@ internal class SettingsViewModel(
 
             is SettingsAction.CategorySelected -> selectCategory(action.tab)
             SettingsAction.PronunciationOpened -> openDictionary()
+            SettingsAction.PersonalWordingsOpened -> openSubPage(SettingsRoute.PersonalWordings, "personal_wordings")
             SettingsAction.VoiceSelectionOpened -> openSubPage(
                 SettingsRoute.VoiceSelection, "voice_selection"
             )
@@ -499,11 +508,13 @@ internal class SettingsViewModel(
             is SettingsAction.GridColumnsChanged -> updateLocally {
                 it.copy(gridColumns = action.columns)
             }
-            SettingsAction.GridColumnsChangeFinished -> commitLocal { copy(gridColumns = gridColumns) }
+            SettingsAction.GridColumnsChangeFinished -> commitLocal { copy(gridColumns = it.gridColumns) }
             is SettingsAction.HighContrastModeChanged -> persist {
                 it.copy(highContrastMode = action.checked)
             }
             is SettingsAction.SmartGrammarChanged -> persist { it.copy(smartGrammarEnabled = action.enabled) }
+            is SettingsAction.WordingSaved -> persist { it.withWording(action.selection, action.wording) }
+            is SettingsAction.WordingForgotten -> persist { it.withoutWording(action.selection) }
             is SettingsAction.WordTypeColorsChanged -> persist {
                 it.copy(
                     wordTypeColorScheme = if (action.enabled) {
@@ -518,7 +529,7 @@ internal class SettingsViewModel(
                 it.copy(holdToSelectMillis = action.millis)
             }
             SettingsAction.HoldToSelectChangeFinished -> commitLocal {
-                copy(holdToSelectMillis = holdToSelectMillis)
+                copy(holdToSelectMillis = it.holdToSelectMillis)
             }
             is SettingsAction.SelectOnTouchDownChanged -> persist {
                 it.copy(
@@ -539,7 +550,7 @@ internal class SettingsViewModel(
                 it.copy(dwellToSelectMillis = action.millis)
             }
             SettingsAction.DwellToSelectChangeFinished -> commitLocal {
-                copy(dwellToSelectMillis = dwellToSelectMillis)
+                copy(dwellToSelectMillis = it.dwellToSelectMillis)
             }
             is SettingsAction.SelectionSoundChanged -> persist {
                 it.copy(selectionSoundEnabled = action.checked)
@@ -557,19 +568,19 @@ internal class SettingsViewModel(
                 it.copy(selectionDebounceMillis = action.millis)
             }
             SettingsAction.SelectionDebounceChangeFinished -> commitLocal {
-                copy(selectionDebounceMillis = selectionDebounceMillis)
+                copy(selectionDebounceMillis = it.selectionDebounceMillis)
             }
             is SettingsAction.DwellRearmDelayChanged -> updateLocally {
                 it.copy(dwellRearmDelayMillis = action.millis)
             }
             SettingsAction.DwellRearmDelayChangeFinished -> commitLocal {
-                copy(dwellRearmDelayMillis = dwellRearmDelayMillis)
+                copy(dwellRearmDelayMillis = it.dwellRearmDelayMillis)
             }
             is SettingsAction.SelectionHighlightChanged -> updateLocally {
                 it.copy(selectionHighlightMillis = action.millis)
             }
             SettingsAction.SelectionHighlightChangeFinished -> commitLocal {
-                copy(selectionHighlightMillis = selectionHighlightMillis)
+                copy(selectionHighlightMillis = it.selectionHighlightMillis)
             }
             is SettingsAction.SelectKeyBindingChanged -> persist {
                 it.copy(selectKeyBinding = action.binding)
@@ -584,7 +595,7 @@ internal class SettingsViewModel(
                 it.copy(pointerEmphasisScale = action.scale)
             }
             SettingsAction.PointerEmphasisScaleChangeFinished -> commitLocal {
-                copy(pointerEmphasisScale = pointerEmphasisScale)
+                copy(pointerEmphasisScale = it.pointerEmphasisScale)
             }
 
             is SettingsAction.HistoryVisibleChanged -> persist {
@@ -655,6 +666,8 @@ internal class SettingsViewModel(
 
     private fun initialize() {
         if (initialized) {
+            // Settings can change elsewhere while this screen is closed.
+            operations.cachedSettings()?.let { saved -> _state.update { it.copy(settings = saved) } }
             refreshElevenLabsUsage()
             return
         }
@@ -790,10 +803,10 @@ internal class SettingsViewModel(
     }
 
     /** Persists the current local value of a slider after the drag has finished. */
-    private fun commitLocal(select: Settings.() -> Settings) {
-        val current = _state.value.settings
-        val target = current.select()
-        persist { target }
+    private fun commitLocal(write: Settings.(shown: Settings) -> Settings) {
+        val shown = _state.value.settings
+        // Only this value: the rest of [shown] may be older than what is saved.
+        persist { it.write(shown) }
     }
 
     private fun changeShowLabels(checked: Boolean) {
@@ -993,6 +1006,7 @@ internal class SettingsViewModel(
         SettingsRoute.Home -> SettingsRoute.Home
         is SettingsRoute.Category -> SettingsRoute.Home
         SettingsRoute.PronunciationDictionary -> SettingsRoute.Home
+        SettingsRoute.PersonalWordings -> SettingsRoute.Category(SettingsTab.Display)
         SettingsRoute.VoiceTest -> SettingsRoute.VoiceSelection
         SettingsRoute.VoiceSelection,
         SettingsRoute.BackupVoice,
@@ -1015,6 +1029,7 @@ internal class SettingsViewModel(
     private fun serializeRoute(route: SettingsRoute): String = when (route) {
         SettingsRoute.Home -> ""
         SettingsRoute.PronunciationDictionary -> ROUTE_DICTIONARY
+        SettingsRoute.PersonalWordings -> ROUTE_WORDINGS
         is SettingsRoute.Category -> ROUTE_CATEGORY_PREFIX + route.tab.name
         // Speech sub-pages are transient views of the Speech category.
         else -> ROUTE_CATEGORY_PREFIX + SettingsTab.Speech.name
@@ -1023,6 +1038,7 @@ internal class SettingsViewModel(
     private companion object {
         const val ROUTE_KEY = "settings.route"
         const val ROUTE_CATEGORY_PREFIX = "category:"
+        const val ROUTE_WORDINGS = "personal_wordings"
         const val ROUTE_DICTIONARY = "pronunciation_dictionary"
     }
 }

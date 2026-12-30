@@ -202,6 +202,7 @@ private final class FakeCommunicationService: CommunicationService {
             activeMessage: Shared.Message(parts: parts, languageSpans: [], editProvenance: []),
             heldMessage: nil,
             sentenceEdit: nil,
+            wordingDraft: nil,
             playback: .idle,
             notice: nil,
             isSaving: false,
@@ -230,6 +231,7 @@ private final class FakeCommunicationService: CommunicationService {
     func replaceRange(start: Int32, endExclusive: Int32, replacement: String) {}
     func appendScreenPart(text: String, screenId: String, pageId: String, buttonId: String, spellingMode: Bool, languageTag: String?, mathMode: Bool, vocabularyPage: Shared.ObfBoard?, isPrediction: Bool) {}
     func applySentenceEdit(_ edit: Shared.SentenceEdit) {}
+    func useWording(_ wording: String, for draft: Shared.WordingDraft) {}
     func selectWordForm(expected: Shared.MessagePart, form: String) {}
     func removeLastPart(spellingMode: Bool) {}
     func clearMessage() { sessionState = Self.makeSessionState(text: "", isLoaded: true) }
@@ -311,6 +313,9 @@ private final class StubAppSettingsService: AppSettingsService {
     func updateGridColumns(_ columns: Int32) async throws {}
     func updateHighContrastMode(_ enabled: Bool) async throws {}
     func updateSmartGrammarEnabled(_ enabled: Bool) async throws {}
+    func saveWording(selection: String, wording: String) async throws {}
+    func forgetWording(selection: String) async throws {}
+    func personalWordings() async throws -> [Shared.PersonalWording] { [] }
     func updateWordTypeColorScheme(_ scheme: String) async throws {}
     func updateHoldToSelectMillis(_ millis: Int64) async throws {}
     func updateDwellToSelectMillis(_ millis: Int64) async throws {}

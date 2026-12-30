@@ -295,7 +295,7 @@ Vil du kunne søge efter symboler uden internet, kan du hente hele ARASAAC-bibli
 
 **Ordtypefarver** bruger Fitzgerald-farver, så hver ordtype automatisk får sin egen farve (egne knapfarver har dog altid forrang). Du slår dem til under **Indstillinger → Skærm og layout**.
 
-**Smart grammatik** (slået fra som standard under **Indstillinger → Skærm og layout**) hjælper med bøjninger på dansk og engelsk. Når beskedlinjen er synlig, vises andre bøjningsformer af det sidste ord lige under den – trykker du fx på *jeg* og *gå*, bliver det til *jeg går*, og du kan trykke på *gik* for at ændre til *jeg gik*, mens *vil gå* bevarer grundformen. Funktionen virker offline og ændrer ikke knapper med egne lydoptagelser eller stavesider.
+**Smart grammatik** (slået fra som standard under **Indstillinger → Skærm og layout**) hjælper med bøjninger på dansk og engelsk. Når beskedlinjen er synlig, vises andre bøjningsformer af det sidste ord lige under den – trykker du fx på *jeg* og *gå*, bliver det til *jeg går*, og du kan trykke på *gik* for at ændre til *jeg gik*, mens *vil gå* bevarer grundformen. Funktionen virker offline og ændrer ikke knapper med egne lydoptagelser eller stavesider. Når du har valgt mindst to knapper, kan du trykke på blyanten og gemme **Min formulering**. Wingmate foreslår den, næste gang du vælger de samme ord. Ret eller glem gemte formuleringer under **Indstillinger → Skærm og layout → Min formulering**.
 
 <img src="images/rediger-felt.png" alt="Redigering af et felt" width="300">
 

@@ -19,6 +19,8 @@ import io.github.jdreioe.wingmate.infrastructure.InMemorySaidTextRepository
 import io.github.jdreioe.wingmate.infrastructure.InMemorySettingsRepository
 import io.github.jdreioe.wingmate.infrastructure.NoopSpeechService
 import io.github.jdreioe.wingmate.infrastructure.OfflineSentenceGrammar
+import io.github.jdreioe.wingmate.domain.withWording
+import io.github.jdreioe.wingmate.domain.withoutWording
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
@@ -227,11 +229,82 @@ class CommunicationSessionFacadeTest {
         assertEquals(emptyList(), message.parts.mapNotNull { it.screenWord })
     }
 
+    @Test
+    fun aRememberedWordingIsOfferedInsteadOfTheGrammarSuggestion() = facadeTest(
+        settings = Settings(smartGrammarEnabled = true)
+    ) { facade ->
+        facade.editText("me hungry")
+        runCurrent()
+        val draft = requireNotNull(facade.state().wordingDraft)
+        assertEquals("I am hungry", draft.wording)
+
+        settingsManager.updateSettings { it.withWording(draft.selection.displayText, "I could eat a horse") }
+        facade.useWording(draft, "I could eat a horse")
+        runCurrent()
+        assertEquals("I could eat a horse", facade.state().activeMessage.spokenText)
+        facade.applySentenceEdit(requireNotNull(facade.state().sentenceEdit))
+        runCurrent()
+        assertEquals(draft.selection, facade.state().activeMessage)
+        assertEquals("I could eat a horse", facade.state().sentenceEdit?.replacement?.displayText)
+
+        settingsManager.updateSettings { it.withoutWording("me hungry") }
+        runCurrent()
+        assertEquals("I am hungry", facade.state().sentenceEdit?.replacement?.displayText)
+    }
+
+    @Test
+    fun rewordingAnAppliedFixStillStartsFromTheOriginalSelection() = facadeTest(
+        settings = Settings(smartGrammarEnabled = true)
+    ) { facade ->
+        facade.editText("me hungry")
+        runCurrent()
+        facade.applySentenceEdit(requireNotNull(facade.state().sentenceEdit))
+        runCurrent()
+        val draft = requireNotNull(facade.state().wordingDraft)
+        assertEquals("me hungry", draft.selection.displayText)
+        assertEquals("I am hungry", draft.wording)
+
+        facade.useWording(draft, "Feed me")
+        assertEquals("Feed me", facade.state().activeMessage.displayText)
+        facade.applySentenceEdit(requireNotNull(facade.state().sentenceEdit))
+        assertEquals("me hungry", facade.state().activeMessage.displayText)
+        facade.editText("Something else")
+        facade.useWording(draft, "Feed me")
+        assertEquals("Something else", facade.state().activeMessage.displayText)
+    }
+
+    @Test
+    fun savingTheSelectionUnchangedStopsTheSuggestion() = facadeTest(
+        settings = Settings(smartGrammarEnabled = true)
+    ) { facade ->
+        facade.editText("me hungry")
+        runCurrent()
+        settingsManager.updateSettings { it.withWording("me hungry", "me hungry") }
+        facade.useWording(requireNotNull(facade.state().wordingDraft), "me hungry")
+        runCurrent()
+        assertEquals("me hungry", facade.state().activeMessage.displayText)
+        assertEquals(null, facade.state().sentenceEdit)
+    }
+
+    @Test
+    fun twoButtonsCanBeRewordedWithoutASuggestion() = facadeTest(
+        settings = Settings(smartGrammarEnabled = true)
+    ) { facade ->
+        facade.appendScreenPart("mom", "core", page.id, "mom", false)
+        assertEquals(null, facade.state().wordingDraft)
+        facade.appendScreenPart("hospital", "core", page.id, "hospital", false)
+        runCurrent()
+        assertEquals(null, facade.state().sentenceEdit)
+        assertEquals("mom hospital", facade.state().wordingDraft?.wording)
+    }
+
+    private lateinit var settingsManager: SettingsStateManager
+
     /** Runs [block] once the session has loaded its Message. */
     private fun facadeTest(
         dataSource: CommunicationSessionDataSource = InMemoryCommunicationSessionDataSource(),
         settings: Settings = Settings(),
-        block: TestScope.(CommunicationSessionFacade) -> Unit,
+        block: suspend TestScope.(CommunicationSessionFacade) -> Unit,
     ) = runTest {
         // SettingsStateManager loads on Dispatchers.Main.
         Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
@@ -245,7 +318,7 @@ class CommunicationSessionFacadeTest {
             )
             runCurrent()
             val repository = InMemorySettingsRepository().apply { update(settings) }
-            val manager = SettingsStateManager(repository)
+            val manager = SettingsStateManager(repository).also { settingsManager = it }
             session.observeSentenceSuggestions(manager.settings, OfflineSentenceGrammar::suggest)
             block(CommunicationSessionFacade(session, manager))
         } finally {

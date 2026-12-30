@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material3.Button
@@ -196,6 +197,7 @@ internal fun DisplaySection(
     onHighContrastModeChange: (Boolean) -> Unit,
     smartGrammarEnabled: Boolean,
     onSmartGrammarChange: (Boolean) -> Unit,
+    onOpenWordings: () -> Unit,
     wordTypeColorScheme: WordTypeColorScheme,
     onWordTypeColorSchemeChange: (WordTypeColorScheme) -> Unit
 ) {
@@ -252,6 +254,13 @@ internal fun DisplaySection(
             onCheckedChange = onSmartGrammarChange,
             title = stringResource(R.string.ui_settings_smart_grammar_title),
             description = stringResource(R.string.ui_settings_smart_grammar_desc),
+        )
+        SettingsGroupDivider()
+        SettingsNavRow(
+            title = stringResource(R.string.wording_title),
+            subtitle = stringResource(R.string.wording_settings_desc),
+            icon = Icons.Filled.Edit,
+            onClick = onOpenWordings,
         )
     }
 

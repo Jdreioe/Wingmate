@@ -203,6 +203,13 @@
 "settings.display.smart_grammar_detail" = "Show Fix it for English and Danish messages. Review and apply corrections offline. On Screens, also show word forms and adapt verbs after pronouns.";
 "grammar.fix" = "Fix it";
 "grammar.undo" = "Undo fix";
+"wording.title" = "My wording";
+"wording.selection %@" = "When I choose: %@";
+"wording.label" = "Say";
+"wording.help" = "Wingmate will suggest this the next time you choose the same words.";
+"wording.save_failed" = "Could not save. Try again.";
+"wording.forget" = "Forget";
+"wording.empty" = "Nothing saved yet. With Smart grammar on, choose two or more Buttons and tap the pencil by the message.";
 "settings.display.word_type_colors" = "Automatic Fitzgerald word-type colors";
 "boardset.cell.word_type" = "Word type";
 "boardset.cell.word_type.automatic" = "Automatic";

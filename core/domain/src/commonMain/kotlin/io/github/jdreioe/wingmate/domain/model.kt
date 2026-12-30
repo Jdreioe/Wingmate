@@ -179,6 +179,8 @@ data class Settings(
     val gridColumns: Int = 3,
     val highContrastMode: Boolean = false,
     val smartGrammarEnabled: Boolean = false,
+    // How the Communicator wants certain Messages said. Offered while Smart Grammar is on.
+    val personalWordings: List<PersonalWording> = emptyList(),
     // Automatically color vocabulary buttons by grammatical word type. Explicit
     // author colors always take precedence.
     val wordTypeColorScheme: WordTypeColorScheme = WordTypeColorScheme.None,
