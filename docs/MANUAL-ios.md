@@ -65,9 +65,13 @@ Den besked, du er i gang med, bliver liggende – også når du skifter mellem S
 
 ### Dine data
 
-Dine beskeder, fraser og skærme gemmes lokalt på enheden uden krav om brugerkonto og forlader kun enheden, hvis du selv opretter en sikkerhedskopi eller vælger at synkronisere en skærm (se [Del skærme](#del-skærme)). Synkroniserede skærme har altid en lokal kopi, så de stadig virker uden internet.
+Wingmate gemmer dine beskeder, fraser og skærme på enheden. Du kan bruge appen uden en Wingmate-konto.
 
-Appen bruger kun internettet, når du bruger en online-stemme (hvor teksten sendes til stemmetjenesten), søger efter symboler på nettet, henter et startordforråd eller et Google-dokument, eller selv slår anonym funktionsrapportering til. Rapporteringen indeholder aldrig dine beskeder.
+- **Synkronisering af skærme** er slået fra som standard. Du kan tilknytte et drev, en mappe eller en enkelt skærm. Alle med adgang til den synkroniserede fil kan se skærmens ord og billeder og høre optagelserne. Dine beskeder og din talehistorik følger ikke med. Du kan stadig bruge den lokale kopi uden internet. Se [Del skærme](#del-skærme).
+- **Online-stemmer** sender tekst til den stemmetjeneste, du har valgt. Slår du **Forudindlæs tale** til, kan Wingmate sende teksten på knapperne, før du trykker på dem.
+- **Sikkerhedskopier** kan indeholde private beskeder og talehistorik. Filen er ikke krypteret, så vælg med omhu, hvor du gemmer den, og hvem der har adgang til den. Din enhed kan også automatisk sikkerhedskopiere appens data. Se [Sikkerhedskopi](#sikkerhedskopi).
+- **Symbolsøgning på nettet** sender dine søgeord til symboltjenesten. Wingmate bruger også internettet, når du henter et startordforråd eller et Google-dokument.
+- **Anonyme brugsdata** deles kun, hvis du selv slår det til. Dine beskeder følger aldrig med.
 
 ## Installation
 
@@ -433,6 +437,8 @@ Du finder **Sikkerhedskopiér Wingmate** under **Indstillinger → Privatliv**:
 - **Gendan sikkerhedskopi** lader dig vælge en fil og trykke **Validér og erstat** (hvilket erstatter dataene på enheden efter tjek af filen).
 
 API-nøgler, redigeringskode og midlertidige lydfiler følger af sikkerhedshensyn ikke med i kopien (Azure-regionen følger dog med), så nøgler og redigeringskode skal sættes op igen efter gendannelse.
+
+Sikkerhedskopien indeholder lokale kopier af dine skærme. Efter gendannelse skal du oprette forbindelsen igen for at synkronisere dem. Se [Del skærme](#del-skærme).
 
 > [!WARNING]
 > Backup-filen er ikke krypteret og kan indeholde personlige beskeder, så opbevar den sikkert.

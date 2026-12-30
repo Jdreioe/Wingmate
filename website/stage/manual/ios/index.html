@@ -42,8 +42,14 @@
 <li><strong>Oplæg og taler</strong> – hent en tale direkte fra Word, Google Docs eller udklipsholderen som en <strong>Taleskærm</strong>, hvor hvert afsnit bliver sin egen knap (se <a href="#opret-en-skærm">Opret en skærm</a>).</li>
 </ul>
 <h3 id="dine-data">Dine data</h3>
-<p>Dine beskeder, fraser og skærme gemmes lokalt på enheden uden krav om brugerkonto og forlader kun enheden, hvis du selv opretter en sikkerhedskopi eller vælger at synkronisere en skærm (se <a href="#del-skærme">Del skærme</a>). Synkroniserede skærme har altid en lokal kopi, så de stadig virker uden internet.</p>
-<p>Appen bruger kun internettet, når du bruger en online-stemme (hvor teksten sendes til stemmetjenesten), søger efter symboler på nettet, henter et startordforråd eller et Google-dokument, eller selv slår anonym funktionsrapportering til. Rapporteringen indeholder aldrig dine beskeder.</p>
+<p>Wingmate gemmer dine beskeder, fraser og skærme på enheden. Du kan bruge appen uden en Wingmate-konto.</p>
+<ul>
+<li><strong>Synkronisering af skærme</strong> er slået fra som standard. Du kan tilknytte et drev, en mappe eller en enkelt skærm. Alle med adgang til den synkroniserede fil kan se skærmens ord og billeder og høre optagelserne. Dine beskeder og din talehistorik følger ikke med. Du kan stadig bruge den lokale kopi uden internet. Se <a href="#del-skærme">Del skærme</a>.</li>
+<li><strong>Online-stemmer</strong> sender tekst til den stemmetjeneste, du har valgt. Slår du <strong>Forudindlæs tale</strong> til, kan Wingmate sende teksten på knapperne, før du trykker på dem.</li>
+<li><strong>Sikkerhedskopier</strong> kan indeholde private beskeder og talehistorik. Filen er ikke krypteret, så vælg med omhu, hvor du gemmer den, og hvem der har adgang til den. Din enhed kan også automatisk sikkerhedskopiere appens data. Se <a href="#sikkerhedskopi">Sikkerhedskopi</a>.</li>
+<li><strong>Symbolsøgning på nettet</strong> sender dine søgeord til symboltjenesten. Wingmate bruger også internettet, når du henter et startordforråd eller et Google-dokument.</li>
+<li><strong>Anonyme brugsdata</strong> deles kun, hvis du selv slår det til. Dine beskeder følger aldrig med.</li>
+</ul>
 <h2 id="installation">Installation</h2>
 <p>Wingmate hentes indtil videre gennem Apples testprogram TestFlight:</p>
 <ol>
@@ -316,6 +322,7 @@
 <li><strong>Gendan sikkerhedskopi</strong> lader dig vælge en fil og trykke <strong>Validér og erstat</strong> (hvilket erstatter dataene på enheden efter tjek af filen).</li>
 </ul>
 <p>API-nøgler, redigeringskode og midlertidige lydfiler følger af sikkerhedshensyn ikke med i kopien (Azure-regionen følger dog med), så nøgler og redigeringskode skal sættes op igen efter gendannelse.</p>
+<p>Sikkerhedskopien indeholder lokale kopier af dine skærme. Efter gendannelse skal du oprette forbindelsen igen for at synkronisere dem. Se <a href="#del-skærme">Del skærme</a>.</p>
 <aside class="note warning"><b>Advarsel</b><p>Backup-filen er ikke krypteret og kan indeholde personlige beskeder, så opbevar den sikkert.</p>
 </aside>
 <p>Se <a href="https://github.com/Jdreioe/Wingmate/blob/main/docs/BACKUP_FORMAT.md">BACKUP_FORMAT.md</a> (på engelsk) for tekniske detaljer om filformatet.</p>

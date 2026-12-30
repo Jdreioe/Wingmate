@@ -42,8 +42,14 @@
 <li><strong>Talks and presentations</strong> – bring in a prepared speech from Word, Google Docs, or the clipboard as a <strong>Speech screen</strong> where each paragraph becomes its own speak button (see <a href="#create-or-import-a-screen">Create or import a screen</a>).</li>
 </ul>
 <h3 id="your-data">Your data</h3>
-<p>Messages, phrases, and screens are stored locally on your device without requiring an account, and only leave the device if you create a backup or choose to sync a screen (see <a href="#share-screens">Share screens</a>). Synced screens always keep a local copy so they continue to work offline.</p>
-<p>Wingmate only connects to the internet when you use an online voice (sending the spoken text to that provider), search for online symbols, download a starter vocabulary or Google Doc, or opt into anonymous feature usage reporting. Usage reports never include your messages.</p>
+<p>Wingmate saves your messages, phrases, and screens on your device. You can use it without a Wingmate account.</p>
+<ul>
+<li><strong>Screen sync</strong> is off by default. You can connect a drive or folder, or link a single screen. Anyone with access to a synced file can see the screen’s words and images and hear its recordings. Wingmate doesn’t sync your messages or speech history. You can still use the local copy offline. See <a href="#share-screens">Share screens</a>.</li>
+<li><strong>Online voices</strong> send text to your chosen speech provider. If you turn on <strong>Preload speech</strong>, Wingmate can send button text before you press a button.</li>
+<li><strong>Backups</strong> can include private messages and speech history. Choose where to save the unencrypted file and who can open it. Your device may also back up app data automatically. See <a href="#backups">Backups</a>.</li>
+<li><strong>Online symbol searches</strong> send your search terms to the symbol service. Downloading starter vocabularies and importing Google Docs also use the internet.</li>
+<li><strong>Usage reports</strong> are optional and never include your messages.</li>
+</ul>
 <h2 id="installation">Installation</h2>
 <p>Download Wingmate for free from <a href="https://play.google.com/store/apps/details?id=com.hojmoseit.wingmate">Google Play</a>. It requires Android 7.0 or newer and has no in-app purchases.</p>
 <h2 id="first-setup">First setup</h2>
@@ -323,6 +329,7 @@
 <li><strong>Restore backup</strong> lets you select a file and tap <strong>Validate and replace</strong>, checking the archive before replacing current device data.</li>
 </ul>
 <p>API keys, editing codes, and temporary audio caches are excluded for security (your Azure region is kept), so re-enter keys and any editing code after restoring.</p>
+<p>A backup includes local copies of your screens. After restoring a backup, link your screens again to resume syncing. See <a href="#share-screens">Share screens</a>.</p>
 <aside class="note warning"><b>Warning</b><p>Backup files are not encrypted and may contain personal messages, so store them safely.</p>
 </aside>
 <p>See <a href="https://github.com/Jdreioe/Wingmate/blob/main/docs/BACKUP_FORMAT.md">BACKUP_FORMAT.md</a> for format details.</p>
