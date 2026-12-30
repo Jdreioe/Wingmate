@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		CA4130000000000000000001 /* Grammar.txt in Resources */ = {isa = PBXBuildFile; fileRef = CA4130000000000000000002 /* Grammar.txt */; };
 		6633134F2E55CEF1005129F5 /* Shared.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6633134E2E55CEF1005129F5 /* Shared.framework */; };
 		B9DA98062DC9E10A00A4DA20 /* Shared.framework in Embed Frameworks */ = {isa = PBXBuildFile; fileRef = 6633134E2E55CEF1005129F5 /* Shared.framework */; settings = {ATTRIBUTES = (CodeSignOnCopy, RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
@@ -36,6 +37,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		CA4130000000000000000002 /* Grammar.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = ../notices/Grammar.txt; sourceTree = SOURCE_ROOT; };
 		6633134E2E55CEF1005129F5 /* Shared.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Shared.framework; path = "$(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)/Shared.framework"; sourceTree = SOURCE_ROOT; };
 		B9DA97B12DC1472C00A4DA20 /* Wingmate.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Wingmate.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C18800000000000000000001 /* iosAppTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = iosAppTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -103,6 +105,7 @@
 		B9DA97A82DC1472C00A4DA20 = {
 			isa = PBXGroup;
 			children = (
+				CA4130000000000000000002 /* Grammar.txt */,
 				B9DA98002DC14AA900A4DA20 /* Configuration */,
 				B9DA97B22DC1472C00A4DA20 /* Products */,
 				B9DA97B32DC1472C00A4DA20 /* iosApp */,
@@ -219,6 +222,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				CA4130000000000000000001 /* Grammar.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

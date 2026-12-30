@@ -38,6 +38,34 @@ class SmartGrammarTest {
     }
 
     @Test
+    fun dictionaryVerbsWorkOnStarterAndCustomScreens() {
+        assertEquals(listOf("drives", "drove", "driving", "driven"), inflectedForms("drive", WordType.Verb, "en"))
+        assertEquals(listOf("Panics", "Panicked", "Panicking"), inflectedForms("Panic", WordType.Verb, "en-US"))
+        assertEquals(listOf("ØVER", "ØVEDE", "ØVET"), inflectedForms("ØVE", WordType.Verb, "da"))
+        assertEquals(listOf("lægger", "lagde", "lagt"), inflectedForms("lægge", WordType.Verb, "da"))
+        assertEquals(
+            listOf("ansigtsmaler", "ansigtsmalede", "ansigtsmalet"),
+            inflectedForms("ansigtsmale", WordType.Verb, "da"),
+        )
+        assertEquals("drives", agreeVerb("drive", "she", "en"))
+        assertEquals("ved", agreeVerb("vide", "jeg", "da"))
+        assertEquals("øve", agreeVerb("øve", "skal", "da"))
+    }
+
+    @Test
+    fun conflictingSensesDoNotRewriteTheChosenTenseOrModal() {
+        assertEquals(listOf("lies", "lying"), inflectedForms("lie", WordType.Verb, "en"))
+        for (word in listOf("can", "will", "must", "saw", "found", "bleeding", "driv")) {
+            assertEquals(word, agreeVerb(word, "she", "en"))
+            assertTrue(inflectedForms(word, WordType.Verb, "en").isEmpty())
+        }
+        for (word in listOf("så", "bløder", "stop", "kan", "skal", "vil")) {
+            assertEquals(word, agreeVerb(word, "jeg", "da"))
+            assertTrue(inflectedForms(word, WordType.Verb, "da").isEmpty())
+        }
+    }
+
+    @Test
     fun agreementUsesOnlyAnImmediateSubjectAndRespectsModals() {
         assertEquals("goes", agreeVerb("go", "he", "en"))
         assertEquals("go", agreeVerb("go", "they", "en"))

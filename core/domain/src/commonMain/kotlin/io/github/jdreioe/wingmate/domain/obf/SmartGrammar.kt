@@ -9,13 +9,13 @@ fun inflectedForms(word: String, type: WordType?, locale: String?): List<String>
     val base = word.lowercase()
     val forms = when (locale.languageCode()) {
         "en" -> when (type) {
-            WordType.Verb -> englishVerbs[base]
+            WordType.Verb -> verbForms(base, "en")?.choices
             WordType.Noun -> englishNounForms(base)
             WordType.Descriptor -> englishAdjectives[base]
             else -> null
         }
         "da" -> when (type) {
-            WordType.Verb -> danishVerbs[base]
+            WordType.Verb -> verbForms(base, "da")?.choices
             WordType.Noun -> danishNouns[base]
             WordType.Descriptor -> danishAdjectives[base]
             else -> null
@@ -35,13 +35,13 @@ fun agreeVerb(word: String, previousWord: String?, locale: String?): String {
     val base = word.lowercase()
     val present = when (locale.languageCode()) {
         "en" -> when (subject) {
-            "he", "she", "it" -> englishVerbs[base]?.first()
+            "he", "she", "it" -> verbForms(base, "en")?.present
             "i" -> if (base in presentBe) "am" else null
             "you", "we", "they" -> if (base in presentBe) "are" else null
             else -> null
         }
         "da" -> when (subject) {
-            "jeg", "du", "han", "hun", "den", "det", "vi", "i", "de", "man" -> danishVerbs[base]?.first()
+            "jeg", "du", "han", "hun", "den", "det", "vi", "i", "de", "man" -> verbForms(base, "da")?.present
             else -> null
         }
         else -> null
@@ -70,89 +70,24 @@ private fun String.withEnglishS() = when {
 
 private val presentBe = setOf("be", "am", "is", "are")
 
-// Verb tags also occur on modals, imperatives and already inflected words. Only
-// known base forms can trigger automatic edits. Present agreement is always first.
-private val englishVerbs = buildMap {
-    val doubledVerbs = setOf("stop", "hug", "plan", "drop", "hop", "shop", "get", "put", "swim", "run", "sit", "forget", "prefer")
-    fun verb(base: String, past: String, participle: String = past) {
-        val present = when (base) {
-            "have" -> "has"
-            "go", "do" -> base + "es"
-            else -> base.withEnglishS()
-        }
-        val progressive = when {
-            base.endsWith("ie") -> base.dropLast(2) + "ying"
-            base.endsWith('e') && !base.endsWith("ee") -> base.dropLast(1) + "ing"
-            base in doubledVerbs -> base + base.last() + "ing"
-            else -> base + "ing"
-        }
-        put(base, listOf(present, past, progressive, participle))
-    }
+private class VerbForms(val present: String, val choices: List<String>)
 
-    for (base in presentBe) put(base, listOf("is", "am", "are", "was", "were", "being", "been"))
+private val englishBe = VerbForms("is", listOf("is", "am", "are", "was", "were", "being", "been"))
+private val danishEr = VerbForms("er", listOf("er", "var", "været", "være"))
 
-    val regular = "stop hug plan drop hop shop want like need help play look open close turn walk jump " +
-        "wash watch listen talk ask answer wait work learn count love hate laugh cry try carry hurry " +
-        "worry move live use dance cook paint tie " +
-        "push clean start finish rest smile kiss wish fix share change call visit enjoy pee poop " +
-        "shout whisper explain repeat spell joke tease complain promise argue agree disagree thank greet sign point " +
-        "remember guess decide wonder believe hope imagine pretend notice prefer miss care concentrate"
-    for (base in regular.split(' ')) {
-        val past = when {
-            base in doubledVerbs -> base + base.last() + "ed"
-            base.consonantY() -> base.dropLast(1) + "ied"
-            base.endsWith('e') -> base + "d"
-            else -> base + "ed"
-        }
-        verb(base, past)
-    }
-
-    verb("go", "went", "gone")
-    verb("do", "did", "done")
-    verb("have", "had")
-    verb("eat", "ate", "eaten")
-    verb("drink", "drank", "drunk")
-    verb("get", "got", "gotten")
-    verb("put", "put")
-    verb("make", "made")
-    verb("give", "gave", "given")
-    verb("take", "took", "taken")
-    verb("see", "saw", "seen")
-    verb("come", "came", "come")
-    verb("feel", "felt")
-    verb("hear", "heard")
-    verb("say", "said")
-    verb("tell", "told")
-    verb("speak", "spoke", "spoken")
-    verb("think", "thought")
-    verb("forget", "forgot", "forgotten")
-    verb("understand", "understood")
-    verb("mean", "meant")
-    verb("know", "knew", "known")
-    verb("find", "found")
-    verb("buy", "bought")
-    verb("bring", "brought")
-    verb("read", "read")
-    verb("write", "wrote", "written")
-    verb("draw", "drew", "drawn")
-    verb("sing", "sang", "sung")
-    verb("swing", "swung")
-    verb("slide", "slid")
-    verb("swim", "swam", "swum")
-    verb("run", "ran", "run")
-    verb("sleep", "slept")
-    verb("sit", "sat")
-    verb("stand", "stood")
-    verb("throw", "threw", "thrown")
-    verb("catch", "caught")
-    verb("leave", "left")
-    verb("ride", "rode", "ridden")
-    verb("fall", "fell", "fallen")
-    verb("hurt", "hurt")
-    verb("hold", "held")
-    verb("choose", "chose", "chosen")
-    verb("break", "broke", "broken")
-    verb("show", "showed", "shown")
+/** Search only the matching prefix. Each row has a lemma, present and remaining choices. */
+private fun verbForms(base: String, language: String): VerbForms? {
+    val bucket = when (language) {
+        "en" -> if (base in presentBe) return englishBe else englishVerbBucket(base.take(2))
+        "da" -> if (base == "er") return danishEr else danishVerbBucket(base.take(2))
+        else -> null
+    } ?: return null
+    val key = "\n$base "
+    val row = bucket.indexOf(key)
+    if (row < 0) return null
+    val start = row + key.length
+    val choices = bucket.substring(start, bucket.indexOf('\n', start)).split(' ')
+    return VerbForms(choices.first(), choices)
 }
 
 private val englishPlurals = mapOf(
@@ -194,63 +129,6 @@ private val englishAdjectives = buildMap {
     for (base in "tired difficult beautiful important excited worried nervous interesting scared".split(' ')) {
         put(base, listOf("more $base", "most $base"))
     }
-}
-
-private val danishVerbs = buildMap {
-    fun verb(base: String, past: String, participle: String, present: String = base + "r") {
-        put(base, listOf(present, past, participle))
-    }
-
-    val weak = "lege lave åbne lukke kigge stoppe hoppe kramme lytte vente arbejde vaske vågne " +
-        "tegne male danse gynge rutsje cykle svømme kaste snakke svare ønske elske savne prøve " +
-        "spille smile tisse slukke grine skubbe hviske forklare stave drille klage love takke " +
-        "pege huske gætte håbe hade"
-    for (base in weak.split(' ')) verb(base, base + "de", base + "t")
-    for (base in "spise læse høre føle tænke købe vise lære bruge råbe kalde hilse mene".split(' ')) {
-        val stem = base.dropLast(1)
-        verb(base, stem + "te", stem + "t")
-    }
-
-    verb("være", "var", "været", "er")
-    // The starter Screen uses the present form. Keep it first for subject agreement.
-    put("er", listOf("er", "var", "været", "være"))
-    verb("have", "havde", "haft", "har")
-    verb("gøre", "gjorde", "gjort", "gør")
-    verb("gå", "gik", "gået")
-    verb("se", "så", "set")
-    verb("komme", "kom", "kommet")
-    verb("drikke", "drak", "drukket")
-    verb("få", "fik", "fået")
-    verb("sætte", "satte", "sat")
-    verb("tage", "tog", "taget")
-    verb("give", "gav", "givet")
-    verb("sige", "sagde", "sagt")
-    verb("vide", "vidste", "vidst", "ved")
-    verb("finde", "fandt", "fundet")
-    verb("hjælpe", "hjalp", "hjulpet")
-    verb("stå", "stod", "stået")
-    verb("sidde", "sad", "siddet")
-    verb("sove", "sov", "sovet")
-    verb("løbe", "løb", "løbet")
-    verb("skrive", "skrev", "skrevet")
-    verb("synge", "sang", "sunget")
-    verb("blive", "blev", "blevet")
-    verb("græde", "græd", "grædt")
-    verb("gribe", "greb", "grebet")
-    verb("tælle", "talte", "talt")
-    verb("tænde", "tændte", "tændt")
-    verb("fortælle", "fortalte", "fortalt")
-    verb("bo", "boede", "boet")
-    verb("spørge", "spurgte", "spurgt")
-    verb("gentage", "gentog", "gentaget")
-    verb("lyve", "løj", "løjet")
-    verb("glemme", "glemte", "glemt")
-    verb("forstå", "forstod", "forstået")
-    verb("bestemme", "bestemte", "bestemt")
-    verb("vælge", "valgte", "valgt")
-    verb("tro", "troede", "troet")
-    verb("planlægge", "planlagde", "planlagt")
-    verb("foretrække", "foretrak", "foretrukket")
 }
 
 // Danish gender and plural class cannot in general be inferred from spelling.
