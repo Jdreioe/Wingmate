@@ -25,19 +25,25 @@ fun Message.suggestSentence(
     if (languages.size > 1) return null
     val language = languages.singleOrNull() ?: primaryLanguage.language()
     if (language != "en" && language != "da") return null
+    val negative = token.findAll(displayText.withoutTerminalPunctuation()).any { it.value.lowercase() in negatives }
 
     // Spelling repairs are for plain typing only. Button labels and custom vocabulary are deliberate.
     val typed = parts.singleOrNull()?.takeIf { it.source == MessagePartSource.Typed }
-    val input = if (typed != null) {
-        val content = typed.displayText.withoutTerminalPunctuation()
-        if (!content.all { it.isLetter() || it == ' ' || it.isDigit() } ||
-            token.findAll(content).any { it.value.lowercase() in negatives }
-        ) return null
+    val input = if (typed != null && !negative) {
+        if (!typed.displayText.withoutTerminalPunctuation().all { it.isLetter() || it == ' ' || it.isDigit() }) return null
         val repaired = repairTyping(typed.displayText, language)
         if (repaired == typed.displayText) this
         else copy(parts = listOf(typed.copy(displayText = repaired, spokenText = repaired)))
     } else this
 
+    input.reconstructSentence(language, supports)?.let { return it }
+    // The complete sentence rules place "not" and "ikke". The local repairs below never do.
+    return if (negative) null else input.repairLocally(language, wasRepaired = input !== this)
+}
+
+/** Agreement, tense and counted nouns in a sentence with parts Wingmate does not recognize. */
+private fun Message.repairLocally(language: String, wasRepaired: Boolean): Message? {
+    val input = this
     val words = mutableListOf<SentenceWord>()
     for ((index, part) in input.parts.withIndex()) {
         val text = part.displayText
@@ -50,19 +56,19 @@ fun Message.suggestSentence(
             words += SentenceWord(index, match.range, value, part)
         }
     }
-    if (words.size !in 1..20 || words.any { it.key in negatives }) return null
+    if (words.size !in 1..20) return null
     val subjects = if (language == "en") englishSubjects else danishSubjects
     val conjunction = if (language == "en") "and" else "og"
     var start = 0
     // "I need help and she tired" has two clauses. "You and I" has a compound subject.
     for (i in words.indices) {
         if (i - start >= 2 && words[i].key == conjunction && words.getOrNull(i + 1)?.key in subjects) {
-            suggestClause(words.subList(start, i), language, supports)
+            suggestClause(words.subList(start, i), language)
             start = i + 1
         }
     }
-    suggestClause(words.subList(start, words.size), language, supports)
-    if (input === this && words.none { it.changed }) return null
+    suggestClause(words.subList(start, words.size), language)
+    if (!wasRepaired && words.none { it.changed }) return null
     for ((i, word) in words.withIndex()) {
         if (word.part.source == MessagePartSource.Typed &&
             ((i == 0 && word.key in subjects) || (language == "en" && word.key == "i"))
@@ -75,20 +81,81 @@ fun Message.suggestSentence(
             var text = part.displayText
             for (edit in changes.asReversed()) {
                 if (edit.index != index) continue
-                var replacement = edit.replacement
-                edit.before?.let { link ->
-                    if (part.source == MessagePartSource.Typed) replacement = "$link $replacement"
-                    else {
-                        val insertion = if (text.startsWith(' ')) " $link" else "$link "
-                        add(MessagePart(insertion, languageTag = part.languageTag))
-                    }
-                }
-                text = text.replaceRange(edit.range, replacement)
+                text = text.replaceRange(edit.range, edit.replacement)
             }
             add(if (text == part.displayText) part else part.copy(displayText = text, spokenText = text))
         }
     })
 }
+
+/** Reads the whole Message as subject, action, object, place, time and question, then writes it out. */
+private fun Message.reconstructSentence(
+    language: String,
+    supports: (String, String, String) -> Boolean,
+): Message? {
+    val original = displayText
+    val sentence = original.withoutTerminalPunctuation()
+    val end = original.drop(sentence.length).trim()
+    if (sentence != sentence.trim() || "  " in sentence || '\n' in sentence) return null
+    val units = mutableListOf<SentenceUnit>()
+    for ((index, part) in parts.withIndex()) {
+        val text = part.displayText
+        if (index > 0 && !text.startsWith(' ') && !parts[index - 1].displayText.endsWith(' ')) return null
+        val content = (if (index == parts.lastIndex) text.withoutTerminalPunctuation() else text).trim()
+        if (content.isEmpty() || !content.all { it.isLetterOrDigit() || it == ' ' }) return null
+        val texts = if (part.source == MessagePartSource.Typed) content.joinFixedPhrases(language) else listOf(content)
+        for (unit in texts) units += SentenceUnit(unit, part, language, isFirst = units.isEmpty())
+    }
+    if (units.size !in 2..20) return null
+    val connectors = if (language == "en") setOf("and", "but", "because") else setOf("og", "men", "fordi")
+    val clause = reconstruct(
+        units, connectors,
+        if (language == "en") EnglishSentence(supports)::clause else DanishSentence(supports)::clause,
+    ) ?: return null
+    // Never offer a sentence that loses or repeats something the Communicator selected.
+    if (clause.pieces.mapNotNull { it.unit }.let { it.size != units.size || it.toSet().size != units.size }) return null
+    // Danish moves "ikke" after "fordi". Leave that order to the Communicator.
+    if (language == "da" && units.any { it.key == "fordi" } && units.any { it.key == "ikke" }) return null
+    if (clause.pieces.joinToString(" ") { it.text }.equals(sentence, ignoreCase = true)) return null
+    return copy(parts = clause.pieces.toParts(end.ifEmpty { if (clause.isQuestion) "?" else "" }, original.takeLastWhile { it == ' ' }))
+}
+
+/** Buttons keep their identity. Neighboring typed and added words become one part. */
+private fun List<Piece>.toParts(end: String, trailing: String): List<MessagePart> {
+    val language = firstNotNullOfOrNull { it.unit?.part?.languageTag }
+    val parts = mutableListOf<MessagePart>()
+    fun append(text: String, origin: MessagePart) {
+        val last = parts.lastOrNull()
+        if (last != null && last.source == MessagePartSource.Typed && origin.source == MessagePartSource.Typed &&
+            last.languageTag == origin.languageTag
+        ) parts[parts.lastIndex] = last.copy(displayText = last.displayText + text, spokenText = last.spokenText + text)
+        else parts += origin.copy(displayText = text, spokenText = text)
+    }
+    for ((index, piece) in withIndex()) {
+        val text = if (index == 0) piece.text.replaceFirstChar { it.uppercase() } else " ${piece.text}"
+        append(text, piece.unit?.part ?: MessagePart(text, languageTag = language))
+    }
+    if (end.isNotEmpty() || trailing.isNotEmpty()) append(end + trailing, MessagePart(end, languageTag = language))
+    return parts
+}
+
+private fun String.joinFixedPhrases(language: String): List<String> {
+    val words = split(' ')
+    val phrases = if (language == "en") englishPhrases else danishPhrases
+    return buildList {
+        var i = 0
+        while (i < words.size) {
+            val size = (3 downTo 2).firstOrNull { size ->
+                i + size <= words.size && words.subList(i, i + size).joinToString(" ").lowercase() in phrases
+            } ?: 1
+            add(words.subList(i, i + size).joinToString(" "))
+            i += size
+        }
+    }
+}
+
+private val englishPhrases = setOf("last week", "last night", "next week", "right now", "in pain")
+private val danishPhrases = setOf("i går", "sidste uge", "i morgen", "næste uge", "i dag", "lige nu", "ked af det", "har brug for")
 
 private fun String.withoutTerminalPunctuation(): String {
     val text = trimEnd()
@@ -101,14 +168,13 @@ private fun String.withoutTerminalPunctuation(): String {
 private fun suggestClause(
     words: List<SentenceWord>,
     language: String,
-    supports: (String, String, String) -> Boolean,
 ) {
     if (words.size < 2) return
     val english = language == "en"
     // Only the final noun, so "two apple pies" never becomes "two apples pies".
     val noun = words.last()
     val previous = words[words.lastIndex - 1]
-    val count = if (words.size >= 3 && previous.canChange(WordType.Descriptor) &&
+    val count = if (english && words.size >= 3 && previous.canChange(WordType.Descriptor) &&
         inflectedForms(previous.text, WordType.Descriptor, language).isNotEmpty()
     ) words[words.lastIndex - 2].key else previous.key
     val numbers = if (english) englishCounts else danishCounts
@@ -122,94 +188,19 @@ private fun suggestClause(
     if (subject !in (if (english) englishSubjects else danishSubjects)) return
     val verb = words.getOrNull(start + 1) ?: return
 
-    val modifier = if (english) "very" else "meget"
-    val adjectiveIndex = if (verb.key == modifier) start + 2 else start + 1
-    val adjective = words.getOrNull(adjectiveIndex) ?: return
-    if (adjectiveIndex == words.lastIndex && adjective.canChange(WordType.Descriptor) &&
-        inflectedForms(adjective.text, WordType.Descriptor, language).isNotEmpty()
-    ) {
-        val copula = agreeVerb(if (english) "be" else "være", subject, language)
-        if (supports(subject, copula, adjective.key)) {
-            verb.before = if (yesterday) englishPast("be", subject) else copula
-        }
-        return
-    }
-
-    if (!english) suggestDanishLinks(words, supports)
     if (!verb.canChange(WordType.Verb)) return
     val present = agreeVerb(verb.base, subject, language)
     // Respect a different tense already selected on the grammar strip.
     if (verb.text == verb.base || verb.text == present) {
         verb.replacement = if (yesterday) englishPast(verb.base, subject) ?: verb.text else present
     }
-    if (english) suggestEnglishLinks(words, start + 1, supports)
-}
-
-/** Follow infinitives and already supplied links, e.g. "need to go bathroom". */
-private fun suggestEnglishLinks(
-    words: List<SentenceWord>,
-    start: Int,
-    supports: (String, String, String) -> Boolean,
-) {
-    var i = start
-    while (i < words.lastIndex) {
-        val head = words[i]
-        val lemma = linkVerbs[head.base.lowercase()] ?: break
-        if (!head.canChange(WordType.Verb)) break
-        val hasTo = words[i + 1].key == "to"
-        i += if (hasTo) 2 else 1
-        val target = words.getOrNull(i) ?: break
-        if (!target.canChange(WordType.Verb, WordType.Noun)) break
-        target.before = when {
-            target.key == "the" -> {
-                val noun = words.getOrNull(i + 1) ?: break
-                if (!hasTo && supports(lemma, "to", "the") && supports("to", "the", noun.key)) "to" else break
-            }
-            supports(lemma, "to", target.key) -> if (hasTo) null else "to"
-            supports(lemma, "to", "the") && supports("to", "the", target.key) ->
-                if (hasTo) "the" else "to the"
-            !hasTo && supports(lemma, "a", target.key) -> "a"
-            !hasTo && supports(lemma, "the", target.key) -> "the"
-            else -> break
-        }
-    }
-}
-
-private fun suggestDanishLinks(words: List<SentenceWord>, supports: (String, String, String) -> Boolean) {
-    if (words[1].key == "skal" && words.size == 3) {
-        val place = words.last()
-        if (!place.canChange(WordType.Noun)) return
-        if (supports("skal", "i", place.key)) place.before = "i"
-        else {
-            // Only choose a definite form explicitly attested in the destination phrase.
-            val form = (listOf(place.key) + inflectedForms(place.key, WordType.Noun, "da"))
-                .firstOrNull { supports("skal", "på", it) } ?: return
-            place.before = "på"
-            place.replacement = form
-        }
-        return
-    }
-    val hasHar = words[1].key == "har"
-    val i = if (hasHar) 2 else 1
-    val brug = words.getOrNull(i)?.takeIf { it.key == "brug" } ?: return
-    val hasFor = words.getOrNull(i + 1)?.key == "for"
-    val item = words.getOrNull(if (hasFor) i + 2 else i + 1) ?: return
-    val article = when {
-        supports("brug", "for", item.key) -> null
-        supports("brug", "for", "en") && supports("for", "en", item.key) -> "en"
-        supports("brug", "for", "et") && supports("for", "et", item.key) -> "et"
-        else -> return
-    }
-    if (!hasHar) brug.before = "har"
-    item.before = if (hasFor) article else if (article == null) "for" else "for $article"
 }
 
 private class SentenceWord(val index: Int, val range: IntRange, val text: String, val part: MessagePart) {
     val key = text.lowercase()
     val base = part.screenWord?.base ?: text
     var replacement = text
-    var before: String? = null
-    val changed: Boolean get() = before != null || replacement != text
+    val changed: Boolean get() = replacement != text
 
     fun canChange(vararg types: WordType): Boolean =
         if (part.source == MessagePartSource.Typed) text == key
@@ -224,13 +215,5 @@ private val negatives = setOf(
 )
 private val englishSubjects = setOf("i", "you", "he", "she", "it", "we", "they")
 private val danishSubjects = setOf("jeg", "du", "han", "hun", "den", "det", "vi", "i", "de", "man")
-private val linkVerbs by lazy {
-    buildMap {
-        for (verb in listOf("go", "want", "need", "like")) {
-            put(verb, verb)
-            for (form in inflectedForms(verb, WordType.Verb, "en")) put(form, verb)
-        }
-    }
-}
 private val englishCounts = setOf("two", "three", "four", "five", "six", "seven", "eight", "nine", "ten")
 private val danishCounts = setOf("to", "tre", "fire", "fem", "seks", "syv", "otte", "ni", "ti")
