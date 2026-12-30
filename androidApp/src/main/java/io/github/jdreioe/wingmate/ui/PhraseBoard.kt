@@ -55,6 +55,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Constraints
@@ -325,6 +326,7 @@ private fun TypingPageNavigation(
     modifier: Modifier = Modifier,
 ) {
     val historyLabel = stringResource(R.string.category_history)
+    val optionsLabel = stringResource(R.string.category_open_options)
     LazyRow(
         modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -348,7 +350,9 @@ private fun TypingPageNavigation(
                 },
                 label = { Text(category.name ?: stringResource(R.string.category_all)) },
                 // Right click opens the menu directly, open Category or not.
-                modifier = Modifier.onSecondaryClick(enabled = true) { onOpenCategoryMenu(category) },
+                modifier = Modifier
+                    .semantics { if (selected) onClick(label = optionsLabel, action = null) }
+                    .onSecondaryClick(enabled = true) { onOpenCategoryMenu(category) },
             )
         }
         if (showHistory) {

@@ -133,6 +133,19 @@ class PhraseScreenContentTest {
     }
 
     @Test
+    fun selectedCategoryNamesTheMenuActionAndOpensItThroughAccessibility() {
+        val actions = render(ready.copy(selectedPage = TypingPageSelection.Category(food)))
+
+        composeRule.onNodeWithText("Food")
+            .assert(SemanticsMatcher("names the category menu action") { node ->
+                node.config.getOrNull(SemanticsActions.OnClick)?.label == context.getString(R.string.category_open_options)
+            })
+            .performSemanticsAction(SemanticsActions.OnClick)
+
+        assertEquals(listOf(PhraseScreenAction.RequestDialog(TypingDialog.CategoryMenu, categoryId = food.id)), actions)
+    }
+
+    @Test
     fun emptyMessageFieldIsNamedByItsHint() {
         render(ready.copy(input = TextFieldValue("")))
 
