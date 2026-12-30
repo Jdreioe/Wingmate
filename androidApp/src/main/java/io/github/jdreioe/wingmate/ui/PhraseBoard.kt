@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
@@ -45,11 +46,13 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -70,6 +73,7 @@ import io.github.jdreioe.wingmate.application.TYPING_LIKELY_NEXT_PAGE_ID
 import io.github.jdreioe.wingmate.application.TypingScreenPage
 import io.github.jdreioe.wingmate.application.TypingScreenProjector
 import io.github.jdreioe.wingmate.application.isVisibleForTtsEngine
+import io.github.jdreioe.wingmate.application.pageSwipeIsActive
 import io.github.jdreioe.wingmate.application.typingCategoryPageId
 import io.github.jdreioe.wingmate.domain.CategoryItem
 import io.github.jdreioe.wingmate.domain.Settings
@@ -147,6 +151,16 @@ internal fun TypingScreenTray(
     /** False when the Action strip is shown elsewhere (the wide layout's side panel). */
     showActionStrip: Boolean = true,
 ) {
+    // Match the navigation chips, excluding the Add category action.
+    val pages = remember(categories, showHistory, showLikelyNext) {
+        buildList {
+            add(TypingPageSelection.AllPhrases)
+            categories.mapTo(this) { TypingPageSelection.Category(it) }
+            if (showHistory) add(TypingPageSelection.History)
+            if (showLikelyNext) add(TypingPageSelection.LikelyNext)
+        }
+    }
+    val selectedIndex = pages.indexOf(selection)
     val page = remember(selection) {
         when (selection) {
             TypingPageSelection.AllPhrases -> TypingScreenPage(TYPING_ALL_PAGE_ID, "All Phrases")
@@ -250,45 +264,60 @@ internal fun TypingScreenTray(
                     onOpenCategoryMenu,
                     onAddCategory,
                     addCategoryEnabled = vocabularyMutationsEnabled,
+                    selectedIndex = selectedIndex,
                     modifier = Modifier.fillMaxSize(),
                 )
 
-            is PageElementContent.PhraseCollection -> ObfBoardContent(
-                    state = ObfBoardUiState(
-                    board = board,
-                    extractedImages = emptyMap(),
-                    showMessageBar = false,
-                    messageText = "",
-                    showSpeakControl = false,
-                    showDeleteControl = false,
-                    showClearControl = false,
-                    // Fit whole rows to the keyboard-height tray without shrinking
-                    // below the Communicator's preferred minimum button size.
-                    scrollingMinimumCellHeight = phraseRowHeight ?: (72.dp * settings.inputFieldScale.coerceIn(0.75f, 2f)),
-                    scrollingMaximumCellHeight = phraseRowHeight,
-                    composesVisibleRowsOnly = readOnly,
-                    // Keep the Typing Phrase tray scrollable with finger-only long-press Edit/Delete/Reorder menus.
-                    allowTouchExit = false,
-                    settings = settings,
-                    focusedCell = focusedCell,
-                    highlightedButtonId = selectionHighlight.buttonId,
+            is PageElementContent.PhraseCollection -> key(page.id) {
+                PageSwipeBox(
+                    enabled = pages.size > 1 && selectedIndex >= 0 && pageSwipeIsActive(
+                        isEditMode = false,
+                        swipeBetweenPages = settings.swipeBetweenPages,
+                        holdToSelectMillis = settings.holdToSelectMillis,
+                        selectOnTouchDown = settings.selectOnTouchDown,
+                        selectOnTouchExit = settings.selectOnTouchExit,
                     ),
-                    feedback = feedback,
-                    onFocusCell = onFocusCell,
-                    onButtonClick = { button ->
-                        if (button.id == ADD_PHRASE_BUTTON_ID) {
-                            onAddPhrase()
-                        } else {
-                            selectionHighlight.select(button.id)
-                            button.projectedPhraseId()?.let(phrasesById::get)?.let(onPhraseActivated)
-                                ?: button.projectedHistoryId()?.let(historyById::get)?.let(onHistoryActivated)
-                        }
-                    },
-                    // Long-press for Edit / Delete, keep holding and drag to reorder,
-                    // like app icons on the home screen. History is read-only.
-                    reorder = reorder,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                    onSwipe = { step -> pages.getOrNull(selectedIndex + step)?.let(onSelectionChanged) },
+                    modifier = Modifier.fillMaxSize().clipToBounds(),
+                ) {
+                    ObfBoardContent(
+                        state = ObfBoardUiState(
+                            board = board,
+                            extractedImages = emptyMap(),
+                            showMessageBar = false,
+                            messageText = "",
+                            showSpeakControl = false,
+                            showDeleteControl = false,
+                            showClearControl = false,
+                            // Fit whole rows to the keyboard-height tray without shrinking
+                            // below the Communicator's preferred minimum button size.
+                            scrollingMinimumCellHeight = phraseRowHeight ?: (72.dp * settings.inputFieldScale.coerceIn(0.75f, 2f)),
+                            scrollingMaximumCellHeight = phraseRowHeight,
+                            composesVisibleRowsOnly = readOnly,
+                            // Keep the Typing Phrase tray scrollable with finger-only long-press Edit/Delete/Reorder menus.
+                            allowTouchExit = false,
+                            settings = settings,
+                            focusedCell = focusedCell,
+                            highlightedButtonId = selectionHighlight.buttonId,
+                        ),
+                        feedback = feedback,
+                        onFocusCell = onFocusCell,
+                        onButtonClick = { button ->
+                            if (button.id == ADD_PHRASE_BUTTON_ID) {
+                                onAddPhrase()
+                            } else {
+                                selectionHighlight.select(button.id)
+                                button.projectedPhraseId()?.let(phrasesById::get)?.let(onPhraseActivated)
+                                    ?: button.projectedHistoryId()?.let(historyById::get)?.let(onHistoryActivated)
+                            }
+                        },
+                        // Long-press for Edit / Delete, keep holding and drag to reorder,
+                        // like app icons on the home screen. History is read-only.
+                        reorder = reorder,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
+            }
 
             is PageElementContent.ActionStrip -> {
                     val ids = content.configuration.buttonIds
@@ -323,12 +352,23 @@ private fun TypingPageNavigation(
     onOpenCategoryMenu: (CategoryItem) -> Unit,
     onAddCategory: () -> Unit,
     addCategoryEnabled: Boolean,
+    selectedIndex: Int,
     modifier: Modifier = Modifier,
 ) {
+    val row = rememberLazyListState()
+    LaunchedEffect(selectedIndex) {
+        val layout = row.layoutInfo
+        val visible = layout.visibleItemsInfo.any {
+            it.index == selectedIndex && it.offset >= layout.viewportStartOffset &&
+                it.offset + it.size <= layout.viewportEndOffset
+        }
+        if (selectedIndex >= 0 && !visible) row.scrollToItem(selectedIndex)
+    }
     val historyLabel = stringResource(R.string.category_history)
     val optionsLabel = stringResource(R.string.category_open_options)
     LazyRow(
         modifier = modifier,
+        state = row,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
     ) {
