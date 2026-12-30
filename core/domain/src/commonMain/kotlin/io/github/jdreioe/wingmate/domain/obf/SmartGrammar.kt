@@ -11,13 +11,13 @@ fun inflectedForms(word: String, type: WordType?, locale: String?): List<String>
         "en" -> when (type) {
             WordType.Verb -> verbForms(base, "en")?.choices
             WordType.Noun -> nounForms(base, englishNounBucket(base.take(2)))
-            WordType.Descriptor -> englishAdjectives[base]
+            WordType.Descriptor -> lookup(base, englishAdjectiveBucket(base.take(2)), '|')
             else -> null
         }
         "da" -> when (type) {
             WordType.Verb -> verbForms(base, "da")?.choices
             WordType.Noun -> danishNounForms(base)
-            WordType.Descriptor -> danishAdjectives[base]
+            WordType.Descriptor -> lookup(base, danishAdjectiveBucket(base.take(2)), '|')
             else -> null
         }
         else -> null
@@ -60,8 +60,6 @@ private fun String.matchCase(original: String): String = when {
     else -> this
 }
 
-private fun String.consonantY() = endsWith('y') && this[lastIndex - 1] !in "aeiou"
-
 private val presentBe = setOf("be", "am", "is", "are")
 
 private class VerbForms(val present: String, val choices: List<String>)
@@ -80,17 +78,18 @@ private fun verbForms(base: String, language: String): VerbForms? {
     return VerbForms(choices.first(), choices)
 }
 
-private fun lookup(base: String, bucket: String): List<String>? {
+/** Adjective choices can contain spaces, so their two forms use a pipe separator. */
+private fun lookup(base: String, bucket: String?, separator: Char = ' '): List<String>? {
+    if (bucket == null) return null
     val key = "\n$base "
     val row = bucket.indexOf(key)
     if (row < 0) return null
     val start = row + key.length
-    return bucket.substring(start, bucket.indexOf('\n', start)).split(' ')
+    return bucket.substring(start, bucket.indexOf('\n', start)).split(separator)
 }
 
 /** Regular endings are stored as +suffix. A stem change has its full spelling. */
 private fun nounForms(base: String, bucket: String?): List<String>? {
-    if (bucket == null) return null
     return lookup(base, bucket)?.map { form ->
         if (form.startsWith('+')) base + form.drop(1) else form
     }
@@ -100,50 +99,4 @@ private fun danishNounForms(base: String): List<String>? {
     val forms = nounForms(base, danishNounBucket(base.take(2))) ?: return null
     val possessive = if (base.last() in "sxz") "$base'" else base + "s"
     return forms + possessive
-}
-
-// Descriptor also covers adverbs like "again" and "nu" in the starter vocabulary.
-private val englishAdjectives = buildMap {
-    put("good", listOf("better", "best"))
-    put("bad", listOf("worse", "worst"))
-    put("little", listOf("less", "least"))
-    put("many", listOf("more", "most"))
-    put("far", listOf("farther", "farthest"))
-    val regular = "big small hot cold happy sad angry sick fast slow loud quiet old new easy hard " +
-        "long short warm wet dry clean dirty soft nice silly tasty scary funny heavy tall light thin " +
-        "fat high low wide deep strong weak large dark bright hungry thirsty early late pretty young"
-    for (base in regular.split(' ')) {
-        val stem = when (base) {
-            "big", "hot", "sad", "wet", "thin", "fat" -> base + base.last()
-            else -> if (base.consonantY()) base.dropLast(1) + "i" else base.removeSuffix("e")
-        }
-        put(base, listOf(stem + "er", stem + "est"))
-    }
-    for (base in "tired difficult beautiful important excited worried nervous interesting scared".split(' ')) {
-        put(base, listOf("more $base", "most $base"))
-    }
-}
-
-private val danishAdjectives = buildMap {
-    put("god", listOf("bedre", "bedst"))
-    put("godt", listOf("bedre", "bedst"))
-    put("dårlig", listOf("værre", "værst"))
-    put("dårligt", listOf("værre", "værst"))
-    put("stor", listOf("større", "størst"))
-    put("lille", listOf("mindre", "mindst"))
-    put("gammel", listOf("ældre", "ældst"))
-    put("ung", listOf("yngre", "yngst"))
-    put("lang", listOf("længere", "længst"))
-    put("mange", listOf("flere", "flest"))
-    put("få", listOf("færre", "færrest"))
-    val regular = "hurtig varm kold glad træt syg klar høj svær kort hård blød ren sjov " +
-        "sød stærk svag rolig ny fin klog tung let tyk nem langsom tom smuk"
-    for (base in regular.split(' ')) {
-        val stem = when (base) {
-            "let", "tyk", "nem", "langsom", "tom", "smuk", "træt" -> base + base.last()
-            else -> base
-        }
-        val superlative = if (stem.endsWith("ig")) stem + "st" else stem + "est"
-        put(base, listOf(stem + "ere", superlative))
-    }
 }

@@ -1,13 +1,13 @@
 # Offline Smart Grammar
 
-[Smart Grammar](https://github.com/Jdreioe/Wingmate/issues/413) is opt-in. The shared [inflector](../core/domain/src/commonMain/kotlin/io/github/jdreioe/wingmate/domain/obf/SmartGrammar.kt) reads generated noun and verb forms for starter and custom Screens. Descriptors still use separate rules and reviewed lists.
+[Smart Grammar](https://github.com/Jdreioe/Wingmate/issues/413) is opt-in. The shared [inflector](../core/domain/src/commonMain/kotlin/io/github/jdreioe/wingmate/domain/obf/SmartGrammar.kt) reads generated noun, verb and adjective forms for starter and custom Screens.
 
 ## Updating the grammar tables
 
 Run `python3 -B scripts/grammar/generate.py` from the repository root with Python 3.12+, SQLite and Make on a Unix-like system. This maintainer command downloads three pinned inputs into `build/grammar`, checks their SHA-256 hashes and runs the ESDB build in a temporary directory. Normal builds and the apps use only checked-in data.
 
 1. For a dictionary upgrade, verify the upstream release, license and inputs before updating the pins in the [generator](../scripts/grammar/generate.py). Move the old input out of the cache when changing a pin. Check the [bundled notices](../notices/Grammar.txt).
-2. Review the printed changes for starter nouns and verbs, competing verb forms and deliberate exclusions, then inspect the full table diff for custom vocabulary. A missing starter verb or a preferred spelling absent from the source fails generation. Keep preferences tied to an attested sense. Both *lie down* and *tell a lie* have a Button labelled *lie*, so only *lies* and *lying* are safe across both.
+2. Review the printed changes for starter nouns, verbs and Descriptors, competing verb forms and deliberate exclusions, then inspect the full table diff for custom vocabulary. A missing starter verb or a preferred spelling absent from the source fails generation. Keep preferences tied to an attested sense. Both *lie down* and *tell a lie* have a Button labelled *lie*, so only *lies* and *lying* are safe across both.
 3. Run `./gradlew :core:domain:jvmTest :shared:jvmTest`. Regenerate and verify the tables and notices are byte-identical.
 
 The generated Kotlin files group words by their first two letters. Each verb line contains the exact base word, present form for agreement and remaining choices in selection order. Lookup scans one group without parsing the full dictionary or reading files on a tap. English uses US forms for all English locales in this version. Input spelling stays available. A word like *saw* that could already be another verb's past tense stays literal.
@@ -22,6 +22,12 @@ The [noun generator](../scripts/grammar/nouns.py) stores a suffix such as `+en` 
 - **Danish** groups definite and plural forms by dictionary entry, gender and number. Plural Buttons such as *børn* offer *børnene*. If singular and plural are spelled alike, the singular takes priority. Reviewed senses keep *vand* as the liquid and *tænder* as teeth. When the starter Screens use *frø* for both seeds and a frog, the conflicting forms are omitted. Known nouns take a possessive *s* or an apostrophe after *s*, *x* or *z*.
 
 The first noun import covers 1,197 of 1,257 English and 1,353 of 1,512 Danish single-word starter noun labels. This counts any available choice, including possessive-only entries. The remaining labels include names, compounds missing from the sources and words with no clear choice. The generator reports them for review.
+
+## Adjective choices
+
+The [adjective generator](../scripts/grammar/adjectives.py) requires a comparative and superlative from the same dictionary entry. It keeps reviewed exceptions, including *bad → worse / worst* and *lille → mindre / mindst*. Danish uses standard-marked pairs and a reviewed set of unstandardized candidates. The latter includes *hurtig → hurtigere / hurtigst*. Neuter forms such as *dyrt* are explicit aliases.
+
+Each row separates the two choices with `|` so that *more tired* and *mere bange* each replace one Button selection. The original remains available. The first import offers comparisons for 200 of 340 English and 120 of 327 Danish single-word starter Descriptors. The denominators include labels such as *again*, *venstre* and *første* that should remain literal.
 
 ## What the starter Screens tell us
 
@@ -55,10 +61,9 @@ The [ESDB terms](https://github.com/en-wl/wordlist/blob/rel-2026.02.25/Copyright
 
 **UniMorph** — Keep as a cross-check. The [English sample](https://github.com/unimorph/eng/tree/66e0e9e8e2dcd196da081a25a48e5c1fe3d8b49b) lacks *child → children*. The [Danish sample](https://github.com/unimorph/dan/tree/a14f95effb01e2fb81a252d36ee332d86f24d28b) matched only 15 starter verb lemmas and lacks *gå* and *spise*. Both list [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/). Keep their data out of the bundle.
 
-## Remaining work
+## Verify the complete interaction
 
-1. **Extend adjective comparisons.** Review adjective comparison pairs and periphrastic choices such as *more difficult*. Keep *again* and *nu* literal. Retire handwritten entries only after checking equivalent behavior or documenting a correction.
-2. **Verify the complete interaction.** Keep the [existing Message guards](../core/domain/src/commonMain/kotlin/io/github/jdreioe/wingmate/domain/Message.kt) and [selection checks](../shared/src/commonMain/kotlin/io/github/jdreioe/wingmate/application/CommunicationSessionFacade.kt). Test both platforms offline from a clean install. Confirm one tap below the Message bar updates only the intended insertion and spoken text, the original is recoverable, and stale taps cannot edit a later word. Check grammar off, spelling, math, recordings, alternate vocalizations, unsupported locales, phrases and unknown words. No vocabulary or Message logging.
+Keep the [existing Message guards](../core/domain/src/commonMain/kotlin/io/github/jdreioe/wingmate/domain/Message.kt) and [selection checks](../shared/src/commonMain/kotlin/io/github/jdreioe/wingmate/application/CommunicationSessionFacade.kt). Test both platforms offline from a clean install. Confirm one tap below the Message bar updates only the intended insertion and spoken text, the original is recoverable, and stale taps cannot edit a later word. Check grammar off, spelling, math, recordings, alternate vocalizations, unsupported locales, phrases and unknown words. No vocabulary or Message logging.
 
 ## When to close the issue
 

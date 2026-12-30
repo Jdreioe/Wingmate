@@ -13,6 +13,7 @@ from contextlib import closing
 from itertools import groupby
 from pathlib import Path
 
+from adjectives import danish_adjectives, english_adjectives
 from nouns import DANISH_SENSES, cor_nouns, danish_nouns, english_nouns
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -180,7 +181,7 @@ def generate(lang, kind, table, competing=()):
             for line in bucket.strip().splitlines():
                 word, forms = line.split(" ", 1)
                 previous[word] = forms
-    labels = starter_words(lang, kind)
+    labels = starter_words(lang, "descriptor" if kind == "adjective" else kind)
     print(f"{lang}: {len(table)} {kind}s, {len(labels & table.keys())}/{len(labels)} starter labels in table")
     for word in sorted(labels):
         if kind == "verb" and word in LITERAL[lang]:
@@ -223,8 +224,11 @@ def main():
         with closing(sqlite3.connect(folder / "us.db")) as db:
             generate("en", "verb", *verbs("en", english(db)))
             generate("en", "noun", english_nouns(db))
+            generate("en", "adjective", english_adjectives(db))
         with cor.open(encoding="utf-8") as lines:
             generate("da", "verb", *verbs("da", danish(lines)))
+            lines.seek(0)
+            generate("da", "adjective", danish_adjectives(lines))
             lines.seek(0)
             core = danish_nouns(cor_nouns(lines))
         if missing := DANISH_SENSES.keys() - core.keys():

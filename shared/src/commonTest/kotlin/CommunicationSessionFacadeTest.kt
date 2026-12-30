@@ -137,6 +137,24 @@ class CommunicationSessionFacadeTest {
     }
 
     @Test
+    fun aMultiwordComparisonCanBeReplacedAndRestoredAsOneSelection() = facadeTest(
+        settings = Settings(smartGrammarEnabled = true)
+    ) { facade ->
+        val button = ObfButton(id = "afraid", label = "bange").withWordType(WordType.Descriptor)
+        val home = page.copy(buttons = listOf(button))
+        facade.editText("Jeg er")
+        facade.appendScreenPart("bange", "core", home.id, button.id, false, vocabularyPage = home)
+        val original = facade.state().activeMessage
+        facade.selectWordForm(original.parts.last(), "mere bange")
+        val changed = facade.state().activeMessage
+        assertEquals("Jeg er mere bange", changed.displayText)
+        assertEquals(changed.displayText, changed.spokenText)
+        assertEquals(original.parts.size, changed.parts.size)
+        facade.selectWordForm(changed.parts.last(), "bange")
+        assertEquals(original, facade.state().activeMessage)
+    }
+
+    @Test
     fun grammarIsOffByDefault() = facadeTest { facade ->
         facade.editText("Jeg")
         facade.appendScreenPart("gå", "core", page.id, "walk", false, vocabularyPage = page)
