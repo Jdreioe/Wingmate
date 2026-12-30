@@ -207,6 +207,31 @@ class PhraseScreenViewModelTest {
     }
 
     @Test
+    fun `Typing reads History only when visible and ranks suggestions only when enabled`() = runTest {
+        val older = SaidText(id = 1, saidText = "First", date = 1L)
+        val newer = SaidText(id = 2, saidText = "Second", date = 2L)
+        val operations = operations(settings = Settings(historyVisible = false)).apply {
+            historyItems = listOf(older, newer, older.copy(id = 3, visibleInHistory = false))
+        }
+        val viewModel = PhraseScreenViewModel(SavedStateHandle(), operations)
+        assertEquals(0, operations.historyReads)
+
+        operations.settings.update { it.copy(historyVisible = true) }
+        assertEquals(listOf(newer, older), viewModel.state.value.history)
+        assertTrue(viewModel.state.value.likelyNext.isEmpty())
+
+        operations.settings.update { it.copy(likelyNextPageEnabled = true) }
+        assertEquals(listOf(older), viewModel.state.value.likelyNext)
+
+        val reads = operations.historyReads
+        operations.settings.update { it.copy(historyVisible = false) }
+        viewModel.onAction(PhraseScreenAction.RetryHistory)
+        assertEquals(reads, operations.historyReads)
+        assertTrue(viewModel.state.value.history.isEmpty())
+        assertTrue(viewModel.state.value.likelyNext.isEmpty())
+    }
+
+    @Test
     fun `Likely next Page follows History and closes when the experiment is turned off`() = runTest {
         val operations = operations(settings = Settings(primaryLanguage = "en-US", likelyNextPageEnabled = true)).apply {
             historyItems = listOf(
@@ -226,6 +251,7 @@ class PhraseScreenViewModelTest {
         operations.settings.update { it.copy(likelyNextPageEnabled = false) }
         assertEquals(TypingPageSelection.AllPhrases, viewModel.state.value.selectedPage)
         assertFalse(viewModel.state.value.showLikelyNext)
+        assertTrue(viewModel.state.value.likelyNext.isEmpty())
     }
 
     @Test
@@ -654,7 +680,11 @@ class PhraseScreenViewModelTest {
         }
 
         var historyItems = emptyList<SaidText>()
-        override suspend fun history(): List<SaidText> = historyItems
+        var historyReads = 0
+        override suspend fun history(includeLikelyNext: Boolean): TypingHistory {
+            historyReads++
+            return TypingHistory(historyItems, includeLikelyNext)
+        }
         override suspend fun voice(): Voice? = null
         override suspend fun requiresUnlock(): Boolean {
             unlockCheck?.await()
