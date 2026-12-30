@@ -90,13 +90,39 @@ private fun lookup(base: String, bucket: String?, separator: Char = ' '): List<S
 
 /** Regular endings are stored as +suffix. A stem change has its full spelling. */
 private fun nounForms(base: String, bucket: String?): List<String>? {
-    return lookup(base, bucket)?.map { form ->
-        if (form.startsWith('+')) base + form.drop(1) else form
-    }
+    return lookup(base, bucket)?.map { expandNoun(base, it.removePrefix("=")) }
 }
 
 private fun danishNounForms(base: String): List<String>? {
     val forms = nounForms(base, danishNounBucket(base.take(2))) ?: return null
     val possessive = if (base.last() in "sxz") "$base'" else base + "s"
     return forms + possessive
+}
+
+private fun expandNoun(base: String, form: String) =
+    if (form.startsWith('+')) base + form.drop(1) else form
+
+/** Counting takes an indefinite plural. Never substitute a possessive or e.g. skoene. */
+internal fun countingPlural(word: String, language: String): String? {
+    val base = word.lowercase()
+    val prefix = base.take(2)
+    val form = when (language) {
+        "en" -> lookup(base, englishNounBucket(prefix))?.firstOrNull()?.takeUnless { '\'' in it }
+        "da" -> lookup(base, danishNounBucket(prefix))?.getOrNull(1)?.takeUnless { it.startsWith('=') }
+        else -> null
+    } ?: return null
+    return expandNoun(base, form).matchCase(word)
+}
+
+/** A missing past (e.g. lie) shifts the -ing form forward in the compact table. */
+internal fun englishPast(word: String, subject: String): String? {
+    val base = word.lowercase()
+    val past = if (base in presentBe) {
+        if (subject in listOf("we", "you", "they")) "were" else "was"
+    } else {
+        val choices = verbForms(base, "en")?.choices ?: return null
+        if (choices.getOrNull(2)?.endsWith("ing") != true) return null
+        choices[1]
+    }
+    return past.matchCase(word)
 }

@@ -18,7 +18,14 @@ import kotlinx.coroutines.withContext
 class SimpleNGramPredictionService {
     private val mutex = Mutex()
 
-    private companion object {
+    internal companion object {
+        /** Freeze just the seed transitions needed to check missing words, without loading History. */
+        fun seedTrigrams(sentences: List<String>): Map<String, Map<String, Int>> {
+            val model = SimpleNGramPredictionService()
+            sentences.forEach { model.trainOnText(it, SEED_CORPUS_WEIGHT) }
+            return model.trigramCounts
+        }
+
         private const val SHORT_PREFIX_CANDIDATE_LIMIT = 64
         private const val PREFIX_CANDIDATE_LIMIT = 128
         private const val FALLBACK_CANDIDATE_LIMIT = 128

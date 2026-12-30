@@ -18,8 +18,10 @@ import io.github.jdreioe.wingmate.infrastructure.InMemoryCommunicationSessionDat
 import io.github.jdreioe.wingmate.infrastructure.InMemorySaidTextRepository
 import io.github.jdreioe.wingmate.infrastructure.InMemorySettingsRepository
 import io.github.jdreioe.wingmate.infrastructure.NoopSpeechService
+import io.github.jdreioe.wingmate.infrastructure.OfflineSentenceGrammar
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -155,7 +157,40 @@ class CommunicationSessionFacadeTest {
     }
 
     @Test
+    fun sentencePreviewIsOptionalReversibleAndCannotOverwriteNewerEdits() = facadeTest(
+        settings = Settings(smartGrammarEnabled = true)
+    ) { facade ->
+        val apple = ObfButton(id = "apple", label = "apple").withWordType(WordType.Noun)
+        val home = page.copy(locale = "en", buttons = listOf(apple))
+        facade.editText("He want two")
+        facade.appendScreenPart("apple", "core", home.id, apple.id, false, vocabularyPage = home)
+        runCurrent()
+        val original = facade.state().activeMessage
+        assertEquals("He want two apple", original.displayText)
+        val preview = requireNotNull(facade.state().sentenceEdit)
+        assertEquals("He wants two apples", preview.replacement.displayText)
+        facade.applySentenceEdit(preview)
+        runCurrent()
+        val applied = facade.state()
+        assertEquals(original.parts.last().source, applied.activeMessage.parts.last().source)
+        assertEquals("He wants two apples", applied.activeMessage.spokenText)
+        val undo = requireNotNull(applied.sentenceEdit)
+        assertEquals(true, undo.isUndo)
+        facade.applySentenceEdit(undo)
+        runCurrent()
+        assertEquals(original, facade.state().activeMessage)
+        facade.applySentenceEdit(preview)
+        assertEquals(original, facade.state().activeMessage)
+        facade.editText("Something else")
+        facade.applySentenceEdit(undo)
+        assertEquals("Something else", facade.state().activeMessage.displayText)
+    }
+
+    @Test
     fun grammarIsOffByDefault() = facadeTest { facade ->
+        facade.editText("I tired")
+        runCurrent()
+        assertEquals(null, facade.state().sentenceEdit)
         facade.editText("Jeg")
         facade.appendScreenPart("gå", "core", page.id, "walk", false, vocabularyPage = page)
         assertEquals("Jeg gå", facade.state().activeMessage.displayText)
@@ -179,7 +214,7 @@ class CommunicationSessionFacadeTest {
     private fun facadeTest(
         dataSource: CommunicationSessionDataSource = InMemoryCommunicationSessionDataSource(),
         settings: Settings = Settings(),
-        block: (CommunicationSessionFacade) -> Unit,
+        block: TestScope.(CommunicationSessionFacade) -> Unit,
     ) = runTest {
         // SettingsStateManager loads on Dispatchers.Main.
         Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
@@ -193,7 +228,9 @@ class CommunicationSessionFacadeTest {
             )
             runCurrent()
             val repository = InMemorySettingsRepository().apply { update(settings) }
-            block(CommunicationSessionFacade(session, SettingsStateManager(repository)))
+            val manager = SettingsStateManager(repository)
+            session.observeSentenceSuggestions(manager.settings, OfflineSentenceGrammar::suggest)
+            block(CommunicationSessionFacade(session, manager))
         } finally {
             Dispatchers.resetMain()
         }

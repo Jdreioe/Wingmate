@@ -774,7 +774,9 @@
 "settings.display.message_bar" = "Nachrichtenleiste anzeigen";
 "settings.display.speak_button" = "Sprechtaste in der Nachrichtenleiste anzeigen";
 "settings.display.smart_grammar" = "Intelligente Grammatik";
-"settings.display.smart_grammar_detail" = "Wortformen unter der Nachrichtenleiste anzeigen und Verben nach Pronomen im Englischen und Dänischen anpassen.";
+"settings.display.smart_grammar_detail" = "Schlägt auf diesem Gerät Korrekturen für englische und dänische Sätze vor. Zeigt auf Tafeln auch Wortformen an und passt Verben nach Pronomen an.";
+"grammar.use" = "„%@“ verwenden";
+"grammar.undo" = "Satzänderung rückgängig machen";
 "settings.display.word_type_colors" = "Automatische Fitzgerald-Farben nach Wortart";
 "settings.interaction.description" = "Wähle, wie du zeigst, auswählst und Pausen machst. Tastenkürzel wirken nur auf ein Kommunikationsziel.";
 "settings.interaction.rest_key" = "Taste für Ruhemodus";

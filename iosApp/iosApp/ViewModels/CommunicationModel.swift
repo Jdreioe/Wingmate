@@ -31,6 +31,7 @@ protocol CommunicationService {
         isPrediction: Bool
     )
     func selectWordForm(expected: Shared.MessagePart, form: String)
+    func applySentenceEdit(_ edit: Shared.SentenceEdit)
     func removeLastPart(spellingMode: Bool)
     func clearMessage()
     func swapHeldMessage()
@@ -129,6 +130,10 @@ struct SharedCommunicationService: CommunicationService {
         )
     }
 
+    func applySentenceEdit(_ edit: Shared.SentenceEdit) {
+        resolveSession().applySentenceEdit(edit: edit)
+    }
+
     func selectWordForm(expected: Shared.MessagePart, form: String) {
         resolveSession().selectWordForm(expected: expected, form: form)
     }
@@ -225,6 +230,7 @@ final class CommunicationModel: ObservableObject {
     // Shared Message (#306)
     @Published private(set) var input: String = ""
     var inputSelectionRange: NSRange = NSRange(location: 0, length: 0)
+    @Published private(set) var sentenceEdit: Shared.SentenceEdit?
     @Published private(set) var messageParts: [Shared.MessagePart] = []
     @Published private(set) var heldMessageText: String? = nil
     @Published private(set) var playback: Shared.SessionPlayback = .idle
@@ -348,6 +354,7 @@ final class CommunicationModel: ObservableObject {
             .filter { $0.languageTag == secondary }
             .map { NSRange(location: Int($0.range.start), length: Int($0.range.length)) }
         if ranges != secondaryLanguageRanges { secondaryLanguageRanges = ranges }
+        if sentenceEdit !== state.sentenceEdit { sentenceEdit = state.sentenceEdit }
         if messageParts != state.activeMessage.parts {
             messageParts = state.activeMessage.parts
             resolveScreenButtonLooks(for: state.activeMessage.parts + (state.heldMessage?.parts ?? []))
@@ -493,6 +500,11 @@ final class CommunicationModel: ObservableObject {
                 isPrediction: isPrediction
             )
         }
+    }
+
+    func applySentenceEdit(_ suggestion: Shared.SentenceEdit) {
+        editMessage { service.applySentenceEdit(suggestion) }
+        inputSelectionRange = NSRange(location: (input as NSString).length, length: 0)
     }
 
     func selectWordForm(_ form: String, for part: Shared.MessagePart) {

@@ -105,6 +105,7 @@ internal sealed interface PhraseScreenAction {
     data object Shown : PhraseScreenAction
     data object RetryHistory : PhraseScreenAction
     data object RetryMutation : PhraseScreenAction
+    data class ApplySentence(val edit: SentenceEdit) : PhraseScreenAction
     data class EditInput(val value: TextFieldValue) : PhraseScreenAction
     data class MathMode(val enabled: Boolean) : PhraseScreenAction
     data class FocusCell(val cell: Pair<Int, Int>?) : PhraseScreenAction
@@ -297,6 +298,13 @@ internal class PhraseScreenViewModel(
             PhraseScreenAction.RetryHistory -> loadHistory()
             PhraseScreenAction.RetryMutation -> state.value.failedMutation?.let(::onAction)
             is PhraseScreenAction.EditInput -> editInput(action.value)
+            is PhraseScreenAction.ApplySentence -> {
+                operations.communicate(CommunicationAction.ApplySentenceEdit(action.edit))
+                val text = operations.communication.value.activeMessage.displayText
+                savedState["cursor"] = text.length
+                savedState["cursorEnd"] = text.length
+                _state.update { it.copy(input = TextFieldValue(text, TextRange(text.length))) }
+            }
             is PhraseScreenAction.MathMode -> {
                 savedState["math"] = action.enabled && supportsMathMode(state.value.settings.ttsEngine)
                 _state.update { it.copy(mathMode = savedState["math"] ?: false) }

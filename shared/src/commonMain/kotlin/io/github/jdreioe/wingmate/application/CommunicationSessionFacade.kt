@@ -10,6 +10,7 @@ import io.github.jdreioe.wingmate.domain.Message
 import io.github.jdreioe.wingmate.domain.MessagePart
 import io.github.jdreioe.wingmate.domain.MessagePartSource
 import io.github.jdreioe.wingmate.domain.Phrase
+import io.github.jdreioe.wingmate.domain.SentenceEdit
 import io.github.jdreioe.wingmate.domain.TextSpan
 import io.github.jdreioe.wingmate.domain.Voice
 import io.github.jdreioe.wingmate.domain.fromTextDiff
@@ -52,6 +53,7 @@ data class NativePhraseActivation(
 data class NativeCommunicationState(
     val activeMessage: Message,
     val heldMessage: Message?,
+    val sentenceEdit: SentenceEdit?,
     val playback: SessionPlayback,
     val notice: SessionNotice?,
     /** True while the Message is being written, so a storage Retry can be disabled. */
@@ -163,6 +165,10 @@ class CommunicationSessionFacade(
         session.accept(CommunicationAction.AppendPart(part, spellingMode, isPrediction))
     }
 
+    fun applySentenceEdit(edit: SentenceEdit) {
+        session.accept(CommunicationAction.ApplySentenceEdit(edit))
+    }
+
     fun selectWordForm(expected: MessagePart, form: String) {
         if (!settings.getCurrentSettings().smartGrammarEnabled) return
         session.selectWordForm(expected, form)
@@ -257,6 +263,7 @@ private fun CommunicationSessionState.toNative(): NativeCommunicationState {
     return NativeCommunicationState(
         activeMessage = activeMessage,
         heldMessage = heldMessage,
+        sentenceEdit = sentenceEdit,
         playback = when (playbackStatus) {
             CommunicationPlaybackStatus.Idle -> SessionPlayback.Idle
             CommunicationPlaybackStatus.Preparing -> SessionPlayback.Preparing

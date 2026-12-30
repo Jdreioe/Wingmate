@@ -546,6 +546,11 @@ internal fun PhraseScreenContent(
                             modifier = trayModifier,
                         )
                     }
+                    if (settings.smartGrammarEnabled && !ui.mathMode && input.composition == null) {
+                        communicationState.sentenceEdit?.let { edit ->
+                            SentenceEditButton(edit) { onAction(PhraseScreenAction.ApplySentence(it)) }
+                        }
+                    }
                     if (wideTyping) {
                         val heldMessage = communicationState.heldMessage
                         // The Message shows whole lines, more scroll inside: three, or two while the

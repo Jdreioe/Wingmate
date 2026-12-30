@@ -92,6 +92,7 @@ import io.github.jdreioe.wingmate.infrastructure.NoGoogleApiRequestHeaders
 import io.github.jdreioe.wingmate.infrastructure.NoopSpeechService
 import io.github.jdreioe.wingmate.infrastructure.ObfParser
 import io.github.jdreioe.wingmate.infrastructure.OfflineLanguageSeedCorpus
+import io.github.jdreioe.wingmate.infrastructure.OfflineSentenceGrammar
 import io.github.jdreioe.wingmate.infrastructure.RealAacLogger
 import io.github.jdreioe.wingmate.infrastructure.SymbolSearchClient
 import io.github.jdreioe.wingmate.platform.FilePicker
@@ -233,7 +234,9 @@ internal val communicationModule: Module = module {
             audioRouter = get(),
             powerSavingState = get(),
             messageStats = get(),
-        )
+        ).apply {
+            observeSentenceSuggestions(settingsStateManager.settings, OfflineSentenceGrammar::suggest)
+        }
     }
     singleOf(::CommunicationFacade)
     singleOf(::CommunicationSessionFacade)

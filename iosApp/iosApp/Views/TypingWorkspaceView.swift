@@ -203,6 +203,7 @@ struct TypingWorkspaceView: View {
                 likelyNextRow
             }
             rowsAboveBar
+            if model.settings.smartGrammarEnabled { SentenceEditButton(communication: model.communication) }
             TypingMessageBar(
                 model: model,
                 messageFocused: $messageFocused,
@@ -241,6 +242,7 @@ struct TypingWorkspaceView: View {
             AdaptiveFoldSplitView(splitAxis: .vertical, primaryRatio: 0.42, spacing: 12) {
                 VStack(spacing: 8) {
                     statusRows
+                    if model.settings.smartGrammarEnabled { SentenceEditButton(communication: model.communication) }
                     HStack(alignment: .top, spacing: 12) {
                         wideMessageInput(height: messageHeight)
                         wideTopSpeechControls
@@ -283,6 +285,7 @@ struct TypingWorkspaceView: View {
     private func widePrimaryColumn(messageHeight: CGFloat) -> some View {
         VStack(spacing: 10) {
             statusRows
+            if model.settings.smartGrammarEnabled { SentenceEditButton(communication: model.communication) }
             wideMessageInput(height: messageHeight)
             if onScreenKeyboard && model.communication.likelyNextAvailable {
                 likelyNextRow

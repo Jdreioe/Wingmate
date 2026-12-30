@@ -367,7 +367,9 @@
 "settings.display.columns" = "Gitterkolonner";
 "settings.display.high_contrast" = "Høj kontrast";
 "settings.display.smart_grammar" = "Smart grammatik";
-"settings.display.smart_grammar_detail" = "Vis bøjningsformer under beskedlinjen, og bøj udsagnsord efter stedord på dansk og engelsk.";
+"settings.display.smart_grammar_detail" = "Foreslå rettelser til danske og engelske sætninger på enheden. På skærme vises også bøjningsformer, og udsagnsord bøjes efter stedord.";
+"grammar.use" = "Brug “%@”";
+"grammar.undo" = "Fortryd sætningsændring";
 "settings.display.word_type_colors" = "Automatiske Fitzgerald-ordtypefarver";
 "boardset.cell.word_type" = "Ordtype";
 "boardset.cell.word_type.automatic" = "Automatisk";
