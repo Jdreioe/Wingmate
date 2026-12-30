@@ -1931,6 +1931,33 @@ class LinuxCoreTest {
     }
 
     @Test
+    fun hidingHistoryRejectsAnEarlierTypingSelectionWithoutSpeakingOrChangingTheMessage() {
+        val (core, host, dir) = newCore()
+        fun call(method: String, params: String = "{}") =
+            json.parseToJsonElement(core.callJson(method, params)).jsonObject.getValue("ok")
+        try {
+            call("session.speakText", """{"text":"Synthetic item","recordHistory":true}""")
+            val entry = call("typing.state").jsonObject.getValue("history").jsonArray.single().jsonObject
+            val activation = """{"phraseId":${entry.getValue("id")},"behavior":"SpeakAndAdd"}"""
+            call("session.editText", """{"text":"Draft"}""")
+            val playbackCount = host.spoken.size
+
+            call("settings.update", """{"historyVisible":false}""")
+            val reply = json.parseToJsonElement(core.callJson("session.activatePhrase", activation)).jsonObject
+            assertEquals("notfound", reply.getValue("error").jsonObject.getValue("kind").jsonPrimitive.content)
+            assertEquals("Draft", call("session.state").jsonObject.getValue("activeText").jsonPrimitive.content)
+            assertEquals(playbackCount, host.spoken.size)
+
+            call("settings.update", """{"historyVisible":true}""")
+            call("session.activatePhrase", activation)
+            assertEquals(playbackCount + 1, host.spoken.size)
+        } finally {
+            core.close()
+            FileSystem.SYSTEM.deleteRecursively(dir)
+        }
+    }
+
+    @Test
     fun historyVisibilityIsCapturedWhenSpeechIsRequestedOnEverySpeechPath() {
         val dir = tempDir()
         val (core, host, _) = newCore(dir)

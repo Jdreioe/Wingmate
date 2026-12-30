@@ -45,6 +45,7 @@ import io.github.jdreioe.wingmate.domain.fromScreenButton
 import io.github.jdreioe.wingmate.domain.Phrase
 import io.github.jdreioe.wingmate.domain.PhraseRepository
 import io.github.jdreioe.wingmate.domain.PronunciationDictionaryRepository
+import io.github.jdreioe.wingmate.domain.SaidText
 import io.github.jdreioe.wingmate.domain.SaidTextRepository
 import io.github.jdreioe.wingmate.domain.Settings
 import io.github.jdreioe.wingmate.domain.SettingsRepository
@@ -526,7 +527,7 @@ class LinuxCore @JvmOverloads constructor(
             val (phrase, activation, voice, snapshot) = stateMutex.withLock {
                 val phraseId = p.str("phraseId")
                 val found = phraseRepository.getAll().firstOrNull { it.id == phraseId && it.isGridPhrase() && !it.isHidden }
-                    ?: readHistoryPhrases(likelyNext = false).firstOrNull { it.id == phraseId }
+                    ?: findHistoryPhrase(phraseId)
                     ?: throw NativeFailure(NativeFailureKind.NotFound)
                 val tray = typingScreenFacade.tray()
                 val behavior = p.strOrNull("behavior")?.let { name ->
@@ -3150,19 +3151,29 @@ class LinuxCore @JvmOverloads constructor(
     private suspend fun readHistoryPhrases(likelyNext: Boolean): List<Phrase> {
         val said = saidTextRepository.list()
         val items = if (likelyNext) likelyNextMessages(said, limit = 8) else said.filter { it.visibleInHistory }
-        return items.map { s ->
-            val createdAt = s.createdAt ?: s.date ?: 0L
-            Phrase(
-                id = "history-" + (s.id?.toString() ?: createdAt.toString()),
-                text = s.saidText ?: "",
-                name = null,
-                backgroundColor = "#00000000",
-                parentId = null,
-                createdAt = createdAt,
-                recordingPath = s.audioFilePath,
-            )
-        }
+        return items.map { it.toHistoryPhrase() }
     }
+
+    /** A selection can arrive after History was hidden or cleared. Resolve it against current data. */
+    private suspend fun findHistoryPhrase(id: String): Phrase? {
+        if (!id.startsWith("history-") || !settingsFacade.getSettings().historyVisible) return null
+        return saidTextRepository.list()
+            .firstOrNull { it.visibleInHistory && it.historyPhraseId == id }
+            ?.toHistoryPhrase()
+    }
+
+    private val SaidText.historyPhraseId: String
+        get() = "history-${id?.toLong() ?: createdAt ?: date ?: 0L}"
+
+    private fun SaidText.toHistoryPhrase() = Phrase(
+        id = historyPhraseId,
+        text = saidText.orEmpty(),
+        name = null,
+        backgroundColor = "#00000000",
+        parentId = null,
+        createdAt = createdAt ?: date ?: 0L,
+        recordingPath = audioFilePath,
+    )
 
     @OptIn(ExperimentalEncodingApi::class)
     private fun saveBase64Preview(id: String, base64: String, mediaType: String): String {
