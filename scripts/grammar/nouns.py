@@ -108,15 +108,21 @@ def danish_nouns(entries):
                     continue
                 definite = matching_forms(bases, i, forms[number, "best"])
                 other = matching_forms(bases, i, forms["pl", "ubest"]) if number == "sg" else set()
-                target[word].append((definite, other))
+                # If the Button already spells both numbers, offer both definite forms
+                # (skoen, skoene). Keep the plural within this same dictionary sense.
+                definite_plural = set()
+                if word in other:
+                    plurals = forms["pl", "ubest"]
+                    definite_plural = matching_forms(plurals, plurals.index(word), forms["pl", "best"])
+                target[word].append((definite, other, definite_plural))
 
     result = {}
-    # A singular form can also be its own plural (e.g. sko).
+    # Prefer the singular entry over unrelated plurals with the same spelling.
     preferred = {"øje": "øjne", "øre": "ører", "mennesker": "menneskene"}
     for word, senses in (plural | singular).items():
         choices = []
         for index, slot in enumerate(zip(*senses)):
-            if index == 1 and word in ("kaffe", "medicin"):
+            if index > 0 and word in ("broccoli", "kaffe", "medicin", "selleri", "spaghetti"):
                 continue
             shared = set.intersection(*slot)
             if len(shared) == 1:
