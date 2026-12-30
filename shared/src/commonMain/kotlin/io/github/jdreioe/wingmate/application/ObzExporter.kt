@@ -52,13 +52,13 @@ class ObzExporter(
             ?: return ObzExportResult.Failure(ObzExportErrorCode.ROOT_NOT_FOUND, "Root board '$rootBoardId' was not found")
 
         val duplicateBoardIds = duplicates(boards.map { it.id })
-        val duplicateImageIds = duplicates(boards.flatMap { board -> board.images.map { it.id } })
-        val duplicateSoundIds = duplicates(boards.flatMap { board -> board.sounds.map { it.id } })
+        val duplicateImageIds = conflictingMediaIds(boards, ObfBoard::images, ObfImage::id)
+        val duplicateSoundIds = conflictingMediaIds(boards, ObfBoard::sounds, ObfSound::id)
         val duplicateIds = duplicateBoardIds + duplicateImageIds + duplicateSoundIds
         if (duplicateIds.isNotEmpty()) {
             return ObzExportResult.Failure(
                 ObzExportErrorCode.DUPLICATE_ID,
-                "Package-wide IDs must be unique",
+                "Duplicate board IDs or conflicting media IDs",
                 duplicateIds.sorted()
             )
         }
@@ -74,12 +74,18 @@ class ObzExporter(
         val entries = mutableMapOf<String, ByteArray>()
         val unresolved = mutableListOf<String>()
 
+        val packagedImages = mutableMapOf<String, ObfImage>()
+        val packagedSounds = mutableMapOf<String, ObfSound>()
         val rewrittenBoards = boards.map { board ->
             val images = board.images.map { image ->
-                rewriteImage(image, loadMedia, entries, imageFiles, unresolved)
+                packagedImages.getOrPut(image.id) {
+                    rewriteImage(image, loadMedia, entries, imageFiles, unresolved)
+                }
             }
             val sounds = board.sounds.map { sound ->
-                rewriteSound(sound, loadMedia, entries, soundFiles, unresolved)
+                packagedSounds.getOrPut(sound.id) {
+                    rewriteSound(sound, loadMedia, entries, soundFiles, unresolved)
+                }
             }
             val buttons = board.buttons.map { button ->
                 val link = button.loadBoard
@@ -222,6 +228,22 @@ class ObzExporter(
         "audio/wav", "audio/x-wav" -> "wav"
         "audio/ogg" -> "ogg"
         else -> path?.substringAfterLast('.', "")?.lowercase()?.takeIf { it.matches(Regex("[a-z0-9]{1,5}")) } ?: default
+    }
+
+    /** Pages may reuse a manifest entry only if its source, attribution and other metadata agree. */
+    private fun <T> conflictingMediaIds(
+        boards: List<ObfBoard>,
+        media: (ObfBoard) -> List<T>,
+        idOf: (T) -> String,
+    ): Set<String> = buildSet {
+        val known = mutableMapOf<String, T>()
+        for (board in boards) {
+            val local = mutableSetOf<String>()
+            for (item in media(board)) {
+                val id = idOf(item)
+                if (!local.add(id) || known.getOrPut(id) { item } != item) add(id)
+            }
+        }
     }
 
     private fun duplicates(ids: List<String>): Set<String> =

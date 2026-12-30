@@ -239,6 +239,35 @@ class ObzExporterTest {
     }
 
     @Test
+    fun repeatedMediaWithinAPageOrConflictingMediaAcrossPagesRemainInvalid() = runBlocking {
+        val image = rootBoard.images.single()
+        val samePage = rootBoard.copy(images = listOf(image, image))
+        val differentSource = foodBoard.copy(images = listOf(image.copy(path = "images/other.png")))
+        val differentCredit = foodBoard.copy(images = listOf(image.copy(license = ObfLicense(authorName = "Other"))))
+        for (pages in listOf(listOf(samePage), listOf(rootBoard, differentSource), listOf(rootBoard, differentCredit))) {
+            val result = exporter.exportResult(pages, "root", mediaLoader)
+            assertEquals(ObzExportErrorCode.DUPLICATE_ID, assertIs<ObzExportResult.Failure>(result).code)
+        }
+    }
+
+    @Test
+    fun pagesSharingASymbolAndRecordingPackageEachFileOnce() = runBlocking {
+        val shared = rootBoard.copy(sounds = foodBoard.sounds)
+        val other = foodBoard.copy(images = rootBoard.images)
+        val reads = mutableListOf<String>()
+        val archive = exporter.export(listOf(shared, other), "root", loadMedia = { path ->
+            reads += path
+            mediaLoader(path)
+        })
+        assertEquals(listOf("images/hello.png", "sounds/pizza.mp3"), reads.sorted())
+        for (id in listOf("root", "food")) {
+            val page = json.decodeFromString<ObfBoard>(assertNotNull(extractEntry(archive, "boards/$id.obf")).decodeToString())
+            assertEquals("images/img1.png", page.images.single().path)
+            assertEquals("sounds/sound1.mp3", page.sounds.single().path)
+        }
+    }
+
+    @Test
     fun unicodeIdsProduceSafeUtf8Entries() = runBlocking {
         val board = ObfBoard(format = "open-board-0.1", id = "hjem-æøå")
         val result = exporter.exportResult(listOf(board), board.id)
