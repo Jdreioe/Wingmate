@@ -25,18 +25,156 @@ const spaced=list=>list.flatMap((e,i)=>i?[' ',e]:[e]);
 // One board at three sizes. Words never change row or column, so a smaller size is the corner of a bigger one
 {
  const board=$('board'),last=site.folders.length-1;
- board.innerHTML=core.flatMap((r,y)=>r.map((c,x)=>tile(c.w,`--r:${y};--x:${x}`))).join('')+site.folders.map(n=>folder(n)).join('');
+ const btnTile=(w,x='')=>`<button type="button" class="tile${long(w)}" data-word="${w}" style="--c:${C[meta[w].k]};${x}">${face(w)}</button>`;
+ const btnFolder=(n,x='')=>`<button type="button" class="tile folder${long(n)}" data-folder="${n}" style="${x}"><b>${n}</b></button>`;
+ board.innerHTML=core.flatMap((r,y)=>r.map((c,x)=>btnTile(c.w,`--r:${y};--x:${x}`))).join('')+site.folders.map(n=>btnFolder(n)).join('');
  const words=all('.tile:not(.folder)',board),folders=all('.folder',board);
+ const setOut=(t,out)=>{t.classList.toggle('out',out);t.tabIndex=out?-1:0;t.setAttribute('aria-hidden',String(out))};
  const size=n=>{
   board.style.setProperty('--of',n);
-  words.forEach((t,i)=>t.classList.toggle('out',i%8>=n||(i>>3)>=n-1));
-  folders.forEach((t,i)=>{t.style.setProperty('--r',n-1);t.style.setProperty('--x',i===last?n-1:i);t.classList.toggle('out',i!==last&&i>=n-1)});
+  words.forEach((t,i)=>setOut(t,i%8>=n||(i>>3)>=n-1));
+  folders.forEach((t,i)=>{t.style.setProperty('--r',n-1);t.style.setProperty('--x',i===last?n-1:i);setOut(t,i!==last&&i>=n-1)});
  };
  size(4);
  $('sizes').hidden=false;
  $('sizes').onchange=e=>{size(+e.target.value);$('now').textContent=site.sizes[e.target.value]};
  // A reloaded page can come back with another size chosen
  const kept=$('sizes').querySelector(':checked');if(kept&&kept.value!=='4')kept.dispatchEvent(new Event('change',{bubbles:true}));
+
+ // Interactive message bar and mask mode on the live starter board
+ const tryBar=$('try-bar'),tryMsg=$('try-msg'),tryClear=$('try-clear'),trySpeak=$('try-speak');
+ const tools=$('board-tools'),maskBtn=$('mask-mode'),unmaskBtn=$('unmask-all');
+ if(tryBar&&tools){
+  tryBar.hidden=false;tools.hidden=false;
+  let picked=[],masking=false;
+  const renderMsg=()=>{
+   tryClear.hidden=!picked.length;
+   if(!picked.length){tryMsg.innerHTML=`<span class="try-hint">${site.tryHint}</span>`;return}
+   tryMsg.replaceChildren(...picked.map((w,idx)=>{
+    const b=document.createElement('button');b.type='button';b.className='try-pill';
+    b.style.setProperty('--c',C[meta[w].k]);
+    b.innerHTML=`${w} <span aria-hidden="true">×</span>`;
+    b.setAttribute('aria-label',`${site.removeWord} ${w}`);
+    b.onclick=()=>{picked.splice(idx,1);renderMsg()};
+    return b;
+   }));
+  };
+  const updateMaskStatus=()=>{
+   const vis=all('.tile.masked:not(.out)',board).length,any=all('.tile.masked',board).length;
+   unmaskBtn.hidden=!any;
+   if(masking)$('now').textContent=vis?site.maskCount.replace('{n}',vis):site.maskIntro;
+  };
+  $('sizes').addEventListener('change',()=>{if(masking)updateMaskStatus()});
+  renderMsg();
+  maskBtn.onclick=()=>{
+   masking=!masking;
+   board.classList.toggle('masking',masking);
+   maskBtn.setAttribute('aria-pressed',String(masking));
+   maskBtn.textContent=site.maskToggle[+masking];
+   if(masking)updateMaskStatus();
+   else $('now').textContent=site.sizes[$('sizes').querySelector(':checked').value];
+  };
+  unmaskBtn.onclick=()=>{
+   all('.tile.masked',board).forEach(t=>t.classList.remove('masked'));
+   unmaskBtn.hidden=true;
+   $('now').textContent=masking?site.maskIntro:site.sizes[$('sizes').querySelector(':checked').value];
+  };
+  board.onclick=e=>{
+   const t=e.target.closest('.tile');if(!t||t.classList.contains('out'))return;
+   if(masking){t.classList.toggle('masked');updateMaskStatus();return}
+   if(t.classList.contains('masked'))return;
+   if(t.dataset.folder){$('now').textContent=site.folderHint.replace('{name}',t.dataset.folder);return}
+   if(picked.length<8){picked.push(t.dataset.word);renderMsg()}
+  };
+  tryClear.onclick=()=>{picked=[];renderMsg()};
+  trySpeak.onclick=()=>{
+   if(!picked.length){picked=[...site.demoSpeak];renderMsg()}
+   const text=picked.join(' ');
+   trySpeak.classList.remove('ring');void trySpeak.offsetWidth;trySpeak.classList.add('ring');
+   $('now').textContent=site.spokenPrefix.replace('{text}',text);
+   if('speechSynthesis' in window){
+    try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(text);u.lang=document.documentElement.lang==='da'?'da-DK':'en-US';speechSynthesis.speak(u)}catch{}
+   }
+  };
+ }
+}
+
+// Interactive Hold / Swap message demo
+{
+ const btn=$('hold-swap'),act=$('hold-active'),held=$('hold-held');
+ if(btn&&act&&held){
+  btn.onclick=()=>{const tmp=act.textContent;act.textContent=held.textContent;held.textContent=tmp};
+ }
+}
+
+// Streaming speech vs waiting for full audio, plus interactive offline fallback
+{
+ const demo=$('stream-demo'),replay=$('stream-replay'),offBtn=$('stream-offline');
+ const usLane=demo?.querySelector('.us'),badge=$('stream-badge'),note=$('stream-note');
+ const wBadge=$('wait-badge'),wNote=$('wait-note');
+ const usWords=all('#words-us span'),wWords=all('#words-wait span');
+ const usBar=$('bar-us'),wBar=$('bar-wait');
+ if(demo&&usLane&&replay&&offBtn){
+  let offline=false,timers=[],anims=[];
+  const stop=()=>{timers.forEach(clearTimeout);timers=[];anims.forEach(a=>a.cancel());anims=[]};
+  const at=(ms,fn)=>timers.push(setTimeout(fn,ms));
+  const setWords=(list,count)=>{list.forEach((w,i)=>{w.classList.toggle('lit',i<count);w.classList.toggle('now',i===count-1)})};
+  const showStatic=()=>{
+   stop();
+   usLane.classList.toggle('fallback',offline);
+   badge.textContent=offline?site.stream.offlineBadge:site.stream.doneBadge;
+   note.textContent=offline?site.stream.offlineNote:site.stream.normalNote;
+   wBadge.textContent=site.stream.waitBadge;
+   wNote.textContent=site.stream.waitNote;
+   usBar.style.transform='scaleX(1)';wBar.style.transform='scaleX(1)';
+   setWords(usWords,usWords.length);setWords(wWords,wWords.length);
+   usWords.forEach(w=>w.classList.remove('now'));wWords.forEach(w=>w.classList.remove('now'));
+  };
+  const play=()=>{
+   if(matchMedia('(prefers-reduced-motion:reduce)').matches){showStatic();return}
+   stop();
+   usLane.classList.remove('fallback');
+   setWords(usWords,0);setWords(wWords,0);
+   usBar.style.transform='scaleX(0)';wBar.style.transform='scaleX(0)';
+   badge.textContent=site.stream.startBadge;
+   note.textContent=site.stream.normalNote;
+   wBadge.textContent=site.stream.waitBusy;
+   wNote.textContent=site.stream.waitNote;
+   if(!offline){
+    anims.push(usBar.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{delay:470,duration:1700,fill:'forwards',easing:'linear'}));
+    usWords.forEach((_,i)=>at(470+i*260,()=>{if(i===0)badge.textContent=site.stream.liveBadge;setWords(usWords,i+1)}));
+    at(2200,()=>{badge.textContent=site.stream.doneBadge;usWords.forEach(w=>w.classList.remove('now'))});
+   }else{
+    anims.push(usBar.animate([{transform:'scaleX(0)'},{transform:'scaleX(.34)'}],{delay:470,duration:580,fill:'forwards',easing:'linear'}));
+    at(470,()=>{badge.textContent=site.stream.liveBadge;setWords(usWords,1)});
+    at(730,()=>setWords(usWords,2));
+    at(1080,()=>{
+     usLane.classList.add('fallback');
+     badge.textContent=site.stream.offlineBadge;
+     note.textContent=site.stream.offlineNote;
+     setWords(usWords,0);
+     anims.push(usBar.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:1650,fill:'forwards',easing:'linear'}));
+     usWords.forEach((_,i)=>at(i*250,()=>setWords(usWords,i+1)));
+     at(1750,()=>usWords.forEach(w=>w.classList.remove('now')));
+    });
+   }
+   anims.push(wBar.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:2200,fill:'forwards',easing:'linear'}));
+   at(2220,()=>{wBadge.textContent=site.stream.waitLate});
+   wWords.forEach((_,i)=>at(2220+i*250,()=>setWords(wWords,i+1)));
+   at(3820,()=>{wBadge.textContent=site.stream.waitBadge;wWords.forEach(w=>w.classList.remove('now'))});
+  };
+  showStatic();
+  replay.onclick=play;
+  offBtn.onclick=()=>{
+   offline=!offline;
+   offBtn.setAttribute('aria-pressed',String(offline));
+   offBtn.textContent=site.stream.offToggle[+offline];
+   play();
+  };
+  if(!matchMedia('(prefers-reduced-motion:reduce)').matches){
+   new IntersectionObserver((e,o)=>{if(e[0].isIntersecting){o.disconnect();play()}},{threshold:.45}).observe(demo);
+  }
+ }
 }
 
 const calm=matchMedia('(prefers-reduced-motion:reduce)');calm.addEventListener('change',()=>location.reload());
@@ -66,17 +204,6 @@ if(!calm.matches){
  const ask=()=>{due||=requestAnimationFrame(frame)};
  addEventListener('scroll',ask,{passive:true});addEventListener('resize',ask);document.fonts?.ready.then(ask);frame();
  $('hold').onclick=e=>{const on=$('press').classList.toggle('stop');e.target.setAttribute('aria-pressed',on);e.target.textContent=site.hold[+on]};
- // Each line grows in real time, and a mark appears when that app was ready
- {const again=$('again'),sec=e=>1000*parseFloat(e.style.getPropertyValue(e.tagName==='LI'?'--t':'--end'));let runs=[];
-  const done=()=>{runs.forEach(a=>a.cancel());runs=[];again.textContent=site.race[1]};
-  const go=()=>{done();again.textContent=site.race[0];
-   const from=wide.matches?'inset(0 100% 0 0)':'inset(0 0 100% 0)';
-   const now=runs=[...all('#race figure').map(f=>f.querySelector('i').animate([{clipPath:from},{clipPath:'inset(0)'}],{duration:sec(f)})),
-    ...all('#race li').map(e=>e.animate([{opacity:0},{opacity:1}],{delay:sec(e),duration:120,fill:'backwards'}))];
-   Promise.all(now.map(a=>a.finished)).then(()=>{if(runs===now)done()},()=>{})};
-  again.onclick=()=>runs.length?done():go();
-  again.textContent=site.race[1];
-  new IntersectionObserver((e,o)=>{if(e[0].isIntersecting){o.disconnect();go()}},{threshold:.5}).observe($('race'))}
  // Each voice takes a turn when the text comes into view
  new IntersectionObserver(e=>$('voices').classList.toggle('talk',e[0].isIntersecting),{threshold:.6}).observe($('voices'));
  // The last tiles drop into a pile
