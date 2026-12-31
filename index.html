@@ -39,39 +39,45 @@
 </div></section>
 
 <section class="promise" id="fast" style="--p:var(--y)">
-<h2 class="big"><span>Fast.</span> <span>Opens in under 0.4s.</span></h2>
-<p class="lead">Launch time in seconds.</p>
-<div class="race" id="race">
-<figure style="--end:9.45"><figcaption>iPad Pro</figcaption>
-<div class="line"><i></i><ol>
-<li class="us" style="--t:.29"><span><b>Wingmate</b> 0.29s</span></li>
-<li class="pair" style="--t:.63;--u:.67"><span>0.63 and 0.67s</span></li>
-<li style="--t:1.43"><span>1.4s</span></li>
-<li style="--t:3.53"><span>3.5s</span></li>
-<li class="end" style="--t:9.45"><span>The last of 5 other apps, 9.5s</span></li>
-</ol></div></figure>
-<figure style="--end:15.95"><figcaption>Pixel 9</figcaption>
-<div class="line"><i></i><ol>
-<li class="us" style="--t:.38"><span><b>Wingmate</b> 0.38s</span></li>
-<li class="pair" style="--t:.40;--u:.47"><span>0.40 and 0.47s</span></li>
-<li style="--t:1.77"><span>1.8s</span></li>
-<li class="end" style="--t:15.95"><span>The last of 4 other apps, 16s</span></li>
-</ol></div></figure>
+<h2 class="big"><span>Fast.</span> <span>Speaks right away.</span></h2>
+<p class="lead">Tap play and your voice starts in under half a second, even on a long message with natural online voices from Azure, Google, and ElevenLabs. If you lose internet mid-sentence, your device’s own voice steps in so you are never left quiet.</p>
+<div class="stream-demo" id="stream-demo">
+<div class="stream-lane us">
+<div class="lane-head"><b>Wingmate</b><span class="lane-badge" id="stream-badge">0.47s to first word</span></div>
+<div class="lane-track">
+<div class="lane-bar" id="bar-us"></div>
+<p class="lane-words" id="words-us"><span>Could</span> <span>we</span> <span>meet</span> <span>at</span> <span>three</span> <span>today?</span></p>
 </div>
-<button class="quiet" id="again" type="button">Show result</button>
-<ul class="points two">
-<li><h3>How we measured</h3><p>We closed each app completely, then timed it from the start of the opening animation until the communication screen appeared. Wingmate opened a 2,700-word vocabulary.</p></li>
-<li><h3>Works offline</h3><p>Your screens and phrases work in airplane mode with your device’s own voices.</p></li>
+<p class="lane-note" id="stream-note">Begins on the first words instead of making the other person wait. Measured at 0.47s on a 1,000-character ElevenLabs message.</p>
+</div>
+<div class="stream-lane wait">
+<div class="lane-head"><b>Other apps with online voices</b><span class="lane-badge" id="wait-badge">2.2s to 4.5s wait</span></div>
+<div class="lane-track">
+<div class="lane-bar" id="bar-wait"></div>
+<p class="lane-words" id="words-wait"><span>Could</span> <span>we</span> <span>meet</span> <span>at</span> <span>three</span> <span>today?</span></p>
+</div>
+<p class="lane-note" id="wait-note">Other apps waited 2.2s to 4.5s on the same phone and same 1,000-character message before the first word came out, including ElevenLabs’ own app.</p>
+</div>
+</div>
+<div class="stream-actions">
+<button class="chip-btn" id="stream-replay" type="button">Play again</button>
+<button class="chip-btn" id="stream-offline" type="button" aria-pressed="false">What if internet drops?</button>
+</div>
+<ul class="points">
+<li><h3>Ready in an instant</h3><p>Opens in less than half a second on both iPad and Android (0.29s and 0.38s), even with a 2,700-word vocabulary.</p></li>
+<li><h3>Remembers what you say often</h3><p>Phrases you have already spoken are kept on your device so they play instantly next time.</p></li>
+<li><h3>Works without internet</h3><p>Your screens, saved phrases, word suggestions, and symbols work in airplane mode with your device’s own voices.</p></li>
 </ul>
 </section>
 
 <section class="promise" id="customisable" style="--p:var(--g)">
 <h2 class="big"><span>Customisable.</span> <span>Start with 4×4, 6×6, or 8×8.</span></h2>
 <div class="grow">
-<div><h3>Words stay in the same place</h3><p>When you move to a bigger size, each word keeps its row and column. The starter vocabularies come in Danish, English, and German.</p><p>You can also build your own screens, merge buttons, change colours, and add photos.</p>
+<div><h3>Words stay in the same place</h3><p>When you move to a bigger size, each word keeps its row and column. The starter vocabularies come in Danish, English, and German.</p><p>Try the board yourself: tap words to build a sentence, or turn on mask mode to hide buttons while every other word stays put.</p>
 <fieldset class="sizes" id="sizes" hidden><legend>Size</legend><label><input type="radio" name="size" value="4" checked>4×4</label><label><input type="radio" name="size" value="6">6×6</label><label><input type="radio" name="size" value="8">8×8</label></fieldset>
+<div class="board-tools" id="board-tools" hidden><button class="chip-btn" id="mask-mode" type="button" aria-pressed="false">Hide words</button><button class="chip-btn" id="unmask-all" type="button" hidden>Show all</button></div>
 <p class="now" id="now" aria-live="polite">About 450 words on large buttons.</p></div>
-<div class="frame" aria-hidden="true"><div class="board" id="board" style="--of:4"></div></div>
+<div class="frame" role="region" aria-label="Interactive starter board"><div class="try-bar" id="try-bar" hidden><div class="try-msg" id="try-msg" aria-live="polite"></div><button class="try-act" id="try-clear" type="button" aria-label="Clear message" hidden>×</button><button class="try-speak" id="try-speak" type="button" aria-label="Speak message"></button></div><div class="board" id="board" style="--of:4"></div></div>
 </div>
 </section>
 
@@ -92,27 +98,116 @@
 <figure><figcaption>Type and save phrases.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="name">Wingmate</div><div class="fill"></div><div class="msg"><p>Two coffees, please. One without milk.</p><span class="tri"></span></div><div class="chips"><span>All</span><span>Café</span><span>Work</span><span>+</span></div><div class="ph2"><span>Can I pay by card?</span><span>That’s all, thanks</span><span>Is this seat taken?</span><span>Just a second</span></div></div></figure>
 <figure><figcaption>Talk with symbols.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="msg"><p>we play</p><span class="tri"></span></div><div class="cells" id="four"></div></div></figure>
 <figure><figcaption>Speak into calls and other apps.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="live"><i></i><span>Active in this call or app</span></div><div class="wide">Introduce me</div><div class="fill"></div><div class="msg"><p>I’d like to move my appointment to Friday.</p><span class="tri"></span></div><div class="chips"><span>All</span><span>Calls</span><span>+</span></div><div class="ph2"><span>Please hold on</span><span>Can you repeat that?</span></div></div></figure>
-<figure><figcaption>Give a speech.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="name">Wedding speech</div><div class="para">Good evening, everyone.</div><div class="para on">I have known these two for eleven years, and I still have questions.</div><div class="para">So please raise your glasses.</div><div class="ph2"><div class="wide">Previous</div><div class="wide">Next</div></div></div></figure>
+<figure><figcaption>Give a speech from Word or Google Docs.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="name">Wedding speech</div><div class="para">Good evening, everyone.</div><div class="para on">I have known these two for eleven years, and I still have questions.</div><div class="para">So please raise your glasses.</div><div class="ph2"><div class="wide">Previous</div><div class="wide">Next</div></div></div></figure>
 </div>
 </section>
 
-<section class="facts"><dl>
-<div><dt>Voices</dt><dd id="voices">Speak with built-in <span class="voice" style="--n:0;--c:#fff176">device voices<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>, or connect your own <span class="voice" style="--n:1;--c:#81d4fa">Microsoft Azure<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>, <span class="voice" style="--n:2;--c:#f48fb1">Google Cloud<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>, or <span class="voice" style="--n:3;--c:#a5d6a7">ElevenLabs<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span> API key.</dd></div>
-<div><dt>Editing and sharing</dt><dd>Sync screens through Google Drive, OneDrive, or iCloud, so others can edit them from their own device. You can lock editing with a PIN.</dd></div>
-<div><dt>Open formats</dt><dd>Import and export Open Board Format (OBF/OBZ) files, export screens to Smartbox Grid 3, or print pages as PDF.</dd></div>
-</dl></section>
+<section class="everyday" id="everyday">
+<h2>Built for real conversations.</h2>
+<p class="lead">The details that matter when an app is your voice every day.</p>
+<div class="details">
+<article class="card">
+<div class="vis">
+<div class="hold-row active"><b>Active</b><span id="hold-active">I’m thinking about taking the train tomorrow</span></div>
+<div class="hold-row held"><b>Held</b><span id="hold-held">Coffee with milk, please</span></div>
+<button class="swap-btn" id="hold-swap" type="button">Swap messages</button>
+</div>
+<h3>Hold a message</h3>
+<p>Interrupted mid-sentence? Put your draft on hold, answer right away, and swap back. Both messages survive app closure and device restarts.</p>
+</article>
+<article class="card">
+<div class="vis" aria-hidden="true">
+<div class="route-line ear"><b>Headphones</b><span>Preview: “more”</span></div>
+<div class="route-line spk"><b>Speaker</b><span>Aloud: “I want more”</span></div>
+</div>
+<h3>Private headphone preview</h3>
+<p>Hear button labels quietly in your headphones or earpiece as you touch or hover, while finished messages speak out loud over the speaker.</p>
+</article>
+<article class="card">
+<div class="vis" aria-hidden="true">
+<div class="path-steps"><span>Home</span><span class="arr">→</span><span>Food</span><span class="arr">→</span><span class="hit">Drink</span></div>
+</div>
+<h3>Find a word</h3>
+<p>Type any word on a screen and Wingmate lights up the path button by button, helping learners and supporters find and model vocabulary together.</p>
+</article>
+<article class="card">
+<div class="vis" aria-hidden="true">
+<div class="forms"><span>go</span><span class="on">went</span><span>going</span><span>gone</span></div>
+<div class="dots"><i style="--c:var(--y)"></i><i style="--c:var(--g)"></i><i style="--c:var(--b)"></i><i style="--c:#ce93d8"></i><i style="--c:var(--s)"></i></div>
+</div>
+<h3>Smart grammar and colours</h3>
+<p>Optional offline grammar suggests verb and word forms right under the message bar in English and Danish. Fitzgerald colours group parts of speech automatically.</p>
+</article>
+<article class="card">
+<div class="vis" aria-hidden="true">
+<div class="kg"><i style="--c:var(--y)"></i><i style="--c:var(--g)"></i><i style="--c:var(--b)"></i><i style="--c:var(--y)"></i><i style="--c:var(--g)"></i><i style="--c:var(--s)"></i></div>
+</div>
+<h3>Keyguard spacing and locks</h3>
+<p>Dial in exact gaps and outer margins to match a physical keyguard. Lock editing with a PIN or freeze a single screen without ever blocking speech.</p>
+</article>
+<article class="card">
+<div class="vis" aria-hidden="true">
+<div class="expr"><span>0.5 s pause</span><span class="accent">[whisper]</span><span>Personal Voice</span><span>Clone voice</span></div>
+</div>
+<h3>Expressive and personal voices</h3>
+<p>Add pauses, whispers, laughs, or emphasis with ElevenLabs and Azure, clone or design a voice in ElevenLabs, or speak with Apple Personal Voice.</p>
+</article>
+<article class="card">
+<div class="vis voice-pills" id="voices" aria-hidden="true">
+<span class="voice" style="--n:0;--c:#fff176">Device voices<span class="wave"><i></i><i></i><i></i><i></i></span></span>
+<span class="voice" style="--n:1;--c:#81d4fa">Azure<span class="wave"><i></i><i></i><i></i><i></i></span></span>
+<span class="voice" style="--n:2;--c:#f48fb1">Google Cloud<span class="wave"><i></i><i></i><i></i><i></i></span></span>
+<span class="voice" style="--n:3;--c:#a5d6a7">ElevenLabs<span class="wave"><i></i><i></i><i></i><i></i></span></span>
+</div>
+<h3>Voices</h3>
+<p>Speak with built-in device voices offline, or connect your own Microsoft Azure, Google Cloud, or ElevenLabs API key, with an automatic offline backup voice.</p>
+</article>
+<article class="card">
+<div class="vis sync-vis" aria-hidden="true">
+<div class="chips-mini"><span>Google Drive</span><span>OneDrive</span><span>iCloud</span></div>
+<div class="safe-pill">PIN lock · Abuse symbols always on</div>
+</div>
+<h3>Editing and safety</h3>
+<p>Sync screens through Google Drive, OneDrive, or iCloud so supporters can edit from their own device. Parental controls filter adult drawings while always keeping abuse-related symbols searchable.</p>
+</article>
+<article class="card">
+<div class="vis" aria-hidden="true">
+<div class="ai-line"><b>AI</b><span>“4×4 football board”</span></div>
+<div class="ai-line file"><b>.obz</b><span>Standard .obz + extensions</span></div>
+</div>
+<h3>Build or translate boards with AI</h3>
+<p>Because Wingmate screens use standard Open Board Format (.obz) with just a few optional extensions, you can ask an AI assistant to draft a topic page, add vocabulary, or translate a board, then import it straight into Wingmate.</p>
+</article>
+</div>
+</section>
 
 <section class="promise" id="private" style="--p:var(--b)">
 <h2 class="big"><span>Private.</span> <span>Stays on your device.</span></h2>
 <div class="keep">
 <div class="here"><h3>Stored on your device</h3><ul><li>What you type and say</li><li>Saved phrases</li><li>Screens, photos, and recordings</li><li>Speech history and word predictions</li></ul></div>
-<div class="off"><h3>Off until you turn it on</h3><ul><li><b>Screen sync</b><em>Off</em><span>Uses your own Google Drive, OneDrive, or iCloud.</span></li><li><b>Online voices</b><em>Off</em><span>The text is sent to the provider you choose.</span></li><li><b>Usage statistics</b><em>Off</em><span>Does not include what you type or say.</span></li></ul></div>
+<div class="off"><h3>Off until you turn it on</h3><ul><li><b>Screen sync</b><em>Off</em><span>Uses your own Google Drive, OneDrive, or iCloud.</span></li><li><b>Online voices</b><em>Off</em><span>The text is sent to the provider you choose.</span></li><li><b>Communication stats</b><em>Off</em><span>See how long messages take. Never leaves your device unless you export it.</span></li><li><b>Feature reporting</b><em>Off</em><span>Anonymous counts only. Never includes what you type or say.</span></li></ul></div>
 </div>
 </section>
 
 <section class="promise" id="free" style="--p:var(--s)">
 <h2 class="big"><span>Free.</span> <span>No subscriptions.</span></h2>
 <p class="lead">Every feature is included, and the <a href="https://github.com/Jdreioe/Wingmate">source code</a> is open under GPL 3.0. Online voices use your own account with the voice provider.</p>
+</section>
+
+<section class="story" id="story">
+<h2>Built from lived experience.</h2>
+<div class="story-grid">
+<div class="story-copy">
+<p><strong>Wingmate is created by Jonas Dreiøe, who has cerebral palsy and relies on communication tools every day.</strong></p>
+<p>Too much communication software is slow to open, locks your vocabulary into closed formats, or hides essential tools behind subscriptions. Wingmate is built the other way around: fast on the phone or tablet you already own, local-first by default, and free to use and inspect.</p>
+<p class="story-note">The name was inspired by Jeppe Forchmann’s documentary <em>Wingman</em>. Questions, feedback, or press inquiries? Write to <a href="mailto:wingmate@dreioe.dk">wingmate@dreioe.dk</a>.</p>
+</div>
+<ul class="for-who">
+<li style="--p:var(--y)"><h3>For communicators</h3><p>Opens in under half a second, keeps your draft across restarts, and includes an OLED-black power-saving mode so your voice lasts all day.</p></li>
+<li style="--p:var(--g)"><h3>For families and supporters</h3><p>Edit screens together from another device, mask words as vocabulary grows, and print backup pages as PDF.</p></li>
+<li style="--p:var(--b)"><h3>For schools and therapists</h3><p>Open OBF/OBZ vocabularies, Smartbox Grid 3 export, optional local communication stats and OBL logging, and zero per-seat licences.</p></li>
+</ul>
+</div>
 </section>
 
 <section class="last" id="get">
@@ -140,8 +235,28 @@ say:["Say", "what", "you"],
 fly:["you", "look", "good"],
 pile:["I", "help", "we", "like", "stop", "more", "who", "eat", "on"],
 sizes:{"4": "About 450 words on large buttons.", "6": "About 2,700 words.", "8": "About 2,700 words. Each page has more of them, so you turn pages less."},
-race:["Show result", "Run again"],
-hold:["Stop animations", "Start animations"]
+stream:{
+ startBadge:"Starting...",
+ liveBadge:"Speaking at 0.47s",
+ doneBadge:"0.47s to first word",
+ offlineBadge:"Device voice stepped in",
+ normalNote:"Begins on the first words instead of making the other person wait. Measured at 0.47s on a 1,000-character ElevenLabs message.",
+ offlineNote:"The internet dropped, so your device’s own voice read your message from the start. Nothing you wrote was lost.",
+ waitBusy:"Waiting...",
+ waitLate:"Finally speaking",
+ waitBadge:"2.2s to 4.5s wait",
+ waitNote:"Other apps waited 2.2s to 4.5s on the same phone and same 1,000-character message before the first word came out, including ElevenLabs’ own app.",
+ offToggle:["What if internet drops?", "Back to online voice"]
+},
+hold:["Stop animations", "Start animations"],
+tryHint:"Tap words below to build a sentence, then press play.",
+removeWord:"Remove",
+demoSpeak:["I", "want", "more"],
+spokenPrefix:"Spoken: “{text}”",
+folderHint:"“{name}” opens a linked page in the app.",
+maskToggle:["Hide words", "Done hiding"],
+maskIntro:"Tap any button on the board to hide it while keeping every other word in its place.",
+maskCount:"{n} hidden. Every other word stays in its exact row and column."
 };
 </script>
 <script src="assets/site.js"></script>

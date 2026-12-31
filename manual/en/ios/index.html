@@ -42,8 +42,14 @@
 <li><strong>Talks and presentations</strong> – bring in a prepared speech from Word, Google Docs, or the clipboard as a <strong>Speech screen</strong> where each paragraph becomes its own speak button (see <a href="#create-a-screen">Create a screen</a>).</li>
 </ul>
 <h3 id="your-data">Your data</h3>
-<p>Messages, phrases, and screens are stored locally on your device without requiring an account, and only leave the device if you create a backup or choose to sync a screen (see <a href="#share-screens">Share screens</a>). Synced screens always keep a local copy so they continue to work offline.</p>
-<p>Wingmate only connects to the internet when you use an online voice (sending the spoken text to that provider), search for online symbols, download a starter vocabulary or Google Doc, or opt into anonymous feature usage reporting. Usage reports never include your messages.</p>
+<p>Wingmate saves your messages, phrases, and screens on your device. You can use it without a Wingmate account.</p>
+<ul>
+<li><strong>Screen sync</strong> is off by default. You can connect a drive or folder, or link a single screen. Anyone with access to a synced file can see the screen’s words and images and hear its recordings. Wingmate doesn’t sync your messages or speech history. You can still use the local copy offline. See <a href="#share-screens">Share screens</a>.</li>
+<li><strong>Online voices</strong> send text to your chosen speech provider. If you turn on <strong>Preload speech</strong>, Wingmate can send button text before you press a button.</li>
+<li><strong>Backups</strong> can include private messages and speech history. Choose where to save the unencrypted file and who can open it. Your device may also back up app data automatically. See <a href="#backups">Backups</a>.</li>
+<li><strong>Online symbol searches</strong> send your search terms to the symbol service. Downloading starter vocabularies and importing Google Docs also use the internet.</li>
+<li><strong>Usage reports</strong> are optional and never include your messages.</li>
+</ul>
 <h2 id="installation">Installation</h2>
 <p>Wingmate is currently distributed through Apple’s TestFlight beta program:</p>
 <ol>
@@ -94,6 +100,7 @@
 <ul>
 <li>Enter text in the message box (iPad’s keyboard also provides standard word suggestions while typing).</li>
 <li>Tap the round play button (▶) on iPhone, or <strong>Play</strong> in the right column on iPad, to speak your message. While speaking, use <strong>Pause</strong>, <strong>Resume</strong>, and <strong>Stop</strong>.</li>
+<li>Hold the play button for about a second to open <strong>Sound Output</strong> and choose where Wingmate speaks: <strong>Automatic</strong> or <strong>Built-in Speaker</strong>. <strong>Other Devices…</strong> opens the system’s own list of headphones and speakers. The same choices are in the speech settings.</li>
 <li>On iPhone, switch between the keyboard and phrases using the button to the left of the text box.</li>
 <li>On iPad, use <strong>Show keyboard</strong> and <strong>Hide keyboard</strong> in the right column.</li>
 </ul>
@@ -282,7 +289,7 @@
 <li><strong>Design voice</strong> – generate previews from a text description under <strong>Describe the voice</strong> and save your favorite.</li>
 <li><strong>Clone voice</strong> – record or pick an MP3, WAV, or M4A file, confirm permission to clone, and add the voice to your ElevenLabs account.</li>
 </ul>
-<p>If an online voice is temporarily unavailable, Wingmate automatically falls back to your device voice and notifies you without losing your message.</p>
+<p>If an online voice is temporarily unavailable, Wingmate automatically falls back to your device voice and notifies you without losing your message. Choose that voice for each language under <strong>Settings → Speech &amp; Language → Backup voice</strong>, which appears when an online voice is selected. Wingmate uses the same choice if you later switch to the <strong>System</strong> engine.</p>
 <p>Use <strong>Pronunciation dictionary</strong> on the main <strong>Settings</strong> page to customize how names and special words are spoken (does not apply to ElevenLabs). See <a href="https://github.com/Jdreioe/Wingmate/blob/main/docs/elevenlabs-tts.md">elevenlabs-tts.md</a> and <a href="https://github.com/Jdreioe/Wingmate/blob/main/docs/google-cloud-tts.md">google-cloud-tts.md</a> for API key setup details.</p>
 <img class="tall" src="../../images/ios-iphone-indstillinger-tale.webp" alt="Speech &amp; Language settings on iPhone" width="640" height="1391" loading="lazy"><h2 id="speak-into-calls-and-apps">Speak into calls and apps</h2>
 <p>On iOS 18.2 or newer, Wingmate can speak directly into phone calls and other apps using the microphone through Apple’s built-in <strong>Add Audio in Calls</strong> feature. You need no extra apps.</p>
@@ -310,6 +317,7 @@
 <li><strong>Restore backup</strong> lets you select a file and tap <strong>Validate and replace</strong>, checking the archive before replacing current device data.</li>
 </ul>
 <p>API keys, editing codes, and temporary audio caches are excluded for security (your Azure region is kept), so re-enter keys and any editing code after restoring.</p>
+<p>A backup includes local copies of your screens. After restoring a backup, link your screens again to resume syncing. See <a href="#share-screens">Share screens</a>.</p>
 <aside class="note warning"><b>Warning</b><p>Backup files are not encrypted and may contain personal messages, so store them safely.</p>
 </aside>
 <p>See <a href="https://github.com/Jdreioe/Wingmate/blob/main/docs/BACKUP_FORMAT.md">BACKUP_FORMAT.md</a> for format details.</p>

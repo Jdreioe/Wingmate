@@ -42,8 +42,14 @@
 <li><strong>Oplæg og taler</strong> – hent en tale direkte fra Word, Google Docs eller udklipsholderen som en <strong>Taleskærm</strong>, hvor hvert afsnit bliver sin egen knap (se <a href="#opret-eller-importér-en-skærm">Opret eller importér en skærm</a>).</li>
 </ul>
 <h3 id="dine-data">Dine data</h3>
-<p>Dine beskeder, fraser og skærme gemmes lokalt på enheden uden krav om brugerkonto og forlader kun enheden, hvis du selv opretter en sikkerhedskopi eller vælger at synkronisere en skærm (se <a href="#del-skærme">Del skærme</a>). Synkroniserede skærme har altid en lokal kopi, så de stadig virker uden internet.</p>
-<p>Appen bruger kun internettet, når du bruger en online-stemme (hvor teksten sendes til stemmetjenesten), søger efter symboler på nettet, henter et startordforråd eller et Google-dokument, eller selv slår anonym funktionsrapportering til. Rapporteringen indeholder aldrig dine beskeder.</p>
+<p>Wingmate gemmer dine beskeder, fraser og skærme på enheden. Du kan bruge appen uden en Wingmate-konto.</p>
+<ul>
+<li><strong>Synkronisering af skærme</strong> er slået fra som standard. Du kan tilknytte et drev, en mappe eller en enkelt skærm. Alle med adgang til den synkroniserede fil kan se skærmens ord og billeder og høre optagelserne. Dine beskeder og din talehistorik følger ikke med. Du kan stadig bruge den lokale kopi uden internet. Se <a href="#del-skærme">Del skærme</a>.</li>
+<li><strong>Online-stemmer</strong> sender tekst til den stemmetjeneste, du har valgt. Slår du <strong>Forudindlæs tale</strong> til, kan Wingmate sende teksten på knapperne, før du trykker på dem.</li>
+<li><strong>Sikkerhedskopier</strong> kan indeholde private beskeder og talehistorik. Filen er ikke krypteret, så vælg med omhu, hvor du gemmer den, og hvem der har adgang til den. Din enhed kan også automatisk sikkerhedskopiere appens data. Se <a href="#sikkerhedskopi">Sikkerhedskopi</a>.</li>
+<li><strong>Symbolsøgning på nettet</strong> sender dine søgeord til symboltjenesten. Wingmate bruger også internettet, når du henter et startordforråd eller et Google-dokument.</li>
+<li><strong>Anonyme brugsdata</strong> deles kun, hvis du selv slår det til. Dine beskeder følger aldrig med.</li>
+</ul>
 <h2 id="installation">Installation</h2>
 <p>Hent Wingmate gratis i <a href="https://play.google.com/store/apps/details?id=com.hojmoseit.wingmate">Google Play</a>. Appen kræver Android 7.0 eller nyere og har ingen køb i appen.</p>
 <h2 id="første-start">Første start</h2>
@@ -82,6 +88,7 @@
 <ul>
 <li>Skriv i feltet <strong>Indtast tekst der skal tales</strong>.</li>
 <li>Tryk på den runde afspil-knap (▶) – eller <strong>Afspil</strong> i højre panel på en bred skærm – for at læse beskeden op. Under oplæsningen kan du bruge <strong>Pause</strong>, <strong>Fortsæt</strong> og <strong>Stop</strong>.</li>
+<li>Hold afspil-knappen nede i cirka et sekund for at åbne <strong>Lydudgang</strong> og vælge, hvor Wingmate taler: <strong>Automatisk</strong>, <strong>Indbygget højttaler</strong> eller en tilsluttet enhed, for eksempel dine hovedtelefoner. Listen findes også under <strong>Indstillinger → Tale og sprog</strong>. Valg af en tilsluttet enhed kræver Android 9 eller nyere.</li>
 <li>På en telefon skifter du mellem tastaturet og dine gemte fraser med knappen til venstre for tekstfeltet (tastatur-ikonet for at vise tastaturet, og plusset for at vende tilbage til fraserne; TalkBack læser den som <strong>Vis tastatur</strong> eller <strong>Vis skriveskærm</strong>).</li>
 <li>På en tablet bruger du <strong>Vis tastatur</strong> og <strong>Skjul tastatur</strong> i panelet til højre.</li>
 </ul>
@@ -92,6 +99,7 @@
 <li>Når talehistorik er slået til, vises siden <strong>Historik</strong>.</li>
 <li><strong>Sandsynligt næste</strong> foreslår hele beskeder ud fra det, der tidligere er sagt på enheden. Du slår funktionen til med <strong>Sandsynlige næste beskeder (eksperimentel)</strong> under <strong>Indstillinger → Privatliv</strong> (kræver, at <strong>Vis talehistorik</strong> er tændt).</li>
 </ul>
+<p>Tryk på et sidenavn for at skifte side. Med <strong>Indstillinger → Tilgængelighed → Stryg mellem sider</strong> kan du også stryge hen over fraserne. Stryg mod venstre for at gå én side frem eller mod højre for at gå én side tilbage. Siderne følger rækkefølgen over fraserne. Den nye side åbner øverst. Bruger du piletaster, starter du ved den første synlige knap.</p>
 <p>Siderne i Skrivning styres automatisk af dine fraser og kategorier og kan ikke omarrangeres eller slettes. Vil du selv designe sider og layouts, bruger du <strong>Skærme</strong>.</p>
 <h3 id="gem-en-frase">Gem en frase</h3>
 <p>Tryk på <strong>Tilføj ny frase</strong> efter din sidste frase (rul ned, hvis den ligger på en ny række). Her kan du udfylde:</p>
@@ -278,7 +286,7 @@
 <li><strong>Design stemme</strong> – lav en ny stemme ud fra en tekstbeskrivelse under <strong>Beskriv stemmen</strong>, hør prøver med <strong>Lav stemmeprøver</strong>, og gem din favorit på din konto.</li>
 <li><strong>Klon stemme</strong> – optag eller vælg en lydfil (MP3, WAV eller M4A), bekræft at du har tilladelse til at klone stemmen, og tilføj den til din ElevenLabs-konto.</li>
 </ul>
-<p>Hvis en online-stemme midlertidigt er utilgængelig, skifter Wingmate automatisk over til enhedens egen stemme og giver besked, uden at din tekst går tabt.</p>
+<p>Hvis en online-stemme midlertidigt er utilgængelig, skifter Wingmate automatisk over til enhedens egen stemme og giver besked, uden at din tekst går tabt. Du vælger selv stemmen under <strong>Indstillinger → Tale og sprog → Reservestemme</strong>, som vises, når du bruger en online-stemme. Du kan vælge en til dit hovedsprog og en til dit andet sprog og trykke på afspilknappen for at høre stemmen først. Listen viser kun stemmer, der virker offline. <strong>Enhedens standard</strong> bruger stemmen fra Androids indstillinger for tekst til tale.</p>
 <p>Under <strong>Udtaleordbog</strong> på forsiden af <strong>Indstillinger</strong> kan du tilpasse udtalen af navne og særlige ord (gælder ikke ElevenLabs). Se <a href="https://github.com/Jdreioe/Wingmate/blob/main/docs/elevenlabs-tts.md">elevenlabs-tts.md</a> og <a href="https://github.com/Jdreioe/Wingmate/blob/main/docs/google-cloud-tts.md">google-cloud-tts.md</a> (på engelsk) for detaljer om opsætning af nøgler.</p>
 <img class="tall" src="../images/android-indstillinger-tale.webp" alt="Indstillinger for tale og sprog" width="640" height="1422" loading="lazy"><img class="tall" src="../images/android-vaelg-stemme.webp" alt="Stemmelisten Vælg stemme" width="640" height="1422" loading="lazy"><h2 id="tal-i-opkald-og-apps">Tal i opkald og apps</h2>
 <p>På Android 14 eller nyere kan Wingmate sende oplæsningen direkte ind i telefonopkald og andre apps, der bruger mikrofonen – fx videoopkald og stemmechat – så modparten hører det samme, som du hører, både fra <strong>Skrivning</strong> og <strong>Skærme</strong>.</p>
@@ -323,6 +331,7 @@
 <li><strong>Gendan sikkerhedskopi</strong> lader dig vælge en fil og trykke <strong>Validér og erstat</strong> (hvilket erstatter dataene på enheden efter tjek af filen).</li>
 </ul>
 <p>API-nøgler, redigeringskode og midlertidige lydfiler følger af sikkerhedshensyn ikke med i kopien (Azure-regionen følger dog med), så nøgler og redigeringskode skal sættes op igen efter gendannelse.</p>
+<p>Sikkerhedskopien indeholder lokale kopier af dine skærme. Efter gendannelse skal du oprette forbindelsen igen for at synkronisere dem. Se <a href="#del-skærme">Del skærme</a>.</p>
 <aside class="note warning"><b>Advarsel</b><p>Backup-filen er ikke krypteret og kan indeholde personlige beskeder, så opbevar den sikkert.</p>
 </aside>
 <p>Se <a href="https://github.com/Jdreioe/Wingmate/blob/main/docs/BACKUP_FORMAT.md">BACKUP_FORMAT.md</a> (på engelsk) for tekniske detaljer om filformatet.</p>
@@ -334,7 +343,7 @@
 <li><strong>En åben skærm</strong>: <strong>Menu → App-indstillinger</strong>.</li>
 </ul>
 <p>Øverst kan du søge med <strong>Søg i Indstillinger</strong>, og <strong>Udtaleordbog</strong> ligger direkte på forsiden af <strong>Indstillinger</strong>.</p>
-<div class="table" tabindex="0" role="group" aria-label="Tabel"><table><thead><tr><th>Afsnit</th><th>Indeholder blandt andet</th></tr></thead><tbody><tr><td><strong>Tale og sprog</strong></td><td>Talemotor, stemme, sprog, hastighed for online-stemmer og <strong>Tal i opkald og apps</strong></td></tr><tr><td><strong>Skærm og layout</strong></td><td>Etiketter og symboler, gitteropstilling, kontrast, <strong>Ordtypefarver</strong>, <strong>Smart grammatik</strong>, skrift- og knapstørrelse samt beskedlinje</td></tr><tr><td><strong>Tilgængelighed</strong></td><td>Berøring og timing, <strong>Berøringsslip</strong>, betjening, lyd, <strong>Send forhåndsvisninger til hovedtelefoner</strong> og markør</td></tr><tr><td><strong>Synkronisering</strong></td><td>Google Drev, OneDrive eller lokal synkroniseringsmappe</td></tr><tr><td><strong>Statistik</strong></td><td><strong>Registrér statistik</strong>, <strong>Gem teksten</strong>, grafer over beskeder, tid og tempo, <strong>Eksportér statistik</strong>, <strong>Slet al statistik</strong>, <strong>Standardiseret logning (OBL)</strong></td></tr><tr><td><strong>Privatliv</strong></td><td><strong>Vis talehistorik</strong>, <strong>Sandsynlige næste beskeder (eksperimentel)</strong>, <strong>Sætningscache for skærme</strong> og anonym rapportering</td></tr><tr><td><strong>Forældrekontrol</strong></td><td>Redigeringskode, <strong>Søg efter symboler på nettet</strong> og <strong>Vis tegninger af nøgenhed og sex</strong></td></tr><tr><td><strong>System og data</strong></td><td><strong>Åbn ved opstart</strong>, <strong>Strøm</strong> (<strong>Strømspareoptimeringer</strong>), sikkerhedskopi, <strong>Offline-symboler</strong> (ARASAAC) og <strong>Velkomstskærm</strong></td></tr></tbody></table></div>
+<div class="table" tabindex="0" role="group" aria-label="Tabel"><table><thead><tr><th>Afsnit</th><th>Indeholder blandt andet</th></tr></thead><tbody><tr><td><strong>Tale og sprog</strong></td><td>Talemotor, stemme, sprog, hastighed for online-stemmer, <strong>Lydudgang</strong> og <strong>Tal i opkald og apps</strong></td></tr><tr><td><strong>Skærm og layout</strong></td><td>Etiketter og symboler, gitteropstilling, kontrast, <strong>Ordtypefarver</strong>, <strong>Smart grammatik</strong>, skrift- og knapstørrelse samt beskedlinje</td></tr><tr><td><strong>Tilgængelighed</strong></td><td>Berøring og timing, <strong>Berøringsslip</strong>, betjening, lyd, <strong>Send forhåndsvisninger til hovedtelefoner</strong> og markør</td></tr><tr><td><strong>Synkronisering</strong></td><td>Google Drev, OneDrive eller lokal synkroniseringsmappe</td></tr><tr><td><strong>Statistik</strong></td><td><strong>Registrér statistik</strong>, <strong>Gem teksten</strong>, grafer over beskeder, tid og tempo, <strong>Eksportér statistik</strong>, <strong>Slet al statistik</strong>, <strong>Standardiseret logning (OBL)</strong></td></tr><tr><td><strong>Privatliv</strong></td><td><strong>Vis talehistorik</strong>, <strong>Sandsynlige næste beskeder (eksperimentel)</strong>, <strong>Sætningscache for skærme</strong> og anonym rapportering</td></tr><tr><td><strong>Forældrekontrol</strong></td><td>Redigeringskode, <strong>Søg efter symboler på nettet</strong> og <strong>Vis tegninger af nøgenhed og sex</strong></td></tr><tr><td><strong>System og data</strong></td><td><strong>Åbn ved opstart</strong>, <strong>Strøm</strong> (<strong>Strømspareoptimeringer</strong>), sikkerhedskopi, <strong>Offline-symboler</strong> (ARASAAC) og <strong>Velkomstskærm</strong></td></tr></tbody></table></div>
 <p>Nogle nyttige indstillinger at kende:</p>
 <ul>
 <li><strong>Strømspareoptimeringer</strong> (under <strong>System og data → Strøm</strong>): sænker batteriforbruget, når Androids batterisparetilstand er aktiv, med helt sort OLED-baggrund, færre animationer, ingen blinkende markør og pauset baggrundssynkronisering – uden at ændre din stemme.</li>
@@ -352,7 +361,7 @@
 <li><strong>Dwell-valg (ms)</strong> – vælger knappen automatisk, når markøren hviler på den uden klik (<code>0</code> slår det fra).</li>
 <li><strong>Vælg ved berøring</strong> – aktiverer knappen, så snart fingeren rører skærmen, frem for ved slip (deaktiverer rulning i knapfelter og <strong>Stryg mellem sider</strong>, men fungerer sammen med <strong>Hold for at vælge</strong>).</li>
 <li><strong>Berøringsslip (glid for at rette)</strong> – glid fingeren over knapperne for at høre dem, slip på den ønskede knap, eller glid væk for at fortryde (deaktiverer rulning og <strong>Stryg mellem sider</strong>).</li>
-<li><strong>Stryg mellem sider</strong> – stryg mod venstre for næste side og mod højre for forrige side (virker ikke sammen med <strong>Vælg ved berøring</strong> eller <strong>Berøringsslip</strong>).</li>
+<li><strong>Stryg mellem sider</strong> – stryg mod venstre for næste side og mod højre for forrige side. Slå <strong>Vælg ved berøring</strong> og <strong>Berøringsslip</strong> fra først. I Skrivning skal du også sætte <strong>Hold for at vælge (ms)</strong> til 0.</li>
 <li><strong>Markeringsde-bounce (ms)</strong> – ignorerer utilsigtede hurtige gentagelsestryk på samme knap.</li>
 <li><strong>Markeringsfremhævning (ms)</strong> og <strong>Markeringslyd</strong> – giver en kort visuel ramme og kliklyd ved valg.</li>
 <li><strong>Auditiv bekræftelse</strong> – hvisker knappens tekst, når du rører eller hviler markøren over den.</li>
