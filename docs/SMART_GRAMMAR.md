@@ -10,16 +10,34 @@ With Smart Grammar on, Typing and Screens show **Fix it** alongside a proposed c
 | --- | --- |
 | cn u hlp me pls? | Can you help me please? |
 | iwnttogohme | I want to go home |
-| I need go bathroom | I need to go to the bathroom |
-| She very tired and she need break | She is very tired and she needs a break |
-| jg vl grn hjm | Jeg vil gerne hjem |
-| Jeg meget træt og jeg brug hjælp | Jeg er meget træt og jeg har brug for hjælp |
+| me · hungry | I am hungry |
+| yesterday · I · park · friend | Yesterday I went to the park with my friend |
+| mom · come · when | When is mom coming? |
+| I · not · want · go · school | I do not want to go to school |
+| vi · sulten | Vi er sultne |
+| i går · jeg · park · ven | I går var jeg i parken med min ven |
+| hvornår · vi · hjem | Hvornår skal vi hjem? |
+| jeg · vil · to · rød · æble | Jeg vil have to røde æbler |
 
 For a single typed part, [typing repair](../core/data/src/commonMain/kotlin/io/github/jdreioe/wingmate/infrastructure/TypingRepair.kt) checks a short list of abbreviations and compares the letters with runs of up to eight words from bundled examples. It can recover missing spaces and vowels together. Nearby words help distinguish alternatives such as Danish *hjælp* and *hjælpe*. Button labels never go through spelling repair.
 
-The [sentence rules](../core/domain/src/commonMain/kotlin/io/github/jdreioe/wingmate/domain/SentenceGrammar.kt) check English and Danish agreement and counted nouns, including across clauses joined by *and* or *og*. A leading *yesterday* can select the English past. The rules preserve a different tense already selected on a Button. The [offline model](../core/data/src/commonMain/kotlin/io/github/jdreioe/wingmate/infrastructure/OfflineSentenceGrammar.kt) uses the local predictor’s three-word counts to check missing words. For example, *need to go*, *go to the* and *to the bathroom* together support the third preview above. Analysis runs separately from playback, reads no History, starts no downloads and never trains on drafts.
+### Rebuilding a sentence
 
-Fix it handles one short sentence of up to 120 input characters, 24 Message parts and 20 words. It skips marked language changes, recordings, saved Phrases, math, alternate spoken text, pending edit provenance, common negatives and punctuation other than a final period, question mark or exclamation mark. A Button must carry a matching grammatical word type to be changed. The examples cover a limited vocabulary. Unfamiliar constructions may get no suggestion or a partial or incorrect fix.
+Wingmate has no language model that writes text. It reads each clause as a time, question, subject, negation and predicate, then writes that clause using the grammar tables. [English](../core/domain/src/commonMain/kotlin/io/github/jdreioe/wingmate/domain/EnglishSentence.kt) and [Danish](../core/domain/src/commonMain/kotlin/io/github/jdreioe/wingmate/domain/DanishSentence.kt) have separate rules. Danish puts the finite verb second and inflects plural adjectives.
+
+- **All or nothing.** If a word has no clear place in the clause, the [reader](../core/domain/src/commonMain/kotlin/io/github/jdreioe/wingmate/domain/SentenceReconstruction.kt) gives up. A result that loses or repeats a selection is discarded.
+- **Button word types come first.** A Button's word type settles words such as *help* or *open*. Typed words need an unambiguous dictionary match.
+- **Unclear meaning stays as selected.** *Mom · hospital* could be a statement, a wish or a question, so there is no preview. *I · park* needs a time word before it becomes a trip.
+- **Negation is only read right after the subject** or after a Danish finite verb. *no*, *nej* and every other negative word stop the preview.
+- **Reviewed lists** hold what the dictionaries cannot say, such as *to school* but *to the park*, *i skole* but *på biblioteket*, and which verbs take an infinitive. *friend* becomes *my friend* because the Message is the Communicator's own.
+
+If the full clause cannot be read, [local repairs](../core/domain/src/commonMain/kotlin/io/github/jdreioe/wingmate/domain/SentenceGrammar.kt) can still offer agreement, a leading *yesterday* and counted nouns. The [bundled examples](../core/data/src/commonMain/kotlin/io/github/jdreioe/wingmate/infrastructure/OfflineSentenceGrammar.kt) supply evidence for some articles, as in *need a break*. Analysis runs separately from playback, reads no History, starts no downloads and never trains on drafts.
+
+A preview covers up to 120 input characters, 24 Message parts and 20 words. It skips marked language changes, recordings, saved Phrases, math, alternate spoken text, pending edit provenance and punctuation other than a final period, question mark or exclamation mark.
+
+### Measuring changes
+
+The [corpus](../core/data/src/commonTest/kotlin/io/github/jdreioe/wingmate/infrastructure/TelegraphicCorpus.kt) lists selections with the exact wording expected, including those that must produce no preview. Add a case before changing a rule. A second test runs 2,352 generated selections and checks that each suggestion keeps every Button and any negation, and that running it again changes nothing. The cases were written by the project, not collected from people who use AAC, so passing them does not show how often the wording matches what someone meant.
 
 ## Updating the grammar tables
 

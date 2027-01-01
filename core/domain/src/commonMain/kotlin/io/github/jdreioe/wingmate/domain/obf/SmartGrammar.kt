@@ -126,3 +126,7 @@ internal fun englishPast(word: String, subject: String): String? {
     }
     return past.matchCase(word)
 }
+
+/** Each Danish row lists present, past and past participle. */
+internal fun danishPast(lemma: String): String? =
+    verbForms(lemma, "da")?.choices?.takeIf { it.size == 3 }?.get(1)

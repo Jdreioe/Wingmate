@@ -32,7 +32,7 @@ class OfflineSentenceGrammarTest {
         assertEquals("We are happy", suggest("We happy"))
         assertEquals("Hun er glad", suggest("Hun glad", "da"))
         assertNull(suggest("I in"))
-        assertNull(suggest("She busy"))
+        assertEquals("She is busy", suggest("She busy"))
         assertEquals("Jeg er træt", suggest("Jeg træt", "da"))
         assertEquals("I want to go home", suggest("I want go home"))
         assertNull(suggest("I want home"))
