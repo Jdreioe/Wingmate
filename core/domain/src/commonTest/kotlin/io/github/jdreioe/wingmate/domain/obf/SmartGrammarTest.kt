@@ -100,6 +100,32 @@ class SmartGrammarTest {
     }
 
     @Test
+    fun nounChoicesRespectTheSelectedNumberAndCountability() {
+        assertEquals(listOf("people", "person's"), inflectedForms("person", WordType.Noun, "en"))
+        assertEquals(listOf("crises", "crisis's"), inflectedForms("crisis", WordType.Noun, "en"))
+        assertEquals(listOf("knives'"), inflectedForms("knives", WordType.Noun, "en"))
+        assertEquals(listOf("shoes'"), inflectedForms("shoes", WordType.Noun, "en"))
+        assertEquals(listOf("children's"), inflectedForms("children", WordType.Noun, "en"))
+        assertEquals(listOf("milk's"), inflectedForms("milk", WordType.Noun, "en"))
+        assertEquals(listOf("børnene", "børns"), inflectedForms("børn", WordType.Noun, "da"))
+        assertEquals(listOf("tænderne", "tænders"), inflectedForms("tænder", WordType.Noun, "da"))
+        assertTrue(inflectedForms("blorf", WordType.Noun, "en").isEmpty())
+    }
+
+    @Test
+    fun danishNounsUseTheRecordedStemAndEverydayMeaning() {
+        assertEquals(listOf("musikken", "musiks"), inflectedForms("musik", WordType.Noun, "da"))
+        assertEquals(listOf("spillet", "spils"), inflectedForms("spil", WordType.Noun, "da"))
+        assertEquals(listOf("puslespillet", "puslespils"), inflectedForms("puslespil", WordType.Noun, "da"))
+        assertEquals(listOf("vandet", "vands"), inflectedForms("vand", WordType.Noun, "da"))
+        assertEquals(listOf("moren", "mødre", "mors"), inflectedForms("mor", WordType.Noun, "da"))
+        assertEquals(listOf("Cyklen", "Cykler", "Cykels"), inflectedForms("Cykel", WordType.Noun, "da-DK"))
+        assertEquals(listOf("dagsplanen", "dagsplaner", "dagsplans"), inflectedForms("dagsplan", WordType.Noun, "da"))
+        // Both a frog and a seed on the starter Screens. No shared definite or plural form.
+        assertTrue(inflectedForms("frø", WordType.Noun, "da").isEmpty())
+    }
+
+    @Test
     fun descriptorIsBroaderThanAdjectiveOnStarterScreens() {
         assertEquals(listOf("bigger", "biggest"), inflectedForms("big", WordType.Descriptor, "en"))
         assertEquals(listOf("happier", "happiest"), inflectedForms("happy", WordType.Descriptor, "en"))

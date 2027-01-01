@@ -1,18 +1,27 @@
 # Offline Smart Grammar
 
-[Smart Grammar](https://github.com/Jdreioe/Wingmate/issues/413) is opt-in. The shared [inflector](../core/domain/src/commonMain/kotlin/io/github/jdreioe/wingmate/domain/obf/SmartGrammar.kt) reads generated verb forms for starter and custom Screens. Nouns and Descriptors still use separate rules and reviewed lists.
+[Smart Grammar](https://github.com/Jdreioe/Wingmate/issues/413) is opt-in. The shared [inflector](../core/domain/src/commonMain/kotlin/io/github/jdreioe/wingmate/domain/obf/SmartGrammar.kt) reads generated noun and verb forms for starter and custom Screens. Descriptors still use separate rules and reviewed lists.
 
-## Updating the verb tables
+## Updating the grammar tables
 
-Run `python3 scripts/grammar/generate.py` from the repository root with Python 3.12+, SQLite and Make on a Unix-like system. This maintainer command downloads two pinned archives or files into `build/grammar`, checks their SHA-256 hashes and runs the ESDB build in a temporary directory. Normal builds and the apps use only checked-in data.
+Run `python3 -B scripts/grammar/generate.py` from the repository root with Python 3.12+, SQLite and Make on a Unix-like system. This maintainer command downloads three pinned inputs into `build/grammar`, checks their SHA-256 hashes and runs the ESDB build in a temporary directory. Normal builds and the apps use only checked-in data.
 
 1. For a dictionary upgrade, verify the upstream release, license and inputs before updating the pins in the [generator](../scripts/grammar/generate.py). Move the old input out of the cache when changing a pin. Check the [bundled notices](../notices/Grammar.txt).
-2. Review the printed changes for starter verbs, competing forms and deliberate exclusions, then inspect the full table diff for custom vocabulary. A missing starter verb or a preferred spelling absent from the source fails generation. Keep preferences tied to an attested sense. Both *lie down* and *tell a lie* have a Button labelled *lie*, so only *lies* and *lying* are safe across both.
+2. Review the printed changes for starter nouns and verbs, competing verb forms and deliberate exclusions, then inspect the full table diff for custom vocabulary. A missing starter verb or a preferred spelling absent from the source fails generation. Keep preferences tied to an attested sense. Both *lie down* and *tell a lie* have a Button labelled *lie*, so only *lies* and *lying* are safe across both.
 3. Run `./gradlew :core:domain:jvmTest :shared:jvmTest`. Regenerate and verify the tables and notices are byte-identical.
 
-The generated Kotlin files group words by their first two letters. Each line contains the exact base word, present form for agreement and remaining choices in selection order. Lookup scans one group without parsing the full dictionary or reading files on a tap. English uses US forms for all English locales in this version. Input spelling stays available. A word like *saw* that could already be another verb's past tense stays literal.
+The generated Kotlin files group words by their first two letters. Each verb line contains the exact base word, present form for agreement and remaining choices in selection order. Lookup scans one group without parsing the full dictionary or reading files on a tap. English uses US forms for all English locales in this version. Input spelling stays available. A word like *saw* that could already be another verb's past tense stays literal.
 
 The initial tables contain 6,934 English and 6,941 Danish verbs. Of the starter labels below, 305 English and 267 Danish labels are in the tables. The special cases *is* and *er* have their own choices. Eight labels stay literal by design — *bleeding*, *can*, *must*, *bløder*, *kan*, *skal*, *stop* and *vil*. This measures available choices, not accuracy in every sentence.
+
+## Noun choices
+
+The [noun generator](../scripts/grammar/nouns.py) stores a suffix such as `+en` if the spelling simply extends the Button word. Otherwise it keeps the full form, as in *cykel → cyklen / cykler*. A suffix is valid only on its recorded word. Unknown words stay literal.
+
+- **English** uses recorded plurals, with reviewed exceptions for everyday meanings such as *person → people* and mass nouns such as *milk*. Plural Buttons keep their number. Possessives distinguish *bus’s*, *shoes’* and *children’s*. The app uses straight apostrophes.
+- **Danish** groups definite and plural forms by dictionary entry, gender and number. Plural Buttons such as *børn* offer *børnene*. If singular and plural are spelled alike, the singular takes priority. Reviewed senses keep *vand* as the liquid and *tænder* as teeth. When the starter Screens use *frø* for both seeds and a frog, the conflicting forms are omitted. Known nouns take a possessive *s* or an apostrophe after *s*, *x* or *z*.
+
+The first noun import covers 1,197 of 1,257 English and 1,353 of 1,512 Danish single-word starter noun labels. This counts any available choice, including possessive-only entries. The remaining labels include names, compounds missing from the sources and words with no clear choice. The generator reports them for review.
 
 ## What the starter Screens tell us
 
@@ -38,7 +47,7 @@ As a separate baseline, running [PR #580's inflector](https://github.com/Jdreioe
 
 **Danish** — Use Dansk Sprognævn’s [COR₁ 1.5.1.0](https://ordregister.dk/files/cor1.5.1.0.tsv). The [official catalogue](https://www.sprogteknologi.dk/dataset/cor) lists CC0 1.0. Follow the [current release's status codes](https://ordregister.dk/) over the [older numeric examples](https://ordregister.dk/doc/COR-README.html). Start with `N` for standard forms. Review `K` genitives and `U` adjective candidates before inclusion.
 
-Keep the entry ID during generation. Both meanings of *bog* have definite singular *bogen*, but the book (`COR.41274`) has plural *bøger* and the beech nut (`COR.44359`) has plural *bog*. Use the book sense for the starter vocabulary. Read gender and definite forms directly from the data. [COR.EXT 1.0](https://ordregister.dk/doc/COR.EXT.html) is also CC0. It added 45 exact noun matches and zero verb matches in this sample. Review those nouns after the core import, keeping the extension's separate format and provenance.
+Keep the entry ID during generation. Both meanings of *bog* have definite singular *bogen*, but the book (`COR.41274`) has plural *bøger* and the beech nut (`COR.44359`) has plural *bog*. Use the book sense for the starter vocabulary. Read gender and definite forms directly from the data. [COR.EXT 1.0](https://ordregister.dk/doc/COR.EXT.html) is also CC0. The generator reads the extension separately and gives the core table precedence. Including already inflected labels, the extension adds 49 starter noun matches, including *dagsplan* and *fødselsdagskage*.
 
 **English** — Use the [English Speller Database release 2026.02.25](https://github.com/en-wl/wordlist/tree/rel-2026.02.25). Build with `make`, then run `./scowl filter by-line --size 60 --spellings A --regions US --variant-level 1 --target us.db`. Read the `entries` view grouped by lemma ID, including combined noun/verb entries. This matches the starter Screens' US spelling. Avoid silently normalizing other English spellings to US forms.
 
@@ -48,7 +57,7 @@ The [ESDB terms](https://github.com/en-wl/wordlist/blob/rel-2026.02.25/Copyright
 
 ## Remaining work
 
-1. **Replace noun guesses and extend comparisons.** Use attested plural and definite forms, with small tested possessive rules for known nouns. Cover *child / children / child's*, *shoes*, *milk*, *bog / bogen / bøger*, *hus / huset*, *barn / børn* and *glas*. Review adjective comparison pairs and periphrastic choices such as *more difficult*. Keep *again* and *nu* literal. Retire handwritten entries only after checking equivalent behavior or documenting a correction.
+1. **Extend adjective comparisons.** Review adjective comparison pairs and periphrastic choices such as *more difficult*. Keep *again* and *nu* literal. Retire handwritten entries only after checking equivalent behavior or documenting a correction.
 2. **Verify the complete interaction.** Keep the [existing Message guards](../core/domain/src/commonMain/kotlin/io/github/jdreioe/wingmate/domain/Message.kt) and [selection checks](../shared/src/commonMain/kotlin/io/github/jdreioe/wingmate/application/CommunicationSessionFacade.kt). Test both platforms offline from a clean install. Confirm one tap below the Message bar updates only the intended insertion and spoken text, the original is recoverable, and stale taps cannot edit a later word. Check grammar off, spelling, math, recordings, alternate vocalizations, unsupported locales, phrases and unknown words. No vocabulary or Message logging.
 
 ## When to close the issue
