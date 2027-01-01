@@ -37,7 +37,7 @@ buildscript {
                 "org.jdom:jdom2:2.0.6.1",
                 "org.apache.commons:commons-lang3:3.21.0",
                 "com.google.guava:guava:33.8.0-jre",
-                "io.opentelemetry:opentelemetry-api:1.68.0"
+                "io.opentelemetry:opentelemetry-api:1.69.1"
             )
         }
     }
@@ -51,7 +51,7 @@ val patchedTransitiveVersions = listOf(
     "org.jdom:jdom2:2.0.6.1",
     "org.apache.commons:commons-lang3:3.21.0",
     "com.google.guava:guava:33.8.0-jre",
-    "io.opentelemetry:opentelemetry-api:1.68.0"
+    "io.opentelemetry:opentelemetry-api:1.69.1"
 )
 
 allprojects {
