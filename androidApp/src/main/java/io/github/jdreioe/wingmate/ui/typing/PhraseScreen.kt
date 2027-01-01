@@ -547,9 +547,18 @@ internal fun PhraseScreenContent(
                         )
                     }
                     if (settings.smartGrammarEnabled && !ui.mathMode && input.composition == null) {
-                        communicationState.sentenceEdit?.let { edit ->
-                            SentenceEditButton(edit) { onAction(PhraseScreenAction.ApplySentence(it)) }
-                        }
+                        // Only beside a suggestion: a Message can already be edited freely here.
+                        communicationState.sentenceEdit?.let { edit -> Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Box(Modifier.weight(1f, fill = false)) {
+                                SentenceEditButton(edit) { onAction(PhraseScreenAction.ApplySentence(it)) }
+                            }
+                            WordingButton(communicationState.wordingDraft) { draft, wording ->
+                                onAction(PhraseScreenAction.UseWording(draft, wording))
+                            }
+                        } }
                     }
                     if (wideTyping) {
                         val heldMessage = communicationState.heldMessage

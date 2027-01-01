@@ -2,8 +2,14 @@ package io.github.jdreioe.wingmate.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Box
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
@@ -719,9 +725,22 @@ internal fun BoardSetWorkspaceRoot(
                         },
                     )
                     if (mode == BoardWorkspaceMode.Run && settings.smartGrammarEnabled) {
-                        ScreenWordForms(activeMessage, communicationSession::selectWordForm)
-                        communicationState.sentenceEdit?.let { edit ->
-                            SentenceEditButton(edit) { communicationSession.accept(CommunicationAction.ApplySentenceEdit(it)) }
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                ScreenWordForms(activeMessage, communicationSession::selectWordForm)
+                                communicationState.sentenceEdit?.let { edit ->
+                                    SentenceEditButton(edit) {
+                                        communicationSession.accept(CommunicationAction.ApplySentenceEdit(it))
+                                    }
+                                }
+                            }
+                            WordingButton(communicationState.wordingDraft) { draft, wording ->
+                                communicationSession.accept(CommunicationAction.UseWording(draft, wording))
+                            }
                         }
                     }
                 }

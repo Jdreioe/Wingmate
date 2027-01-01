@@ -391,6 +391,7 @@ private fun SettingsTwoPane(
     val selectedTab = when (detailRoute) {
         is SettingsRoute.Category -> detailRoute.tab
         SettingsRoute.PronunciationDictionary -> null
+        SettingsRoute.PersonalWordings -> SettingsTab.Display
         // The voice, language and provider pages belong to Speech.
         else -> SettingsTab.Speech
     }
@@ -427,6 +428,7 @@ private fun SettingsTwoPane(
 private fun settingsRouteTitle(route: SettingsRoute): String = when (route) {
     SettingsRoute.Home -> stringResource(R.string.ui_settings_title)
     SettingsRoute.PronunciationDictionary -> stringResource(R.string.dictionary_title)
+    SettingsRoute.PersonalWordings -> stringResource(R.string.wording_title)
     is SettingsRoute.Category -> settingsCategoryTitle(route.tab)
     SettingsRoute.VoiceSelection -> stringResource(R.string.voice_select_title)
     SettingsRoute.VoiceTest -> stringResource(R.string.welcome_test_title)
@@ -463,6 +465,12 @@ private fun SettingsRouteContent(
             onGuessPronunciation = onGuessPronunciation,
             onBack = { onAction(SettingsAction.BackClicked) },
             modifier = modifier
+        )
+        SettingsRoute.PersonalWordings -> PersonalWordingsPage(
+            wordings = settings.personalWordings,
+            onSave = { selection, wording -> onAction(SettingsAction.WordingSaved(selection, wording)) },
+            onForget = { onAction(SettingsAction.WordingForgotten(it)) },
+            modifier = modifier,
         )
         SettingsRoute.Home -> SettingsHomePage(
             onSelectCategory = { onAction(SettingsAction.CategorySelected(it)) },
@@ -595,6 +603,7 @@ private fun CategoryContent(
                 },
                 smartGrammarEnabled = settings.smartGrammarEnabled,
                 onSmartGrammarChange = { onAction(SettingsAction.SmartGrammarChanged(it)) },
+                onOpenWordings = { onAction(SettingsAction.PersonalWordingsOpened) },
                 wordTypeColorScheme = settings.wordTypeColorScheme,
                 onWordTypeColorSchemeChange = { scheme ->
                     onAction(SettingsAction.WordTypeColorsChanged(scheme == WordTypeColorScheme.Fitzgerald))

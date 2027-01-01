@@ -27,6 +27,7 @@ struct AppSettingsSnapshot: Equatable {
     var preferredGridColumns: Int = 3
     var highContrastMode: Bool = false
     var smartGrammarEnabled: Bool = false
+    var personalWordings: [Shared.PersonalWording] = []
     var wordTypeColorScheme: String = "None"
     var boardShowMessageBar: Bool = true
     var boardShowSpeakButton: Bool = true
@@ -86,6 +87,9 @@ protocol AppSettingsService {
     func updateGridColumns(_ columns: Int32) async throws
     func updateHighContrastMode(_ enabled: Bool) async throws
     func updateSmartGrammarEnabled(_ enabled: Bool) async throws
+    func saveWording(selection: String, wording: String) async throws
+    func forgetWording(selection: String) async throws
+    func personalWordings() async throws -> [Shared.PersonalWording]
     func updateWordTypeColorScheme(_ scheme: String) async throws
     func updateHoldToSelectMillis(_ millis: Int64) async throws
     func updateDwellToSelectMillis(_ millis: Int64) async throws
@@ -143,6 +147,7 @@ struct SharedAppSettingsService: AppSettingsService {
             preferredGridColumns: min(max(Int(settings.gridColumns), 1), 6),
             highContrastMode: settings.highContrastMode,
             smartGrammarEnabled: settings.smartGrammarEnabled,
+            personalWordings: settings.personalWordings,
             wordTypeColorScheme: settings.wordTypeColorScheme.name,
             boardShowMessageBar: settings.boardShowMessageBar,
             boardShowSpeakButton: settings.boardShowSpeakButton,
@@ -195,6 +200,9 @@ struct SharedAppSettingsService: AppSettingsService {
     func updateGridColumns(_ columns: Int32) async throws { try await resolveFacade().updateGridColumns(columns: columns) }
     func updateHighContrastMode(_ enabled: Bool) async throws { try await resolveFacade().updateHighContrastMode(enabled: enabled) }
     func updateSmartGrammarEnabled(_ enabled: Bool) async throws { try await resolveFacade().updateSmartGrammarEnabled(enabled: enabled) }
+    func saveWording(selection: String, wording: String) async throws { try await resolveFacade().saveWording(selection: selection, wording: wording) }
+    func forgetWording(selection: String) async throws { try await resolveFacade().forgetWording(selection: selection) }
+    func personalWordings() async throws -> [Shared.PersonalWording] { try await resolveFacade().getSettings().personalWordings }
     func updateWordTypeColorScheme(_ scheme: String) async throws { try await resolveFacade().updateWordTypeColorScheme(scheme: scheme) }
     func updateHoldToSelectMillis(_ millis: Int64) async throws { try await resolveFacade().updateHoldToSelectMillis(millis: millis) }
     func updateDwellToSelectMillis(_ millis: Int64) async throws { try await resolveFacade().updateDwellToSelectMillis(millis: millis) }
@@ -246,6 +254,8 @@ final class AppSettingsModel: ObservableObject {
     @Published private(set) var preferredGridColumns: Int = 3
     @Published private(set) var highContrastMode: Bool = false
     @Published private(set) var smartGrammarEnabled = false
+    /// How the Communicator wants certain Messages said, newest first.
+    @Published private(set) var personalWordings: [Shared.PersonalWording] = []
     @Published private(set) var wordTypeColorScheme: String = "None"
     @Published private(set) var boardShowMessageBar: Bool = true
     @Published private(set) var boardShowSpeakButton: Bool = true
@@ -396,6 +406,7 @@ final class AppSettingsModel: ObservableObject {
         preferredGridColumns = min(max(snapshot.preferredGridColumns, 1), 6)
         highContrastMode = snapshot.highContrastMode
         smartGrammarEnabled = snapshot.smartGrammarEnabled
+        personalWordings = snapshot.personalWordings
         wordTypeColorScheme = snapshot.wordTypeColorScheme
         holdToSelectMillis = snapshot.holdToSelectMillis
         dwellToSelectMillis = snapshot.dwellToSelectMillis
@@ -643,6 +654,26 @@ final class AppSettingsModel: ObservableObject {
         return persistSetting(key: "smartGrammarEnabled", rollback: { self.smartGrammarEnabled = previous }) {
             try await $0.updateSmartGrammarEnabled(enabled)
         }
+    }
+
+    /// False when nothing was saved, so the editor can stay open with its text.
+    func saveWording(selection: String, wording: String) async -> Bool {
+        await changeWordings { try await $0.saveWording(selection: selection, wording: wording) }
+    }
+
+    func forgetWording(selection: String) async -> Bool {
+        await changeWordings { try await $0.forgetWording(selection: selection) }
+    }
+
+    private func changeWordings(_ change: (any AppSettingsService) async throws -> Void) async -> Bool {
+        do {
+            try await change(service)
+        } catch {
+            return false
+        }
+        // Saved. If this read fails, the list catches up the next time settings load.
+        if let saved = try? await service.personalWordings() { personalWordings = saved }
+        return true
     }
 
     @discardableResult

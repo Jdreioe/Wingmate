@@ -15,11 +15,7 @@ fun Message.suggestSentence(
     repairTyping: (text: String, language: String) -> String,
     supports: (String, String, String) -> Boolean,
 ): Message? {
-    if (parts.size !in 1..24 || languageSpans.isNotEmpty() || editProvenance.isNotEmpty()) return null
-    if (parts.any { it.recordingPath != null || it.mathMode || it.source is MessagePartSource.Phrase ||
-            it.displayText != it.spokenText || it.displayText.length > 120
-        }) return null
-    if (parts.sumOf { it.displayText.length } > 120) return null
+    if (!canBeReworded()) return null
     val languages = parts.flatMap { listOfNotNull(it.languageTag, it.screenWord?.locale) }
         .map { it.language() }.distinct()
     if (languages.size > 1) return null

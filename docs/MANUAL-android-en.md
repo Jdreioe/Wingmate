@@ -295,7 +295,7 @@ To search symbols without an internet connection, download the full ARASAAC libr
 
 **Word-type colors** apply Fitzgerald colors automatically based on part of speech whenever a button does not have its own color. Turn them on under **Settings → Display and layout**.
 
-**Smart grammar** (off by default under **Settings → Display and layout**) helps with English and Danish word forms offline. When the message bar is visible, word forms for the last button appear right beneath it and verbs adapt after pronouns (for example, tapping *I* and *go* or choosing *went* directly beneath the bar). Buttons with personal recordings and spelling pages are left untouched.
+**Smart grammar** (off by default under **Settings → Display and layout**) helps with English and Danish word forms offline. When the message bar is visible, word forms for the last button appear right beneath it and verbs adapt after pronouns (for example, tapping *I* and *go* or choosing *went* directly beneath the bar). Buttons with personal recordings and spelling pages are left untouched. With two or more buttons selected, tap the pencil to save **My wording** for them. Wingmate suggests it the next time you choose the same words. Edit or forget saved wordings under **Settings → Display and layout → My wording**.
 
 <img src="images/rediger-felt.png" alt="Button editor dialog" width="300">
 

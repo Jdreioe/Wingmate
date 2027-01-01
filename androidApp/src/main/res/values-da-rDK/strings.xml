@@ -540,6 +540,14 @@
     <string name="ui_settings_smart_grammar_desc">Vis Ret teksten for danske og engelske beskeder. Se og godkend rettelser offline. På skærme vises også bøjningsformer, og udsagnsord bøjes efter stedord.</string>
     <string name="grammar_fix">Ret teksten</string>
     <string name="grammar_undo">Fortryd rettelse</string>
+    <string name="wording_title">Min formulering</string>
+    <string name="wording_settings_desc">Ret eller glem, hvordan dine valg skal siges</string>
+    <string name="wording_selection">Når jeg vælger: %1$s</string>
+    <string name="wording_label">Sig</string>
+    <string name="wording_help">Wingmate foreslår det, næste gang du vælger de samme ord.</string>
+    <string name="wording_save_failed">Kunne ikke gemme. Prøv igen.</string>
+    <string name="wording_forget">Glem</string>
+    <string name="wording_empty">Intet gemt endnu. Slå Smart grammatik til, vælg mindst to knapper, og tryk på blyanten ved beskeden.</string>
     <string name="ui_settings_word_type_colors_title">Ordtypefarver</string>
     <string name="ui_settings_word_type_colors_desc">Anvend automatisk Fitzgerald-farver, når en knap ikke har en brugerdefineret farve</string>
     <string name="board_dialog_word_type">Ordtype</string>

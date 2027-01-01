@@ -599,6 +599,9 @@ private final class StubScreensAppSettingsService: AppSettingsService {
     func updateGridColumns(_ columns: Int32) async throws {}
     func updateHighContrastMode(_ enabled: Bool) async throws {}
     func updateSmartGrammarEnabled(_ enabled: Bool) async throws {}
+    func saveWording(selection: String, wording: String) async throws {}
+    func forgetWording(selection: String) async throws {}
+    func personalWordings() async throws -> [Shared.PersonalWording] { [] }
     func updateWordTypeColorScheme(_ scheme: String) async throws {}
     func updateHoldToSelectMillis(_ millis: Int64) async throws {}
     func updateDwellToSelectMillis(_ millis: Int64) async throws {}

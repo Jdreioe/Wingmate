@@ -283,7 +283,7 @@ In the button editor you can configure:
 
 **Automatic Fitzgerald word-type colors** (under **Settings → Display & Layout**) color buttons automatically by part of speech whenever a button does not have its own color.
 
-**Smart grammar** (off by default under **Settings → Display & Layout**) shows English and Danish word forms right beneath the message bar offline and adapts verbs after pronouns. Buttons with personal recordings and spelling pages are left untouched.
+**Smart grammar** (off by default under **Settings → Display & Layout**) shows English and Danish word forms right beneath the message bar offline and adapts verbs after pronouns. Buttons with personal recordings and spelling pages are left untouched. With two or more buttons selected, tap the pencil to save **My wording** for them. Wingmate suggests it the next time you choose the same words. Edit or forget saved wordings under **Settings → Display & Layout → My wording**.
 
 ### Pages, navigation, and alternate actions
 

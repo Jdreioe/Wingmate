@@ -777,6 +777,13 @@
 "settings.display.smart_grammar_detail" = "Mit „Korrigieren“ lassen sich englische und dänische Nachrichten offline prüfen und korrigieren. Zeigt auf Tafeln auch Wortformen an und passt Verben nach Pronomen an.";
 "grammar.fix" = "Korrigieren";
 "grammar.undo" = "Korrektur rückgängig machen";
+"wording.title" = "Meine Formulierung";
+"wording.selection %@" = "Wenn ich wähle: %@";
+"wording.label" = "Sagen";
+"wording.help" = "Wingmate schlägt das vor, wenn du das nächste Mal dieselben Wörter wählst.";
+"wording.save_failed" = "Speichern fehlgeschlagen. Versuche es noch einmal.";
+"wording.forget" = "Vergessen";
+"wording.empty" = "Noch nichts gespeichert. Aktiviere „Intelligente Grammatik“, wähle mindestens zwei Tasten und tippe auf den Stift bei der Nachricht.";
 "settings.display.word_type_colors" = "Automatische Fitzgerald-Farben nach Wortart";
 "settings.interaction.description" = "Wähle, wie du zeigst, auswählst und Pausen machst. Tastenkürzel wirken nur auf ein Kommunikationsziel.";
 "settings.interaction.rest_key" = "Taste für Ruhemodus";

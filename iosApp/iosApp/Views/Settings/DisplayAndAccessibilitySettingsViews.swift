@@ -54,6 +54,9 @@ struct DisplaySettingsView: View {
                     Text("settings.display.smart_grammar")
                     Text("settings.display.smart_grammar_detail")
                 }
+                NavigationLink("wording.title") {
+                    PersonalWordingsView(settings: settings)
+                }
                 Toggle("settings.display.message_bar", isOn: Binding(
                     get: { settings.boardShowMessageBar }, set: { settings.setBoardShowMessageBar($0) }
                 ))

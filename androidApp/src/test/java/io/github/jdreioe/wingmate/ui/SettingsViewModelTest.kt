@@ -7,6 +7,7 @@ import io.github.jdreioe.wingmate.application.FeatureUsageEvents
 import io.github.jdreioe.wingmate.domain.ElevenLabsSubscriptionUsage
 import io.github.jdreioe.wingmate.domain.PronunciationEntry
 import io.github.jdreioe.wingmate.domain.Settings
+import io.github.jdreioe.wingmate.domain.withWording
 import io.github.jdreioe.wingmate.domain.StartupMode
 import io.github.jdreioe.wingmate.domain.TtsEngine
 import io.github.jdreioe.wingmate.domain.obf.BoardActivationBehavior
@@ -277,6 +278,20 @@ class SettingsViewModelTest {
 
         viewModel.onAction(SettingsAction.DictionaryEntryDeleted("cat"))
         assertTrue(viewModel.state.value.dictionaryEntries.isEmpty())
+    }
+
+    @Test
+    fun `finishing a slider keeps a wording saved since Settings loaded`() = runTest {
+        val operations = FakeSettingsOperations()
+        val viewModel = SettingsViewModel(SavedStateHandle(), operations)
+        viewModel.onAction(SettingsAction.Initialize)
+        operations.settings = operations.settings.withWording("me tea", "Tea, please")
+
+        viewModel.onAction(SettingsAction.GridColumnsChanged(5))
+        viewModel.onAction(SettingsAction.GridColumnsChangeFinished)
+
+        assertEquals(5, operations.settings.gridColumns)
+        assertEquals(listOf("Tea, please"), operations.settings.personalWordings.map { it.wording })
     }
 
     @Test

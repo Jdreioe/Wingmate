@@ -425,6 +425,14 @@
     <string name="ui_settings_smart_grammar_desc">Show Fix it for English and Danish messages. Review and apply corrections offline. On Screens, also show word forms and adapt verbs after pronouns.</string>
     <string name="grammar_fix">Fix it</string>
     <string name="grammar_undo">Undo fix</string>
+    <string name="wording_title">My wording</string>
+    <string name="wording_settings_desc">Edit or forget how you want your selections said</string>
+    <string name="wording_selection">When I choose: %1$s</string>
+    <string name="wording_label">Say</string>
+    <string name="wording_help">Wingmate will suggest this the next time you choose the same words.</string>
+    <string name="wording_save_failed">Could not save. Try again.</string>
+    <string name="wording_forget">Forget</string>
+    <string name="wording_empty">Nothing saved yet. With Smart grammar on, choose two or more Buttons and tap the pencil by the message.</string>
     <string name="ui_settings_word_type_colors_title">Word-type colors</string>
     <string name="ui_settings_word_type_colors_desc">Automatically apply Fitzgerald colors when a button has no custom color</string>
     <string name="ui_settings_search">Search settings</string>
