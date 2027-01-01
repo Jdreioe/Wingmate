@@ -54,6 +54,7 @@ if (!ciServiceAccountBase64.isNullOrBlank()) {
 }
 
 android {
+    sourceSets.getByName("main").assets.srcDir(rootProject.file("notices"))
     namespace = "com.hojmoseit.wingmate"
     // Compose 1.13 (BOM 2026.11.01) requires compileSdk 37.1. Keep targetSdk
     // on the catalog major so this bump does not opt the app into new runtime behavior.
