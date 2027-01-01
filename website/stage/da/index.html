@@ -39,39 +39,45 @@
 </div></section>
 
 <section class="promise" id="fast" style="--p:var(--y)">
-<h2 class="big"><span>Hurtig.</span> <span>Åbner på under 0,4 sek.</span></h2>
-<p class="lead">Opstartstid i sekunder.</p>
-<div class="race" id="race">
-<figure style="--end:9.45"><figcaption>iPad Pro</figcaption>
-<div class="line"><i></i><ol>
-<li class="us" style="--t:.29"><span><b>Wingmate</b> 0,29 s</span></li>
-<li class="pair" style="--t:.63;--u:.67"><span>0,63 og 0,67 s</span></li>
-<li style="--t:1.43"><span>1,4 s</span></li>
-<li style="--t:3.53"><span>3,5 s</span></li>
-<li class="end" style="--t:9.45"><span>Den sidste af 5 andre apps, 9,5 s</span></li>
-</ol></div></figure>
-<figure style="--end:15.95"><figcaption>Pixel 9</figcaption>
-<div class="line"><i></i><ol>
-<li class="us" style="--t:.38"><span><b>Wingmate</b> 0,38 s</span></li>
-<li class="pair" style="--t:.40;--u:.47"><span>0,40 og 0,47 s</span></li>
-<li style="--t:1.77"><span>1,8 s</span></li>
-<li class="end" style="--t:15.95"><span>Den sidste af 4 andre apps, 16 s</span></li>
-</ol></div></figure>
+<h2 class="big"><span>Hurtig.</span> <span>Taler med det samme.</span></h2>
+<p class="lead">Tryk afspil, så begynder din stemme på under et halvt sekund, selv på en lang besked med naturlige online-stemmer fra Azure, Google og ElevenLabs. Mister du forbindelsen undervejs, tager enhedens egen stemme over, så du aldrig bliver gjort tavs.</p>
+<div class="stream-demo" id="stream-demo">
+<div class="stream-lane us">
+<div class="lane-head"><b>Wingmate</b><span class="lane-badge" id="stream-badge">0,47 s til første ord</span></div>
+<div class="lane-track">
+<div class="lane-bar" id="bar-us"></div>
+<p class="lane-words" id="words-us"><span>Kan</span> <span>vi</span> <span>mødes</span> <span>klokken</span> <span>tre</span> <span>i dag?</span></p>
 </div>
-<button class="quiet" id="again" type="button">Vis resultat</button>
-<ul class="points two">
-<li><h3>Sådan målte vi</h3><p>Vi lukkede hver app helt og målte tiden fra starten af åbningsanimationen, til kommunikationsskærmen blev vist. Wingmate åbnede et ordforråd på 2.700 ord.</p></li>
-<li><h3>Virker uden internet</h3><p>Du kan bruge dine skærme og fraser i flytilstand med enhedens egne stemmer.</p></li>
+<p class="lane-note" id="stream-note">Begynder på de første ord i stedet for at lade den anden vente. Målt til 0,47 s på en ElevenLabs-besked på 1.000 tegn.</p>
+</div>
+<div class="stream-lane wait">
+<div class="lane-head"><b>Andre apps med online stemmer</b><span class="lane-badge" id="wait-badge">2,2 til 4,5 s ventetid</span></div>
+<div class="lane-track">
+<div class="lane-bar" id="bar-wait"></div>
+<p class="lane-words" id="words-wait"><span>Kan</span> <span>vi</span> <span>mødes</span> <span>klokken</span> <span>tre</span> <span>i dag?</span></p>
+</div>
+<p class="lane-note" id="wait-note">Andre apps ventede 2,2 til 4,5 s på samme telefon og samme besked på 1.000 tegn, før det første ord lød, inkl. ElevenLabs’ egen app.</p>
+</div>
+</div>
+<div class="stream-actions">
+<button class="chip-btn" id="stream-replay" type="button">Afspil igen</button>
+<button class="chip-btn" id="stream-offline" type="button" aria-pressed="false">Hvad hvis nettet ryger?</button>
+</div>
+<ul class="points">
+<li><h3>Klar på et øjeblik</h3><p>Åbner på under et halvt sekund på både iPad og Android (0,29 s og 0,38 s), selv med et ordforråd på 2.700 ord.</p></li>
+<li><h3>Husker det, du siger ofte</h3><p>Fraser, du allerede har sagt, bliver gemt på enheden, så de lyder med det samme næste gang.</p></li>
+<li><h3>Virker uden internet</h3><p>Dine skærme, gemte fraser, ordforslag og symboler virker i flytilstand med enhedens egne stemmer.</p></li>
 </ul>
 </section>
 
 <section class="promise" id="customisable" style="--p:var(--g)">
 <h2 class="big"><span>Kan tilpasses.</span> <span>Start med 4×4, 6×6 eller 8×8.</span></h2>
 <div class="grow">
-<div><h3>Ordene bliver på samme plads</h3><p>Når du skifter til en større skærm, beholder hvert ord sin række og kolonne. Startordforrådene findes på dansk, engelsk og tysk.</p><p>Du kan også bygge dine egne skærme, slå knapper sammen, ændre farver og tilføje fotos.</p>
+<div><h3>Ordene bliver på samme plads</h3><p>Når du skifter til en større skærm, beholder hvert ord sin række og kolonne. Startordforrådene findes på dansk, engelsk og tysk.</p><p>Prøv tavlen selv: tryk på ord for at bygge en sætning, eller slå skjul-tilstand til for at gemme knapper uden at rykke resten.</p>
 <fieldset class="sizes" id="sizes" hidden><legend>Størrelse</legend><label><input type="radio" name="size" value="4" checked>4×4</label><label><input type="radio" name="size" value="6">6×6</label><label><input type="radio" name="size" value="8">8×8</label></fieldset>
+<div class="board-tools" id="board-tools" hidden><button class="chip-btn" id="mask-mode" type="button" aria-pressed="false">Skjul ord</button><button class="chip-btn" id="unmask-all" type="button" hidden>Vis alle</button></div>
 <p class="now" id="now" aria-live="polite">Cirka 450 ord på store knapper.</p></div>
-<div class="frame" aria-hidden="true"><div class="board" id="board" style="--of:4"></div></div>
+<div class="frame" role="region" aria-label="Interaktiv starttavle"><div class="try-bar" id="try-bar" hidden><div class="try-msg" id="try-msg" aria-live="polite"></div><button class="try-act" id="try-clear" type="button" aria-label="Ryd besked" hidden>×</button><button class="try-speak" id="try-speak" type="button" aria-label="Læs besked op"></button></div><div class="board" id="board" style="--of:4"></div></div>
 </div>
 </section>
 
@@ -92,27 +98,116 @@
 <figure><figcaption>Skriv, og gem fraser.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="name">Wingmate</div><div class="fill"></div><div class="msg"><p>To kopper kaffe, tak. Den ene uden mælk.</p><span class="tri"></span></div><div class="chips"><span>Alle</span><span>Café</span><span>Arbejde</span><span>+</span></div><div class="ph2"><span>Kan jeg betale med kort?</span><span>Det var det, tak</span><span>Er pladsen ledig?</span><span>Lige et øjeblik</span></div></div></figure>
 <figure><figcaption>Tal med symboler.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="msg"><p>vi leger</p><span class="tri"></span></div><div class="cells" id="four"></div></div></figure>
 <figure><figcaption>Tal i opkald og andre apps.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="live"><i></i><span>Aktiv i dette opkald eller denne app</span></div><div class="wide">Præsentér mig</div><div class="fill"></div><div class="msg"><p>Jeg vil gerne flytte min tid til fredag.</p><span class="tri"></span></div><div class="chips"><span>Alle</span><span>Opkald</span><span>+</span></div><div class="ph2"><span>Vent lige et øjeblik</span><span>Kan du gentage det?</span></div></div></figure>
-<figure><figcaption>Hold en tale.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="name">Bryllupstale</div><div class="para">Godaften alle sammen.</div><div class="para on">Jeg har kendt de her to i elleve år, og jeg har stadig spørgsmål.</div><div class="para">Så lad os løfte glassene.</div><div class="ph2"><div class="wide">Forrige</div><div class="wide">Næste</div></div></div></figure>
+<figure><figcaption>Hold en tale fra Word eller Google Docs.</figcaption><div class="ph" aria-hidden="true"><div class="top"><span>9:41</span></div><div class="name">Bryllupstale</div><div class="para">Godaften alle sammen.</div><div class="para on">Jeg har kendt de her to i elleve år, og jeg har stadig spørgsmål.</div><div class="para">Så lad os løfte glassene.</div><div class="ph2"><div class="wide">Forrige</div><div class="wide">Næste</div></div></div></figure>
 </div>
 </section>
 
-<section class="facts"><dl>
-<div><dt>Stemmer</dt><dd id="voices">Brug <span class="voice" style="--n:0;--c:#fff176">enhedens stemmer<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>, eller tilføj din egen API-nøgle fra <span class="voice" style="--n:1;--c:#81d4fa">Microsoft Azure<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>, <span class="voice" style="--n:2;--c:#f48fb1">Google Cloud<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span> eller <span class="voice" style="--n:3;--c:#a5d6a7">ElevenLabs<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i></span></span>.</dd></div>
-<div><dt>Redigering og deling</dt><dd>Synkronisér skærme via Google Drev, OneDrive eller iCloud, så andre kan redigere dem fra deres egen enhed. Du kan låse redigering med en kode.</dd></div>
-<div><dt>Åbne formater</dt><dd>Importér og eksportér Open Board Format (OBF/OBZ), eksportér skærme til Smartbox Grid 3, eller udskriv sider som PDF.</dd></div>
-</dl></section>
+<section class="everyday" id="everyday">
+<h2>Bygget til rigtige samtaler.</h2>
+<p class="lead">Detaljerne der gør en forskel, når en app er din stemme hver dag.</p>
+<div class="details">
+<article class="card">
+<div class="vis">
+<div class="hold-row active"><b>Aktiv</b><span id="hold-active">Jeg overvejer at tage toget i morgen tidlig</span></div>
+<div class="hold-row held"><b>På hold</b><span id="hold-held">Kaffe med mælk, tak</span></div>
+<button class="swap-btn" id="hold-swap" type="button">Byt beskeder</button>
+</div>
+<h3>Sæt en besked på hold</h3>
+<p>Afbrudt midt i en sætning? Sæt din kladde på hold, svar med det samme, og byt tilbage. Begge beskeder overlever lukning og genstart.</p>
+</article>
+<article class="card">
+<div class="vis" aria-hidden="true">
+<div class="route-line ear"><b>Hovedtelefoner</b><span>Lytning: “mere”</span></div>
+<div class="route-line spk"><b>Højttaler</b><span>Højt: “jeg vil mere”</span></div>
+</div>
+<h3>Privat lytning i hovedtelefoner</h3>
+<p>Hør knappernes navne stille i dine hovedtelefoner, mens du udforsker en skærm, og lad den færdige besked lyde højt fra højttaleren.</p>
+</article>
+<article class="card">
+<div class="vis" aria-hidden="true">
+<div class="path-steps"><span>Start</span><span class="arr">→</span><span>Mad</span><span class="arr">→</span><span class="hit">Drikke</span></div>
+</div>
+<h3>Find ord</h3>
+<p>Skriv et ord på en skærm, så lyser Wingmate vejen op knap for knap. Det gør det let for både brugere og støttepersoner at finde og vise ord sammen.</p>
+</article>
+<article class="card">
+<div class="vis" aria-hidden="true">
+<div class="forms"><span>gå</span><span class="on">gik</span><span>gået</span><span>går</span></div>
+<div class="dots"><i style="--c:var(--y)"></i><i style="--c:var(--g)"></i><i style="--c:var(--b)"></i><i style="--c:#ce93d8"></i><i style="--c:var(--s)"></i></div>
+</div>
+<h3>Smart grammatik og farver</h3>
+<p>Valgfri offline grammatik foreslår bøjninger lige under beskedfeltet på dansk og engelsk. Fitzgerald-farver grupperer ordklasser automatisk.</p>
+</article>
+<article class="card">
+<div class="vis" aria-hidden="true">
+<div class="kg"><i style="--c:var(--y)"></i><i style="--c:var(--g)"></i><i style="--c:var(--b)"></i><i style="--c:var(--y)"></i><i style="--c:var(--g)"></i><i style="--c:var(--s)"></i></div>
+</div>
+<h3>Afstand til gitter og låse</h3>
+<p>Indstil afstand mellem knapper og yderkant, så felterne passer til et fysisk gitter. Lås redigering med en kode, uden nogensinde at blokere tale.</p>
+</article>
+<article class="card">
+<div class="vis" aria-hidden="true">
+<div class="expr"><span>0,5 s pause</span><span class="accent">[whisper]</span><span>Personlig stemme</span><span>Klon stemme</span></div>
+</div>
+<h3>Udtryk og personlig stemme</h3>
+<p>Tilføj pauser, hvisken, grin eller betoning med ElevenLabs og Azure, klon eller design en stemme i ElevenLabs, eller brug Apples Personlig stemme.</p>
+</article>
+<article class="card">
+<div class="vis voice-pills" id="voices" aria-hidden="true">
+<span class="voice" style="--n:0;--c:#fff176">Enhedens stemmer<span class="wave"><i></i><i></i><i></i><i></i></span></span>
+<span class="voice" style="--n:1;--c:#81d4fa">Azure<span class="wave"><i></i><i></i><i></i><i></i></span></span>
+<span class="voice" style="--n:2;--c:#f48fb1">Google Cloud<span class="wave"><i></i><i></i><i></i><i></i></span></span>
+<span class="voice" style="--n:3;--c:#a5d6a7">ElevenLabs<span class="wave"><i></i><i></i><i></i><i></i></span></span>
+</div>
+<h3>Stemmer</h3>
+<p>Brug enhedens stemmer offline, eller tilføj din egen API-nøgle fra Microsoft Azure, Google Cloud eller ElevenLabs, med automatisk offline reservestemme.</p>
+</article>
+<article class="card">
+<div class="vis sync-vis" aria-hidden="true">
+<div class="chips-mini"><span>Google Drev</span><span>OneDrive</span><span>iCloud</span></div>
+<div class="safe-pill">PIN-lås · Overgrebssymboler altid synlige</div>
+</div>
+<h3>Redigering og tryghed</h3>
+<p>Synkronisér skærme via Google Drev, OneDrive eller iCloud, så støttepersoner kan redigere fra deres egen enhed. Forældrekontrol kan skjule voksentegninger, mens tegninger om overgreb altid kan findes.</p>
+</article>
+<article class="card">
+<div class="vis" aria-hidden="true">
+<div class="ai-line"><b>AI</b><span>“4×4 fodboldtavle”</span></div>
+<div class="ai-line file"><b>.obz</b><span>Standard .obz + udvidelser</span></div>
+</div>
+<h3>Byg eller oversæt tavler med AI</h3>
+<p>Fordi Wingmates skærme bruger standard Open Board Format (.obz) med blot få valgfrie udvidelser, kan du bede en AI-assistent om hjælp til at lave en emneside, udvide ordforrådet eller oversætte en tavle og importere den direkte i Wingmate.</p>
+</article>
+</div>
+</section>
 
 <section class="promise" id="private" style="--p:var(--b)">
 <h2 class="big"><span>Privat.</span> <span>Bliver på din enhed.</span></h2>
 <div class="keep">
 <div class="here"><h3>Gemt på din enhed</h3><ul><li>Det, du skriver og siger</li><li>Gemte fraser</li><li>Skærme, fotos og optagelser</li><li>Talehistorik og ordforslag</li></ul></div>
-<div class="off"><h3>Slået fra, til du slår det til</h3><ul><li><b>Synkronisering af skærme</b><em>Fra</em><span>Bruger din egen Google Drev, OneDrive eller iCloud.</span></li><li><b>Online-stemmer</b><em>Fra</em><span>Teksten sendes til den udbyder, du vælger.</span></li><li><b>Funktionsstatistik</b><em>Fra</em><span>Omfatter ikke det, du skriver eller siger.</span></li></ul></div>
+<div class="off"><h3>Slået fra, til du slår det til</h3><ul><li><b>Synkronisering af skærme</b><em>Fra</em><span>Bruger din egen Google Drev, OneDrive eller iCloud.</span></li><li><b>Online-stemmer</b><em>Fra</em><span>Teksten sendes til den udbyder, du vælger.</span></li><li><b>Kommunikationsstatistik</b><em>Fra</em><span>Se, hvor lang tid beskeder tager. Forlader aldrig enheden, medmindre du eksporterer den.</span></li><li><b>Funktionsstatistik</b><em>Fra</em><span>Kun anonyme tællinger. Omfatter aldrig det, du skriver eller siger.</span></li></ul></div>
 </div>
 </section>
 
 <section class="promise" id="free" style="--p:var(--s)">
 <h2 class="big"><span>Gratis.</span> <span>Ingen abonnementer.</span></h2>
 <p class="lead">Alle funktioner er med, og <a href="https://github.com/Jdreioe/Wingmate">kildekoden</a> er åben under GPL 3.0. Online-stemmer bruger din egen konto hos stemmeudbyderen.</p>
+</section>
+
+<section class="story" id="story">
+<h2>Bygget på egen erfaring.</h2>
+<div class="story-grid">
+<div class="story-copy">
+<p><strong>Wingmate er skabt af Jonas Dreiøe, der har cerebral parese og bruger kommunikationshjælpemidler hver dag.</strong></p>
+<p>Alt for meget kommunikationssoftware er langsomt at åbne, låser dit ordforråd i lukkede formater eller gemmer vigtige funktioner bag abonnementer. Wingmate er bygget omvendt: hurtigt på den telefon eller tablet, du allerede har, lokalt som udgangspunkt og gratis at bruge og gennemgå.</p>
+<p class="story-note">Navnet er inspireret af Jeppe Forchmanns dokumentar <em>Wingman</em>. Spørgsmål, feedback eller pressehenvendelser? Skriv til <a href="mailto:wingmate@dreioe.dk">wingmate@dreioe.dk</a>.</p>
+</div>
+<ul class="for-who">
+<li style="--p:var(--y)"><h3>Til brugere</h3><p>Åbner på under et halvt sekund, gemmer din besked ved genstart og har en OLED-sort strømsparetilstand, så stemmen holder hele dagen.</p></li>
+<li style="--p:var(--g)"><h3>Til familier og støttepersoner</h3><p>Redigér skærme sammen fra en anden enhed, skjul ord i takt med at ordforrådet vokser, og udskriv sider som PDF.</p></li>
+<li style="--p:var(--b)"><h3>Til skoler og fagpersoner</h3><p>Åbne OBF/OBZ-ordforråd, eksport til Smartbox Grid 3, valgfri lokal statistik og OBL-logning, og nul licenser pr. elev.</p></li>
+</ul>
+</div>
 </section>
 
 <section class="last" id="get">
@@ -140,8 +235,28 @@ say:["Sig", "hvad", "du"],
 fly:["jeg", "vil", "spise"],
 pile:["jeg", "hjælpe", "vi", "kan lide", "stop", "mere", "hvem", "spise", "på"],
 sizes:{"4": "Cirka 450 ord på store knapper.", "6": "Cirka 2.700 ord.", "8": "Cirka 2.700 ord. Der er flere på hver side, så du skal bladre mindre."},
-race:["Vis resultat", "Kør igen"],
-hold:["Stop animationer", "Start animationer"]
+stream:{
+ startBadge:"Starter...",
+ liveBadge:"Taler ved 0,47 s",
+ doneBadge:"0,47 s til første ord",
+ offlineBadge:"Enhedens stemme tog over",
+ normalNote:"Begynder på de første ord i stedet for at lade den anden vente. Målt til 0,47 s på en ElevenLabs-besked på 1.000 tegn.",
+ offlineNote:"Nettet røg, så enhedens egen stemme læste din besked fra start. Intet af det, du skrev, gik tabt.",
+ waitBusy:"Venter...",
+ waitLate:"Taler først nu",
+ waitBadge:"2,2 til 4,5 s ventetid",
+ waitNote:"Andre apps ventede 2,2 til 4,5 s på samme telefon og samme besked på 1.000 tegn, før det første ord lød, inkl. ElevenLabs’ egen app.",
+ offToggle:["Hvad hvis nettet ryger?", "Tilbage til online-stemme"]
+},
+hold:["Stop animationer", "Start animationer"],
+tryHint:"Tryk på ord herunder for at bygge en sætning, og tryk på afspil.",
+removeWord:"Fjern",
+demoSpeak:["jeg", "vil", "mere"],
+spokenPrefix:"Læst op: “{text}”",
+folderHint:"“{name}” åbner en tilknyttet side i appen.",
+maskToggle:["Skjul ord", "Færdig med at skjule"],
+maskIntro:"Tryk på en knap på tavlen for at skjule den, mens alle andre ord bliver på deres plads.",
+maskCount:"{n} skjult. Alle andre ord bliver i præcis samme række og kolonne."
 };
 </script>
 <script src="../assets/site.js"></script>
