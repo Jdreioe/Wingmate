@@ -113,10 +113,20 @@ class SmartGrammarTest {
     }
 
     @Test
+    fun danishNounsWithIdenticalSingularAndPluralOfferBothDefiniteForms() {
+        assertEquals(listOf("skoen", "skoene", "skos"), inflectedForms("sko", WordType.Noun, "da"))
+        assertEquals(listOf("ægget", "æggene", "ægs"), inflectedForms("æg", WordType.Noun, "da"))
+        assertEquals(listOf("toget", "togene", "togs"), inflectedForms("tog", WordType.Noun, "da"))
+        // The plant and the berry agree only in the plural.
+        assertEquals(listOf("jordbærrene", "jordbærs"), inflectedForms("jordbær", WordType.Noun, "da"))
+        assertEquals(listOf("spaghettien", "spaghettis"), inflectedForms("spaghetti", WordType.Noun, "da"))
+    }
+
+    @Test
     fun danishNounsUseTheRecordedStemAndEverydayMeaning() {
         assertEquals(listOf("musikken", "musiks"), inflectedForms("musik", WordType.Noun, "da"))
-        assertEquals(listOf("spillet", "spils"), inflectedForms("spil", WordType.Noun, "da"))
-        assertEquals(listOf("puslespillet", "puslespils"), inflectedForms("puslespil", WordType.Noun, "da"))
+        assertEquals(listOf("spillet", "spillene", "spils"), inflectedForms("spil", WordType.Noun, "da"))
+        assertEquals(listOf("puslespillet", "puslespillene", "puslespils"), inflectedForms("puslespil", WordType.Noun, "da"))
         assertEquals(listOf("vandet", "vands"), inflectedForms("vand", WordType.Noun, "da"))
         assertEquals(listOf("moren", "mødre", "mors"), inflectedForms("mor", WordType.Noun, "da"))
         assertEquals(listOf("Cyklen", "Cykler", "Cykels"), inflectedForms("Cykel", WordType.Noun, "da-DK"))

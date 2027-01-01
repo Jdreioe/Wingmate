@@ -19,9 +19,9 @@ The initial tables contain 6,934 English and 6,941 Danish verbs. Of the starter 
 The [noun generator](../scripts/grammar/nouns.py) stores a suffix such as `+en` if the spelling simply extends the Button word. Otherwise it keeps the full form, as in *cykel → cyklen / cykler*. A suffix is valid only on its recorded word. Unknown words stay literal.
 
 - **English** uses recorded plurals, with reviewed exceptions for everyday meanings such as *person → people* and mass nouns such as *milk*. Plural Buttons keep their number. Possessives distinguish *bus’s*, *shoes’* and *children’s*. The app uses straight apostrophes.
-- **Danish** groups definite and plural forms by dictionary entry, gender and number. Plural Buttons such as *børn* offer *børnene*. If singular and plural are spelled alike, the singular takes priority. Reviewed senses keep *vand* as the liquid and *tænder* as teeth. When the starter Screens use *frø* for both seeds and a frog, the conflicting forms are omitted. Known nouns take a possessive *s* or an apostrophe after *s*, *x* or *z*.
+- **Danish** groups definite and plural forms by dictionary entry, gender and number. Plural Buttons such as *børn* offer *børnene*. If the same entry lists the Button word in both numbers, offer both definite forms, as in *sko → skoen / skoene*. When senses disagree, keep only the forms they share. For example, *jordbær* can mean a plant or its fruit. Both have the definite plural *jordbærrene*. Reviewed senses keep *vand* as the liquid and *tænder* as teeth. When the starter Screens use *frø* for both seeds and a frog, the conflicting forms are omitted. Known nouns take a possessive *s* or an apostrophe after *s*, *x* or *z*.
 
-The first noun import covers 1,197 of 1,257 English and 1,353 of 1,512 Danish single-word starter noun labels. This counts any available choice, including possessive-only entries. The remaining labels include names, compounds missing from the sources and words with no clear choice. The generator reports them for review.
+The noun tables cover 1,197 of 1,257 English and 1,364 of 1,512 Danish single-word starter noun labels. This counts any available choice, including possessive-only entries. The remaining labels include names, compounds missing from the sources and words with no clear choice. The generator reports them for review.
 
 ## Adjective choices
 
