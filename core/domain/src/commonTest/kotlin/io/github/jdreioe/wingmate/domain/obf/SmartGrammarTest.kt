@@ -25,6 +25,19 @@ class SmartGrammarTest {
     }
 
     @Test
+    fun talkingAndThinkingButtonsOfferRegularAndIrregularForms() {
+        assertEquals(listOf("prefers", "preferred", "preferring"), inflectedForms("prefer", WordType.Verb, "en"))
+        assertEquals(listOf("forgets", "forgot", "forgetting", "forgotten"), inflectedForms("forget", WordType.Verb, "en"))
+        assertEquals(listOf("agrees", "agreed", "agreeing"), inflectedForms("agree", WordType.Verb, "en"))
+        assertEquals(listOf("spørger", "spurgte", "spurgt"), inflectedForms("spørge", WordType.Verb, "da"))
+        assertEquals(listOf("gentager", "gentog", "gentaget"), inflectedForms("gentage", WordType.Verb, "da"))
+        assertEquals(listOf("glemmer", "glemte", "glemt"), inflectedForms("glemme", WordType.Verb, "da"))
+        assertEquals("understands", agreeVerb("understand", "she", "en"))
+        assertEquals("forstår", agreeVerb("forstå", "jeg", "da"))
+        assertEquals("forstå", agreeVerb("forstå", "kan", "da"))
+    }
+
+    @Test
     fun agreementUsesOnlyAnImmediateSubjectAndRespectsModals() {
         assertEquals("goes", agreeVerb("go", "he", "en"))
         assertEquals("go", agreeVerb("go", "they", "en"))
