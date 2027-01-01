@@ -200,9 +200,9 @@
 "settings.display.columns" = "Grid Columns";
 "settings.display.high_contrast" = "High Contrast Mode";
 "settings.display.smart_grammar" = "Smart grammar";
-"settings.display.smart_grammar_detail" = "Suggest English and Danish sentence edits on this device. On Screens, also show word forms and adapt verbs after pronouns.";
-"grammar.use" = "Use “%@”";
-"grammar.undo" = "Undo sentence change";
+"settings.display.smart_grammar_detail" = "Show Fix it for English and Danish messages. Review and apply corrections offline. On Screens, also show word forms and adapt verbs after pronouns.";
+"grammar.fix" = "Fix it";
+"grammar.undo" = "Undo fix";
 "settings.display.word_type_colors" = "Automatic Fitzgerald word-type colors";
 "boardset.cell.word_type" = "Word type";
 "boardset.cell.word_type.automatic" = "Automatic";

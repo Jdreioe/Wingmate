@@ -78,8 +78,8 @@ class PhraseScreenContentTest {
 
     @Test
     fun sentencePreviewLeavesTheOriginalVisibleUntilTheCommunicatorAccepts() {
-        val original = Message(listOf(MessagePart("I tired")))
-        val preview = SentenceEdit(Message(listOf(MessagePart("I am tired"))), isUndo = false)
+        val original = Message(listOf(MessagePart("cn u hlp me pls?")))
+        val preview = SentenceEdit(Message(listOf(MessagePart("Can you help me please?"))), isUndo = false)
         val actions = render(ready.copy(
             settings = Settings(smartGrammarEnabled = true),
             input = TextFieldValue(original.displayText),
@@ -91,7 +91,8 @@ class PhraseScreenContentTest {
 
         composeRule.onNodeWithText(original.displayText).assertIsDisplayed()
         composeRule.onNodeWithContentDescription(context.getString(R.string.playback_play)).assertIsDisplayed()
-        composeRule.onNodeWithText(context.getString(R.string.grammar_use, preview.replacement.displayText))
+        composeRule.onNodeWithText(preview.replacement.displayText).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.grammar_fix))
             .assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
         assertEquals(listOf(PhraseScreenAction.ApplySentence(preview)), actions)
     }

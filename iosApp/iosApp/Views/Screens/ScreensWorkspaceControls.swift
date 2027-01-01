@@ -9,11 +9,16 @@ struct SentenceEditButton: View {
             Button {
                 communication.applySentenceEdit(edit)
             } label: {
-                Text(verbatim: edit.isUndo
-                    ? NSLocalizedString("grammar.undo", comment: "")
-                    : String(format: NSLocalizedString("grammar.use", comment: ""), edit.replacement.displayText))
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(minHeight: 44)
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    if edit.isUndo {
+                        Text("grammar.undo")
+                    } else {
+                        Text("grammar.fix").bold().layoutPriority(1)
+                        Text(verbatim: edit.replacement.displayText)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(minHeight: 44)
             }
             .buttonStyle(.bordered)
         }

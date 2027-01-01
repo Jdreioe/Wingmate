@@ -2,15 +2,24 @@
 
 [Smart Grammar](https://github.com/Jdreioe/Wingmate/issues/413) is opt-in. The shared [inflector](../core/domain/src/commonMain/kotlin/io/github/jdreioe/wingmate/domain/obf/SmartGrammar.kt) reads generated noun, verb and adjective forms for starter and custom Screens.
 
-## Sentence suggestions
+## Fix it
 
-With Smart Grammar on, Typing and Screens can show one proposed Message alongside the original. Tap **Use** to accept it or speak the current Message as usual. **Undo sentence change** restores the exact original, including Button references. The preview and undo are held only in memory and expire on the next Message edit, swap or restore. Applying a suggestion never triggers speech.
+With Smart Grammar on, Typing and Screens show **Fix it** alongside a proposed correction when one is available. The original Message stays visible and ready to speak. Review the suggestion and tap **Fix it** to apply it without speaking. **Undo fix** restores the exact original, including Button references. The preview and undo are held only in memory and expire on the next Message edit, swap or restore.
 
-The [sentence rules](../core/domain/src/commonMain/kotlin/io/github/jdreioe/wingmate/domain/SentenceGrammar.kt) check English and Danish pronoun agreement and a counted noun at the end of the Message. *He want two apple* becomes *He wants two apples*. *Jeg spise to æble* becomes *Jeg spiser to æbler*. A leading *yesterday* can select the English past. The rules preserve any different tense the Communicator has already chosen on a Button.
+| Original | Preview |
+| --- | --- |
+| cn u hlp me pls? | Can you help me please? |
+| iwnttogohme | I want to go home |
+| I need go bathroom | I need to go to the bathroom |
+| She very tired and she need break | She is very tired and she needs a break |
+| jg vl grn hjm | Jeg vil gerne hjem |
+| Jeg meget træt og jeg brug hjælp | Jeg er meget træt og jeg har brug for hjælp |
 
-For missing words, the [offline model](../core/data/src/commonMain/kotlin/io/github/jdreioe/wingmate/infrastructure/OfflineSentenceGrammar.kt) uses the local predictor’s three-word counts from bundled examples only. A sequence like *I am tired* supports a suggestion for *I tired*. Agreement determines the form for other subjects. Similarly, *go to school* supplies evidence for the missing *to* in *Yesterday I go school*. The model never inserts arbitrary predicted words. Sentence analysis runs separately from playback, reads no History, starts no downloads and never trains on drafts.
+For a single typed part, [typing repair](../core/data/src/commonMain/kotlin/io/github/jdreioe/wingmate/infrastructure/TypingRepair.kt) checks a short list of abbreviations and compares the letters with runs of up to eight words from bundled examples. It can recover missing spaces and vowels together. Nearby words help distinguish alternatives such as Danish *hjælp* and *hjælpe*. Button labels never go through spelling repair.
 
-This first pass handles one short sentence of 2–20 words, up to 120 characters and 24 Message parts. It skips marked language changes, recordings, saved Phrases, math, alternate spoken text, pending edit provenance, common negatives and punctuation other than a final period. A Button must carry a matching grammatical word type to be changed. Unknown constructions may get no suggestion or a partial fix. Always review the preview before accepting.
+The [sentence rules](../core/domain/src/commonMain/kotlin/io/github/jdreioe/wingmate/domain/SentenceGrammar.kt) check English and Danish agreement and counted nouns, including across clauses joined by *and* or *og*. A leading *yesterday* can select the English past. The rules preserve a different tense already selected on a Button. The [offline model](../core/data/src/commonMain/kotlin/io/github/jdreioe/wingmate/infrastructure/OfflineSentenceGrammar.kt) uses the local predictor’s three-word counts to check missing words. For example, *need to go*, *go to the* and *to the bathroom* together support the third preview above. Analysis runs separately from playback, reads no History, starts no downloads and never trains on drafts.
+
+Fix it handles one short sentence of up to 120 input characters, 24 Message parts and 20 words. It skips marked language changes, recordings, saved Phrases, math, alternate spoken text, pending edit provenance, common negatives and punctuation other than a final period, question mark or exclamation mark. A Button must carry a matching grammatical word type to be changed. The examples cover a limited vocabulary. Unfamiliar constructions may get no suggestion or a partial or incorrect fix.
 
 ## Updating the grammar tables
 

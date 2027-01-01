@@ -40,6 +40,50 @@ class OfflineSentenceGrammarTest {
     }
 
     @Test
+    fun repairsCompressedTypingAndKeepsPunctuation() {
+        assertEquals("Can you help me please?", suggest("cn u hlp me pls?"))
+        assertEquals("I want to go home", suggest("iwnttogohme"))
+        assertEquals("Can I have some water please?", suggest("cn i hv sm wtr pls?"))
+        assertEquals("I need help please!", suggest("ineed hlep plz!"))
+        assertEquals("Thank you so much", suggest("tysm"))
+        assertEquals("Jeg vil gerne hjem", suggest("jg vl grn hjm", "da"))
+        assertEquals("Kan du hjælpe mig?", suggest("kanduhjælpemig?", "da"))
+        assertEquals("Jeg har brug for hjælp", suggest("jeg har brg for hjlp", "da"))
+    }
+
+    @Test
+    fun repairsSeveralGapsAndCoordinatedClausesTogether() {
+        assertEquals("I need to go to the bathroom", suggest("I need go bathroom"))
+        assertEquals("I need to go to the bathroom", suggest("I need to go bathroom"))
+        assertEquals("I need to go to the bathroom", suggest("I need go to bathroom"))
+        assertEquals("I want to go to school", suggest("i wnt go school"))
+        assertEquals("She wants to go home", suggest("She wants go home"))
+        assertEquals("Yesterday I went to school", suggest("Yesterday I went school"))
+        assertEquals("I want to play outside", suggest("i want play outside"))
+        assertEquals("I want two red apples", suggest("I want two red apple"))
+        assertEquals("Jeg skal på toilettet", suggest("Jeg skal toilet", "da"))
+        assertEquals("Kan du hjælpe mig?", suggest("Kan du hjlp mig?", "da"))
+        assertEquals("She is very tired and she needs a break", suggest("She very tired and she need break"))
+        assertEquals("Jeg er meget træt og jeg har brug for hjælp", suggest("Jeg meget træt og jeg brug hjælp", "da"))
+        assertEquals("Han har brug for en pause", suggest("Han brug pause", "da"))
+        assertEquals("He wants two apples and I want to go home", suggest("He want two apple and I want go home"))
+    }
+
+    @Test
+    fun protectsNamesNumbersNegativesAndWordsOutsideTheSeedCorpus() {
+        for (text in listOf("I need Hope", "I want Walter", "I want later", "I need 2", "I cant go",
+            "I do not wnt water", "no thx", "I want to go home", "I want home", "thx@example.com",
+            "I need to go to the bathroom", "Yesterday I went to school", "I need a break",
+            "I need too", "I go the other way", "I need Watr", "hmpf")) {
+            assertNull(suggest(text), text)
+        }
+        assertNull(suggest("Jeg vil ikke hjm", "da"))
+        assertNull(suggest("tysm", "de"))
+        val custom = MessagePart("tysm", source = MessagePartSource.ScreenButton("s", "p", "private"))
+        assertNull(OfflineSentenceGrammar.suggest(Message(listOf(custom)), "en"))
+    }
+
+    @Test
     fun leavesAmbiguityAndDeliberateChoicesAlone() {
         for (text in listOf("two sheep", "two water", "two children", "two apple pies", "She can eat",
             "Yesterday I lie", "He never want", "He want no help", "She May", "He want. I go.", "I want?")) {
@@ -63,6 +107,12 @@ class OfflineSentenceGrammarTest {
         assertEquals(trip.parts[1].source, suggestion.parts[1].source)
         assertEquals(trip.parts.last(), suggestion.parts.last())
         assertEquals("Yesterday I go school", trip.displayText)
+
+        val buttons = listOf(button("need", WordType.Verb), button("go", WordType.Verb), button("bathroom", WordType.Noun))
+        val request = Message(listOf(MessagePart("I")) + buttons)
+        val fixed = requireNotNull(OfflineSentenceGrammar.suggest(request, "en"))
+        assertEquals("I need to go to the bathroom", fixed.spokenText)
+        assertEquals(buttons, fixed.parts.filter { it.source is MessagePartSource.ScreenButton })
     }
 
     @Test
