@@ -2,3 +2,5 @@ core/domain/src/commonMain/kotlin/io/github/jdreioe/wingmate/domain/obf/EnglishV
 core/domain/src/commonMain/kotlin/io/github/jdreioe/wingmate/domain/obf/DanishVerbs.kt linguist-generated=true
 core/domain/src/commonMain/kotlin/io/github/jdreioe/wingmate/domain/obf/EnglishNouns.kt linguist-generated=true
 core/domain/src/commonMain/kotlin/io/github/jdreioe/wingmate/domain/obf/DanishNouns.kt linguist-generated=true
+core/domain/src/commonMain/kotlin/io/github/jdreioe/wingmate/domain/obf/EnglishAdjectives.kt linguist-generated=true
+core/domain/src/commonMain/kotlin/io/github/jdreioe/wingmate/domain/obf/DanishAdjectives.kt linguist-generated=true

@@ -139,6 +139,26 @@ class SmartGrammarTest {
     }
 
     @Test
+    fun comparisonChoicesKeepEachDegreeTogether() {
+        assertEquals(listOf("friendlier", "friendliest"), inflectedForms("friendly", WordType.Descriptor, "en"))
+        assertEquals(listOf("worse", "worst"), inflectedForms("bad", WordType.Descriptor, "en"))
+        assertEquals(listOf("More tired", "Most tired"), inflectedForms("Tired", WordType.Descriptor, "en"))
+        assertEquals(listOf("langsommere", "langsomst"), inflectedForms("langsom", WordType.Descriptor, "da"))
+        assertEquals(listOf("dyrere", "dyrest"), inflectedForms("dyrt", WordType.Descriptor, "da"))
+        assertEquals(listOf("mere bange", "mest bange"), inflectedForms("bange", WordType.Descriptor, "da"))
+    }
+
+    @Test
+    fun directionsOrdinalsAndExistingComparisonsStayLiteral() {
+        for (word in listOf("very", "left", "right", "better", "biggest")) {
+            assertTrue(inflectedForms(word, WordType.Descriptor, "en").isEmpty())
+        }
+        for (word in listOf("første", "højre", "venstre", "bedre", "flest", "værst")) {
+            assertTrue(inflectedForms(word, WordType.Descriptor, "da").isEmpty())
+        }
+    }
+
+    @Test
     fun preservesCaseAndUsesTheSelectedWordType() {
         assertEquals(listOf("Går", "Gik", "Gået"), inflectedForms("Gå", WordType.Verb, "da"))
         assertEquals("GOES", agreeVerb("GO", "HE", "en"))
