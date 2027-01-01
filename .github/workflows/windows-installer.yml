@@ -125,7 +125,7 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
 
       # Unsigned test build. Contains no profile, logs or credentials.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: wingmate-${{ env.WM_VERSION }}-windows-x64-unsigned
           path: ${{ env.WM_OUT }}\*.exe
