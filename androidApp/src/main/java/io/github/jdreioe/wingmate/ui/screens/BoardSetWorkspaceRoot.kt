@@ -719,13 +719,7 @@ internal fun BoardSetWorkspaceRoot(
                         },
                     )
                     if (mode == BoardWorkspaceMode.Run && settings.smartGrammarEnabled) {
-                        val last = activeMessage.parts.lastOrNull()
-                        val word = last?.screenWord
-                        if (word != null) {
-                            ScreenWordForms(word.forms, last.displayText.trim()) { form ->
-                                communicationSession.selectWordForm(last, form)
-                            }
-                        }
+                        ScreenWordForms(activeMessage, communicationSession::selectWordForm)
                     }
                 }
 

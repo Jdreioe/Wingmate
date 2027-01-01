@@ -1,11 +1,15 @@
 package io.github.jdreioe.wingmate.ui
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -13,7 +17,9 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.platform.app.InstrumentationRegistry
 import com.hojmoseit.wingmate.R
 import io.github.jdreioe.wingmate.domain.Message
@@ -43,8 +49,7 @@ class ScreensMessageBarAndChromeTest {
         var message by mutableStateOf(Message(listOf(MessagePart("Jeg"), MessagePart(" går", source = source))))
         composeRule.setContent {
             AppTheme {
-                val last = message.parts.last()
-                ScreenWordForms(word.forms, last.displayText.trim()) { message = message.selectWordForm(last, it) }
+                ScreenWordForms(message) { last, form -> message = message.selectWordForm(last, form) }
             }
         }
 
@@ -53,6 +58,35 @@ class ScreensMessageBarAndChromeTest {
         composeRule.runOnIdle { assertEquals("Jeg gik", message.spokenText) }
         composeRule.onNodeWithText("gå").performClick()
         composeRule.runOnIdle { assertEquals("Jeg gå", message.spokenText) }
+    }
+
+    @Test
+    fun aNewWordStartsAtItsOriginalFormAfterScrollingToALaterChoice() {
+        val verb = ScreenWord("be", WordType.Verb, "en")
+        val adjective = ScreenWord("tired", WordType.Descriptor, "en")
+        fun part(word: ScreenWord) = MessagePart(
+            word.base, source = MessagePartSource.ScreenButton("screen", "page", word.base, word)
+        )
+        var message by mutableStateOf(Message(listOf(part(verb))))
+        composeRule.setContent {
+            AppTheme {
+                Box(Modifier.width(150.dp)) {
+                    ScreenWordForms(message) { last, form -> message = message.selectWordForm(last, form) }
+                }
+            }
+        }
+
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(verb.forms.lastIndex)
+        composeRule.onNodeWithText("been").performClick().assertIsSelected().assertIsDisplayed()
+        composeRule.runOnIdle { message = message.appendPart(part(adjective), spellingMode = false) }
+        composeRule.onNodeWithText("tired").assertIsDisplayed().assertIsSelected()
+        composeRule.onNode(hasScrollToIndexAction()).performScrollToIndex(adjective.forms.lastIndex)
+        composeRule.onNodeWithText("most tired").performClick().assertIsSelected().assertIsDisplayed()
+        composeRule.runOnIdle {
+            assertEquals("been most tired", message.spokenText)
+            message = message.appendPart(part(adjective), spellingMode = false)
+        }
+        composeRule.onNodeWithText("tired").assertIsDisplayed().assertIsSelected()
     }
 
     @Test

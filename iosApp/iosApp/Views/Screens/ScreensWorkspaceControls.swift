@@ -1,6 +1,11 @@
 import SwiftUI
 import Shared
 
+private struct GrammarStripID: Hashable {
+    let partCount: Int
+    let word: Shared.ScreenWord
+}
+
 extension SymbolBoardWorkspaceView {
     // MARK: - Workspace View (Run & Edit Modes)
     @ViewBuilder
@@ -224,6 +229,7 @@ extension SymbolBoardWorkspaceView {
                                     }
                                     .padding(.horizontal)
                                 }
+                                .id(GrammarStripID(partCount: model.communication.messageParts.count, word: word))
                             }
                         }
                     } else if model.screens.boardMessageBarVisible {
