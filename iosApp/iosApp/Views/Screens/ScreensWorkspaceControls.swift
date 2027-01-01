@@ -1,6 +1,25 @@
 import SwiftUI
 import Shared
 
+struct SentenceEditButton: View {
+    @ObservedObject var communication: CommunicationModel
+
+    var body: some View {
+        if let edit = communication.sentenceEdit {
+            Button {
+                communication.applySentenceEdit(edit)
+            } label: {
+                Text(verbatim: edit.isUndo
+                    ? NSLocalizedString("grammar.undo", comment: "")
+                    : String(format: NSLocalizedString("grammar.use", comment: ""), edit.replacement.displayText))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(minHeight: 44)
+            }
+            .buttonStyle(.bordered)
+        }
+    }
+}
+
 private struct GrammarStripID: Hashable {
     let partCount: Int
     let word: Shared.ScreenWord
@@ -230,6 +249,9 @@ extension SymbolBoardWorkspaceView {
                                     .padding(.horizontal)
                                 }
                                 .id(GrammarStripID(partCount: model.communication.messageParts.count, word: word))
+                            }
+                            if model.settings.smartGrammarEnabled {
+                                SentenceEditButton(communication: model.communication)
                             }
                         }
                     } else if model.screens.boardMessageBarVisible {

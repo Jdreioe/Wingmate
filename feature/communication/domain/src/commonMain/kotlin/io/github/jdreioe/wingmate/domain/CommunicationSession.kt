@@ -44,6 +44,7 @@ data class CommunicationSessionState(
     val currentSpeechRequestId: Long? = null,
     val queuedSpeechCount: Int = 0,
     val lastFailure: CommunicationFailure? = null,
+    val sentenceEdit: SentenceEdit? = null,
 ) {
     val activeMessage: Message get() = snapshot.activeMessage
     val heldMessage: Message? get() = snapshot.heldMessage
@@ -64,6 +65,7 @@ sealed interface CommunicationAction {
         val isPrediction: Boolean = false,
     ) : CommunicationAction
 
+    data class ApplySentenceEdit(val edit: SentenceEdit) : CommunicationAction
     data class ReplaceMessage(val message: Message) : CommunicationAction
     data class RemoveLastPart(val spellingMode: Boolean) : CommunicationAction
     data class ToggleLanguage(val range: TextSpan, val languageTag: String) : CommunicationAction

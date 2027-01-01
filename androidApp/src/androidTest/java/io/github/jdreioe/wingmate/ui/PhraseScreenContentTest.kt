@@ -45,6 +45,7 @@ import io.github.jdreioe.wingmate.domain.Message
 import io.github.jdreioe.wingmate.domain.MessagePart
 import io.github.jdreioe.wingmate.domain.Phrase
 import io.github.jdreioe.wingmate.domain.SaidText
+import io.github.jdreioe.wingmate.domain.SentenceEdit
 import io.github.jdreioe.wingmate.domain.Settings
 import io.github.jdreioe.wingmate.domain.obf.ObfButtonActionEffect
 import org.junit.Assert.assertEquals
@@ -74,6 +75,26 @@ class PhraseScreenContentTest {
         categoryStatus = TypingLoadStatus.Ready,
         input = TextFieldValue(message),
     )
+
+    @Test
+    fun sentencePreviewLeavesTheOriginalVisibleUntilTheCommunicatorAccepts() {
+        val original = Message(listOf(MessagePart("I tired")))
+        val preview = SentenceEdit(Message(listOf(MessagePart("I am tired"))), isUndo = false)
+        val actions = render(ready.copy(
+            settings = Settings(smartGrammarEnabled = true),
+            input = TextFieldValue(original.displayText),
+            communication = communication.copy(
+                snapshot = CommunicationSessionSnapshot(activeMessage = original),
+                sentenceEdit = preview,
+            ),
+        ))
+
+        composeRule.onNodeWithText(original.displayText).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(context.getString(R.string.playback_play)).assertIsDisplayed()
+        composeRule.onNodeWithText(context.getString(R.string.grammar_use, preview.replacement.displayText))
+            .assertIsDisplayed().performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(listOf(PhraseScreenAction.ApplySentence(preview)), actions)
+    }
 
     @Test
     fun suppliedMessageAndVocabularyRouteUserActions() {

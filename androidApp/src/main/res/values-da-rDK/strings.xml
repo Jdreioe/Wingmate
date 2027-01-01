@@ -537,7 +537,9 @@
     <string name="ui_settings_grid_columns_title">Gitterkolonner</string>
     <string name="ui_settings_high_contrast_title">Højkontrast-tilstand</string>
     <string name="ui_settings_smart_grammar_title">Smart grammatik</string>
-    <string name="ui_settings_smart_grammar_desc">Vis bøjningsformer under beskedlinjen, og bøj udsagnsord efter stedord på dansk og engelsk.</string>
+    <string name="ui_settings_smart_grammar_desc">Foreslå rettelser til danske og engelske sætninger på enheden. På skærme vises også bøjningsformer, og udsagnsord bøjes efter stedord.</string>
+    <string name="grammar_use">Brug “%1$s”</string>
+    <string name="grammar_undo">Fortryd sætningsændring</string>
     <string name="ui_settings_word_type_colors_title">Ordtypefarver</string>
     <string name="ui_settings_word_type_colors_desc">Anvend automatisk Fitzgerald-farver, når en knap ikke har en brugerdefineret farve</string>
     <string name="board_dialog_word_type">Ordtype</string>

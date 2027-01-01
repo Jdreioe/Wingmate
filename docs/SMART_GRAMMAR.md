@@ -2,13 +2,23 @@
 
 [Smart Grammar](https://github.com/Jdreioe/Wingmate/issues/413) is opt-in. The shared [inflector](../core/domain/src/commonMain/kotlin/io/github/jdreioe/wingmate/domain/obf/SmartGrammar.kt) reads generated noun, verb and adjective forms for starter and custom Screens.
 
+## Sentence suggestions
+
+With Smart Grammar on, Typing and Screens can show one proposed Message alongside the original. Tap **Use** to accept it or speak the current Message as usual. **Undo sentence change** restores the exact original, including Button references. The preview and undo are held only in memory and expire on the next Message edit, swap or restore. Applying a suggestion never triggers speech.
+
+The [sentence rules](../core/domain/src/commonMain/kotlin/io/github/jdreioe/wingmate/domain/SentenceGrammar.kt) check English and Danish pronoun agreement and a counted noun at the end of the Message. *He want two apple* becomes *He wants two apples*. *Jeg spise to æble* becomes *Jeg spiser to æbler*. A leading *yesterday* can select the English past. The rules preserve any different tense the Communicator has already chosen on a Button.
+
+For missing words, the [offline model](../core/data/src/commonMain/kotlin/io/github/jdreioe/wingmate/infrastructure/OfflineSentenceGrammar.kt) uses the local predictor’s three-word counts from bundled examples only. A sequence like *I am tired* supports a suggestion for *I tired*. Agreement determines the form for other subjects. Similarly, *go to school* supplies evidence for the missing *to* in *Yesterday I go school*. The model never inserts arbitrary predicted words. Sentence analysis runs separately from playback, reads no History, starts no downloads and never trains on drafts.
+
+This first pass handles one short sentence of 2–20 words, up to 120 characters and 24 Message parts. It skips marked language changes, recordings, saved Phrases, math, alternate spoken text, pending edit provenance, common negatives and punctuation other than a final period. A Button must carry a matching grammatical word type to be changed. Unknown constructions may get no suggestion or a partial fix. Always review the preview before accepting.
+
 ## Updating the grammar tables
 
 Run `python3 -B scripts/grammar/generate.py` from the repository root with Python 3.12+, SQLite and Make on a Unix-like system. This maintainer command downloads three pinned inputs into `build/grammar`, checks their SHA-256 hashes and runs the ESDB build in a temporary directory. Normal builds and the apps use only checked-in data.
 
 1. For a dictionary upgrade, verify the upstream release, license and inputs before updating the pins in the [generator](../scripts/grammar/generate.py). Move the old input out of the cache when changing a pin. Check the [bundled notices](../notices/Grammar.txt).
 2. Review the printed changes for starter nouns, verbs and Descriptors, competing verb forms and deliberate exclusions, then inspect the full table diff for custom vocabulary. A missing starter verb or a preferred spelling absent from the source fails generation. Keep preferences tied to an attested sense. Both *lie down* and *tell a lie* have a Button labelled *lie*, so only *lies* and *lying* are safe across both.
-3. Run `./gradlew :core:domain:jvmTest :shared:jvmTest`. Regenerate and verify the tables and notices are byte-identical.
+3. Run `./gradlew :core:domain:jvmTest :core:data:jvmTest :shared:jvmTest`. Regenerate and verify the tables and notices are byte-identical.
 
 The generated Kotlin files group words by their first two letters. Each verb line contains the exact base word, present form for agreement and remaining choices in selection order. Lookup scans one group without parsing the full dictionary or reading files on a tap. English uses US forms for all English locales in this version. Input spelling stays available. A word like *saw* that could already be another verb's past tense stays literal.
 
@@ -16,7 +26,7 @@ The initial tables contain 6,934 English and 6,941 Danish verbs. Of the starter 
 
 ## Noun choices
 
-The [noun generator](../scripts/grammar/nouns.py) stores a suffix such as `+en` if the spelling simply extends the Button word. Otherwise it keeps the full form, as in *cykel → cyklen / cykler*. A suffix is valid only on its recorded word. Unknown words stay literal.
+The [noun generator](../scripts/grammar/nouns.py) stores a suffix such as `+en` if the spelling simply extends the Button word. Otherwise it keeps the full form, as in *cykel → cyklen / cykler*. A suffix is valid only on its recorded word. An `=` prefix marks a definite plural, so counting never turns *to sko* into *to skoene*. Unknown words stay literal.
 
 - **English** uses recorded plurals, with reviewed exceptions for everyday meanings such as *person → people* and mass nouns such as *milk*. Plural Buttons keep their number. Possessives distinguish *bus’s*, *shoes’* and *children’s*. The app uses straight apostrophes.
 - **Danish** groups definite and plural forms by dictionary entry, gender and number. Plural Buttons such as *børn* offer *børnene*. If the same entry lists the Button word in both numbers, offer both definite forms, as in *sko → skoen / skoene*. When senses disagree, keep only the forms they share. For example, *jordbær* can mean a plant or its fruit. Both have the definite plural *jordbærrene*. Reviewed senses keep *vand* as the liquid and *tænder* as teeth. When the starter Screens use *frø* for both seeds and a frog, the conflicting forms are omitted. Known nouns take a possessive *s* or an apostrophe after *s*, *x* or *z*.

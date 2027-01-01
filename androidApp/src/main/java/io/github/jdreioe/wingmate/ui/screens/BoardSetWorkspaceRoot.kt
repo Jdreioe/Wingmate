@@ -720,6 +720,9 @@ internal fun BoardSetWorkspaceRoot(
                     )
                     if (mode == BoardWorkspaceMode.Run && settings.smartGrammarEnabled) {
                         ScreenWordForms(activeMessage, communicationSession::selectWordForm)
+                        communicationState.sentenceEdit?.let { edit ->
+                            SentenceEditButton(edit) { communicationSession.accept(CommunicationAction.ApplySentenceEdit(it)) }
+                        }
                     }
                 }
 

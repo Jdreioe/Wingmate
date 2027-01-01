@@ -201,6 +201,7 @@ private final class FakeCommunicationService: CommunicationService {
         return Shared.NativeCommunicationState(
             activeMessage: Shared.Message(parts: parts, languageSpans: [], editProvenance: []),
             heldMessage: nil,
+            sentenceEdit: nil,
             playback: .idle,
             notice: nil,
             isSaving: false,
@@ -228,6 +229,7 @@ private final class FakeCommunicationService: CommunicationService {
     }
     func replaceRange(start: Int32, endExclusive: Int32, replacement: String) {}
     func appendScreenPart(text: String, screenId: String, pageId: String, buttonId: String, spellingMode: Bool, languageTag: String?, mathMode: Bool, vocabularyPage: Shared.ObfBoard?, isPrediction: Bool) {}
+    func applySentenceEdit(_ edit: Shared.SentenceEdit) {}
     func selectWordForm(expected: Shared.MessagePart, form: String) {}
     func removeLastPart(spellingMode: Bool) {}
     func clearMessage() { sessionState = Self.makeSessionState(text: "", isLoaded: true) }

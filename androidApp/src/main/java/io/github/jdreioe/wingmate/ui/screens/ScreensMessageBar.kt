@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.RemoveCircleOutline
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -80,6 +81,7 @@ import io.github.jdreioe.wingmate.domain.CommunicationAction
 import io.github.jdreioe.wingmate.domain.Message
 import io.github.jdreioe.wingmate.domain.MessagePart
 import io.github.jdreioe.wingmate.domain.MessagePartSource
+import io.github.jdreioe.wingmate.domain.SentenceEdit
 import io.github.jdreioe.wingmate.domain.TextSpan
 import io.github.jdreioe.wingmate.domain.obf.BoardSetGraph
 import io.github.jdreioe.wingmate.domain.obf.MAX_MESSAGE_BAR_ACTIONS
@@ -116,6 +118,19 @@ internal fun buildScreensMessagePartItems(
         title = if (part.screenWord != null) fallbackTitle else resolvedLabel ?: fallbackTitle,
         image = image,
     )
+}
+
+@Composable
+internal fun SentenceEditButton(edit: SentenceEdit, onApply: (SentenceEdit) -> Unit) {
+    FilledTonalButton(
+        onClick = { onApply(edit) },
+        modifier = Modifier.heightIn(min = 48.dp),
+    ) {
+        Text(
+            if (edit.isUndo) stringResource(R.string.grammar_undo)
+            else stringResource(R.string.grammar_use, edit.replacement.displayText)
+        )
+    }
 }
 
 @Composable

@@ -126,7 +126,13 @@ def danish_nouns(entries):
                 continue
             shared = set.intersection(*slot)
             if len(shared) == 1:
-                choices.append(next(iter(shared)))
+                form = next(iter(shared))
+                # Distinguish skoene (definite) from an ordinary counting plural like æbler.
+                if index == 2:
+                    if form != word:
+                        choices.append("=" + noun_row(word, [form]))
+                else:
+                    choices.append(form)
             elif preferred.get(word) in shared:
                 choices.append(preferred[word])
             elif index == 0:
