@@ -1,0 +1,6 @@
+• Stemmer fra Azure, Google og ElevenLabs begynder at tale næsten med det samme, også ved lange beskeder.
+• Slå Smart grammatik til, og tryk på Ret teksten for at gøre få ord til en hel sætning, offline på dansk og engelsk.
+• Gem din egen formulering for de knapper, du vælger, og få den foreslået næste gang.
+• Hold afspilningsknappen nede for at vælge, hvor Wingmate taler, fx højttaleren, når du har hovedtelefoner på.
+• Stryg mellem sider i Skrivning.
+• Wingmate åbner hurtigere.
