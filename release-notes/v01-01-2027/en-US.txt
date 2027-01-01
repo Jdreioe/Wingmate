@@ -1,0 +1,6 @@
+• Azure, Google and ElevenLabs voices start speaking almost at once, even with long messages.
+• Turn on Smart grammar and tap Fix it to turn a few words into a whole sentence, offline in English and Danish.
+• Save your own wording for the buttons you choose, and get it suggested next time.
+• Hold Play to choose where Wingmate speaks, such as the speaker while headphones are connected.
+• Swipe between pages in Typing.
+• Wingmate opens faster.
